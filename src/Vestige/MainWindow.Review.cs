@@ -1,0 +1,316 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Microsoft.Data.Sqlite;
+using Vestige.Library;
+
+namespace Vestige;
+
+public partial class MainWindow
+{
+    private readonly ReviewStore reviewStore = new();
+    private readonly DispatcherTimer positionTimer = new(DispatcherPriority.Background)
+    {
+        Interval = TimeSpan.FromMilliseconds(300)
+    };
+    private PhotoFile[] allPhotos = [];
+    private Dictionary<PhotoIdentity, Decision> decisions = [];
+    private readonly Stack<DecisionChange[]> undo = new();
+    private string? activeReviewFolder;
+    private ReviewFilter filter;
+    private bool settingReviewControls;
+    private PhotoTile? CurrentTile => PhotoGrid.SelectedItem as PhotoTile;
+
+    private void InitializeReview()
+    {
+        positionTimer.Tick += (_, _) => FlushReviewPosition();
+    }
+
+    private void StartReview(string path, PhotoFile[] files, ReviewSnapshot? snapshot, string? selectedImage,
+        Stopwatch opening)
+    {
+        settingReviewControls = true;
+        activeReviewFolder = snapshot is null ? null : path;
+        allPhotos = files;
+        undo.Clear();
+        decisions = snapshot?.Decisions ?? [];
+        var position = snapshot?.Position;
+        if (position is not null)
+        {
+            RowPicker.SelectedItem = Math.Clamp(position.Rows, 1, 5);
+            ColumnPicker.SelectedItem = Math.Clamp(position.Columns, 1, 6);
+        }
+
+        filter = selectedImage is null ? position?.Filter ?? ReviewFilter.All : ReviewFilter.All;
+        UpdateFilterCounts();
+        FilterPicker.SelectedIndex = (int)filter;
+        ReviewBar.Visibility = Visibility.Visible;
+        settingReviewControls = false;
+        SetReviewMessage(snapshot is null ? "审片记录不可用，请重新打开文件夹后重试。" : "");
+
+        string? anchor = selectedImage is null ? position?.Image : Path.GetRelativePath(path, selectedImage);
+        ShowFiltered(anchor, selectedImage is null ? position?.Page ?? 0 : 0, opening);
+    }
+
+    private Decision GetDecision(PhotoFile file) => decisions.GetValueOrDefault(PhotoIdentity.From(file));
+
+    private void UpdateFilterCounts()
+    {
+        int kept = 0;
+        int rejected = 0;
+        foreach (PhotoFile photo in allPhotos)
+        {
+            switch (GetDecision(photo))
+            {
+                case Decision.Kept: kept++; break;
+                case Decision.Rejected: rejected++; break;
+            }
+        }
+        AllFilter.Content = $"全部 · {allPhotos.Length:N0}";
+        PendingFilter.Content = $"待定 · {allPhotos.Length - kept - rejected:N0}";
+        KeptFilter.Content = $"保留 · {kept:N0}";
+        RejectedFilter.Content = $"淘汰 · {rejected:N0}";
+    }
+
+    private void ShowFiltered(string? anchor, int fallbackPage, Stopwatch? opening = null)
+    {
+        photos = filter == ReviewFilter.All ? allPhotos :
+            allPhotos.Where(file => GetDecision(file) == DecisionForFilter(filter)).ToArray();
+        if (photos.Length == 0)
+        {
+            pageRequest?.Cancel();
+            ShowEmpty("当前筛选下没有图片", false);
+            page = 0;
+            UpdateReviewControls();
+            ScheduleReviewPosition();
+            return;
+        }
+
+        int index = anchor is null ? -1 : Array.FindIndex(photos, file =>
+            string.Equals(file.RelativePath, anchor, StringComparison.OrdinalIgnoreCase));
+        ShowPage(index >= 0 ? index / PageSize : fallbackPage, index >= 0 ? index : null, opening);
+    }
+
+    private static Decision DecisionForFilter(ReviewFilter value) => value switch
+    {
+        ReviewFilter.Kept => Decision.Kept,
+        ReviewFilter.Rejected => Decision.Rejected,
+        _ => Decision.Pending
+    };
+
+    private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (settingReviewControls || ReviewBar.Visibility != Visibility.Visible || FilterPicker.SelectedIndex < 0)
+            return;
+        filter = (ReviewFilter)FilterPicker.SelectedIndex;
+        ShowFiltered(null, 0);
+    }
+
+    private void OnReviewCheckChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: PhotoTile tile } checkBox)
+        {
+            tile.SetChecked(checkBox.IsChecked == true);
+            UpdateReviewControls();
+        }
+    }
+
+    private void OnCurrentTileChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!settingReviewControls)
+            ScheduleReviewPosition();
+    }
+
+    private void UpdateReviewControls()
+    {
+        if (ReviewBar.Visibility != Visibility.Visible)
+            return;
+        int checkedCount = tiles.Count(tile => tile.IsChecked);
+        CheckedCount.Text = checkedCount > 0 ? $"已勾选 {checkedCount} 张" : "操作当前图片";
+        CompareButton.IsEnabled = checkedCount == 2;
+        ClearChecksButton.Visibility = checkedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MarkButtons.IsEnabled = activeReviewFolder is not null && tiles.Length > 0;
+        UndoButton.IsEnabled = activeReviewFolder is not null && undo.Count > 0;
+        PreviewUndoButton.IsEnabled = UndoButton.IsEnabled;
+    }
+
+    private void OnClearChecks(object sender, RoutedEventArgs e)
+    {
+        foreach (var tile in tiles)
+            tile.SetChecked(false);
+        UpdateReviewControls();
+        FocusCurrentTile();
+    }
+
+    private void OnMarkClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: Decision decision } button)
+            return;
+        Mark(decision, button.DataContext as PhotoTile);
+    }
+
+    private void Mark(Decision decision, PhotoTile? single = null)
+    {
+        PhotoTile[] targets = single is null ? tiles.Where(tile => tile.IsChecked).ToArray() : [single];
+        if (targets.Length == 0 && CurrentTile is { } current)
+            targets = [current];
+
+        var changes = targets.Where(tile => tile.Decision != decision)
+            .Select(tile => new DecisionChange(PhotoIdentity.From(tile.File), tile.Decision, decision)).ToArray();
+        if (changes.Length == 0 || !SaveDecisions(changes))
+            return;
+
+        undo.Push(changes);
+        RefreshDecisions(changes);
+    }
+
+    private void OnUndoClick(object sender, RoutedEventArgs e) => UndoMark();
+
+    private void UndoMark()
+    {
+        if (!undo.TryPeek(out var operation))
+            return;
+        var reverse = operation.Select(change => change with { Before = change.After, After = change.Before }).ToArray();
+        if (!SaveDecisions(reverse))
+            return;
+        undo.Pop();
+        RefreshDecisions(reverse);
+    }
+
+    private bool SaveDecisions(DecisionChange[] changes)
+    {
+        if (activeReviewFolder is not { } path)
+            return false;
+        try
+        {
+            if (reviewStore.SaveDecisions(path, changes))
+            {
+                SetReviewMessage("");
+                return true;
+            }
+            SetReviewMessage("标记已被另一窗口更新，请重新打开此文件夹。");
+        }
+        catch (Exception error) when (IsReviewStoreError(error))
+        {
+            Trace.WriteLine(error);
+            SetReviewMessage("未能保存标记，请重试。");
+        }
+        return false;
+    }
+
+    private void RefreshDecisions(DecisionChange[] changes)
+    {
+        foreach (var change in changes)
+        {
+            if (change.After == Decision.Pending)
+                decisions.Remove(change.Photo);
+            else
+                decisions[change.Photo] = change.After;
+        }
+
+        UpdateFilterCounts();
+        if (filter == ReviewFilter.All || previewTile is not null)
+        {
+            foreach (var tile in tiles)
+                tile.SetDecision(GetDecision(tile.File));
+            UpdateReviewControls();
+        }
+        else
+        {
+            bool restoreFocus = PhotoGrid.IsKeyboardFocusWithin;
+            ShowFiltered(CurrentTile?.File.RelativePath, page);
+            if (restoreFocus)
+            {
+                if (CurrentTile is { } current && PhotoGrid.ItemContainerGenerator.ContainerFromItem(current) is ListBoxItem item)
+                    item.Focus();
+                else
+                    FilterPicker.Focus();
+            }
+        }
+    }
+
+    private void HandleReviewKey(KeyEventArgs e)
+    {
+        if (activeReviewFolder is not null && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z)
+        {
+            e.Handled = true;
+            UndoMark();
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.None || FilterPicker.IsKeyboardFocusWithin ||
+            RowPicker.IsKeyboardFocusWithin || ColumnPicker.IsKeyboardFocusWithin)
+            return;
+
+        switch (e.Key)
+        {
+            case Key.Space when PhotoGrid.IsKeyboardFocusWithin && CurrentTile is { } tile:
+                tile.SetChecked(!tile.IsChecked);
+                UpdateReviewControls();
+                break;
+            case Key.Left or Key.Right or Key.Up or Key.Down when PhotoGrid.IsKeyboardFocusWithin:
+                MoveCurrentTile(e.Key);
+                break;
+            case Key.C when CompareButton.IsEnabled: OpenComparison(); break;
+            case Key.P: Mark(Decision.Kept); break;
+            case Key.X: Mark(Decision.Rejected); break;
+            case Key.U: Mark(Decision.Pending); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    private void MoveCurrentTile(Key key)
+    {
+        int index = PhotoGrid.SelectedIndex;
+        int target = key switch
+        {
+            Key.Left when index % Columns > 0 => index - 1,
+            Key.Right when index % Columns < Columns - 1 => index + 1,
+            Key.Up => index - Columns,
+            Key.Down => index + Columns,
+            _ => index
+        };
+        if (target < 0 || target >= tiles.Length || target == index)
+            return;
+
+        PhotoGrid.SelectedIndex = target;
+        if (PhotoGrid.ItemContainerGenerator.ContainerFromIndex(target) is ListBoxItem item)
+            item.Focus();
+    }
+
+    private void ScheduleReviewPosition()
+    {
+        if (activeReviewFolder is null || settingReviewControls)
+            return;
+        positionTimer.Stop();
+        positionTimer.Start();
+    }
+
+    private void FlushReviewPosition()
+    {
+        positionTimer.Stop();
+        if (activeReviewFolder is not { } path)
+            return;
+        try
+        {
+            reviewStore.SavePosition(path, new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath));
+        }
+        catch (Exception error) when (IsReviewStoreError(error))
+        {
+            Trace.WriteLine(error);
+            SetReviewMessage("未能保存浏览位置，标记记录独立保存。");
+        }
+    }
+
+    private void SetReviewMessage(string message)
+    {
+        ReviewMessage.Text = message;
+        PreviewMessage.Text = message;
+    }
+
+    private static bool IsReviewStoreError(Exception error) =>
+        error is SqliteException or IOException or UnauthorizedAccessException;
+}

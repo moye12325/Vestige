@@ -25,8 +25,7 @@ internal static class FolderCatalog
         foreach (FileInfo file in root.EnumerateFiles("*", options))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!file.Extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) &&
-                !file.Extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+            if (!ImageFormats.Supports(file.Extension))
                 continue;
 
             try

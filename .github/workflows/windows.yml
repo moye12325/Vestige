@@ -48,12 +48,32 @@ jobs:
           if (!(Test-Path -LiteralPath (Join-Path $publish 'Vestige.exe') -PathType Leaf)) {
             throw 'Vestige.exe is missing from the publish directory.'
           }
+          if (!(Test-Path -LiteralPath (Join-Path $publish 'e_sqlite3.dll') -PathType Leaf)) {
+            throw 'The Windows SQLite runtime is missing from the publish directory.'
+          }
 
           $name = "Vestige-$label-win-x64.zip"
           $zip = Join-Path $packages $name
           Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip
           $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -LiteralPath "$zip.sha256" -Value "$hash  $name" -Encoding ascii
+      - name: Check extracted application starts
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'vestige-packages') -Filter '*.zip'
+          $destination = Join-Path $env:RUNNER_TEMP 'vestige-package-check'
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath $destination
+          $application = Start-Process -FilePath (Join-Path $destination 'Vestige.exe') -WindowStyle Hidden -PassThru
+          try {
+            if (!$application.WaitForInputIdle(15000) -or $application.WaitForExit(1500)) {
+              throw 'Vestige did not stay running after startup.'
+            }
+          } finally {
+            if (!$application.HasExited) {
+              Stop-Process -Id $application.Id
+            }
+          }
       - name: Upload package
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

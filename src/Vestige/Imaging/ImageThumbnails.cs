@@ -5,10 +5,14 @@ using Vestige.Library;
 
 namespace Vestige.Imaging;
 
-internal sealed class JpegThumbnails
+internal sealed record ImagePreview(BitmapSource? Image, int SourceWidth, int SourceHeight);
+
+internal sealed class ImageThumbnails
 {
     private const long CacheBudget = 64 * 1024 * 1024;
+    private const long MaxActualSizePixels = 72_000_000;
     private readonly SemaphoreSlim workers = new(3);
+    private readonly SemaphoreSlim previewWorkers = new(2);
     private readonly Lock cacheLock = new();
     private readonly LinkedList<CacheEntry> recent = new();
     private readonly Dictionary<CacheKey, LinkedListNode<CacheEntry>> cache = new();
@@ -29,7 +33,7 @@ internal sealed class JpegThumbnails
             if (Find(key) is { } found)
                 return found;
 
-            BitmapSource? image = await Task.Run(() => Decode(key, token), token).ConfigureAwait(false);
+            BitmapSource? image = await Task.Run(() => Decode(key, false, token)?.Image, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (image is not null)
                 Remember(key, image);
@@ -38,6 +42,21 @@ internal sealed class JpegThumbnails
         finally
         {
             workers.Release();
+        }
+    }
+
+    public async Task<ImagePreview?> LoadPreviewAsync(PhotoFile file, int width, int height, bool actualSize,
+        CancellationToken token)
+    {
+        await previewWorkers.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => Decode(new CacheKey(file, width, height), actualSize, token), token)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            previewWorkers.Release();
         }
     }
 
@@ -75,16 +94,20 @@ internal sealed class JpegThumbnails
         }
     }
 
-    private static BitmapSource? Decode(CacheKey key, CancellationToken token)
+    private static ImagePreview? Decode(CacheKey key, bool actualSize, CancellationToken token)
     {
         try
         {
             using var stream = new FileStream(key.File.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var frame = new JpegBitmapDecoder(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand).Frames[0];
+            var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand).Frames[0];
             int sourceWidth = frame.PixelWidth;
             int sourceHeight = frame.PixelHeight;
             int orientation = ReadOrientation(frame);
             bool swapDimensions = orientation is >= 5 and <= 8;
+            int orientedWidth = swapDimensions ? sourceHeight : sourceWidth;
+            int orientedHeight = swapDimensions ? sourceWidth : sourceHeight;
+            if (actualSize && (long)sourceWidth * sourceHeight > MaxActualSizePixels)
+                return new ImagePreview(null, orientedWidth, orientedHeight);
             int availableWidth = swapDimensions ? key.Height : key.Width;
             int availableHeight = swapDimensions ? key.Width : key.Height;
             double scale = Math.Min(1d, Math.Min((double)availableWidth / sourceWidth, (double)availableHeight / sourceHeight));
@@ -95,7 +118,8 @@ internal sealed class JpegThumbnails
             bitmap.BeginInit();
             bitmap.StreamSource = stream;
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = Math.Max(1, (int)Math.Ceiling(sourceWidth * scale));
+            if (!actualSize && scale < 1)
+                bitmap.DecodePixelWidth = Math.Max(1, (int)Math.Ceiling(sourceWidth * scale));
             bitmap.EndInit();
             bitmap.Freeze();
 
@@ -110,12 +134,14 @@ internal sealed class JpegThumbnails
                 8 => new Matrix(0, -1, 1, 0, 0, 0),
                 _ => Matrix.Identity
             };
-            if (orientationMatrix.IsIdentity)
-                return bitmap;
-
-            var oriented = new TransformedBitmap(bitmap, new MatrixTransform(orientationMatrix));
-            oriented.Freeze();
-            return oriented;
+            BitmapSource image = bitmap;
+            if (!orientationMatrix.IsIdentity)
+            {
+                var oriented = new TransformedBitmap(bitmap, new MatrixTransform(orientationMatrix));
+                oriented.Freeze();
+                image = oriented;
+            }
+            return new ImagePreview(image, orientedWidth, orientedHeight);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or
             ArgumentException or NotSupportedException or System.Runtime.InteropServices.COMException)
@@ -128,8 +154,16 @@ internal sealed class JpegThumbnails
     {
         try
         {
-            return (frame.Metadata as BitmapMetadata)?.GetQuery("/app1/ifd/{ushort=274}") is ushort orientation
-                ? orientation : 1;
+            if (frame.Metadata is not BitmapMetadata metadata)
+                return 1;
+
+            string? query = metadata.Format switch
+            {
+                "jpg" => "/app1/ifd/{ushort=274}",
+                "tiff" => "/ifd/{ushort=274}",
+                _ => null
+            };
+            return query is not null && metadata.GetQuery(query) is ushort orientation ? orientation : 1;
         }
         catch (Exception error) when (error is NotSupportedException or ArgumentException or
             System.Runtime.InteropServices.COMException)

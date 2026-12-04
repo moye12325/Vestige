@@ -1,0 +1,155 @@
+<Window x:Class="Vestige.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Vestige" Width="1320" Height="870" MinWidth="760" MinHeight="540"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        Background="{StaticResource Paper}" Foreground="{StaticResource Ink}"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
+        Loaded="OnLoaded" Closed="OnClosed" PreviewKeyDown="OnPreviewKeyDown" DpiChanged="OnDpiChanged">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+            <Grid Height="62" Margin="24,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="32" Height="32" CornerRadius="6" Background="{StaticResource Accent}">
+                        <Path Stroke="White" StrokeThickness="2.1" StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" Data="M 8,8 L 15,24 L 24,7" />
+                    </Border>
+                    <TextBlock Text="Vestige" Margin="11,0,0,0" VerticalAlignment="Center"
+                               FontSize="23" FontWeight="SemiBold" />
+                </StackPanel>
+                <Button x:Name="OpenButton" Style="{StaticResource ToolButton}" HorizontalAlignment="Right"
+                        VerticalAlignment="Center" Background="{StaticResource Accent}" Foreground="White"
+                        Click="OnOpenFolder" ToolTip="打开文件夹 (Ctrl+O)">
+                    <StackPanel Orientation="Horizontal">
+                        <Viewbox Width="17" Height="17" Margin="0,0,8,0">
+                            <Path Stroke="White" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                  Data="M 2,6 L 2,4 L 9,4 L 12,7 L 22,7 L 22,20 L 2,20 Z" />
+                        </Viewbox>
+                        <TextBlock Text="打开文件夹" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <Grid Height="54" Margin="24,0">
+                <TextBlock x:Name="PageStatus" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+                           FontSize="13" AutomationProperties.LiveSetting="Polite" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="PreviousButton" AutomationProperties.Name="上一页" ToolTip="上一页 (Page Up)"
+                            Style="{StaticResource ToolButton}" Width="36" Padding="0" IsEnabled="False" Click="OnPrevious">
+                        <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"
+                              StrokeLineJoin="Round" Data="M 6,1 L 1,6 L 6,11" />
+                    </Button>
+                    <TextBlock x:Name="PageNumber" Width="88" TextAlignment="Center" VerticalAlignment="Center" />
+                    <Button x:Name="NextButton" AutomationProperties.Name="下一页" ToolTip="下一页 (Page Down)"
+                            Style="{StaticResource ToolButton}" Width="36" Padding="0" IsEnabled="False" Click="OnNext">
+                        <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"
+                              StrokeLineJoin="Round" Data="M 1,1 L 6,6 L 1,11" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Margin="24,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="84" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="FolderHeader" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,18,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="FolderTitle" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="FolderDetails" Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource Muted}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="行" Margin="0,0,7,0" VerticalAlignment="Center" />
+                    <ComboBox x:Name="RowPicker" AutomationProperties.Name="网格行数" Width="65" Height="34"
+                              VerticalContentAlignment="Center" SelectionChanged="OnDensityChanged" />
+                    <TextBlock Text="列" Margin="17,0,7,0" VerticalAlignment="Center" />
+                    <ComboBox x:Name="ColumnPicker" AutomationProperties.Name="网格列数" Width="65" Height="34"
+                              VerticalContentAlignment="Center" SelectionChanged="OnDensityChanged" />
+                </StackPanel>
+            </Grid>
+
+            <ListBox x:Name="PhotoGrid" Grid.Row="1" Margin="-6,0,-6,10"
+                     Visibility="Collapsed" Background="Transparent" BorderThickness="0" Padding="0"
+                     AutomationProperties.Name="本页照片"
+                     SelectionMode="Single" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     KeyboardNavigation.DirectionalNavigation="Contained" SizeChanged="OnGridSizeChanged">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="{Binding Rows, RelativeSource={RelativeSource AncestorType=Window}}"
+                                     Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Margin" Value="6,0,6,10" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding File.Name}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Outline" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                            CornerRadius="5" Background="{StaticResource Paper}">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Outline" Property="BorderBrush" Value="#7E9690" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="29" />
+                            </Grid.RowDefinitions>
+                            <Border Background="{StaticResource Surface}" ClipToBounds="True" CornerRadius="4,4,0,0">
+                                <Grid>
+                                    <TextBlock Text="{Binding Placeholder}" Foreground="{StaticResource Muted}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
+                                    <Image Source="{Binding Image}" Stretch="Uniform" Margin="3"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Grid>
+                            </Border>
+                            <TextBlock Grid.Row="1" Text="{Binding File.Name}" ToolTip="{Binding File.RelativePath}"
+                                       Margin="9,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel x:Name="EmptyPanel" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border HorizontalAlignment="Center" Width="58" Height="58" CornerRadius="8"
+                        Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                    <Viewbox Width="26" Height="26">
+                        <Path Stroke="{StaticResource Accent}" StrokeThickness="1.45" StrokeLineJoin="Round"
+                              Data="M 2,5 L 7,5 L 10,8 L 22,8 L 22,19 L 2,19 Z" />
+                    </Viewbox>
+                </Border>
+                <TextBlock x:Name="EmptyMessage" Text="打开照片文件夹" FontSize="22" FontWeight="SemiBold"
+                           TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Margin="0,15,0,13" />
+                <Button x:Name="EmptyOpenButton" Style="{StaticResource ToolButton}" HorizontalAlignment="Center"
+                        Content="选择文件夹" Click="OnOpenFolder" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>

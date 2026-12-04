@@ -1,0 +1,292 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Vestige.Imaging;
+using Vestige.Library;
+
+namespace Vestige;
+
+public partial class MainWindow : Window
+{
+    private readonly string? startupPath;
+    private readonly JpegThumbnails thumbnails = new();
+    private readonly DispatcherTimer resizeTimer;
+    private CancellationTokenSource? scanRequest;
+    private CancellationTokenSource? pageRequest;
+    private PhotoFile[] photos = [];
+    private PhotoTile[] tiles = [];
+    private string? folder;
+    private int page;
+    private (int Width, int Height) thumbnailSize;
+
+    public static readonly DependencyProperty RowsProperty =
+        DependencyProperty.Register(nameof(Rows), typeof(int), typeof(MainWindow), new PropertyMetadata(2));
+
+    public static readonly DependencyProperty ColumnsProperty =
+        DependencyProperty.Register(nameof(Columns), typeof(int), typeof(MainWindow), new PropertyMetadata(3));
+
+    public int Rows
+    {
+        get => (int)GetValue(RowsProperty);
+        private set => SetValue(RowsProperty, value);
+    }
+
+    public int Columns
+    {
+        get => (int)GetValue(ColumnsProperty);
+        private set => SetValue(ColumnsProperty, value);
+    }
+
+    private int PageSize => Rows * Columns;
+    private int PageCount => (photos.Length + PageSize - 1) / PageSize;
+
+    public MainWindow(string? startupPath)
+    {
+        this.startupPath = startupPath;
+        resizeTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(160) };
+        resizeTimer.Tick += OnResizeSettled;
+        InitializeComponent();
+        RowPicker.ItemsSource = Enumerable.Range(1, 5);
+        ColumnPicker.ItemsSource = Enumerable.Range(1, 6);
+        RowPicker.SelectedItem = Rows;
+        ColumnPicker.SelectedItem = Columns;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(startupPath))
+            await OpenFolderAsync(startupPath);
+    }
+
+    private async void OnOpenFolder(object sender, RoutedEventArgs e) => await ChooseFolderAsync();
+
+    private async Task ChooseFolderAsync()
+    {
+        var dialog = new OpenFolderDialog { Title = "打开照片文件夹", InitialDirectory = folder ?? "" };
+        if (dialog.ShowDialog(this) == true)
+            await OpenFolderAsync(dialog.FolderName);
+    }
+
+    private async Task OpenFolderAsync(string path)
+    {
+        scanRequest?.Cancel();
+        pageRequest?.Cancel();
+        resizeTimer.Stop();
+        using var request = new CancellationTokenSource();
+        scanRequest = request;
+        photos = [];
+        ShowEmpty("正在读取文件夹…", false);
+        var duration = Stopwatch.StartNew();
+        try
+        {
+            string requestedFolder = Path.GetFullPath(path);
+            folder = requestedFolder;
+            FolderTitle.Text = new DirectoryInfo(requestedFolder).Name;
+            FolderHeader.Visibility = Visibility.Visible;
+            FolderDetails.Text = folder;
+            PhotoFile[] result = await Task.Run(() => FolderCatalog.Read(requestedFolder, request.Token), request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            photos = result;
+            FolderDetails.Text = $"{photos.Length:N0} 张照片  ·  {folder}";
+            FolderDetails.ToolTip = folder;
+            if (photos.Length == 0)
+                ShowEmpty("此文件夹没有 JPG 照片");
+            else
+                ShowPage(0, opening: duration);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            if (!request.IsCancellationRequested)
+            {
+                ShowEmpty("无法打开文件夹");
+                PageStatus.Text = error.Message;
+                PageStatus.ToolTip = error.Message;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(scanRequest, request))
+                scanRequest = null;
+        }
+    }
+
+    private void ShowEmpty(string message, bool offerFolder = true)
+    {
+        PhotoGrid.Visibility = Visibility.Collapsed;
+        PhotoGrid.ItemsSource = null;
+        tiles = [];
+        EmptyMessage.Text = message;
+        EmptyPanel.Visibility = Visibility.Visible;
+        EmptyOpenButton.Visibility = offerFolder ? Visibility.Visible : Visibility.Collapsed;
+        PageStatus.Text = "";
+        PageNumber.Text = "";
+        PreviousButton.IsEnabled = false;
+        NextButton.IsEnabled = false;
+    }
+
+    private void ShowPage(int requestedPage, int? anchor = null, Stopwatch? opening = null)
+    {
+        pageRequest?.Cancel();
+        resizeTimer.Stop();
+        page = Math.Clamp(requestedPage, 0, PageCount - 1);
+        int start = page * PageSize;
+        tiles = photos.Skip(start).Take(PageSize).Select(file => new PhotoTile(file)).ToArray();
+        EmptyPanel.Visibility = Visibility.Collapsed;
+        PhotoGrid.Visibility = Visibility.Visible;
+        PhotoGrid.ItemsSource = tiles;
+        PhotoGrid.SelectedIndex = Math.Clamp((anchor ?? start) - start, 0, tiles.Length - 1);
+        PageStatus.Text = $"显示 {start + 1:N0}–{start + tiles.Length:N0} 张，共 {photos.Length:N0} 张";
+        PageStatus.ToolTip = null;
+        PageNumber.Text = $"{page + 1} / {PageCount}";
+        PreviousButton.IsEnabled = page > 0;
+        NextButton.IsEnabled = page + 1 < PageCount;
+        PhotoGrid.UpdateLayout();
+        thumbnailSize = GetThumbnailSize();
+        _ = LoadPageAsync(tiles, (page + 1) * PageSize, thumbnailSize, start + 1, opening);
+    }
+
+    private async Task LoadPageAsync(PhotoTile[] visible, int nextPageStart, (int Width, int Height) size,
+        int firstPhoto, Stopwatch? opening = null)
+    {
+        pageRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        pageRequest = request;
+        var duration = opening ?? Stopwatch.StartNew();
+        bool prefetching = false;
+        try
+        {
+            await Task.WhenAll(visible.Select(async tile =>
+            {
+                var image = await thumbnails.LoadAsync(tile.File, size.Width, size.Height, request.Token);
+                if (!request.IsCancellationRequested)
+                    tile.Complete(image);
+            }));
+
+            request.Token.ThrowIfCancellationRequested();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            request.Token.ThrowIfCancellationRequested();
+            Trace.WriteLine($"Vestige {(opening is null ? "page" : "folder")}: first={firstPhoto}, " +
+                $"tiles={visible.Length}, loaded={visible.Count(tile => tile.Image is not null)}, elapsed={duration.ElapsedMilliseconds} ms");
+
+            prefetching = true;
+            await Task.WhenAll(photos.Skip(nextPageStart).Take(PageSize)
+                .Select(file => thumbnails.LoadAsync(file, size.Width, size.Height, request.Token)));
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            Trace.WriteLine(error);
+            if (!prefetching && !request.IsCancellationRequested)
+                foreach (PhotoTile tile in visible.Where(tile => tile.Image is null))
+                    tile.Complete(null);
+        }
+        finally
+        {
+            if (ReferenceEquals(pageRequest, request))
+                pageRequest = null;
+        }
+    }
+
+    private (int Width, int Height) GetThumbnailSize()
+    {
+        var dpi = VisualTreeHelper.GetDpi(PhotoGrid);
+        return (DecodeSize((PhotoGrid.ActualWidth / Columns - 20) * dpi.DpiScaleX),
+                DecodeSize((PhotoGrid.ActualHeight / Rows - 48) * dpi.DpiScaleY));
+    }
+
+    private static int DecodeSize(double pixels) => Math.Clamp((int)Math.Ceiling(pixels / 64) * 64, 64, 1536);
+
+    private void OnGridSizeChanged(object sender, SizeChangedEventArgs e) => ScheduleThumbnailResize();
+
+    private void OnDpiChanged(object sender, DpiChangedEventArgs e) => ScheduleThumbnailResize();
+
+    private void ScheduleThumbnailResize()
+    {
+        if (tiles.Length == 0)
+            return;
+        resizeTimer.Stop();
+        resizeTimer.Start();
+    }
+
+    private void OnResizeSettled(object? sender, EventArgs e)
+    {
+        resizeTimer.Stop();
+        if (tiles.Length == 0)
+            return;
+
+        var size = GetThumbnailSize();
+        if (size == thumbnailSize)
+            return;
+        thumbnailSize = size;
+        _ = LoadPageAsync(tiles, (page + 1) * PageSize, size, page * PageSize + 1);
+    }
+
+    private void OnDensityChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (RowPicker?.SelectedItem is not int rows || ColumnPicker?.SelectedItem is not int columns)
+            return;
+        int anchor = page * PageSize + Math.Max(0, PhotoGrid.SelectedIndex);
+        Rows = rows;
+        Columns = columns;
+        if (photos.Length > 0)
+            ShowPage(anchor / PageSize, anchor);
+    }
+
+    private void ChangePage(int delta)
+    {
+        int target = page + delta;
+        if (target >= 0 && target < PageCount)
+            ShowPage(target);
+    }
+
+    private void OnPrevious(object sender, RoutedEventArgs e) => ChangePage(-1);
+    private void OnNext(object sender, RoutedEventArgs e) => ChangePage(1);
+
+    private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            await ChooseFolderAsync();
+        }
+        else if ((e.Key is Key.PageUp or Key.PageDown) && !RowPicker.IsKeyboardFocusWithin && !ColumnPicker.IsKeyboardFocusWithin)
+        {
+            e.Handled = true;
+            ChangePage(e.Key == Key.PageUp ? -1 : 1);
+        }
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        resizeTimer.Stop();
+        scanRequest?.Cancel();
+        pageRequest?.Cancel();
+    }
+
+    private sealed class PhotoTile(PhotoFile file) : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public PhotoFile File { get; } = file;
+        public BitmapSource? Image { get; private set; }
+        public string Placeholder { get; private set; } = "加载中…";
+
+        public void Complete(BitmapSource? image)
+        {
+            Image = image;
+            Placeholder = image is null ? "无法读取预览" : "";
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Placeholder)));
+        }
+    }
+}

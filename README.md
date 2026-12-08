@@ -26,9 +26,22 @@ dotnet run --project src/Vestige
 
 单击缩略图即可勾选或取消勾选，点几张就能批量标记。把鼠标移到图片上，可以直接标记这一张。双击或按 Enter 看大图，支持适应窗口和 100% 查看，Esc 返回原页并保留原有勾选。键盘也支持方向键移动、空格勾选，P / X / U 标记保留、淘汰和待定，Ctrl+Z 撤销当前会话最近一次标记。标记和浏览位置保存在 `%LOCALAPPDATA%\Vestige\review.db`，重开同一文件夹会恢复。淘汰只记录筛选决定，原文件留在磁盘上。
 
+## 自动化验证
+
+在 Windows 上安装 .NET 10 SDK 后，运行：
+
+```powershell
+dotnet test tests/Vestige.Tests/Vestige.Tests.csproj --configuration Release
+dotnet build src/Vestige/Vestige.csproj --configuration Release
+```
+
+测试直接引用应用代码，覆盖目录递归扫描、格式过滤、排序、元数据和目录链接跳过，以及 SQLite 浏览位置、标记持久化、批量冲突回滚和撤销状态恢复。每个存储测试都显式传入独立的临时数据库路径，结束时清理，不使用个人审片数据库。扫描测试中的文件只用于验证目录规则，不代表可解码的图片或真实相机样本；UI、图片解码和性能仍按[性能验收方案](docs/性能验收方案.md)另外验证。
+
+Windows workflow 在普通构建、手动打包和标签发布前都会运行这组测试，测试失败会阻止后续打包与发布。
+
 ## 打包与发布
 
-推送到 `main` 或提交针对 `main` 的 Pull Request 时，GitHub Actions 会构建 Windows 版本。可在 [Actions](https://github.com/moye12325/Vestige/actions/workflows/windows.yml) 手动运行 **Windows build and release**，在运行详情的 Artifacts 中试下载 `vestige-windows-x64`。
+推送到 `main` 或提交针对 `main` 的 Pull Request 时，GitHub Actions 会运行回归测试并构建 Windows 版本。可在 [Actions](https://github.com/moye12325/Vestige/actions/workflows/windows.yml) 手动运行 **Windows build and release**，在运行详情的 Artifacts 中试下载 `vestige-windows-x64`。
 
 发版时，从要发布的提交创建版本标签并推送。以下示例使用预发布标签：
 

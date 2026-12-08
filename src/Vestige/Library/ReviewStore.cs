@@ -29,10 +29,20 @@ internal sealed record DecisionChange(PhotoIdentity Photo, Decision Before, Deci
 
 internal sealed class ReviewStore
 {
-    private readonly string databasePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige", "review.db");
+    private readonly string databasePath;
     private readonly Lock initialization = new();
     private bool initialized;
+
+    public ReviewStore() : this(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige", "review.db"))
+    {
+    }
+
+    public ReviewStore(string databasePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+        this.databasePath = Path.GetFullPath(databasePath);
+    }
 
     public ReviewSnapshot Load(string folder)
     {

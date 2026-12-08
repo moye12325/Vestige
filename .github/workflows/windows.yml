@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test tests/Vestige.Tests/Vestige.Tests.csproj --configuration Release
       - name: Build
         if: github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
         run: dotnet build src/Vestige/Vestige.csproj --configuration Release

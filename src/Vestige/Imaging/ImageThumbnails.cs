@@ -96,6 +96,11 @@ internal sealed class ImageThumbnails
 
     private static ImagePreview? Decode(CacheKey key, bool actualSize, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        // Keep RAW and other unsupported files outside every review decoding path.
+        if (!ImageFormats.Supports(Path.GetExtension(key.File.FullPath)))
+            return null;
+
         try
         {
             using var stream = new FileStream(key.File.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

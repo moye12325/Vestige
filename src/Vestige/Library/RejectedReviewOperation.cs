@@ -1,0 +1,123 @@
+using System.IO;
+
+namespace Vestige.Library;
+
+internal sealed record RejectedReviewGroup(PhotoFile Image, PhotoFile? Raw)
+{
+    public IReadOnlyList<PhotoFile> Files => Raw is null ? [Image] : [Raw, Image];
+}
+
+// The confirmation snapshot is immutable. Execution may shrink it, never add newly discovered files.
+internal sealed class RejectedReviewOperation
+{
+    private readonly string folder;
+    private readonly ReviewSnapshot confirmedDecisions;
+    public IReadOnlyList<RejectedReviewGroup> Groups { get; }
+    public IReadOnlyList<string> Diagnostics { get; }
+
+    private RejectedReviewOperation(string folder, ReviewSnapshot decisions, List<RejectedReviewGroup> groups, List<string> diagnostics)
+    {
+        this.folder = folder;
+        confirmedDecisions = new(decisions.Position, new(decisions.Decisions));
+        Groups = groups.AsReadOnly();
+        Diagnostics = diagnostics.AsReadOnly();
+    }
+
+    public static RejectedReviewOperation Prepare(string folder, IReadOnlyList<PhotoFile> photos, ReviewSnapshot snapshot)
+    {
+        var groups = new List<RejectedReviewGroup>();
+        var diagnostics = new List<string>();
+        foreach (var image in photos.Where(p => snapshot.Decisions.GetValueOrDefault(PhotoIdentity.From(p)) == Decision.Rejected))
+        {
+            if (!IsJpeg(image.FullPath))
+            {
+                diagnostics.Add($"{image.RelativePath}：本次联动回收仅处理 JPG/JPEG，保留此文件。");
+                continue;
+            }
+            try
+            {
+                if (!SafeIdentity(image.FullPath, folder, out var current) || current!.Length != image.Length || current.ModifiedTicks != image.ModifiedTicks)
+                { diagnostics.Add($"{image.RelativePath}：文件已变化、缺失或不在安全目录内，跳过。"); continue; }
+                var entry = RejectedFilePlan.Build([image]).Entries.Single();
+                if (entry.Status is not (RejectedFilePlanEntryStatus.Ready or RejectedFilePlanEntryStatus.MissingRaw))
+                { diagnostics.Add($"{image.RelativePath}：配对有歧义或文件已变化，整组跳过。"); continue; }
+                PhotoFile? raw = null;
+                if (entry.MatchedRawPath is { } rawPath)
+                {
+                    if (!SafeIdentity(rawPath, folder, out raw))
+                    { diagnostics.Add($"{image.RelativePath}：RAW 已变化或路径不安全，整组跳过。"); continue; }
+                    if (snapshot.Decisions.GetValueOrDefault(PhotoIdentity.From(raw!)) == Decision.Kept)
+                    { diagnostics.Add($"{image.RelativePath}：对应 RAW 已标记保留，整组跳过；请先复查 RAW 决定。"); continue; }
+                }
+                groups.Add(new(image, raw));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            { diagnostics.Add($"{image.RelativePath}：无法安全核对文件，跳过（{e.Message}）。"); }
+        }
+        return new(folder, snapshot, groups, diagnostics);
+    }
+
+    public IReadOnlyList<RecycleFileResult> Execute(Func<ReviewSnapshot> loadDecisions,
+        Func<IReadOnlyList<string>, IReadOnlyList<RecycleFileResult>> recycle)
+    {
+        var outcomes = new List<RecycleFileResult>();
+        foreach (var group in Groups)
+        {
+            var latest = loadDecisions();
+            var checkedPlan = Prepare(folder, [group.Image], latest);
+            var checkedGroup = checkedPlan.Groups.SingleOrDefault();
+            bool same = checkedGroup is not null && checkedGroup.Image == group.Image && checkedGroup.Raw == group.Raw;
+            same &= group.Files.All(f => latest.Decisions.GetValueOrDefault(PhotoIdentity.From(f)) ==
+                confirmedDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(f)));
+            if (!same)
+            {
+                outcomes.AddRange(group.Files.Select(f => new RecycleFileResult(f.FullPath, false, "确认后文件、配对或审片决定已变化，整组跳过。")));
+                continue;
+            }
+            // Recycle the associated RAW first. If that fails, keep the JPEG to permit retrying the same group.
+            for (int i = 0; i < group.Files.Count; i++)
+            {
+                // A companion recycle can take time; another window may have changed a remaining decision.
+                var currentDecisions = loadDecisions();
+                if (!group.Files.Skip(i).All(f => currentDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(f)) ==
+                    confirmedDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(f))))
+                {
+                    outcomes.AddRange(group.Files.Skip(i).Select(f => new RecycleFileResult(f.FullPath, false,
+                        "执行前审片决定已变化，保留剩余文件；已回收文件请在 Windows 回收站查看。")));
+                    break;
+                }
+                var file = group.Files[i];
+                if (!SafeIdentity(file.FullPath, folder, out var current) || current != file)
+                {
+                    outcomes.AddRange(group.Files.Skip(i).Select(f => new RecycleFileResult(f.FullPath, false, "执行前文件已变化，跳过。")));
+                    break;
+                }
+                var results = recycle([file.FullPath]);
+                outcomes.AddRange(results);
+                if (results.Count != 1 || !results[0].Succeeded)
+                {
+                    outcomes.AddRange(group.Files.Skip(i + 1).Select(f => new RecycleFileResult(f.FullPath, false, "关联文件未能回收，保留此文件。")));
+                    break;
+                }
+            }
+        }
+        return outcomes.AsReadOnly();
+    }
+
+    private static bool IsJpeg(string path) => Path.GetExtension(path).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+        Path.GetExtension(path).Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
+
+    private static bool SafeIdentity(string path, string root, out PhotoFile? photo)
+    {
+        photo = null;
+        string fullPath = Path.GetFullPath(path);
+        string relative = Path.GetRelativePath(root, fullPath);
+        if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar)) return false;
+        var info = new FileInfo(fullPath);
+        if (!info.Exists || (info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0) return false;
+        for (var directory = info.Directory; directory is not null; directory = directory.Parent)
+            if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+        photo = new(relative, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
+        return true;
+    }
+}

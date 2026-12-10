@@ -11,7 +11,7 @@ namespace Vestige;
 
 public partial class MainWindow
 {
-    private readonly ReviewStore reviewStore = new();
+    private readonly ReviewStore reviewStore;
     private readonly DispatcherTimer positionTimer = new(DispatcherPriority.Background)
     {
         Interval = TimeSpan.FromMilliseconds(300)
@@ -38,11 +38,10 @@ public partial class MainWindow
         undo.Clear();
         decisions = snapshot?.Decisions ?? [];
         var position = snapshot?.Position;
-        if (position is not null)
-        {
-            RowPicker.SelectedItem = Math.Clamp(position.Rows, 1, 5);
-            ColumnPicker.SelectedItem = Math.Clamp(position.Columns, 1, 6);
-        }
+        Rows = Math.Clamp(position?.Rows ?? 2, 1, 5);
+        Columns = Math.Clamp(position?.Columns ?? 3, 1, 6);
+        RowPicker.SelectedItem = Rows;
+        ColumnPicker.SelectedItem = Columns;
 
         filter = selectedImage is null ? position?.Filter ?? ReviewFilter.All : ReviewFilter.All;
         UpdateFilterCounts();
@@ -103,7 +102,7 @@ public partial class MainWindow
 
     private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (settingReviewControls || ReviewBar.Visibility != Visibility.Visible || FilterPicker.SelectedIndex < 0)
+        if (recycling || scanRequest is not null || settingReviewControls || ReviewBar.Visibility != Visibility.Visible || FilterPicker.SelectedIndex < 0)
             return;
         filter = (ReviewFilter)FilterPicker.SelectedIndex;
         ShowFiltered(null, 0);
@@ -111,6 +110,8 @@ public partial class MainWindow
 
     private void OnReviewCheckChanged(object sender, RoutedEventArgs e)
     {
+        if (recycling)
+            return;
         if (sender is CheckBox { DataContext: PhotoTile tile } checkBox)
         {
             tile.SetChecked(checkBox.IsChecked == true);
@@ -126,19 +127,34 @@ public partial class MainWindow
 
     private void UpdateReviewControls()
     {
-        if (ReviewBar.Visibility != Visibility.Visible)
-            return;
+        bool available = !recycling && scanRequest is null;
+        OpenButton.IsEnabled = !recycling;
+        OpenImageButton.IsEnabled = !recycling;
+        EmptyOpenButton.IsEnabled = !recycling;
+        RawModeCheckBox.IsEnabled = available;
+        FilterPicker.IsEnabled = available;
+        RowPicker.IsEnabled = available;
+        ColumnPicker.IsEnabled = available;
+        PhotoGrid.IsEnabled = available;
+        RecycleRejectedButton.IsEnabled = available && activeReviewFolder is not null && allPhotos.Any(file =>
+            (Path.GetExtension(file.FullPath).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetExtension(file.FullPath).Equals(".jpeg", StringComparison.OrdinalIgnoreCase)) &&
+            GetDecision(file) == Decision.Rejected);
+        PreviousButton.IsEnabled = available && page > 0;
+        NextButton.IsEnabled = available && page + 1 < PageCount;
         int checkedCount = tiles.Count(tile => tile.IsChecked);
         CheckedCount.Text = checkedCount > 0 ? $"已勾选 {checkedCount} 张" : "操作当前图片";
-        CompareButton.IsEnabled = checkedCount == 2;
+        CompareButton.IsEnabled = available && checkedCount == 2;
         ClearChecksButton.Visibility = checkedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        MarkButtons.IsEnabled = activeReviewFolder is not null && tiles.Length > 0;
-        UndoButton.IsEnabled = activeReviewFolder is not null && undo.Count > 0;
+        MarkButtons.IsEnabled = available && activeReviewFolder is not null && tiles.Length > 0;
+        UndoButton.IsEnabled = available && activeReviewFolder is not null && undo.Count > 0;
         PreviewUndoButton.IsEnabled = UndoButton.IsEnabled;
     }
 
     private void OnClearChecks(object sender, RoutedEventArgs e)
     {
+        if (recycling)
+            return;
         foreach (var tile in tiles)
             tile.SetChecked(false);
         UpdateReviewControls();
@@ -154,6 +170,8 @@ public partial class MainWindow
 
     private void Mark(Decision decision, PhotoTile? single = null)
     {
+        if (recycling || scanRequest is not null)
+            return;
         PhotoTile[] targets = single is null ? tiles.Where(tile => tile.IsChecked).ToArray() : [single];
         if (targets.Length == 0 && CurrentTile is { } current)
             targets = [current];
@@ -171,6 +189,8 @@ public partial class MainWindow
 
     private void UndoMark()
     {
+        if (recycling || scanRequest is not null)
+            return;
         if (!undo.TryPeek(out var operation))
             return;
         var reverse = operation.Select(change => change with { Before = change.After, After = change.Before }).ToArray();
@@ -182,6 +202,8 @@ public partial class MainWindow
 
     private bool SaveDecisions(DecisionChange[] changes)
     {
+        if (recycling || scanRequest is not null)
+            return false;
         if (activeReviewFolder is not { } path)
             return false;
         try
@@ -234,13 +256,15 @@ public partial class MainWindow
 
     private void HandleReviewKey(KeyEventArgs e)
     {
+        if (recycling || scanRequest is not null)
+            return;
         if (activeReviewFolder is not null && Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z)
         {
             e.Handled = true;
             UndoMark();
             return;
         }
-        if (Keyboard.Modifiers != ModifierKeys.None || FilterPicker.IsKeyboardFocusWithin ||
+        if (Keyboard.Modifiers != ModifierKeys.None || RawModeCheckBox.IsKeyboardFocusWithin || FilterPicker.IsKeyboardFocusWithin ||
             RowPicker.IsKeyboardFocusWithin || ColumnPicker.IsKeyboardFocusWithin)
             return;
 
@@ -296,7 +320,7 @@ public partial class MainWindow
             return;
         try
         {
-            reviewStore.SavePosition(path, new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath));
+            reviewStore.SavePosition(path, new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath, includeRaw));
         }
         catch (Exception error) when (IsReviewStoreError(error))
         {

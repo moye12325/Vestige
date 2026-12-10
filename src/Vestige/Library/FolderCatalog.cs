@@ -9,7 +9,7 @@ internal sealed record PhotoFile(string RelativePath, string FullPath, long Leng
 
 internal static class FolderCatalog
 {
-    public static PhotoFile[] Read(string folder, CancellationToken cancellationToken)
+    public static PhotoFile[] Read(string folder, CancellationToken cancellationToken, bool includeRaw = false)
     {
         var root = new DirectoryInfo(folder);
         if (!root.Exists)
@@ -21,11 +21,12 @@ internal static class FolderCatalog
             RecurseSubdirectories = true,
             AttributesToSkip = FileAttributes.ReparsePoint
         };
+        var mode = new ReviewMode(includeRaw);
         var photos = new List<PhotoFile>();
         foreach (FileInfo file in root.EnumerateFiles("*", options))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!ImageFormats.Supports(file.Extension))
+            if (!mode.Supports(file.Extension))
                 continue;
 
             try

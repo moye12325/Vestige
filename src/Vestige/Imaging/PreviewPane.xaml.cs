@@ -18,6 +18,7 @@ public partial class PreviewPane : UserControl
     };
     private ImageThumbnails? decoder;
     private PhotoFile? file;
+    private bool includeRaw;
     private CancellationTokenSource? request;
     private Point center = new(0.5, 0.5);
     private Point? panStart;
@@ -41,11 +42,13 @@ public partial class PreviewPane : UserControl
         };
     }
 
-    internal void Open(ImageThumbnails thumbnails, PhotoFile photo, BitmapSource? fallback, Decision decision, bool canMark)
+    internal void Open(ImageThumbnails thumbnails, PhotoFile photo, BitmapSource? fallback, Decision decision,
+        bool canMark, bool includeRaw = false)
     {
         Reset();
         decoder = thumbnails;
         file = photo;
+        this.includeRaw = includeRaw;
         FileTitle.Text = photo.Name;
         FileTitle.ToolTip = photo.RelativePath;
         System.Windows.Automation.AutomationProperties.SetName(Viewport, photo.Name);
@@ -119,6 +122,8 @@ public partial class PreviewPane : UserControl
         using var pending = new CancellationTokenSource();
         request = pending;
         bool actual = IsActualSize;
+        bool loadIncludesRaw = includeRaw;
+        bool isRaw = RawFormats.Supports(Path.GetExtension(photo.FullPath));
         Status.Text = actual ? "正在读取原尺寸…" : "正在读取大图…";
         try
         {
@@ -126,11 +131,12 @@ public partial class PreviewPane : UserControl
             var preview = await decoder.LoadPreviewAsync(photo,
                 Math.Max(1, (int)Math.Ceiling((Viewport.ActualWidth - 16) * dpi.DpiScaleX)),
                 Math.Max(1, (int)Math.Ceiling((Viewport.ActualHeight - 16) * dpi.DpiScaleY)),
-                actual, pending.Token);
+                actual, pending.Token, loadIncludesRaw);
             pending.Token.ThrowIfCancellationRequested();
             if (preview is null)
             {
-                Status.Text = FitImage.Source is null ? "无法读取图片" : "无法读取大图，保留已有预览";
+                Status.Text = isRaw ? "RAW 预览不可用：文件可能不受支持或无法读取" :
+                    FitImage.Source is null ? "无法读取图片" : "无法读取大图，保留已有预览";
                 return;
             }
 
@@ -161,7 +167,7 @@ public partial class PreviewPane : UserControl
         {
             Trace.WriteLine(error);
             if (!pending.IsCancellationRequested)
-                Status.Text = "无法读取大图";
+                Status.Text = isRaw ? "RAW 预览不可用" : "无法读取大图";
         }
         finally
         {

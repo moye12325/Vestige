@@ -1,0 +1,14 @@
+[
+  {
+    "file": "LibRawWrapper-b9493d2.tar.gz",
+    "url": "https://codeload.github.com/hurlbertvisionlab/LibRawWrapper/tar.gz/b9493d2f69dba1e861b85fd0c20dfcb0f3445d8b",
+    "sha256": "a6a9ecc9439172386785cc235cfaf43b5b4f1644d5ab3cba44795d83312b058d",
+    "bytes": 47245
+  },
+  {
+    "file": "LibRaw-c191306.tar.gz",
+    "url": "https://codeload.github.com/hurlbertvisionlab/LibRaw/tar.gz/c19130683f560c4001c26c97af5d9052481b7423",
+    "sha256": "05a9a93a1cc73a8366e02cc933e8a50adae7d69b1e4d97b813ab37038fcc14d1",
+    "bytes": 599180
+  }
+]

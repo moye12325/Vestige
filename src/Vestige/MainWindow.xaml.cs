@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private PhotoFile[] photos = [];
     private PhotoTile[] tiles = [];
     private string? folder;
+    private bool includeRaw;
+    private bool recycling;
     private int page;
     private (int Width, int Height) thumbnailSize;
 
@@ -46,8 +48,11 @@ public partial class MainWindow : Window
     private int PageSize => Rows * Columns;
     private int PageCount => (photos.Length + PageSize - 1) / PageSize;
 
-    public MainWindow(string? startupPath)
+    public MainWindow(string? startupPath) : this(startupPath, new ReviewStore()) { }
+
+    internal MainWindow(string? startupPath, ReviewStore store)
     {
+        reviewStore = store;
         this.startupPath = startupPath;
         resizeTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(160) };
         resizeTimer.Tick += OnResizeSettled;
@@ -72,6 +77,8 @@ public partial class MainWindow : Window
 
     private async Task ChooseFolderAsync()
     {
+        if (recycling)
+            return;
         var dialog = new OpenFolderDialog
         {
             Title = "选择图片所在的文件夹（这里只显示文件夹）",
@@ -84,6 +91,8 @@ public partial class MainWindow : Window
 
     private async Task ChooseImageAsync()
     {
+        if (recycling)
+            return;
         var dialog = new OpenFileDialog
         {
             Title = "选择一张图片，浏览它所在的文件夹",
@@ -95,18 +104,53 @@ public partial class MainWindow : Window
             await OpenFolderAsync(directory, dialog.FileName);
     }
 
-    private async Task OpenFolderAsync(string path, string? selectedImage = null)
+    private async void OnRawReviewChanged(object sender, RoutedEventArgs e)
     {
+        if (settingReviewControls || recycling || scanRequest is not null)
+            return;
+        bool requestedMode = RawModeCheckBox.IsChecked == true;
+        if (requestedMode == includeRaw)
+            return;
+        if (folder is { } path)
+            await OpenFolderAsync(path, rawMode: requestedMode, preserveSelection: true);
+        else
+            includeRaw = requestedMode;
+    }
+
+    private async Task OpenFolderAsync(string path, string? selectedImage = null,
+        bool? rawMode = null, bool preserveSelection = false)
+    {
+        if (recycling)
+            return;
+
+        var checkedPhotos = preserveSelection
+            ? tiles.Where(tile => tile.IsChecked).Select(tile => PhotoIdentity.From(tile.File)).ToHashSet()
+            : [];
+        ReviewSnapshot? previous = preserveSelection && activeReviewFolder is not null
+            ? new(new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath, includeRaw),
+                new(decisions))
+            : null;
         FlushReviewPosition();
-        activeReviewFolder = null;
-        ReviewBar.Visibility = Visibility.Collapsed;
         scanRequest?.Cancel();
         pageRequest?.Cancel();
+        ClosePreview(restoreGrid: false);
+        pressedSurface?.ReleaseMouseCapture();
         resizeTimer.Stop();
+        activeReviewFolder = null;
+        allPhotos = [];
+        decisions = [];
+        undo.Clear();
+        photos = [];
+        page = 0;
+        filter = ReviewFilter.All;
+        ReviewBar.Visibility = Visibility.Collapsed;
+        SetReviewMessage("");
         using var request = new CancellationTokenSource();
         scanRequest = request;
-        photos = [];
+        RawModeCheckBox.IsEnabled = false;
         ShowEmpty("正在读取文件夹…", false);
+        UpdateFilterCounts();
+        UpdateReviewControls();
         var duration = Stopwatch.StartNew();
         try
         {
@@ -115,27 +159,37 @@ public partial class MainWindow : Window
             FolderTitle.Text = new DirectoryInfo(requestedFolder).Name;
             FolderHeader.Visibility = Visibility.Visible;
             FolderDetails.Text = folder;
-            PhotoFile[] result = await Task.Run(() => FolderCatalog.Read(requestedFolder, request.Token), request.Token);
+            ReviewSnapshot? snapshot = previous;
+            if (snapshot is null)
+            {
+                try
+                {
+                    snapshot = await Task.Run(() => reviewStore.Load(requestedFolder), request.Token);
+                }
+                catch (Exception error) when (IsReviewStoreError(error))
+                {
+                    Trace.WriteLine(error);
+                }
+            }
+            request.Token.ThrowIfCancellationRequested();
+            includeRaw = rawMode ?? snapshot?.Position?.IncludeRaw ?? false;
+            settingReviewControls = true;
+            RawModeCheckBox.IsChecked = includeRaw;
+            settingReviewControls = false;
+            bool scanIncludesRaw = includeRaw;
+            PhotoFile[] result = await Task.Run(
+                () => FolderCatalog.Read(requestedFolder, request.Token, scanIncludesRaw), request.Token);
             request.Token.ThrowIfCancellationRequested();
             FolderDetails.Text = $"{result.Length:N0} 张图片  ·  {folder}";
             FolderDetails.ToolTip = requestedFolder;
-            if (result.Length == 0)
-            {
-                ShowEmpty("此文件夹没有找到支持的图片");
-                return;
-            }
-
-            ReviewSnapshot? snapshot = null;
-            try
-            {
-                snapshot = await Task.Run(() => reviewStore.Load(requestedFolder), request.Token);
-            }
-            catch (Exception error) when (IsReviewStoreError(error))
-            {
-                Trace.WriteLine(error);
-            }
-            request.Token.ThrowIfCancellationRequested();
             StartReview(requestedFolder, result, snapshot, selectedImage, duration);
+            foreach (var tile in tiles)
+                if (checkedPhotos.Contains(PhotoIdentity.From(tile.File)))
+                    tile.SetChecked(true);
+            UpdateReviewControls();
+            if (result.Length == 0)
+                EmptyMessage.Text = includeRaw ? "此文件夹没有找到支持的图片" :
+                    "没有找到非 RAW 图片，可开启“审查 RAW（较慢）”";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -152,7 +206,10 @@ public partial class MainWindow : Window
         finally
         {
             if (ReferenceEquals(scanRequest, request))
+            {
                 scanRequest = null;
+                UpdateReviewControls();
+            }
         }
     }
 
@@ -202,12 +259,15 @@ public partial class MainWindow : Window
         using var request = new CancellationTokenSource();
         pageRequest = request;
         var duration = opening ?? Stopwatch.StartNew();
+        bool loadIncludesRaw = includeRaw;
+        var prefetch = photos.Skip(nextPageStart).Take(PageSize)
+            .Where(file => !RawFormats.Supports(Path.GetExtension(file.FullPath))).ToArray();
         bool prefetching = false;
         try
         {
             await Task.WhenAll(visible.Select(async tile =>
             {
-                var image = await thumbnails.LoadAsync(tile.File, size.Width, size.Height, request.Token);
+                var image = await thumbnails.LoadAsync(tile.File, size.Width, size.Height, request.Token, loadIncludesRaw);
                 if (!request.IsCancellationRequested)
                     tile.Complete(image);
             }));
@@ -219,8 +279,8 @@ public partial class MainWindow : Window
                 $"tiles={visible.Length}, loaded={visible.Count(tile => tile.Image is not null)}, elapsed={duration.ElapsedMilliseconds} ms");
 
             prefetching = true;
-            await Task.WhenAll(photos.Skip(nextPageStart).Take(PageSize)
-                .Select(file => thumbnails.LoadAsync(file, size.Width, size.Height, request.Token)));
+            await Task.WhenAll(prefetch.Select(file =>
+                thumbnails.LoadAsync(file, size.Width, size.Height, request.Token, loadIncludesRaw)));
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -280,7 +340,8 @@ public partial class MainWindow : Window
 
     private void OnDensityChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (RowPicker?.SelectedItem is not int rows || ColumnPicker?.SelectedItem is not int columns)
+        if (recycling || settingReviewControls || RowPicker?.SelectedItem is not int rows ||
+            ColumnPicker?.SelectedItem is not int columns)
             return;
         int anchor = page * PageSize + Math.Max(0, PhotoGrid.SelectedIndex);
         Rows = rows;
@@ -293,6 +354,8 @@ public partial class MainWindow : Window
 
     private void ChangePage(int delta)
     {
+        if (recycling || scanRequest is not null)
+            return;
         int target = page + delta;
         if (target >= 0 && target < PageCount)
         {
@@ -309,6 +372,11 @@ public partial class MainWindow : Window
 
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (recycling)
+        {
+            e.Handled = true;
+            return;
+        }
         if (previewTile is not null)
         {
             HandlePreviewKey(e);
@@ -339,6 +407,14 @@ public partial class MainWindow : Window
         }
         else
             HandleReviewKey(e);
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (!recycling)
+            return;
+        e.Cancel = true;
+        SetReviewMessage("正在移入回收站，请等待操作完成后关闭窗口。");
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -378,7 +454,9 @@ public partial class MainWindow : Window
         public void Complete(BitmapSource? image)
         {
             Image = image;
-            Placeholder = image is null ? "无法读取预览" : "";
+            Placeholder = image is null
+                ? RawFormats.Supports(Path.GetExtension(File.FullPath)) ? "RAW 预览不可用" : "无法读取预览"
+                : "";
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Placeholder)));
         }

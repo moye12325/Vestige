@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
         Background="{StaticResource Paper}" Foreground="{StaticResource Ink}"
         FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
-        Loaded="OnLoaded" Closed="OnClosed" PreviewKeyDown="OnPreviewKeyDown" DpiChanged="OnDpiChanged">
+        Loaded="OnLoaded" Closing="OnClosing" Closed="OnClosed" PreviewKeyDown="OnPreviewKeyDown" DpiChanged="OnDpiChanged">
     <Window.Resources>
         <Style x:Key="CardAction" TargetType="Button" BasedOn="{StaticResource ToolButton}">
             <Setter Property="MinHeight" Value="26" />
@@ -30,6 +30,9 @@
                                FontSize="23" FontWeight="SemiBold" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <CheckBox x:Name="RawModeCheckBox" Content="审查 RAW（较慢）" IsChecked="False"
+                              Margin="0,0,18,0" VerticalAlignment="Center" Click="OnRawReviewChanged"
+                              ToolTip="默认关闭；开启后读取 RAW 图片，加载可能较慢" />
                     <Button x:Name="OpenImageButton" Style="{StaticResource ToolButton}" Margin="0,0,8,0"
                             Content="打开图片" Click="OnOpenImage" ToolTip="选择一张图片并浏览所在文件夹 (Ctrl+Shift+O)" />
                     <Button x:Name="OpenButton" Style="{StaticResource ToolButton}"
@@ -72,6 +75,9 @@
             <DockPanel Margin="24,10">
                 <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="撤销" Click="OnUndoClick"
                         Style="{StaticResource ToolButton}" ToolTip="撤销 (Ctrl+Z)" />
+                <Button x:Name="RecycleRejectedButton" DockPanel.Dock="Right" Content="复查淘汰项"
+                        Margin="0,0,8,0" Style="{StaticResource ToolButton}" IsEnabled="False"
+                        Click="OnRecycleRejected" ToolTip="复查淘汰的 JPG/JPEG 及明确匹配的 RAW" />
                 <StackPanel x:Name="MarkButtons" DockPanel.Dock="Left" Orientation="Horizontal">
                     <TextBlock x:Name="CheckedCount" Width="112" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite" />

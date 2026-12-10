@@ -1,72 +1,72 @@
 # Vestige
 
-Vestige 是一款面向 Windows 摄影者的本地选片工具。当前预览版支持浏览 JPG/JPEG、PNG、BMP、GIF 和 TIFF，可逐张或批量标记保留、淘汰、待定，也可以放大单图或并排比较两张。GIF 和多页 TIFF 分别显示首帧和首页。完整选片流程见下方设计文档。
+Vestige 是面向 Windows x64 的本地选片工具，采用 .NET 10、WPF 和 SQLite。
 
-当前审片按扩展名浏览受支持的图片，决定保存在每张审片图片上。网格、大图和双图对比不会打开已识别的 RAW 扩展名文件，也不提取其内嵌预览；只有这类 RAW 的目录不会产生审片项。扩展名检查不鉴定文件内容；少数相机 RAW 与普通 TIFF 共用 `.TIF/.TIFF`，当前会按 TIFF 扫描和解码，这是默认审片边界的已知限制。添加或移除配对 RAW 不会改变 JPG 的审片决定；绑定关系只在后续确认文件操作时使用。
+现有普通图片审片功能继续保留：JPG/JPEG、PNG、BMP、GIF、TIFF 的网格浏览，单张或批量标记待定／保留／淘汰，撤销、状态筛选、关闭后继续，以及单图和双图对比、100% 查看。GIF 和多页 TIFF 分别显示首帧和首页。
 
-计划中的完整流程是：通过读卡器把 JPG 和 RAW 完整复制到电脑，复制完成后拔卡；审片后，经复查和确认，将淘汰图片与明确匹配的 RAW 一起回收，或把保留图片关联的 RAW 复制给 Lightroom，也可明确选择 JPG 或 RAW 交给 Photoshop。**整卡导入、断点重试、冲突处理、回收和后期交接尚未实现。** 开发版已提供独立的 JPG/JPEG 与同目录同名主流 RAW 扩展名（如 ARW、CR3、NEF、RAF、ORF、RW2、DNG）的元数据关联查询，尚未接入这些文件操作或界面；扩展名识别不等于 RAW 解码支持，也不保证覆盖所有机型。默认不审查 RAW；用户要求的“审查 RAW”开关、RAW 扫描和解码仍待单独实现。
+下一预览版为 **`v0.1.0-preview.3`**，本地实现与限制见[发行说明](docs/releases/v0.1.0-preview.3.md)。这份文档不表示版本已经发布，也不声明真实照片性能验收完成。
 
 ![第一版目标界面草图：3 行 4 列，两张照片已勾选](docs/设计草图/审片工作区-3x4.png)
 
-## 下载试用
+## 打开照片与审查 RAW
 
-本次版本为 `v0.1.0-preview.2`，变化与未实现功能见[发行说明](docs/releases/v0.1.0-preview.2.md)。
+先使用读卡器或其他工具把 JPG 和 RAW 完整复制到电脑，完成后再拔卡。Vestige 当前打开已有本地文件夹；**整卡导入、断点重试和复制冲突处理尚未实现**。
 
-从 [GitHub Releases](https://github.com/moye12325/Vestige/releases) 下载 Windows x64 便携 ZIP，解压整个包后运行 `Vestige.exe`。包内含 .NET 运行时。
+用「打开文件夹」或 Ctrl+O 选择照片目录。Windows 文件夹选择器只显示子文件夹，进入目标目录后点「选择文件夹」即可。也可用「打开图片」或 Ctrl+Shift+O 打开一张图片并定位到其所在文件夹。应用递归扫描子目录，跳过目录链接，按相对路径稳定排序。
 
-勾选恰好两张图片，再点底栏「对比」或按 C。对比默认同步，点「100%」可拖动比较细节。关闭同步后，先点击要调整的一侧，再更换缩放或拖动。每侧的保留、淘汰和待定按钮各自生效，Esc 返回原来的网格页。使用状态筛选时，改变标记后的筛选结果会在返回网格时更新。
+「审查 RAW（较慢）」对首次打开的文件夹默认关闭，设置按文件夹持久化。关闭时只浏览受支持的非 RAW 图片，不打开注册表识别的 RAW，也不提取其内嵌预览。开启后，识别的 RAW 各自成为独立审片项，**包括只有 RAW 的照片**；同一组 JPG 和 RAW 分别显示、分别保存决定。关闭再开启不会把 JPG 的决定复制给 RAW，标记 JPG 本身不会触发关联 RAW 的解码。
 
-## 运行开发版
+RAW 缩略图、适应窗口预览和 100% 查看使用独立的 LibRaw 解码路径。RAW 传感器尺寸 `RawWidth × RawHeight` 上限为 **7200 万像素**，超过上限不处理；100% 使用处理后图像的完整像素。此限制不表示已经验证大文件性能。ARW、CR2/CR3、NEF/NRW、RAF、ORF/ORI、RW2、PEF、DNG 等多品牌扩展名由[注册表](src/Vestige/Library/RawFormats.cs)识别；**扩展名登记不是所有品牌、机型、压缩模式或文件的解码保证**。普通 TIFF 与少数相机 RAW 共用 `.TIF/.TIFF`，本版仍按普通 TIFF 浏览，不自动把 TIFF 当作 RAW 伴侣。
 
-在 Windows 上安装 .NET 10 SDK，然后在仓库根目录运行：
+默认网格为 2 行 × 3 列，行列可独立设置。单击勾选，双击或 Enter 看大图；勾选恰好两张后点「对比」或按 C。对比支持同步缩放和平移、单侧调整和 100%。Esc 返回网格；方向键定位，空格勾选，P / X / U 标记，Ctrl+Z 撤销当前会话的最近一次标记。审片决定、浏览位置和 RAW 模式保存在 `%LOCALAPPDATA%\Vestige\review.db`。**淘汰标记只保存决定**，移动文件须经过下方独立确认。
+
+## 确认后回收淘汰 JPG 与关联 RAW
+
+复查淘汰项后打开回收确认窗口，核对每组 JPG/JPEG 与 RAW 的**完整绝对路径**、组数和实际文件数，取消不动文件。文件操作准备时重新扫描同目录、同主名的 RAW，大小写不敏感；双方唯一才自动关联，不跨目录或按近似名称猜测。没有 RAW 的 JPG 可单独列入，缺失情况会显示。
+
+多个 JPG/JPEG 或 RAW 候选、文件变化或路径不安全、关联 RAW 已标记为保留时，整组跳过。确认后、执行前再次核对文件身份、关联和审片决定，清单只能缩小，不能自动加入未经确认的新文件。每组先回收 RAW，再回收 JPG；RAW 失败时保留 JPG，逐文件显示失败或跳过原因。操作不是事务：RAW 已回收而 JPG 失败时不会自动回滚，应根据结果复查，并在需要时从 Windows 回收站恢复。
+
+本版仅使用 Windows 原生回收站处理**本地固定磁盘**上的普通文件；网络盘、可移动介质和不安全路径不在支持范围。安全要求是回收站不可用或未确认成功时报告错误，禁止永久删除回退。**当前已发现原生调用可能回退为永久删除的问题，正在修复；修复及验证完成前，这是发布阻断项，不能将该安全要求视为已验证保证。** Ctrl+Z 只撤销审片决定，不恢复已回收文件。
+
+RAW-only、RAW 独立项以及 PNG 等其他非 JPEG 图片的淘汰决定仍会保存；**本版回收窗口只处理 JPG/JPEG 组**，其他淘汰项保留文件并列入诊断。保留项 RAW 复制给 Lightroom、选择 JPG／RAW 交给 Photoshop 尚未实现；调色、裁切、画笔、蒙版、图层及可编辑版本留待后续规划。
+
+## 下载与开发
+
+已发布附件从 [GitHub Releases](https://github.com/moye12325/Vestige/releases) 获取。preview.3 发布后预计提供 `Vestige-v0.1.0-preview.3-win-x64.zip` 和同名 `.sha256`。解压整个目录后运行 `Vestige.exe`；便携包包含 .NET 运行时。发布前仍须核对最终 ZIP 中的声明、许可原文和固定源码归档。
+
+**RAW 功能前置条件：** 另行安装官方 [Microsoft Visual C++ v14 Redistributable（x64）](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)；请选择该页面的 X64 安装程序，版本不低于构建该原生组件所用工具集。便携包包含 .NET 运行时，但当前 publish 不含 RAW wrapper 依赖的 `MSVCP140.dll`、`VCRUNTIME140.dll`、`VCRUNTIME140_1.dll`。缺少依赖时 RAW 功能会提示不可用；普通图片审片继续可用。不要从本机系统目录复制 DLL 到发布包。开发环境运行 RAW 也需要此前置条件。
+
+在 Windows 安装 .NET 10 SDK：
 
 ```powershell
 dotnet run --project src/Vestige
-```
-
-用「打开文件夹」或 Ctrl+O 选择照片文件夹。Windows 的文件夹选择器只显示子文件夹，进入目标目录后直接点「选择文件夹」即可。也可以用「打开图片」或 Ctrl+Shift+O 点选一张图片，Vestige 会浏览它所在的文件夹并定位到该图。
-
-开发版会扫描子文件夹并按相对路径排序，跳过目录链接。默认显示 2 行 × 3 列，可独立设置行列；用底部按钮或 Page Up / Page Down 翻页。也可以在命令末尾加 `-- "D:\照片"`，启动时直接打开指定目录。
-
-单击缩略图即可勾选或取消勾选，点几张就能批量标记。把鼠标移到图片上，可以直接标记这一张。双击或按 Enter 看大图，支持适应窗口和 100% 查看，Esc 返回原页并保留原有勾选。键盘也支持方向键移动、空格勾选，P / X / U 标记保留、淘汰和待定，Ctrl+Z 撤销当前会话最近一次标记。标记和浏览位置保存在 `%LOCALAPPDATA%\Vestige\review.db`，重开同一文件夹会恢复。淘汰只记录筛选决定，原文件留在磁盘上。
-
-## 自动化验证
-
-在 Windows 上安装 .NET 10 SDK 后，运行：
-
-```powershell
+# 也可指定目录：
+dotnet run --project src/Vestige -- "D:\照片"
 dotnet test tests/Vestige.Tests/Vestige.Tests.csproj --configuration Release
 dotnet build src/Vestige/Vestige.csproj --configuration Release
 ```
 
-测试直接引用应用代码，覆盖目录递归扫描、格式过滤、排序、元数据和目录链接跳过，以及 SQLite 浏览位置、标记持久化、批量冲突回滚和撤销状态恢复。每个存储测试都显式传入独立的临时数据库路径，结束时清理，不使用个人审片数据库。新增测试覆盖 RAW-only 排除、格式伪装下的解码拒绝、RAW 文件锁定时的 JPG 标记，以及同目录关联、歧义和状态独立性。用于解码边界的 1 × 1 合成 BMP 不代表真实相机样本；UI、真实照片解码和性能仍按[性能验收方案](docs/性能验收方案.md)另外验证。
+Windows workflow 在 PR/main 构建、手动打包和标签发布前运行测试，打包流程生成便携 ZIP 与 SHA-256 并检查解压启动。标签发布前须核对对应提交的实际 workflow 结果，不以本地结果代替远程验收。
 
-Windows workflow 在普通构建、手动打包和标签发布前都会运行这组测试，测试失败会阻止后续打包与发布。
+## 验证范围与依赖许可
 
-## 打包与发布
+自动化覆盖扫描、模式持久化、独立决定、撤销、解码边界、文件关联及回收准备／失败处理。有效的程序生成 CFA DNG 已通过原生 LibRaw 运行时测试，验证适应窗口与完整分辨率像素输出；这是真正的 CFA DNG，**不是把 BMP 改扩展名**。改名位图只用于拒绝不支持格式的边界测试。
 
-推送到 `main` 或提交针对 `main` 的 Pull Request 时，GitHub Actions 会运行回归测试并构建 Windows 版本。可在 [Actions](https://github.com/moye12325/Vestige/actions/workflows/windows.yml) 手动运行 **Windows build and release**，在运行详情的 Artifacts 中试下载 `vestige-windows-x64`。
+目前本地没有真实相机文件样本。真实 JPG/RAW 的方向、色彩、压缩变体、机型兼容性、首屏、翻页、100% 等待和内存、干净 Windows 与实际回收站行为仍需验证；不作真实使用性能承诺。
 
-发版时，从要发布的提交创建版本标签并推送。以下示例使用预发布标签：
-
-```powershell
-git tag -a v0.1.0-preview.2 -m "Vestige v0.1.0-preview.2"
-git push origin v0.1.0-preview.2
-```
-
-标签构建成功后，工作流会创建 [GitHub Release](https://github.com/moye12325/Vestige/releases)，附上 Windows x64 便携 ZIP 和 SHA-256 校验文件。带 `-preview.1` 等后缀的版本标为预发布。ZIP 内含 .NET 运行时，下载后解压到同一个目录并运行 `Vestige.exe`。
+RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含的 LibRaw 202502 快照另有 LGPL 2.1／CDDL 1.0 双许可。本项目对该 LibRaw 组件选择 CDDL 1.0 分发路径，许可原文、固定版本源码和分发材料见 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md)。这些第三方许可不授予 Vestige 自身代码许可证；**项目代码许可证仍待确定**。项目已配置将声明和 `third-party-licenses/` 原文复制到 publish；CI 自动下载、校验两份固定源码并放入 ZIP 的 `third-party-sources/`，发布前核对实际归档内容。
 
 ## 阅读顺序
 
-| 想了解什么 | 文档 |
+| 内容 | 文档 |
 | --- | --- |
-| 一次完整拍摄怎样导入、筛选和交给后期 | [第一版产品需求](docs/第一版产品需求.md) |
-| 勾选与保留有何区别，2 × 3、3 × 4 和双图对比分别怎样操作 | [审片工作区设计](docs/审片工作区设计.md) |
-| 每个动作的鼠标入口、键盘入口、反馈和边界 | [第一版交互规格](docs/第一版交互规格.md) |
-| 怎样支持快速浏览，并为后续调色和图层编辑留出空间 | [技术架构与选型](docs/技术架构与选型.md) |
-| 每个阶段交付什么，什么时候用真实相机验证 | [第一版开发计划](docs/第一版开发计划.md) |
-| 哪些功能已实现，哪些反馈和功能待处理 | [功能清单](TODO.md) |
-| 当前实现是否偏离最新需求，本次纠正了什么 | [需求对齐分析](docs/需求对齐分析.md) |
-| 如何复测整卡导入、翻页、标记及双图放大的表现 | [性能验收方案](docs/性能验收方案.md) |
+| 最新需求、当前交付范围和未来工作 | [第一版产品需求](docs/第一版产品需求.md) |
+| 当前实现与需求的偏差 | [需求对齐分析](docs/需求对齐分析.md) |
+| 已完成项、待办和发布条件 | [功能清单](TODO.md) |
+| 下一预览版 | [preview.3 发行说明](docs/releases/v0.1.0-preview.3.md) |
+| 依赖出处、许可和源码获取 | [第三方声明](THIRD-PARTY-NOTICES.md) |
+| 待实测项目与记录方法 | [性能验收方案](docs/性能验收方案.md) |
 
-草图里的小尺寸示例图用于讨论操作和布局。真实相机 JPG 的方向与性能、文件关联及未来导入速度仍待实测；当前默认不加载已识别的 RAW，也不做 RAW 预览兼容性承诺；RAW 审查开关仍未实现，之后需要单独的解码支持和实机验证。项目许可证待定。
+[审片工作区设计](docs/审片工作区设计.md)、[交互规格](docs/第一版交互规格.md)、[技术架构](docs/技术架构与选型.md)和[开发计划](docs/第一版开发计划.md)保留部分早期规划；RAW 与回收范围以本文件、最新产品需求及 preview.3 说明为准。草图中的小图用于讨论界面，不构成真实相机验证材料。
+
+Adobe DNG SDK 1.4 的原始 MIT 通知已补齐，包来源与固定构建源码的证据见[第三方声明](THIRD-PARTY-NOTICES.md)。.NET Runtime 的 `LICENSE.TXT`、`THIRD-PARTY-NOTICES.TXT`／`LICENSE`，以及 Microsoft.Data.Sqlite 和 SQLitePCLRaw 的许可原文均显式保存在 `third-party-licenses/`，并由 publish 内容规则复制到包内；不要求另行开展完整 SBOM。

@@ -25,6 +25,62 @@ public sealed class FolderCatalogTests
     }
 
     [TestMethod]
+    public void ExcludesRawByDefault()
+    {
+        workspace.CreateFile("photo.jpg");
+        workspace.CreateFile("photo.cr3");
+
+        var photos = FolderCatalog.Read(workspace.Root, CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { "photo.jpg" },
+            photos.Select(photo => photo.RelativePath).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("arw")]
+    [DataRow("CR3")]
+    [DataRow("nef")]
+    [DataRow("raf")]
+    [DataRow("orf")]
+    [DataRow("rw2")]
+    [DataRow("pef")]
+    [DataRow("dng")]
+    public void IncludesRawWhenEnabled(string extension)
+    {
+        workspace.CreateFile("a.jpg");
+        workspace.CreateFile($@"nested\photo.{extension}");
+        workspace.CreateFile("notes.txt");
+        workspace.CreateFile("unsupported.webp");
+
+        var photos = FolderCatalog.Read(workspace.Root, CancellationToken.None, includeRaw: true);
+
+        CollectionAssert.AreEqual(new[] { "a.jpg", $@"nested\photo.{extension}" },
+            photos.Select(photo => photo.RelativePath).ToArray());
+    }
+
+    [TestMethod]
+    public void ExplicitlyDisablingRawExcludesRawAndKeepsOtherImages()
+    {
+        workspace.CreateFile("photo.png");
+        workspace.CreateFile("photo.ARW");
+
+        CollectionAssert.AreEqual(new[] { "photo.png" },
+            FolderCatalog.Read(workspace.Root, CancellationToken.None, includeRaw: false)
+                .Select(photo => photo.RelativePath).ToArray());
+    }
+
+    [TestMethod]
+    public void IncludesRawOnlyWhenEnabled()
+    {
+        workspace.CreateFile("photo.nef");
+
+        Assert.IsEmpty(FolderCatalog.Read(workspace.Root, CancellationToken.None));
+        CollectionAssert.AreEqual(new[] { "photo.nef" },
+            FolderCatalog.Read(workspace.Root, CancellationToken.None, includeRaw: true)
+                .Select(photo => photo.RelativePath).ToArray());
+    }
+
+    [TestMethod]
     public void ReportsFullPathSizeAndUtcModificationTime()
     {
         var path = workspace.CreateFile(@"旅行\照片.jpg", [1, 2, 3, 4, 5]);

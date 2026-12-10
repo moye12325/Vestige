@@ -1,0 +1,21 @@
+<Window x:Class="Vestige.RejectedFilesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="复查淘汰项" Width="850" Height="620" MinWidth="640" MinHeight="440"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource Paper}"
+        Foreground="{StaticResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14">
+    <DockPanel Margin="22">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="Summary" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="Explanation" Margin="0,10,0,16" TextWrapping="Wrap"
+                       Text="请逐项核对下方完整路径。确认后，JPG 与唯一匹配的 RAW 将移入 Windows 回收站。配对歧义、RAW 已保留或文件变化的整组跳过。撤销标记不能恢复文件，请使用 Windows 回收站恢复。" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="CancelButton" Content="取消" Width="90" Margin="0,0,10,0" IsCancel="True" Style="{StaticResource ToolButton}" />
+            <Button x:Name="ConfirmButton" Content="确认移入回收站" MinWidth="165" Click="OnConfirm" Style="{StaticResource ToolButton}" />
+        </StackPanel>
+        <TextBox x:Name="FileList" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                 Padding="12" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" />
+    </DockPanel>
+</Window>

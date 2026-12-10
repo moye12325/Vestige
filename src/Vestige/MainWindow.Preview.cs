@@ -20,6 +20,8 @@ public partial class MainWindow
 
     private void OnPhotoMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (recycling || scanRequest is not null)
+            return;
         if (sender is not FrameworkElement { DataContext: PhotoTile tile } surface)
             return;
 
@@ -57,6 +59,8 @@ public partial class MainWindow
 
     private void CompletePhotoClick(PhotoTile tile, bool openPreview)
     {
+        if (recycling || scanRequest is not null)
+            return;
         if (openPreview)
         {
             tile.SetChecked(checkedBeforeClick);
@@ -106,6 +110,8 @@ public partial class MainWindow
 
     private void OpenPreview(PhotoTile tile, PhotoTile? right = null)
     {
+        if (recycling || scanRequest is not null)
+            return;
         lastPhotoClick = null;
         previewTile = tile;
         rightPreviewTile = right;
@@ -121,9 +127,9 @@ public partial class MainWindow
         Workspace.IsEnabled = false;
         PreviewPanel.Visibility = Visibility.Visible;
         PreviewPanel.UpdateLayout();
-        LeftPreview.Open(thumbnails, tile.File, tile.Image, tile.Decision, activeReviewFolder is not null);
+        LeftPreview.Open(thumbnails, tile.File, tile.Image, tile.Decision, activeReviewFolder is not null, includeRaw);
         if (right is not null)
-            RightPreview.Open(thumbnails, right.File, right.Image, right.Decision, activeReviewFolder is not null);
+            RightPreview.Open(thumbnails, right.File, right.Image, right.Decision, activeReviewFolder is not null, includeRaw);
         SetActivePreview(LeftPreview);
         LeftPreview.FocusImage();
     }
@@ -132,6 +138,8 @@ public partial class MainWindow
 
     private void ClosePreview(bool restoreGrid = true)
     {
+        if (recycling && restoreGrid)
+            return;
         if (previewTile is { } left)
             left.PropertyChanged -= OnPreviewTileChanged;
         if (rightPreviewTile is { } right)
@@ -243,6 +251,11 @@ public partial class MainWindow
 
     private void HandlePreviewKey(KeyEventArgs e)
     {
+        if (recycling)
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             ClosePreview();

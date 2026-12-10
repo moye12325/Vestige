@@ -36,11 +36,12 @@
 - `FolderCatalog.Read(string folder, CancellationToken token, bool includeRaw = false)` includes `ImageFormats` always and `RawFormats` only when `includeRaw` is true.
 - `ReviewPosition` persists `IncludeRaw` with existing position state and remains backward-compatible with existing SQLite databases.
 
-- [ ] **Step 1: Write failing tests** for RAW exclusion by default, RAW inclusion when enabled, RAW-only inclusion when enabled, and persistence of the mode.
-- [ ] **Step 2: Run the focused tests and verify they fail for missing mode behavior.
-- [ ] **Step 3: Implement the mode enum/record, catalog filter, SQLite migration/default, and load/save wiring.
-- [ ] **Step 4: Add a header CheckBox labeled `审查 RAW（较慢）`, defaulting to false for old databases, and rescan when toggled.
-- [ ] **Step 5: Run focused and full library tests.
+- [x] **Step 1: Write failing tests** for RAW exclusion by default, RAW inclusion when enabled, RAW-only inclusion when enabled, and persistence of the mode.
+- [x] **Step 2: Run the focused tests and verify they fail for missing mode behavior.**
+- [x] **Step 3: Implement the mode enum/record, catalog filter, SQLite migration/default, and load/save wiring.**
+- [x] **Step 4: Add a header CheckBox labeled `审查 RAW（较慢）`, defaulting to false for old databases, and rescan when toggled.**
+- [x] **Step 5: Run focused and full library tests.**
+
 
 ### Task 2: RAW decoder and image preview pipeline
 
@@ -56,11 +57,12 @@
 - `RawImageDecoder.TryDecode(PhotoFile file, int width, int height, bool actualSize, CancellationToken token)` returns `ImagePreview?` and catches decoder/file failures as an unavailable preview.
 - `ImageThumbnails` dispatches to the RAW decoder only when `RawFormats.Supports(extension)` and never sends RAW files to WPF's ordinary decoder.
 
-- [ ] **Step 1: Add the LibRaw wrapper package and a failing decoder dispatch test using a synthetic RAW-named unsupported file.
-- [ ] **Step 2: Run the focused tests and verify the RAW decode path is not yet present.
-- [ ] **Step 3: Implement the x64 LibRaw wrapper adapter with cancellation checks before and after decode, converting the returned `BitmapFrame` to a frozen WPF bitmap and scaling it.
-- [ ] **Step 4: Add RAW-specific placeholder/error behavior without causing a folder scan failure.
-- [ ] **Step 5: Run build and focused tests; document that synthetic files cannot prove camera RAW compatibility.
+- [x] **Step 1: Add the LibRaw wrapper package and a failing decoder dispatch test using a synthetic RAW-named unsupported file.**
+- [x] **Step 2: Run the focused tests and verify the RAW decode path is not yet present.**
+- [x] **Step 3: Implement the x64 LibRaw wrapper adapter with cancellation checks before and after decode, converting the returned `BitmapFrame` to a frozen WPF bitmap and scaling it.**
+- [x] **Step 4: Add RAW-specific placeholder/error behavior without causing a folder scan failure.**
+- [x] **Step 5: Run build and focused tests; document that synthetic files cannot prove camera RAW compatibility.**
+
 
 ### Task 3: Windows recycle-bin operation and review confirmation UI
 
@@ -77,16 +79,17 @@
 
 **Interfaces:**
 - `RejectedFilePlan.Build(IReadOnlyList<PhotoFile> rejectedImages)` produces JPG paths, unique matched RAW paths, and ambiguity/missing diagnostics without changing files.
-- `WindowsRecycleBin.MoveToRecycleBin(IReadOnlyList<string> paths)` moves files through `SHFileOperation`/Shell API and reports per-path failure.
+- `WindowsRecycleBin.MoveToRecycleBin(IReadOnlyList<string> paths)` moves files through `IFileOperation`/Shell API and reports per-path failure.
 - Main window opens a review dialog for rejected items, requires explicit confirmation, then refreshes the folder and keeps failed decisions visible.
 
-- [ ] **Step 1: Write failing plan-builder tests for unique JPG+RAW, no RAW, ambiguous RAW, missing JPG, and RAW-only exclusion.
-- [ ] **Step 2: Run focused tests and verify failure.
-- [ ] **Step 3: Implement plan builder with execution-time re-scan and no guessing.
-- [ ] **Step 4: Implement Windows recycle-bin adapter behind an internal interface; test path validation and non-destructive planning without requiring a real user recycle operation.
-- [ ] **Step 5: Add `复查淘汰项` and confirmation dialog; show counts and skipped ambiguities.
-- [ ] **Step 6: Execute only confirmed safe paths, report partial failures, refresh catalog and review state.
-- [ ] **Step 7: Run focused and full tests.
+- [x] **Step 1: Write failing plan-builder tests for unique JPG+RAW, no RAW, ambiguous RAW, missing JPG, and RAW-only exclusion.**
+- [x] **Step 2: Run focused tests and verify failure.**
+- [x] **Step 3: Implement plan builder with execution-time re-scan and no guessing.**
+- [x] **Step 4: Implement Windows recycle-bin adapter behind an internal interface; test path validation and non-destructive planning without requiring a real user recycle operation.**
+- [x] **Step 5: Add `复查淘汰项` and confirmation dialog; show counts and skipped ambiguities.**
+- [x] **Step 6: Execute only confirmed safe paths, report partial failures, refresh catalog and review state.**
+- [x] **Step 7: Run focused and full tests.**
+
 
 ### Task 4: Documentation, release metadata, and acceptance boundaries
 
@@ -113,3 +116,11 @@
 - [ ] **Step 5: Push branch and `main` as authorized by the user.
 - [ ] **Step 6: Create and push the next prerelease tag only after local verification.
 - [ ] **Step 7: Confirm GitHub Actions build/release success and report exact tag, commit, and artifact.
+
+## Integration review and evidence (2026-12-10)
+
+- Added isolated STA/WPF workflow coverage: default RAW off, mode persistence restored before scanning, RAW-only switch, JPG/RAW comparison and 100%, cancelled confirmation with page load preserved, confirmed temporary JPG/RAW recycling and catalog refresh.
+- Independent review reproduced permanent deletion of an over-quota sparse fixture with recycle flags alone. Added `FOF_WANTNUKEWARNING` plus a mandatory thread-local Shell dialog veto; a fresh 1 TB logical sparse fixture stays at its original path, followed by successful ordinary recycling.
+- Revalidate remaining decisions before each per-file recycle; if JPG changes to Kept during RAW recycling, preserve JPG and report partial completion.
+- Extracted package smoke exercises native LibRaw with original generated CFA DNG; actual camera compatibility/quality/performance remain unverified.
+- Publish includes third-party notices/licenses and hash-verified source archives; Visual C++ v14 x64 runtime is an explicit prerequisite for RAW.

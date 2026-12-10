@@ -21,8 +21,10 @@ internal sealed class ImageThumbnails
     private readonly record struct CacheKey(PhotoFile File, int Width, int Height);
     private sealed record CacheEntry(CacheKey Key, BitmapSource Image, long Bytes);
 
-    public async Task<BitmapSource?> LoadAsync(PhotoFile file, int width, int height, CancellationToken token)
+    public async Task<BitmapSource?> LoadAsync(PhotoFile file, int width, int height, CancellationToken token, bool includeRaw = false)
     {
+        token.ThrowIfCancellationRequested();
+        if (!new ReviewMode(includeRaw).Supports(Path.GetExtension(file.FullPath))) return null;
         var key = new CacheKey(file, width, height);
         if (Find(key) is { } cached)
             return cached;
@@ -33,7 +35,9 @@ internal sealed class ImageThumbnails
             if (Find(key) is { } found)
                 return found;
 
-            BitmapSource? image = await Task.Run(() => Decode(key, false, token)?.Image, token).ConfigureAwait(false);
+            BitmapSource? image = RawFormats.Supports(Path.GetExtension(file.FullPath))
+                ? (await RawImageDecoder.DecodeAsync(file, width, height, false, token).ConfigureAwait(false))?.Image
+                : await Task.Run(() => Decode(key, false, token)?.Image, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (image is not null)
                 Remember(key, image);
@@ -46,8 +50,12 @@ internal sealed class ImageThumbnails
     }
 
     public async Task<ImagePreview?> LoadPreviewAsync(PhotoFile file, int width, int height, bool actualSize,
-        CancellationToken token)
+        CancellationToken token, bool includeRaw = false)
     {
+        token.ThrowIfCancellationRequested();
+        if (!new ReviewMode(includeRaw).Supports(Path.GetExtension(file.FullPath))) return null;
+        if (RawFormats.Supports(Path.GetExtension(file.FullPath)))
+            return await RawImageDecoder.DecodeAsync(file, width, height, actualSize, token).ConfigureAwait(false);
         await previewWorkers.WaitAsync(token).ConfigureAwait(false);
         try
         {

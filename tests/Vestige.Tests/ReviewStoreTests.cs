@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Vestige.Library;
 
 namespace Vestige.Tests;
@@ -20,6 +21,74 @@ public sealed class ReviewStoreTests
         OpenStore().SavePosition("shoot", position);
 
         Assert.IsTrue(File.Exists(workspace.DatabasePath));
+        Assert.AreEqual(position, OpenStore().Load("shoot").Position);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SavesAndLoadsRawReviewMode(bool includeRaw)
+    {
+        var position = new ReviewPosition(3, 4, ReviewFilter.All, 0, null, IncludeRaw: includeRaw);
+
+        OpenStore().SavePosition("shoot", position);
+
+        var loaded = OpenStore().Load("shoot").Position;
+        Assert.AreEqual(position, loaded);
+        Assert.AreEqual(includeRaw, loaded!.IncludeRaw);
+    }
+
+    [TestMethod]
+    public void ExistingDatabaseWithoutRawModeDefaultsToExcluded()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(workspace.DatabasePath)!);
+        using (var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = workspace.DatabasePath,
+            Pooling = false
+        }.ToString()))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE review_position (
+                    folder TEXT PRIMARY KEY, rows INTEGER NOT NULL, columns INTEGER NOT NULL,
+                    filter INTEGER NOT NULL, page INTEGER NOT NULL, image TEXT
+                );
+                INSERT INTO review_position (folder, rows, columns, filter, page, image)
+                VALUES ('shoot', 3, 4, 1, 2, 'photo.jpg');
+                CREATE TABLE review_decision (
+                    folder TEXT NOT NULL, image TEXT NOT NULL, bytes INTEGER NOT NULL,
+                    modified INTEGER NOT NULL, decision INTEGER NOT NULL,
+                    PRIMARY KEY (folder, image, bytes, modified)
+                );
+                INSERT INTO review_decision (folder, image, bytes, modified, decision)
+                VALUES ('shoot', 'photo.jpg', 123, 456, 1);
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        var snapshot = OpenStore().Load("shoot");
+        var expected = new ReviewPosition(3, 4, ReviewFilter.Pending, 2, "photo.jpg");
+        Assert.AreEqual(expected, snapshot.Position);
+        Assert.IsFalse(snapshot.Position!.IncludeRaw);
+        Assert.AreEqual(Decision.Kept, snapshot.Decisions[new("photo.jpg", 123, 456)]);
+
+        var updated = expected with { IncludeRaw = true };
+        OpenStore().SavePosition("shoot", updated);
+        Assert.AreEqual(updated, OpenStore().Load("shoot").Position);
+    }
+
+    [TestMethod]
+    public void RawModeDefaultsToFalseAndCanBeDisabledAfterReopening()
+    {
+        Assert.IsFalse(new ReviewMode().IncludeRaw);
+        var position = new ReviewPosition(3, 4, ReviewFilter.All, 0, null);
+        Assert.IsFalse(position.IncludeRaw);
+        OpenStore().SavePosition("shoot", position with { IncludeRaw = true });
+
+        OpenStore().SavePosition("shoot", position);
+
         Assert.AreEqual(position, OpenStore().Load("shoot").Position);
     }
 

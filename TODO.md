@@ -1,12 +1,12 @@
 # Vestige 功能清单
 
-更新于 2026-12-10。勾选表示本地实现或注明的自动化验证已完成，不代表已经发布、真实照片验收或整阶段验收。当前平台为 Windows x64。下一版本为 [v0.1.0-preview.3](docs/releases/v0.1.0-preview.3.md)。
+更新于 2026-12-11。当前平台为 Windows x64，已发布版本为 [v0.1.0-preview.3](docs/releases/v0.1.0-preview.3.md)。勾选表示实现或注明的自动化验证已完成；不代表真实照片、干净 Windows 或整阶段验收完成。
 
 ## 当前交付与偏差
 
 普通图片审片维持原有网格、单图／批量标记、撤销、筛选、持久化和双图 100% 对比。新增默认关闭、按文件夹持久化的 RAW 模式：开启后 RAW（含 RAW-only）为独立项，决定不与 JPG 共享。LibRaw 路径支持缩略图、预览和完整分辨率，传感器上限 7200 万像素。多品牌扩展名注册表不保证所有相机兼容。
 
-JPG/JPEG 联动回收已接入完整路径确认；歧义、文件变化或 RAW 已保留时整组跳过，先 RAW 后 JPG，要求原生回收站不可用时不得永久删除；当前发现的回退问题须修复并验证后才能发布。RAW-only 与其他非 JPEG 的淘汰决定可保存，但本版回收窗口只处理 JPEG 组，其他项保留并显示诊断。
+JPG/JPEG 联动回收已接入完整路径确认；歧义、文件变化或 RAW 已保留时整组跳过，先 RAW 后 JPG。Vestige 只移入 Windows 回收站，不清空回收站或永久删除其中已有项目；无法确认成功时不退化为永久删除。recycle-only 路径已通过包含约 1 TB 文件保留场景的测试。RAW-only 与其他非 JPEG 的淘汰决定可保存，但本版回收窗口只处理 JPEG 组，其他项保留并显示诊断。
 
 ## 已实现及自动化基线
 
@@ -20,22 +20,23 @@ JPG/JPEG 联动回收已接入完整路径确认；歧义、文件变化或 RAW 
 - [x] 同目录、同主名、大小写不敏感、双方唯一的 JPG/JPEG ↔ RAW 元数据关联；缺失／歧义诊断，不猜测。
 - [x] 淘汰 JPG 组确认窗口显示完整路径、组数、实际文件数；执行前重扫与核对，RAW 已保留或文件／决定变化时整组跳过。
 - [x] 每组 RAW 先于 JPG；RAW 失败保留 JPG；逐文件失败／跳过结果，回收与审片撤销分开。
-- [ ] 修复并验证 Windows 原生回收可能回退为永久删除的问题；回收不可用必须失败，禁止永久删除。该项阻断发布。
+- [x] 修复并验证 Windows 原生回收可能回退为永久删除的问题；回收失败时保留源文件，不做永久删除回退，也不清空系统回收站。已通过包含约 1 TB 文件保留场景的测试。
 - [x] RAW-only 和其他非 JPEG 淘汰决定保留，回收准备诊断说明本版跳过。
 - [x] Windows workflow 既有自动测试、Release 构建、便携 ZIP、SHA-256 与解压启动检查。
 - [x] 添加 wrapper MIT、LibRaw 双许可原文、版权与内含组件声明；固定版本来源及 CDDL 源码获取指引见 [第三方声明](THIRD-PARTY-NOTICES.md)。补齐 .NET Runtime、Microsoft.Data.Sqlite 和 SQLitePCLRaw 的许可原文与第三方通知。
 
-## preview.3 发布前
+## preview.3 发布记录与遗留验收
 
-- [ ] 集成全部并行改动后，对最终提交运行完整 Release 测试与构建，核对远程 workflow；不沿用旧版本测试数。
+- [x] `v0.1.0-preview.3` 已发布，Windows x64 ZIP 与 SHA-256 附件已上传；已从 Release 独立下载 ZIP 并核对公开 SHA-256、GitHub asset digest 和必需归档内容。
+- [x] 标签 workflow 在提交 `e803bc8` 上通过完整测试、ZIP 打包、解压启动检查和 Release 发布：[GitHub Actions 运行记录](https://github.com/moye12325/Vestige/actions/runs/48526967809)。
+- [x] CI 从固定清单下载并校验两份第三方源码归档；发布步骤对 ZIP 执行 SHA-256 校验。
 - [x] 项目配置自动将 `THIRD-PARTY-NOTICES.md` 和整个 `third-party-licenses/` 复制到 publish。
-- [x] `tools/third-party-sources.json` 固定两份源码 URL／SHA-256／大小；CI 自动获取校验并放入 ZIP 的 `third-party-sources/`。NuGet 包、DLL、PDB 与固定源码关系已记录，使用未修改的 NuGet DLL。
-- [ ] 核对最终 ZIP 含声明、许可树、两份固定源码及 JSON 清单，确认显式复制的 .NET Runtime、SQLite 和 RAW 许可文件均在包内。
-- [ ] 最终 ZIP 核对原生 LibRaw/混合模式依赖、启动、许可文件与 SHA-256，发布 `v0.1.0-preview.3` 预览附件。
-- [ ] Windows 回收确认界面、取消、锁定文件、部分失败、固定磁盘回收和从回收站恢复实机验收。
+- [x] `tools/third-party-sources.json` 固定两份源码 URL／SHA-256／大小；NuGet 包、DLL、PDB 与固定源码关系已记录，使用未修改的 NuGet DLL。
+- [x] 从 Release 独立下载完整 ZIP，SHA-256 与公开校验文件和 GitHub asset digest 一致（`e5be15da7e25da44cc1a0a037fe06dfd412035c693c28c906c36dceb12f662bd`）；检查 428 个条目以及应用、原生依赖、许可树和固定源码归档清单。
+- [ ] Windows 回收确认界面、取消、锁定文件、部分失败、固定磁盘回收和从回收站恢复的人工验收。
 - [ ] 干净 Windows 安装／启动和不同显示缩放下的 100% 验证。
 
-当前本地没有真实相机 JPG/RAW 样本。预览版说明须明确该限制，不宣称相机兼容清单已验收或真实性能达标。原生 API 自动化和合成文件不替代实机回收、真实目录与相机素材验证。
+当前本地没有真实相机 JPG/RAW 样本。预览版说明须明确该限制，不宣称相机兼容清单已验收或真实性能达标。原生 API 自动化和合成文件不替代真实目录、相机素材和长时间性能验证；recycle-only 回收路径已通过包含约 1 TB 文件保留场景的测试。
 
 ## 真实照片到位后
 

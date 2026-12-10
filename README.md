@@ -4,7 +4,7 @@ Vestige 是面向 Windows x64 的本地选片工具，采用 .NET 10、WPF 和 S
 
 现有普通图片审片功能继续保留：JPG/JPEG、PNG、BMP、GIF、TIFF 的网格浏览，单张或批量标记待定／保留／淘汰，撤销、状态筛选、关闭后继续，以及单图和双图对比、100% 查看。GIF 和多页 TIFF 分别显示首帧和首页。
 
-下一预览版为 **`v0.1.0-preview.3`**，本地实现与限制见[发行说明](docs/releases/v0.1.0-preview.3.md)。这份文档不表示版本已经发布，也不声明真实照片性能验收完成。
+当前预览版 **`v0.1.0-preview.3`** 已发布；实现与限制见[发行说明](docs/releases/v0.1.0-preview.3.md)。发布不代表真实照片、干净 Windows 或性能验收完成。
 
 ![第一版目标界面草图：3 行 4 列，两张照片已勾选](docs/设计草图/审片工作区-3x4.png)
 
@@ -26,13 +26,13 @@ RAW 缩略图、适应窗口预览和 100% 查看使用独立的 LibRaw 解码�
 
 多个 JPG/JPEG 或 RAW 候选、文件变化或路径不安全、关联 RAW 已标记为保留时，整组跳过。确认后、执行前再次核对文件身份、关联和审片决定，清单只能缩小，不能自动加入未经确认的新文件。每组先回收 RAW，再回收 JPG；RAW 失败时保留 JPG，逐文件显示失败或跳过原因。操作不是事务：RAW 已回收而 JPG 失败时不会自动回滚，应根据结果复查，并在需要时从 Windows 回收站恢复。
 
-本版仅使用 Windows 原生回收站处理**本地固定磁盘**上的普通文件；网络盘、可移动介质和不安全路径不在支持范围。安全要求是回收站不可用或未确认成功时报告错误，禁止永久删除回退。**当前已发现原生调用可能回退为永久删除的问题，正在修复；修复及验证完成前，这是发布阻断项，不能将该安全要求视为已验证保证。** Ctrl+Z 只撤销审片决定，不恢复已回收文件。
+本版仅使用 Windows 原生回收站处理**本地固定磁盘**上的普通文件；网络盘、可移动介质和不安全路径不在支持范围。Vestige 只将已确认的照片移入系统回收站，**不会清空回收站、永久删除其中已有项目或替用户管理回收站**；恢复或永久删除由用户在 Windows 中自行决定。回收站不可用或未确认成功时报告错误，不回退为永久删除；该 recycle-only 路径已通过包含约 1 TB 文件保留场景的测试。Ctrl+Z 只撤销审片决定，不恢复已回收文件。
 
 RAW-only、RAW 独立项以及 PNG 等其他非 JPEG 图片的淘汰决定仍会保存；**本版回收窗口只处理 JPG/JPEG 组**，其他淘汰项保留文件并列入诊断。保留项 RAW 复制给 Lightroom、选择 JPG／RAW 交给 Photoshop 尚未实现；调色、裁切、画笔、蒙版、图层及可编辑版本留待后续规划。
 
 ## 下载与开发
 
-已发布附件从 [GitHub Releases](https://github.com/moye12325/Vestige/releases) 获取。preview.3 发布后预计提供 `Vestige-v0.1.0-preview.3-win-x64.zip` 和同名 `.sha256`。解压整个目录后运行 `Vestige.exe`；便携包包含 .NET 运行时。发布前仍须核对最终 ZIP 中的声明、许可原文和固定源码归档。
+当前预览版 `v0.1.0-preview.3` 的 Windows x64 附件可从 [GitHub Releases](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.3) 获取，包括 `Vestige-v0.1.0-preview.3-win-x64.zip` 和同名 `.sha256`。解压整个目录后运行 `Vestige.exe`；便携包包含 .NET 运行时。发布包核验及已知限制见[发行说明](docs/releases/v0.1.0-preview.3.md)。
 
 **RAW 功能前置条件：** 另行安装官方 [Microsoft Visual C++ v14 Redistributable（x64）](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)；请选择该页面的 X64 安装程序，版本不低于构建该原生组件所用工具集。便携包包含 .NET 运行时，但当前 publish 不含 RAW wrapper 依赖的 `MSVCP140.dll`、`VCRUNTIME140.dll`、`VCRUNTIME140_1.dll`。缺少依赖时 RAW 功能会提示不可用；普通图片审片继续可用。不要从本机系统目录复制 DLL 到发布包。开发环境运行 RAW 也需要此前置条件。
 
@@ -46,15 +46,15 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj --configuration Release
 dotnet build src/Vestige/Vestige.csproj --configuration Release
 ```
 
-Windows workflow 在 PR/main 构建、手动打包和标签发布前运行测试，打包流程生成便携 ZIP 与 SHA-256 并检查解压启动。标签发布前须核对对应提交的实际 workflow 结果，不以本地结果代替远程验收。
+Windows workflow 在 PR/main 构建、手动打包和标签发布前运行测试，打包流程生成便携 ZIP 与 SHA-256 并检查解压启动。`v0.1.0-preview.3` 的标签 workflow 已通过测试、打包、解压启动检查并发布附件；真实照片与干净 Windows 验收仍未完成。
 
 ## 验证范围与依赖许可
 
 自动化覆盖扫描、模式持久化、独立决定、撤销、解码边界、文件关联及回收准备／失败处理。有效的程序生成 CFA DNG 已通过原生 LibRaw 运行时测试，验证适应窗口与完整分辨率像素输出；这是真正的 CFA DNG，**不是把 BMP 改扩展名**。改名位图只用于拒绝不支持格式的边界测试。
 
-目前本地没有真实相机文件样本。真实 JPG/RAW 的方向、色彩、压缩变体、机型兼容性、首屏、翻页、100% 等待和内存、干净 Windows 与实际回收站行为仍需验证；不作真实使用性能承诺。
+目前本地没有真实相机文件样本。真实 JPG/RAW 的方向、色彩、压缩变体、机型兼容性、首屏、翻页、100% 等待和内存、干净 Windows 仍需验证；recycle-only 回收路径已通过包含约 1 TB 文件保留场景的测试，不作真实使用性能承诺。
 
-RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含的 LibRaw 202502 快照另有 LGPL 2.1／CDDL 1.0 双许可。本项目对该 LibRaw 组件选择 CDDL 1.0 分发路径，许可原文、固定版本源码和分发材料见 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md)。这些第三方许可不授予 Vestige 自身代码许可证；**项目代码许可证仍待确定**。项目已配置将声明和 `third-party-licenses/` 原文复制到 publish；CI 自动下载、校验两份固定源码并放入 ZIP 的 `third-party-sources/`，发布前核对实际归档内容。
+RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含的 LibRaw 202502 快照另有 LGPL 2.1／CDDL 1.0 双许可。本项目对该 LibRaw 组件选择 CDDL 1.0 分发路径，许可原文、固定版本源码和分发材料见 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md)。这些第三方许可不授予 Vestige 自身代码许可证；**项目代码许可证仍待确定**。项目已配置将声明和 `third-party-licenses/` 原文复制到 publish；CI 自动下载、校验两份固定源码并放入 ZIP 的 `third-party-sources/`。preview.3 workflow 的打包与发布步骤已通过；完整 ZIP 的独立下载、哈希和内容复核状态见[发行说明](docs/releases/v0.1.0-preview.3.md)。
 
 ## 阅读顺序
 
@@ -63,7 +63,7 @@ RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含
 | 最新需求、当前交付范围和未来工作 | [第一版产品需求](docs/第一版产品需求.md) |
 | 当前实现与需求的偏差 | [需求对齐分析](docs/需求对齐分析.md) |
 | 已完成项、待办和发布条件 | [功能清单](TODO.md) |
-| 下一预览版 | [preview.3 发行说明](docs/releases/v0.1.0-preview.3.md) |
+| 当前预览版 | [preview.3 发行说明](docs/releases/v0.1.0-preview.3.md) |
 | 依赖出处、许可和源码获取 | [第三方声明](THIRD-PARTY-NOTICES.md) |
 | 待实测项目与记录方法 | [性能验收方案](docs/性能验收方案.md) |
 

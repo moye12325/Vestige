@@ -1,6 +1,6 @@
 # Vestige 功能清单
 
-更新于 2026-12-11。当前平台为 Windows x64，已发布版本为 [v0.1.0-preview.3](docs/releases/v0.1.0-preview.3.md)。勾选表示实现或注明的自动化验证已完成；不代表真实照片、干净 Windows 或整阶段验收完成。
+更新于 2026-12-11。当前平台为 Windows x64，当前发行目标为 [v0.1.0-preview.4](docs/releases/v0.1.0-preview.4.md)。勾选表示实现或注明的自动化验证已完成；不代表真实照片、干净 Windows 或整阶段验收完成。
 
 ## 当前交付与偏差
 
@@ -61,6 +61,8 @@ JPG/JPEG 联动回收已接入完整路径确认；歧义、文件变化或 RAW 
 
 ## RAW 运行环境与分发补充
 
-- [x] 文档明确 RAW 需要另行安装官方 Microsoft Visual C++ v14 x64 Runtime；README 与 preview.3 发行说明提供官方下载入口。缺依赖时 RAW 提示不可用，不复制本机 DLL。
-- [ ] 在干净 Windows 上分别验证未安装／安装该 Runtime 的行为。
+- [x] preview.4 从 Visual Studio 官方 REDIST 目录收集 Microsoft 签名的 x64 CRT；随 self-contained .NET 便携包提供，无需用户另装运行库，不复制 System32 DLL。包内清单记录 CRT 来源、版本、签名和 SHA-256。
+- [x] 每次 PR/main、手动和标签构建均打包验收，检查包内 .NET／CRT／LibRaw／SQLite 加载路径、RAW 缩略图／预览／全尺寸、SQLite 读写、缺 CRT 拒绝和隐藏启动；失败不上传包或发布。
+- [ ] preview.4 标签构建发布后，从 Release 独立下载 ZIP、核验 SHA-256，并在含空格和中文的新目录重新解压执行包验收。
+- [ ] 在干净 Windows 上验证无需预装 .NET／VC++ 运行库即可启动和 RAW 解码。
 - [x] 从 Adobe 官方 DNG SDK 1.4 取得完整 MIT 通知及原始 `permissions.dox`；记录包来源、固定源码、构建配置和核验摘要。

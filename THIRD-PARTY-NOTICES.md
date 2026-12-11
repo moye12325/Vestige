@@ -1,6 +1,6 @@
 # Third-party notices / 第三方组件声明
 
-本声明适用于随 Vestige Windows x64 分发的 .NET 运行时、SQLite 数据库依赖和 RAW 组件。各组件保留原有版权和许可；这些许可不授予 Vestige 自身代码任何许可证。许可原文和第三方通知显式保存在仓库的 `third-party-licenses/`，不依赖 publish 输出自动携带这些文本。
+本声明适用于随 Vestige Windows x64 分发的 .NET 运行时、SQLite 数据库依赖、Visual C++ CRT 和 RAW 组件。各组件保留原有版权和许可；这些许可不授予 Vestige 自身代码任何许可证。许可原文和第三方通知显式保存在仓库的 `third-party-licenses/`，不依赖 publish 输出自动携带这些文本。
 
 ## 组件、版权与许可
 
@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | Microsoft .NET Core runtime (`Microsoft.NETCore.App.Runtime.win-x64`) | 10.0.15；.NET Foundation and Contributors | [LICENSE.TXT](third-party-licenses/Microsoft/Microsoft.NETCore.App.LICENSE.TXT)；[THIRD-PARTY-NOTICES.TXT](third-party-licenses/Microsoft/Microsoft.NETCore.App.THIRD-PARTY-NOTICES.TXT) |
 | Microsoft Windows Desktop runtime (`Microsoft.WindowsDesktop.App.Runtime.win-x64`) | 10.0.15；.NET Foundation and Contributors | [LICENSE](third-party-licenses/Microsoft/Microsoft.WindowsDesktop.App.LICENSE) |
+| Microsoft Visual C++ CRT (x64) | Microsoft Corporation；实际版本／SHA-256／签名见包内 `vc-runtime-manifest.json` | Microsoft 专有可再发行代码，来源及使用条款见 [CRT 声明](third-party-licenses/Microsoft.VC.CRT/NOTICE.md) |
 | Microsoft.Data.Sqlite / Microsoft.Data.Sqlite.Core | 10.0.15；Microsoft Corporation | [MIT](third-party-licenses/Microsoft.Data.Sqlite/LICENSE.txt) |
 | SQLitePCLRaw bundle/core/native/provider packages | 2.1.13；SourceGear, LLC；其包声明 Apache-2.0 | [Apache-2.0](third-party-licenses/SQLitePCLRaw/LICENSE.TXT)；[NOTICE](third-party-licenses/SQLitePCLRaw/NOTICE.TXT)；NOTICE 同时保留 SQLite 及其他上游声明 |
 | HurlbertVisionLab.LibRawWrapper | NuGet 1.0.2.3；MIT 原文：Copyright (c) 2021 hurlbertvisionlab；包另列 Copyright © 2021-2025 Jan Kučera | [MIT](third-party-licenses/HurlbertVisionLab.LibRawWrapper/LICENSE.txt) |
@@ -56,3 +57,7 @@ git -C LibRawWrapper-source submodule update --init --recursive
 RAW 组件需要官方 [Microsoft Visual C++ v14 Redistributable（x64）](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)，版本不低于其构建工具集；不从开发机系统目录复制 DLL。便携包中的 .NET 运行时许可和第三方通知来自仓库中显式保存的 `third-party-licenses/Microsoft/` 原文，并由 publish 内容规则复制到包内。
 
 Microsoft.Data.Sqlite 10.0.15 和其实际解析的 SQLitePCLRaw 2.1.13 依赖均已在上表列出。Microsoft.Data.Sqlite 的 MIT 原文来源于其仓库固定提交的 [上游许可文件](https://github.com/dotnet/dotnet/blob/8e0f8ed2312954727f8919d7d1c2f78b483b4ee7/src/efcore/LICENSE.txt)；SQLitePCLRaw 的 Apache-2.0 与 NOTICE 原文来源于其 2.1.x 上游固定提交 [LICENSE.TXT](https://github.com/ericsink/SQLitePCL.raw/blob/ca835d21508bff43121c65081035840ac5006c4c/LICENSE.TXT) 和 [NOTICE.TXT](https://github.com/ericsink/SQLitePCL.raw/blob/ca835d21508bff43121c65081035840ac5006c4c/NOTICE.TXT)。
+
+## preview.4 的 Visual C++ 应用目录分发
+
+preview.4 将官方 Visual Studio `VC/Redist/MSVC/<version>/x64/Microsoft.VC*.CRT` 中未修改、Microsoft 签名的 CRT DLL 与程序一并分发；不从开发机 Windows 系统目录复制。构建检查每个文件的签名、x64 架构与哈希，生成 `vc-runtime-manifest.json`，并验证程序实际加载应用目录中的 CRT、.NET、LibRaw 与 SQLite。分发条件及官方 REDIST 清单见 [Microsoft CRT 声明](third-party-licenses/Microsoft.VC.CRT/NOTICE.md)。preview.3 及之前未携带这些 CRT，仍需另行安装运行库；preview.4 便携包无需此安装步骤。

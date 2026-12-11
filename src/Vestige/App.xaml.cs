@@ -10,6 +10,13 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.FirstOrDefault() == "--verify-package")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            int result = e.Args.Length == 3 ? await PackageVerification.RunAsync(e.Args[1], e.Args[2]) : 1;
+            Shutdown(result);
+            return;
+        }
         if (e.Args.FirstOrDefault() == "--verify-raw")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;

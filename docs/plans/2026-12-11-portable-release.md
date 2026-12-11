@@ -18,3 +18,7 @@
 6. 等待标签 workflow 发布，下载 GitHub ZIP 和 SHA-256；在本地新目录解压（路径含空格/中文），复测依赖/RAW/SQLite/隐藏启动，并读回 Release 验证附件与说明。
 
 不清空系统回收站，不在本地运行 WindowsIntegration 回收测试。CI 现有完整测试继续执行。合成 RAW 与当前 Windows 环境的检查不能替代真实相机和干净 Windows 人工验收。
+
+## 完成记录
+
+上述六项已于 2026-12-11 完成。preview.3 说明修正、preview.4 构建及发布、正式 Release 包下载／三方 SHA-256 核对／Windows 10 中文空格路径运行／许可与源码归档检查均已完成。结果和剩余人工验收边界见 [preview.4 验收记录](../releases/v0.1.0-preview.4-verification.md)。原 preview.3 标签和附件保持原值。

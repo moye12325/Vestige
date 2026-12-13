@@ -215,6 +215,9 @@ internal static class FrameRenderer
         if (print) layoutHeight = (int)Math.Ceiling(y);
         if (strip is not null) layoutHeight = (int)Math.Ceiling(top + height + strip.Height);
         if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
+        // Center an uncaptioned autograph within the native mat, before aspect-ratio padding.
+        if (style.Template == FrameTemplate.Signature && !print && lines.Count == 0 && !markBounds.IsEmpty)
+            markBounds.Y = (top + height + layoutHeight - markBounds.Height) / 2;
         var (canvasWidth, canvasHeight) = Expand(layoutWidth, layoutHeight, style.Ratio);
         int dx = (canvasWidth - layoutWidth) / 2, dy = (canvasHeight - layoutHeight) / 2;
         // Spend part of the extra lower mat on separation without detaching the caption.

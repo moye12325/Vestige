@@ -109,17 +109,30 @@ internal static partial class SignatureArt
             }
         }
 
+        // Keep mixed scripts on the original paths even when the first letter is Latin.
+        private bool Latin => letters.All(r => Rune.IsLetter(r) && r.Value is
+            >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= 0x00C0 and <= 0x024F or >= 0x1E00 and <= 0x1EFF);
+
         private void Horizon()
         {
-            double x = 115 + Drift(4, 33), h = (Loop ? 77 : 63) + Drift(5, 16);
+            bool latin = Latin;
+            double x = 115 + Drift(4, 33);
+            double h = latin ? (Loop ? 84 : 74) + Drift(5, 10) : (Loop ? 77 : 63) + Drift(5, 16);
             if (Bowl)
                 Pen(new(-15, 28, 0), new(15, 8, 5), new(x + 33, -h - 23, 5), new(x - 13, -h, 7),
-                    new(x - 59, -h + 23, 12), new(-42, 24, 5), new(161, 0, 3));
+                    new(x - 59, -h + 23, latin ? 15 : 12), new(-42, 24, 5), new(161, 0, 3));
             else Pen(new(-51, 7, 0), new(43, 15, 4), new(x + 37, -h - 22, 4), new(x, -h, 6),
-                new(x - 37, -h + 22, 9), new(31, 43, 6), new(95, -4, 3),
+                new(x - 37, -h + 22, latin ? 13 : 9), new(31, 43, 6), new(95, -4, 3),
                 new(139, -36, 4), new(111, 10, 9), new(161, 0, 3));
             if (!Loop)
                 Pen(new(166, -h, 0), new(125, -h + 23, 4), new(79, -3, 8), new(28, -5, 0));
+            if (latin)
+            {
+                Phrase(161, 0, 173, Sharp ? 55 : 42);
+                Pen(new(334, 0, 3), new(363, -24, 4), new(392, -20 + Drift(8, 13), 3), new(448, -12, 0));
+                Pen(new(28, 39, 0), new(143, 17, 5), new(278, 19, 3), new(339 + Drift(6, 60), 13, 0));
+                return;
+            }
             Phrase(161, 0, 156, Sharp ? 47 : 26);
             Pen(new(317, 0, 3), new(353, -20, 3), new(418, -15 + Drift(8, 14), 3), new(508, -11, 0));
             Pen(new(28, 39, 0), new(143, 17, 4), new(278, 19, 2), new(339 + Drift(6, 81), 13, 0));
@@ -141,6 +154,11 @@ internal static partial class SignatureArt
                     Pen(new(271, -139, 0), new(279, -99, 16), new(116, 96, 11), new(110, 85, 0));
                 else
                     Pen(new(159, -116, 0), new(250, -125, 12), new(73, 149, 10), new(278, 21, 0));
+                return;
+            }
+            if (Latin)
+            {
+                LatinFan();
                 return;
             }
             int count = Math.Clamp(letters.Length, 3, 6);
@@ -166,20 +184,100 @@ internal static partial class SignatureArt
                 new(x + 21, -16, 4), new(x + 76, -11, 3), new(x + 136, -34, 0));
         }
 
+        private void LatinFan()
+        {
+            // Anchor the fan at the capital, then open the ribs progressively to the right.
+            double h = 109 + Drift(2, 16);
+            if (Sharp && letters[0].Value is 'A' or 'V' or 'W' or 'M' or 'N' or 'K')
+            {
+                Pen(new(-108, 29, 0), new(-55, -23, 5), new(4, -h - 21, 3), new(23, -h - 44, 6),
+                    new(32, -h - 11, 10), new(-32, 27, 14), new(0, 0, 4));
+                if (letters[0].Value == 'K')
+                    Pen(new(81, -h - 18, 0), new(-61, 1, 7), new(-42, -61, 7), new(33, 36, 0));
+            }
+            else if (letters[0].Value is 'B' or 'D')
+            {
+                Pen(new(17, -h - 9, 0), new(-1, -h + 12, 9), new(-34, -13, 15), new(-71, 36, 0));
+                Pen(new(-70, -64, 0), new(38, -h - 90, 5), new(122, -h + 7, 8), new(-15, -55, 5),
+                    new(66, -67, 6), new(15, -16, 9), new(0, 0, 4));
+            }
+            else if (Bowl || Loop)
+                Pen(new(-16, -67, 0), new(62, -h - 26, 5), new(20, -h - 43, 7), new(-37, -54, 10),
+                    new(-94, h - 65, 13), new(-56, 44, 6), new(0, 0, 4));
+            else
+            {
+                Pen(new(-103, 3, 0), new(-63, -27, 4), new(45, -h - 59, 4), new(11, -h, 7),
+                    new(-23, -h + 59, 13), new(-80, 58, 11), new(0, 0, 4));
+                if (letters[0].Value is 'T' or 'F' or 'E')
+                    Pen(new(-65, -h + 17, 0), new(-31, -h + 36, 11), new(18, -h - 24, 6), new(121, -h - 11, 0));
+            }
+
+            int beats = Math.Clamp(letters.Length - 1, 2, 5);
+            int liftAt = beats >= 4 ? beats / 2 : -1;
+            double x = 0, y = 0;
+            for (int i = 0; i < beats; i++)
+            {
+                Rune letter = letters[(i + 1) * (letters.Length - 1) / beats];
+                bool tall = Rune.IsUpper(letter) || letter.Value is 'b' or 'd' or 'f' or 'h' or 'k' or 'l' or 't';
+                bool lift = i == liftAt;
+                if (lift) x += 20;
+                double advance = (letter.Value is 'i' or 'l' ? 36 : 51) + Drift(11 + i, 9);
+                double peak = x + 42 + i * 12 + Drift(19 + i, 11);
+                double top = y - (tall ? 104 : 60) - Drift(5 + i, 18);
+                double end = -5 * i + Drift(24 + i, 10);
+                var start = new Nib(x, y, lift ? 0 : 4);
+                var finish = new Nib(x + advance, end, i + 1 == liftAt ? 0 : 4);
+                if (Sharp)
+                    Pen(start, new(x + 22, y - 19, 4), new(peak - 11, top + 9, 3), new(peak, top, 5),
+                        new(peak - 3, top + 20, 10), new(x + 24, end + 15, 12), finish);
+                else if (Rune.IsUpper(letter))
+                    Pen(start, new(x + 28, y - 41, 4), new(peak + 19, top - 28, 3), new(peak, top, 6),
+                        new(peak - 19, top + 28, 10), new(x + 7, end + 23, 12), finish);
+                else
+                    Pen(start, new(peak - 21, y - 13, 4), new(peak + 24, top - 29, 4), new(peak, top, 6),
+                        new(peak - 24, top + 29, 11), new(x - 13, end + 41, 10), finish);
+                x += advance;
+                y = end;
+            }
+            if (Sharp)
+            {
+                Pen(new(x, y, 4), new(x + 29, y - 22, 5), new(x + 79, y - 47, 3), new(x + 107, y - 55, 0));
+                Pen(new(-113, -17, 0), new(17, -24, 7), new(x + 90, -157, 4), new(x + 112, -136, 0));
+                return;
+            }
+            Pen(new(x, y, 4), new(x + 58, y - 43, 4), new(x + 92, y - 16, 3), new(x + 135, y - 46, 0));
+            if (Loop)
+                Pen(new(-91, 22, 0), new(-35, 65, 6), new(x + 33, -35, 4), new(x + 62, -5, 0));
+            else
+                Pen(new(-119, 41, 0), new(-53, 22, 5), new(x - 67, -92, 7), new(x + 115, -93 + Drift(3, 27), 0));
+        }
+
         private void Willow()
         {
-            double x = 70 + Drift(5, 23), h = 91 + Drift(6, 28);
+            bool latin = Latin;
+            double x = 70 + Drift(5, 23), h = 91 + Drift(6, latin ? 18 : 28);
             if (Bowl)
                 Pen(new(23, -6, 0), new(-34, -96, 5), new(174, -h - 76, 4), new(62, -30, 7),
-                    new(-50, h + 16, 12), new(-93, 32, 6), new(89, -14, 3));
+                    new(-50, h + 16, latin ? 14 : 12), new(-93, 32, 6), new(89, -14, 3));
             else Pen(new(-17, -31, 0), new(12, -52, 4), new(x + 63, -h - 67, 5), new(x, -h, 6),
-                new(x - 63, -h + 67, 11), new(-13, 44, 7), new(29, 4, 4),
+                new(x - 63, -h + 67, latin ? 15 : 11), new(-13, 44, 7), new(29, 4, 4),
                 new(71, -36, 3), new(66, -5, 8), new(89, -14, 3));
-            Phrase(89, -14, 129, 43);
-            double left = 91 + Drift(4, 31);
-            Pen(new(218, -14, 3), new(322, -69, 4), new(286, -152, 4), new(229, -55, 6),
-                new(172, 42, 10), new(left + 47, 147, 12), new(left, 154, 4),
-                new(left - 47, 161, 3), new(left + 44, 33, 3), new(350, -6, 0));
+            if (latin)
+            {
+                Phrase(89, -14, 172, 52);
+                double foot = 130 + Drift(4, 30);
+                Pen(new(261, -14, 3), new(359, -77, 5), new(325, -140, 6), new(270, -48, 8),
+                    new(215, 44, 14), new(foot + 51, 115, 14), new(foot, 123, 5),
+                    new(foot - 51, 131, 4), new(foot + 25, 28, 4), new(390, -3, 0));
+            }
+            else
+            {
+                Phrase(89, -14, 129, 43);
+                double left = 91 + Drift(4, 31);
+                Pen(new(218, -14, 3), new(322, -69, 4), new(286, -152, 4), new(229, -55, 6),
+                    new(172, 42, 10), new(left + 47, 147, 12), new(left, 154, 4),
+                    new(left - 47, 161, 3), new(left + 44, 33, 3), new(350, -6, 0));
+            }
             if (Brush || Sharp)
                 Pen(new(83, -h - 11, 0), new(117, -88, 8), new(28, 61, 6), new(-12, 74, 0));
         }

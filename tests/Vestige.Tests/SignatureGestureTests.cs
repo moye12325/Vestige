@@ -35,6 +35,35 @@ public sealed class SignatureGestureTests
         a.Zip(b, (x, y) => Math.Abs(x - y)).Sum() / (double)(a.Sum() + b.Sum());
 
     [TestMethod]
+    [DataRow("bloom", "gloom")]
+    [DataRow("mira", "tira")]
+    [DataRow("olive", "clive")]
+    [DataRow("milly", "milla")]
+    [DataRow("maze", "male")]
+    public void LowercaseStrokesRespondToAscendersAndDescenders(string a, string b)
+    {
+        var differences = Enumerable.Range(0, 3).Select(i =>
+            Difference(Silhouette(Mark(a, i)), Silhouette(Mark(b, i)))).ToArray();
+        Assert.IsGreaterThan(.27, differences.Average(), string.Join(", ", differences.Select(d => d.ToString("F2"))));
+    }
+
+    [TestMethod]
+    [DataRow("Mira", "Tira")]
+    [DataRow("Oren", "Tren")]
+    [DataRow("Beam", "Ream")]
+    [DataRow("Vale", "Dale")]
+    [DataRow("Will", "Gill")]
+    [DataRow("North", "north")]
+    [DataRow("Rose", "rose")]
+    public void OpeningGroupsVaryTheirInitialStroke(string a, string b)
+    {
+        double[] differences = Enumerable.Range(0, 3).Select(i =>
+            Difference(Silhouette(Mark(a, i)), Silhouette(Mark(b, i)))).ToArray();
+        Assert.IsTrue(differences.Min() > .21 && differences.Average() > .32,
+            string.Join(", ", differences.Select(d => d.ToString("F2"))));
+    }
+
+    [TestMethod]
     [DataRow("Beam", "Ream")]
     [DataRow("Peak", "Beak")]
     [DataRow("Bloom", "bloom")]

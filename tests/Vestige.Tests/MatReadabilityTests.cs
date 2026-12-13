@@ -31,6 +31,24 @@ public sealed class MatReadabilityTests
             Row(image, row).AsSpan(left * 4, (right - left) * 4).ContainsAnyExceptInRange((byte)175, byte.MaxValue)).ToArray();
 
     [TestMethod]
+    [DataRow(6, 800, 1000, 100)]
+    [DataRow(9, 1200, 800, 150)]
+    [DataRow(0, 800, 1000, 50)]
+    public void MarkAloneIsCenteredInLowerMat(int border, int width, int height, int size)
+    {
+        var image = FrameRenderer.Render(Photo(width, height), new(FrameTemplate.Signature, border,
+            Mark: Solid(60, 16), MarkScale: size));
+        int edge = border * 8;
+        int bottom = height + edge;
+        Assert.AreEqual(width + 2 * edge, image.PixelWidth);
+        Assert.IsLessThan((byte)10, Row(image, bottom - 1)[image.PixelWidth * 2]);
+        var ink = InkRows(image, bottom, 0, image.PixelWidth);
+        Assert.IsNotEmpty(ink);
+        int above = ink.First() - bottom, below = image.PixelHeight - 1 - ink.Last();
+        Assert.IsTrue(above > 0 && Math.Abs(above - below) <= 1, $"Above {above}, below {below}");
+    }
+
+    [TestMethod]
     [DataRow(true, false, false, 18)]
     [DataRow(false, true, false, 12)]
     [DataRow(false, false, true, 15)]

@@ -14,6 +14,110 @@ public sealed class BrandPlateTests
         bitmap.Freeze();
         return bitmap;
     }
+    private static BitmapSource Wordmark(Color ink, Color? accent = null)
+    {
+        var pixels = new byte[100 * 30 * 4];
+        for (int y = 5; y < 25; y++)
+            for (int x = 5; x < 95; x++)
+            {
+                if (x is > 45 and < 55) continue;
+                Color color = accent != null && x is >= 60 and < 65 ? accent.Value : ink;
+                int i = (y * 100 + x) * 4;
+                pixels[i] = color.B;
+                pixels[i + 1] = color.G;
+                pixels[i + 2] = color.R;
+                pixels[i + 3] = y == 5 ? (byte)96 : (byte)255;
+            }
+        var image = BitmapSource.Create(100, 30, 96, 96, PixelFormats.Bgra32, null, pixels, 400);
+        image.Freeze();
+        return image;
+    }
+
+    private static Color Pixel(BitmapSource image, int x, int y)
+    {
+        byte[] pixel = new byte[4];
+        new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0)
+            .CopyPixels(new System.Windows.Int32Rect(x, y, 1, 1), pixel, 4, 0);
+        return Color.FromArgb(pixel[3], pixel[2], pixel[1], pixel[0]);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TransparentSingleInkAdaptsWithoutBoxAndPreservesAntialiasing(bool dark)
+    {
+        var source = Wordmark(dark ? Colors.Black : Colors.White);
+        var result = BrandPlate.WithContrast(source, dark);
+        Assert.IsTrue(result.IsFrozen);
+        Assert.AreEqual(source.PixelWidth, result.PixelWidth);
+        Assert.AreEqual(source.PixelHeight, result.PixelHeight);
+        Assert.AreEqual(0, Pixel(result, 50, 15).A);
+        Assert.AreEqual(96, Pixel(result, 20, 5).A);
+        Assert.AreEqual(dark, Pixel(result, 20, 15).R > 180);
+        Assert.AreSame(source, BrandPlate.WithContrast(source, !dark));
+        Assert.AreEqual(dark ? Colors.Black : Colors.White, Pixel(source, 20, 15));
+    }
+
+    [TestMethod]
+    public void DarkRedWordmarkUsesExistingClearSpaceOnGlassAndCharcoalOnly()
+    {
+        var red = Color.FromRgb(204, 0, 0);
+        var logo = Wordmark(red);
+        foreach (var style in new[] { Auto with { Template = FrameTemplate.Frost, FrostInfo = true },
+            Auto with { Paper = FramePaper.Charcoal } })
+        {
+            var plate = BrandPlate.Apply(Photo("Canon", "EOS R5"), style, _ => logo).Mark!;
+            Assert.AreEqual(logo.PixelWidth, plate.PixelWidth);
+            Assert.AreEqual(logo.PixelHeight, plate.PixelHeight);
+            Assert.AreEqual(red, Pixel(plate, 20, 15));
+            var gap = Pixel(plate, 50, 15);
+            Assert.IsTrue(gap.A == 255 && Math.Min(gap.R, Math.Min(gap.G, gap.B)) > 230);
+        }
+        Assert.AreSame(logo, BrandPlate.WithContrast(logo, false));
+        Assert.AreEqual(0, Pixel(logo, 50, 15).A);
+    }
+
+    [TestMethod]
+    public void MixedInkKeepsItsAccentAndSelfContrastingBadgesNeedNoMount()
+    {
+        var mixed = Wordmark(Colors.Black, Colors.Red);
+        var plate = BrandPlate.WithContrast(mixed, true);
+        int pad = (plate.PixelWidth - mixed.PixelWidth) / 2;
+        Assert.AreEqual(Colors.Red, Pixel(plate, pad + 62, pad + 15));
+        Assert.AreEqual(Colors.Black, Pixel(plate, pad + 20, pad + 15));
+        Assert.IsGreaterThan((byte)230, Pixel(plate, pad + 50, pad + 15).R);
+        var badge = Wordmark(Color.FromRgb(204, 0, 0), Colors.White);
+        Assert.AreSame(badge, BrandPlate.WithContrast(badge, true));
+        var bright = Wordmark(Color.FromRgb(255, 110, 75));
+        Assert.AreSame(bright, BrandPlate.WithContrast(bright, true));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void OpaqueArtworkWithItsOwnContrastingLettersNeedsNoSecondFrame(bool dark)
+    {
+        var data = new byte[100 * 30 * 4];
+        for (int i = 0; i < data.Length; i += 4)
+        {
+            bool letter = (i / 4 % 100) is > 35 and < 55 && (i / 400) is > 5 and < 25;
+            data[i] = data[i + 1] = data[i + 2] = letter == dark ? (byte)255 : (byte)0;
+            data[i + 3] = 255;
+        }
+        var image = BitmapSource.Create(100, 30, 96, 96, PixelFormats.Bgra32, null, data, 400);
+        image.Freeze();
+        Assert.AreSame(image, BrandPlate.WithContrast(image, dark));
+    }
+
+    [TestMethod]
+    public void EmptyTransparentImportFallsBackToTheCameraName()
+    {
+        var empty = BitmapSource.Create(100, 30, 96, 96, PixelFormats.Bgra32, null, new byte[12000], 400);
+        empty.Freeze();
+        Assert.AreEqual(Auto with { Badge = FrameBadge.None },
+            BrandPlate.Apply(Photo("Sony", "ILCE-1"), Auto, _ => empty));
+    }
+
     private static readonly FrameStyle Auto = new(FrameTemplate.Camera, Badge: FrameBadge.Brand);
     private static FramePhoto Photo(string make, string model) => new(Solid(64), 160, 40, model, "", "", "", "", "", make);
 

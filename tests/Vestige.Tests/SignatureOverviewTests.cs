@@ -26,10 +26,10 @@ public sealed class SignatureOverviewTests
         Assert.HasCount(7, cards);
         await Until(() => cards.All(c => c.IsEnabled));
         studio.UpdateLayout();
-        string[] labels = ["舒展", "交叠", "回锋", "飞弧", "垂锋", "斜锋", "环抱"];
         for (int i = 0; i < cards.Length; i++)
         {
-            Assert.Contains(labels[i], AutomationProperties.GetName(cards[i]));
+            Assert.Contains($"第 {i + 1} 组", AutomationProperties.GetName(cards[i]));
+            Assert.Contains(SignatureArt.GestureName(i), AutomationProperties.GetName(cards[i]));
             Assert.AreEqual((i + 1).ToString(), AutomationProperties.GetAcceleratorKey(cards[i]));
             Assert.IsTrue(cards[i].IsVisible && cards[i].ActualHeight > 80 && cards[i].ActualWidth > 110);
         }
@@ -142,6 +142,117 @@ public sealed class SignatureOverviewTests
             Assert.AreEqual(new SignatureRecipe("New", SignatureKind.Gesture, 3, 100), studio.Recipe);
         }, Render);
     }
+
+    [TestMethod]
+    public void PageButtonsKeepAnOffPageReferenceAndSelectActualGroupAfterEditing() => InStudio(async studio =>
+    {
+        studio.Restore(new("云隙", SignatureKind.Gesture, 2, 100));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Click(studio.OverviewButton);
+        var cards = Cards(studio);
+        await Until(() => cards.All(c => c.IsEnabled));
+        var previous = studio.PreviousPage;
+        var next = studio.NextPage;
+        Assert.AreEqual("第 1–7 组", studio.PageRange.Text);
+        Assert.IsTrue(!previous.IsEnabled && next.IsEnabled);
+        Assert.AreEqual("PageUp", AutomationProperties.GetAcceleratorKey(previous));
+        Assert.AreEqual("PageDown", AutomationProperties.GetAcceleratorKey(next));
+        Click(next);
+        await Until(() => cards.All(c => c.IsEnabled));
+        Assert.IsTrue(previous.IsEnabled && !next.IsEnabled);
+        Assert.AreEqual("第 8–14 组", studio.PageRange.Text);
+        studio.UpdateLayout();
+        Assert.IsNotNull(studio.ReferenceInk.Source);
+        Assert.Contains(SignatureArt.GestureName(2), studio.ReferenceLabel.Text);
+        for (int i = 0; i < cards.Length; i++)
+        {
+            string title = AutomationProperties.GetName(cards[i]);
+            Assert.Contains($"第 {8 + i} 组", title);
+            Assert.Contains(SignatureArt.GestureName(7 + i), title);
+            Assert.AreEqual((i + 1).ToString(), AutomationProperties.GetAcceleratorKey(cards[i]));
+            Assert.DoesNotContain("已选", title);
+            var number = (TextBlock)cards[i].Template.FindName("Number", cards[i]);
+            var shortcut = (TextBlock)cards[i].Template.FindName("Shortcut", cards[i]);
+            Assert.AreEqual((8 + i).ToString(), number.Text);
+            Assert.IsTrue(shortcut.IsVisible);
+            Assert.AreEqual($"按 {1 + i}", shortcut.Text);
+        }
+        studio.NameInput.Text = "";
+        Assert.IsTrue(cards.All(c => !c.IsEnabled));
+        studio.NameInput.Text = "Sky 2";
+        studio.WeightSlider.Value = 115;
+        await Until(() => cards.All(c => c.IsEnabled));
+        Assert.Contains("第 8 组", AutomationProperties.GetName(cards[0]));
+        Assert.IsNotNull(studio.ReferenceInk.Source);
+        Click(cards[6]);
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.AreEqual(new SignatureRecipe("Sky 2", SignatureKind.Gesture, 13, 115), studio.Recipe);
+        Click(studio.OverviewButton);
+        await Until(() => cards[0].IsEnabled);
+        Assert.Contains("第 1 组", AutomationProperties.GetName(cards[0]));
+        Assert.Contains("14", studio.ReferenceLabel.Text);
+        Click(next);
+        await Until(() => cards[6].IsEnabled);
+        Assert.Contains("已选", AutomationProperties.GetName(cards[6]));
+        Click(previous);
+        await Until(() => cards[0].IsEnabled);
+        Assert.Contains("第 1 组", AutomationProperties.GetName(cards[0]));
+    });
+
+    [TestMethod]
+    [DataRow(Key.D1, 7)]
+    [DataRow(Key.NumPad7, 13)]
+    public void PageKeysStayInBoundsAndNumbersSelectLocalSlots(Key key, int variant) => InStudio(async studio =>
+    {
+        var original = new SignatureRecipe("Aster", SignatureKind.Seal, 11, 110);
+        studio.Restore(original);
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.IsFalse(KeyDown(studio, Key.PageDown));
+        Click(studio.OverviewButton);
+        var cards = Cards(studio);
+        await Until(() => cards[0].IsEnabled);
+        Assert.IsTrue(KeyDown(cards[0], Key.PageDown));
+        Assert.IsTrue(KeyDown(studio, Key.PageDown));
+        await Until(() => cards[0].IsEnabled);
+        Assert.IsNotNull(studio.ReferenceInk.Source);
+        Assert.Contains("第 8 组", AutomationProperties.GetName(cards[0]));
+        Assert.IsFalse(KeyDown(studio.NameInput, key));
+        Assert.IsTrue(KeyDown(studio, Key.Escape));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.AreEqual(original, studio.Recipe);
+        Click(studio.OverviewButton);
+        Assert.IsTrue(KeyDown(studio, Key.PageDown));
+        Assert.IsTrue(KeyDown(studio, Key.PageUp));
+        await Until(() => cards[0].IsEnabled);
+        Assert.Contains("第 1 组", AutomationProperties.GetName(cards[0]));
+        Assert.IsTrue(KeyDown(studio, Key.PageDown));
+        await Until(() => cards[6].IsEnabled);
+        Assert.IsTrue(KeyDown(cards[0], key));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.AreEqual(original with { Variant = variant, Kind = SignatureKind.Gesture }, studio.Recipe);
+    });
+
+    [TestMethod]
+    public void UnavailableSecondPageKeepsTheReferenceAndAllowsPagingBack() => InStudio(async studio =>
+    {
+        studio.Restore(new("Nova", SignatureKind.Gesture, 2, 100));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Click(studio.OverviewButton);
+        var cards = Cards(studio);
+        await Until(() => cards[0].IsEnabled);
+        Click(studio.NextPage);
+        await Until(() => studio.Note.Text.Length > 0);
+        Assert.IsTrue(studio.OverviewCards.IsVisible);
+        Assert.IsNotNull(studio.ReferenceInk.Source);
+        Assert.IsTrue(cards.All(c => !c.IsEnabled));
+        Assert.IsTrue(KeyDown(studio, Key.D1));
+        Assert.AreEqual(2, studio.Recipe.Variant);
+        Assert.IsTrue(KeyDown(studio, Key.PageUp));
+        await Until(() => cards[2].IsEnabled);
+        Assert.Contains("已选", AutomationProperties.GetName(cards[2]));
+    }, (name, kind, group, weight, edge) => group >= 7
+        ? throw new InvalidOperationException("Unavailable page")
+        : SignatureArt.Create(name, kind, group, weight, edge));
 
     private static Button[] Cards(SignatureWindow studio) =>
         studio.OverviewCards.Children.OfType<Button>().ToArray();

@@ -15,7 +15,7 @@
                 <Button x:Name="OverviewButton" TabIndex="2" DockPanel.Dock="Right" Style="{DynamicResource ToolButton}"
                         Foreground="{DynamicResource Accent}" BorderBrush="{DynamicResource Accent}"
                         Content="草签一览" Click="OnToggleOverview" AutomationProperties.AcceleratorKey="Ctrl+G"
-                        ToolTip="比较七组草签 (Ctrl+G)" />
+                        ToolTip="比较十四组草签 (Ctrl+G)" />
                 <TextBlock x:Name="Heading" Text="签名工坊" FontFamily="Georgia, SimSun" FontSize="26" />
             </DockPanel>
             <TextBlock x:Name="Hint" Margin="0,6,0,16" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
@@ -114,10 +114,17 @@
                                             <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
                                             <TextBlock x:Name="Selected" Visibility="Collapsed" Text="已选" Foreground="{DynamicResource Accent}"
                                                        FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="Shortcut" Text="{Binding Shortcut, StringFormat='按 {0}'}" Visibility="Collapsed"
+                                                       Foreground="{DynamicResource Muted}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding ShowShortcut}" Value="True">
+                                        <Setter TargetName="Shortcut" Property="Visibility" Value="Visible" />
+                                        <Setter TargetName="Selected" Property="Text" Value="✓" />
+                                        <Setter TargetName="Selected" Property="FontFamily" Value="Segoe UI Symbol" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                                         <Setter TargetName="Selected" Property="Visibility" Value="Visible" />
                                         <Setter TargetName="Tile" Property="Background" Value="#EFF5F1" />
@@ -153,6 +160,13 @@
         <TextBlock x:Name="OverviewPrompt" AutomationProperties.LiveSetting="Polite" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center"
                    VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
         <DockPanel Grid.Row="2" Margin="0,6,0,0" MinHeight="34">
+            <StackPanel x:Name="PageNavigation" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                <Button x:Name="PreviousPage" Style="{DynamicResource ToolButton}" Content="上一页" Click="OnPreviousPage"
+                        ToolTip="上一页 (PageUp)" AutomationProperties.AcceleratorKey="PageUp" />
+                <TextBlock x:Name="PageRange" Width="90" VerticalAlignment="Center" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="NextPage" Style="{DynamicResource ToolButton}" Content="下一页" Click="OnNextPage"
+                        ToolTip="下一页 (PageDown)" AutomationProperties.AcceleratorKey="PageDown" />
+            </StackPanel>
             <StackPanel x:Name="Actions" Orientation="Horizontal" DockPanel.Dock="Right">
                 <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG 或矢量 SVG" IsEnabled="False" Click="OnSave" />
                 <Button Style="{DynamicResource ToolButton}" Content="取消" IsCancel="True" Margin="8,0" />

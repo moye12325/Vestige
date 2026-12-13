@@ -61,11 +61,11 @@ public partial class SignatureWindow : Window
     {
         int current = ++revision;
         var recipe = Recipe;
-        bool comparing = overview;
+        int? firstGroup = overview ? overviewPage * GesturesPerPage : null;
         PreviousGroup.IsEnabled = SaveButton.IsEnabled = ApplyButton.IsEnabled = NextGroup.IsEnabled = false;
         Choices.IsEnabled = false;
         Note.Text = "";
-        if (comparing) ResetOverview();
+        if (firstGroup.HasValue) ResetOverview(firstGroup.Value);
         if (recipe.Name.Length == 0)
         {
             ClearPreview("在上方输入名字");
@@ -75,11 +75,11 @@ public partial class SignatureWindow : Window
         {
             if (!immediate) await Task.Delay(140);
             if (current != revision) return;
-            var previews = await Task.Run(() => GenerateChoices(recipe, comparing));
+            var previews = await Task.Run(() => GenerateChoices(recipe, firstGroup));
             if (current != revision) return;
-            if (comparing)
+            if (firstGroup is int start)
             {
-                ShowOverview(recipe, previews);
+                ShowOverview(recipe, previews, start);
                 return;
             }
             Choices.ItemsSource = previews;
@@ -107,13 +107,9 @@ public partial class SignatureWindow : Window
         Prompt.Text = OverviewPrompt.Text = message;
     }
 
-    private static string GestureName(int group) => group switch
-    {
-        0 => "舒展", 1 => "交叠", 2 => "回锋",
-        _ => ((group - 3) % 4) switch { 0 => "飞弧", 1 => "垂锋", 2 => "斜锋", _ => "环抱" }
-    };
+    private static string GestureName(int group) => SignatureArt.GestureName(group);
 
-    private Choice[] GenerateChoices(SignatureRecipe recipe, bool comparing)
+    private Choice[] GenerateChoices(SignatureRecipe recipe, int? firstGroup)
     {
         var choices = new List<Choice>();
         Exception? failure = null;
@@ -130,10 +126,11 @@ public partial class SignatureWindow : Window
                 failure = error;
             }
         }
-        if (comparing)
+        if (firstGroup is int start)
         {
-            for (int i = 0; i < GestureCount; i++) Render(SignatureKind.Gesture, i);
-            if (choices.Count > 0 && (recipe.Kind != SignatureKind.Gesture || recipe.Variant >= GestureCount))
+            int end = start + GesturesPerPage;
+            for (int group = start; group < end; group++) Render(SignatureKind.Gesture, group);
+            if (recipe.Kind != SignatureKind.Gesture || recipe.Variant < start || recipe.Variant >= end)
                 Render(recipe.Kind, recipe.Variant);
         }
         else

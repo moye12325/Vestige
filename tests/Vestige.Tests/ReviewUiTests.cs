@@ -195,6 +195,26 @@ public sealed class ReviewUiTests
             var corner = (Slider)frame.FindName("CornerSlider");
             var lift = (Slider)frame.FindName("LiftSlider");
             Assert.IsFalse(badge.IsVisible);
+            Assert.AreEqual((int)FrameBadge.Brand, badge.SelectedIndex);
+            var brands = new BrandLogoWindow("Nikon", new BrandLogoCache(Path.Combine(inputs.Root,"brands")))
+                { ShowActivated = false, WindowState = WindowState.Minimized };
+            brands.Show();
+            try
+            {
+                var list = (ComboBox)brands.FindName("Brands");
+                Assert.HasCount(5, list.Items);
+                Assert.AreEqual("Nikon", ((BrandLogoSource)list.SelectedItem).Brand);
+                var allowed = (CheckBox)brands.FindName("Consent");
+                var download = (Button)brands.FindName("Download");
+                Assert.IsFalse(download.IsEnabled);
+                allowed.IsChecked = true;
+                Assert.IsTrue(download.IsEnabled);
+                list.SelectedIndex = 0;
+                Assert.IsFalse(download.IsEnabled);
+                Assert.IsFalse(((Button)brands.FindName("RemoveLogo")).IsEnabled);
+                Assert.IsFalse(Directory.Exists(Path.Combine(inputs.Root,"brands")));
+            }
+            finally { brands.Close(); }
             info.IsChecked = true;
             badge.SelectedIndex = (int)FrameBadge.Rangefinder;
             corner.Value = 4;
@@ -295,6 +315,13 @@ public sealed class ReviewUiTests
             Invoke(frame, "SetMark", BitmapSource.Create(1, 1, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, new byte[3], 3));
             scale.Value = 85;
             ink.SelectedIndex = (int)FrameInk.Auto;
+            picker.SelectedIndex = (int)FrameTemplate.Camera;
+            Assert.IsNull(((FrameStyle)Invoke(frame, "StyleOptions")!).Mark);
+            Assert.IsTrue(badge.IsEnabled);
+            picker.SelectedIndex = (int)FrameTemplate.Signature;
+            Assert.IsNotNull(((FrameStyle)Invoke(frame, "StyleOptions")!).Mark);
+            Assert.AreEqual(85d, scale.Value);
+            Assert.AreEqual((int)FrameInk.Auto, ink.SelectedIndex);
             original.IsChecked = true;
             ((Expander)frame.FindName("PresetArea")).IsExpanded = true;
             ((ComboBox)frame.FindName("PresetName")).Text = "落款方图";

@@ -9,7 +9,7 @@ namespace Vestige.Imaging;
 internal enum FrameTemplate { Gallery, Camera, Editorial, Frost, Palette, Film, Adaptive, Museum, Signature, Float, Cinema, Linen }
 internal enum FrameRatio { Auto, Square, Portrait, Wide, Story, Print, VerticalPrint, Classic, VerticalClassic }
 internal enum FramePaper { White, Warm, Charcoal }
-internal enum FrameBadge { Camera, Rangefinder, Aperture, None }
+internal enum FrameBadge { Camera, Rangefinder, Aperture, None, Brand }
 internal enum FrameInk { Original, Auto, Vermilion }
 internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery, int Border = 4,
     FramePaper Paper = FramePaper.White, string Title = "", string Signature = "",
@@ -26,6 +26,7 @@ internal static class FrameRenderer
     // Lay out in oriented source pixels even when drawing a reduced preview.
     public static BitmapSource Render(FramePhoto photo, FrameStyle style)
     {
+        style = BrandPlate.Apply(photo, style, BrandLogos.Load);
         int width = photo.Width, height = photo.Height;
         int unit = Math.Min(width, height);
         int border = (int)Math.Round(unit * style.Border / 100d);

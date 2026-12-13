@@ -231,12 +231,14 @@
                         </StackPanel>
                         <StackPanel x:Name="ExifArea">
                             <TextBlock Text="拍摄信息" Style="{StaticResource LabelText}" />
-                            <ComboBox x:Name="BadgePicker" AutomationProperties.Name="铭牌图标" SelectedIndex="0" Padding="8,5" Margin="0,0,0,6">
+                            <ComboBox x:Name="BadgePicker" AutomationProperties.Name="铭牌图标" SelectedIndex="4" Padding="8,5" Margin="0,0,0,6">
                                 <ComboBoxItem Content="相机图标 · 单反" />
                                 <ComboBoxItem Content="相机图标 · 旁轴" />
                                 <ComboBoxItem Content="光圈图标" />
                                 <ComboBoxItem Content="无图标" />
+                                <ComboBoxItem Content="品牌标识 · 按照片匹配" />
                             </ComboBox>
+                            <Button x:Name="ManageBrands" Content="管理品牌标识…" HorizontalAlignment="Left" Margin="0,2,0,8" Click="OnManageBrands" />
                             <TextBlock x:Name="BadgeNote" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
                             <WrapPanel>
                                 <CheckBox x:Name="CameraCheck" Content="机身" IsChecked="True" />

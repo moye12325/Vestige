@@ -13,6 +13,9 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
     public string CameraLabel(bool showMake)
     {
         string brand = Make.Equals("NIKON CORPORATION", StringComparison.OrdinalIgnoreCase) ? "NIKON" : Make;
+        if (BrandLogos.Resolve(Make, Camera) is { } known &&
+            (Camera.StartsWith(known + " ", StringComparison.OrdinalIgnoreCase) || Camera.Equals(known, StringComparison.OrdinalIgnoreCase)))
+            return showMake ? Camera : Camera[known.Length..].TrimStart();
         if (brand.Length == 0) return Camera;
         if (Camera.Equals(brand, StringComparison.OrdinalIgnoreCase)) return showMake ? Camera : "";
         if (Camera.StartsWith(brand + " ", StringComparison.OrdinalIgnoreCase))

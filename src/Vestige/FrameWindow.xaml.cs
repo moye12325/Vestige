@@ -36,6 +36,8 @@ public partial class FrameWindow : Window
     private readonly FramePresets presets;
     private BitmapSource? mark;
     private SignatureRecipe? recipe;
+    private bool usingPlate;
+    private (BitmapSource? Mark, double Scale, int Ink) inactiveMark = (null, 100, 0);
     private bool applyingPreset;
     private FramePhoto? photo;
     private CancellationTokenSource? export;
@@ -111,6 +113,7 @@ public partial class FrameWindow : Window
             var loaded = await Task.Run(() => FramePhoto.Load(file, 1800));
             if (current != revision) return;
             photo = loaded;
+            UpdateFields();
             ExifNote.Text = string.Join("\n", new[] { loaded.CameraLabel(true), loaded.Lens, loaded.Parameters }.Where(s => s.Length > 0));
             if (ExifNote.Text.Length == 0) ExifNote.Text = "这张照片没有可用的拍摄信息。";
             RefreshPreview();
@@ -199,10 +202,28 @@ public partial class FrameWindow : Window
         BlurArea.Visibility = frost ? Visibility.Visible : Visibility.Collapsed;
         LiftArea.Visibility = frost || template == FrameTemplate.Float ? Visibility.Visible : Visibility.Collapsed;
         bool showInfo = template == FrameTemplate.Camera || (frost && FrostInfoCheck.IsChecked == true);
+        if (usingPlate != showInfo)
+        {
+            switchingTemplate = true;
+            try
+            {
+                usingPlate = showInfo;
+                var other = inactiveMark;
+                inactiveMark = (mark, MarkScaleSlider.Value, MarkInkPicker.SelectedIndex);
+                DisplayMark(other.Mark);
+                MarkScaleSlider.Value = other.Scale;
+                MarkInkPicker.SelectedIndex = other.Ink;
+            }
+            finally { switchingTemplate = false; }
+        }
         MarkArea.Visibility = frost && !showInfo ? Visibility.Collapsed : Visibility.Visible;
         MarkArea.Header = showInfo ? "字体与 PNG 标识" : "字体与 PNG 签名 / 标识";
         BadgePicker.IsEnabled = mark is null;
-        BadgeNote.Text = mark is null ? "可用下方的 PNG 标识替换图标。" : "当前使用 PNG 标识，移除后可选图标。";
+        BadgeNote.Text = mark is not null ? "当前使用自选 PNG。移除后可按品牌匹配。" :
+            BadgePicker.SelectedIndex != (int)FrameBadge.Brand ? "可用下方的 PNG 标识替换图标。" :
+            CameraCheck.IsChecked != true || MakeCheck.IsChecked != true ? "勾选机身与品牌后可显示品牌标识。" :
+            photo is not null && BrandLogos.Resolve(photo.Make, photo.Camera) is { } brand ?
+                $"识别到 {brand}。未安装标识时显示文字。" : "未识别到支持的品牌，将保留已有文字。";
         MakeCheck.IsEnabled = CameraCheck.IsChecked == true;
         PaperArea.Visibility = template is FrameTemplate.Film or FrameTemplate.Adaptive or FrameTemplate.Cinema ? Visibility.Collapsed : Visibility.Visible;
         TitleArea.Visibility = template is FrameTemplate.Editorial or FrameTemplate.Museum ? Visibility.Visible : Visibility.Collapsed;
@@ -264,6 +285,13 @@ public partial class FrameWindow : Window
         }
     }
 
+    private void OnManageBrands(object sender, RoutedEventArgs e)
+    {
+        var brand = photo is null ? null : BrandLogos.Resolve(photo.Make, photo.Camera);
+        new BrandLogoWindow(brand) { Owner = this }.ShowDialog();
+        OnStyleChanged(sender, e);
+    }
+
     private void OnGenerateSignature(object sender, RoutedEventArgs e)
     {
         var studio = new SignatureWindow { Owner = this };
@@ -292,7 +320,12 @@ public partial class FrameWindow : Window
 
     private void SetMark(BitmapSource? value)
     {
-        recipe = null;
+        if (!usingPlate) recipe = null;
+        DisplayMark(value);
+    }
+
+    private void DisplayMark(BitmapSource? value)
+    {
         mark = value;
         MarkPreview.Source = value;
         MarkOptions.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
@@ -331,6 +364,7 @@ public partial class FrameWindow : Window
             ApertureCheck.IsChecked = style.ShowAperture;
             ShutterCheck.IsChecked = style.ShowShutter;
             IsoCheck.IsChecked = style.ShowIso;
+            UpdateFields();
             SetMark(style.Mark);
             UpdateFields();
             MarkScaleSlider.Value = style.MarkScale;

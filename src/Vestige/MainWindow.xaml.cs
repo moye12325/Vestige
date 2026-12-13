@@ -50,8 +50,12 @@ public partial class MainWindow : Window
 
     public MainWindow(string? startupPath) : this(startupPath, new ReviewStore()) { }
 
-    internal MainWindow(string? startupPath, ReviewStore store)
+    private readonly Func<IReadOnlyList<string>, IReadOnlyList<RecycleFileResult>> recycleFiles;
+
+    internal MainWindow(string? startupPath, ReviewStore store,
+        Func<IReadOnlyList<string>, IReadOnlyList<RecycleFileResult>>? recycleFiles = null)
     {
+        this.recycleFiles = recycleFiles ?? WindowsRecycleBin.MoveToRecycleBin;
         reviewStore = store;
         this.startupPath = startupPath;
         resizeTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(160) };

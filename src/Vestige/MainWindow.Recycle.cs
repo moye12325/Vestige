@@ -20,7 +20,7 @@ public partial class MainWindow
             var dialog = new RejectedFilesWindow(operation) { Owner = this };
             if (dialog.ShowDialog() != true) return;
             pageRequest?.Cancel();
-            var result = await Task.Run(() => operation.Execute(() => reviewStore.Load(path), WindowsRecycleBin.MoveToRecycleBin));
+            var result = await Task.Run(() => operation.Execute(() => reviewStore.Load(path), recycleFiles));
             int succeeded = result.Count(r => r.Succeeded);
             string[] failures = result.Where(r => !r.Succeeded).Select(r => $"{r.Path}\n{r.Error}").ToArray();
             recycling = false;

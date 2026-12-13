@@ -34,7 +34,14 @@ public sealed class ReviewUiTests
                     string raw = Path.Combine(workspace.Root, "photo.dng");
                     SyntheticDng.Write(raw);
                     var store = new ReviewStore(workspace.DatabasePath);
-                    window = new MainWindow(null, store) { ShowActivated = false, WindowState = WindowState.Minimized };
+                    using var recycled = new TestWorkspace();
+                    IReadOnlyList<RecycleFileResult> MoveSamples(IReadOnlyList<string> paths) => paths.Select(path =>
+                    {
+                        Assert.IsTrue(path == jpg || path == raw);
+                        File.Move(path, Path.Combine(recycled.Root, Path.GetFileName(path)));
+                        return new RecycleFileResult(path, true, null);
+                    }).ToArray();
+                    window = new MainWindow(null, store, MoveSamples) { ShowActivated = false, WindowState = WindowState.Minimized };
                     window.Show();
                     await CheckFraming(window);
                     await Open(window, workspace.Root);
@@ -125,6 +132,7 @@ public sealed class ReviewUiTests
                     await Until(() => !Field<bool>(window, "recycling") && Field<object?>(window, "scanRequest") is null);
                     timer.Stop();
                     Assert.IsTrue(confirmed);
+                    Assert.HasCount(2, Directory.GetFiles(recycled.Root));
                     Assert.IsFalse(File.Exists(jpg));
                     Assert.IsFalse(File.Exists(raw));
                     Assert.IsTrue(File.Exists(Path.Combine(rawOnly, "alone.dng")), "Unconfirmed RAW-only file must remain.");

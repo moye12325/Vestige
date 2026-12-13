@@ -22,7 +22,7 @@ public partial class DevelopWindow : Window
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
     private string? sourceDigest;
-    private string dimensions = "";
+    private int sourceWidth, sourceHeight;
     private Slider? dragging, pendingClick;
     private Track? dragTrack;
     private double? clickX;
@@ -55,8 +55,7 @@ public partial class DevelopWindow : Window
             }, token);
             if (closed) return;
             sourceDigest = photo.SourceDigest;
-            dimensions = $"{photo.Width} × {photo.Height}";
-            PhotoLabel.Text = $"{file.Name}    ·    {dimensions}";
+            (sourceWidth, sourceHeight) = (photo.Width, photo.Height);
             original = edited = proof;
             Adjustments.IsEnabled = Compare.IsEnabled = true;
             RefreshLabels();
@@ -74,7 +73,9 @@ public partial class DevelopWindow : Window
         UndoButton.IsEnabled = enabled && (session.CanUndo || changed);
         RedoButton.IsEnabled = enabled && !changed && session.CanRedo;
         ResetButton.IsEnabled = enabled && session.Current != new DevelopSettings();
-        ExportButton.IsEnabled = enabled && edited != null && render == null && Compare.IsChecked != true;
+        CropTools.IsEnabled = enabled && edited != null && render == null && Compare.IsChecked != true;
+        ClearCrop.IsEnabled = session.Current.Crop != new DevelopCrop(session.Current.Crop.QuarterTurns);
+        ExportButton.IsEnabled = CropTools.IsEnabled && cropStart == null;
     }
 
     private void RefreshLabels()
@@ -94,8 +95,12 @@ public partial class DevelopWindow : Window
     {
         if (syncing || original == null || saving != null) return;
         if (pendingClick != null) FinishGesture();
-        session.Set(new((int)Exposure.Value, (int)Contrast.Value, (int)Highlights.Value, (int)Shadows.Value,
-            (int)Temperature.Value, (int)Tint.Value, (int)Saturation.Value));
+        session.Set(session.Current with
+        {
+            Exposure = (int)Exposure.Value, Contrast = (int)Contrast.Value,
+            Highlights = (int)Highlights.Value, Shadows = (int)Shadows.Value,
+            Temperature = (int)Temperature.Value, Tint = (int)Tint.Value, Saturation = (int)Saturation.Value
+        });
         RequestPreview();
     }
 
@@ -205,6 +210,7 @@ public partial class DevelopWindow : Window
     private async void RequestPreview()
     {
         if (original is not { } source || closed) return;
+        ExitCrop();
         render?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         render = request;
@@ -225,7 +231,7 @@ public partial class DevelopWindow : Window
             if (token.IsCancellationRequested) return;
             edited = proof;
             Display();
-            Status.Text = "预览按窗口缩放，另存时使用完整尺寸。";
+            Status.Text = $"预览按窗口缩放，另存尺寸 {Dimensions(edit.Crop)}。";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
@@ -241,7 +247,7 @@ public partial class DevelopWindow : Window
         }
     }
 
-    private void OnCompare(object sender, RoutedEventArgs e) { Display(); UpdateButtons(); }
+    private void OnCompare(object sender, RoutedEventArgs e) { ExitCrop(); Display(); UpdateButtons(); }
     private void Display()
     {
         bool comparing = Compare.IsChecked == true;
@@ -249,6 +255,7 @@ public partial class DevelopWindow : Window
         var proof = comparing ? original : edited;
         Preview.Source = proof?.Image;
         if (proof == null) return;
+        PhotoLabel.Text = $"{file.Name}    ·    {Dimensions(comparing ? new() : session.Current.Crop)}";
         var hist = proof.Histogram;
         double peak = Math.Max(1, Math.Max(hist.Red.Max(), Math.Max(hist.Green.Max(), hist.Blue.Max())));
         PointCollection Curve(int[] channel)
@@ -267,7 +274,12 @@ public partial class DevelopWindow : Window
     {
         if (saving != null && e.Key == Key.Escape) { saving.Cancel(); e.Handled = true; return; }
         if (original == null || saving != null) return;
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z && UndoButton.IsEnabled) OnUndo(sender, e);
+        if (e.Key == Key.Escape && CropMode.IsChecked == true) ExitCrop();
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.R && CropTools.IsEnabled)
+        {
+            if (!e.IsRepeat) CropMode.IsChecked = CropMode.IsChecked != true;
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z && UndoButton.IsEnabled) OnUndo(sender, e);
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y && RedoButton.IsEnabled) OnRedo(sender, e);
         else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Oem5)
         {
@@ -306,6 +318,7 @@ public partial class DevelopWindow : Window
     internal async Task ExportAsync(string path)
     {
         if (!ExportButton.IsEnabled) return;
+        ExitCrop();
         using var request = new CancellationTokenSource();
         saving = request;
         Adjustments.IsEnabled = Compare.IsEnabled = false;
@@ -315,7 +328,7 @@ public partial class DevelopWindow : Window
         try
         {
             await DevelopExport.SaveAsync(file, session.Current, path, request.Token, sourceDigest);
-            Status.Text = $"已保存 {dimensions}  ·  {Path.GetFileName(path)}";
+            Status.Text = $"已保存 {Dimensions(session.Current.Crop)}  ·  {Path.GetFileName(path)}";
         }
         catch (OperationCanceledException) { Status.Text = "已取消导出。"; }
         catch (Exception ex) { Status.Text = ex.Message; }

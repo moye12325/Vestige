@@ -11,7 +11,7 @@ $expectedDevelop = @(
     'PASS scan jpeg=8', 'PASS sample count=8', 'PASS recipe count=1 blocked=3',
     'PASS conflicts blocked=5', 'PASS cancel blocked=3', 'PASS privacy blocked=3',
     'PASS orientation count=8 variants=8', 'PASS develop preview=8 full=8 paired=8',
-    'PASS privacy count=8 icc=8', 'PASS integrity count=8', 'PASS cleanup'
+    'PASS layout rotated=8 full=8', 'PASS privacy count=16 icc=16', 'PASS integrity count=8', 'PASS cleanup'
 )
 $timings = @($develop | Where-Object { $_ -cmatch '^PASS timing ' })
 $checks = @($develop | Where-Object { $_ -cnotmatch '^PASS timing ' })

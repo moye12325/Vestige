@@ -24,7 +24,11 @@ public sealed class DevelopWindowTests
                 {
                     using var workspace = new TestWorkspace();
                     var file = FramingTests.Sample(workspace);
-                    window = new DevelopWindow(file) { ShowActivated = false, ShowInTaskbar = false, WindowState = WindowState.Minimized };
+                    window = new DevelopWindow(file)
+                    {
+                        ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+                        Left = -12000, Top = -12000
+                    };
                     window.Show();
                     async Task Ready()
                     {
@@ -35,6 +39,7 @@ public sealed class DevelopWindowTests
                     window.Width = window.MinWidth;
                     window.Height = window.MinHeight;
                     window.UpdateLayout();
+                    Assert.IsLessThan(45d, window.CropTools.ActualHeight, "最小窗口下工具栏应保持单行");
                     var panel = (ScrollViewer)window.Adjustments.Children.OfType<ScrollViewer>().Single();
                     Assert.IsGreaterThan(0d, panel.ScrollableHeight);
                     panel.ScrollToBottom();
@@ -71,6 +76,35 @@ public sealed class DevelopWindowTests
                     await Ready();
                     Assert.AreEqual(-27d, window.Exposure.Value);
                     Assert.AreEqual(38d, window.Shadows.Value);
+                    void Click(Button button)
+                    {
+                        Assert.IsTrue(button.IsEnabled, button.Name);
+                        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }
+                    Click(window.RotateButton);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");
+                    window.CropRatio.SelectedIndex = 1;
+                    Click(window.CenterCrop);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 400");
+                    window.Exposure.Value = 70;
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 400");
+                    ToggleOriginal();
+                    Assert.IsFalse(window.RotateButton.IsEnabled);
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 600");
+                    ToggleOriginal();
+                    var square = Path.Combine(workspace.Root, "square.jpg");
+                    await window.ExportAsync(square);
+                    StringAssert.Contains(window.Status.Text, "400 × 400");
+                    Click(window.ClearCrop);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");
+                    Assert.AreEqual(70, window.Exposure.Value);
+                    Click(window.UndoButton);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 400");
                     var destination = Path.Combine(workspace.Root, "output.jpg");
                     await window.ExportAsync(destination);
                     Assert.IsTrue(File.Exists(destination));

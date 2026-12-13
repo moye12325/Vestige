@@ -159,6 +159,41 @@ public sealed class DevelopGestureTests
         Assert.IsFalse(w.Compare.IsChecked);
     });
 
+    [TestMethod]
+    public void DragCropShowsLiveGuideThenCommitsAsOneStep() => WithWindow((w, mouse) =>
+    {
+        w.CropMode.IsChecked = true;
+        mouse.Image(.15, .12, "AbsoluteMove");
+        mouse.Image(.15, .12, "Button1Press");
+        mouse.Image(.65, .88, "AbsoluteMove");
+        Assert.IsTrue(w.SelectionBox.IsVisible);
+        Assert.IsFalse(w.ExportButton.IsEnabled);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+        mouse.Image(.65, .88, "Button1Release");
+        Assert.IsFalse(w.SelectionBox.IsVisible);
+        Assert.IsFalse(w.CropMode.IsChecked);
+        Undo(w);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+        Assert.IsTrue(w.RedoButton.IsEnabled);
+    });
+
+    [TestMethod]
+    public void EscapingTheCropLeavesNoHistoryOrSelection() => WithWindow((w, mouse) =>
+    {
+        w.CropMode.IsChecked = true;
+        mouse.Image(.1, .1, "AbsoluteMove");
+        mouse.Image(.1, .1, "Button1Press");
+        mouse.Image(.85, .87, "AbsoluteMove");
+        Assert.IsTrue(w.SelectionBox.IsVisible);
+        w.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(w)!,
+            Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        mouse.Image(.85, .87, "Button1Release");
+        Assert.IsFalse(w.SelectionBox.IsVisible);
+        Assert.IsFalse(w.CropMode.IsChecked);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+        Assert.IsTrue(w.ExportButton.IsEnabled);
+    });
+
     private static void Undo(DevelopWindow w)
     {
         Assert.IsTrue(w.UndoButton.IsEnabled);
@@ -181,6 +216,17 @@ public sealed class DevelopGestureTests
             var slider = window.Exposure;
             window.UpdateLayout();
             var point = slider.TranslatePoint(new Point(slider.ActualWidth * x, slider.ActualHeight / 2), (UIElement)window.Content);
+            Send(point, action);
+        }
+        public void Image(double x, double y, string action)
+        {
+            window.UpdateLayout();
+            var image = window.Preview;
+            Send(image.TranslatePoint(new Point(image.ActualWidth * x, image.ActualHeight * y),
+                (UIElement)window.Content), action);
+        }
+        private void Send(Point point, string action)
+        {
             var source = PresentationSource.FromVisual(window)!;
             var pixel = source.CompositionTarget.TransformToDevice.Transform(point);
             if (!active) { action += ", Activate"; active = true; }

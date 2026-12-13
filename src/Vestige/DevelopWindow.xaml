@@ -174,14 +174,44 @@
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>
-        <Border Background="#181818">
-            <Grid>
-                <Image x:Name="Preview" Margin="20" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#C0171717" CornerRadius="3" Margin="28" Padding="10,4"
+        <DockPanel Background="#181818">
+            <WrapPanel DockPanel.Dock="Bottom" x:Name="CropTools" HorizontalAlignment="Center" Margin="8,0,8,12" IsEnabled="False">
+                <CheckBox x:Name="CropMode" Content="框选" Foreground="White" VerticalAlignment="Center"
+                          Checked="OnCropMode" Unchecked="OnCropMode" ToolTip="R 开始框选，Esc 取消" Margin="4,0,10,0" />
+                <ComboBox x:Name="CropRatio" SelectedIndex="0" Width="69" VerticalContentAlignment="Center"
+                          AutomationProperties.Name="裁切宽高比" SelectionChanged="OnCropRatio" Margin="0,3,6,3">
+                    <ComboBoxItem Content="自由" /><ComboBoxItem Content="1 : 1" /><ComboBoxItem Content="3 : 2" />
+                    <ComboBoxItem Content="2 : 3" /><ComboBoxItem Content="4 : 5" /><ComboBoxItem Content="5 : 4" />
+                    <ComboBoxItem Content="16 : 9" /><ComboBoxItem Content="9 : 16" />
+                </ComboBox>
+                <Button x:Name="CenterCrop" Content="居中裁切" Padding="8,5" Click="OnCenterCrop" Margin="0,2,6,2" IsEnabled="False" />
+                <Button x:Name="RotateButton" Content="右转 90°" Padding="8,5" Click="OnRotate" Margin="0,2,6,2" />
+                <Button x:Name="ClearCrop" Content="取消裁切" Padding="8,5" Click="OnClearCrop" Margin="0,2,0,2" />
+            </WrapPanel>
+            <Grid Margin="20" x:Name="Viewport" Background="Transparent" SizeChanged="OnViewportSize"
+                  MouseLeftButtonDown="OnPhotoDown" MouseMove="OnPhotoMove" MouseLeftButtonUp="OnPhotoUp"
+                  LostMouseCapture="OnPhotoLostCapture">
+                <Image x:Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Canvas x:Name="CropOverlay" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
+                    <Path x:Name="CropShade" Fill="#8A000000" />
+                    <Border x:Name="SelectionBox" BorderBrush="White" BorderThickness="1">
+                        <UniformGrid Rows="3" Columns="3">
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,0,1" />
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,0,1" />
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,0" />
+                            <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,0" />
+                        </UniformGrid>
+                    </Border>
+                </Canvas>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#C0171717" CornerRadius="3" Margin="8" Padding="10,4"
                         x:Name="OriginalLabel" Visibility="Collapsed">
                     <TextBlock Text="原图" />
                 </Border>
             </Grid>
-        </Border>
+        </DockPanel>
     </DockPanel>
 </Window>

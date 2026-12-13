@@ -7,8 +7,11 @@ namespace Vestige.Imaging;
 internal sealed record DevelopSettings(int Exposure = 0, int Contrast = 0, int Highlights = 0, int Shadows = 0,
     int Temperature = 0, int Tint = 0, int Saturation = 0)
 {
+    public DevelopCrop Crop { get; init; } = new();
+
     public void Validate()
     {
+        ArgumentNullException.ThrowIfNull(Crop);
         static void Check(int value, int limit, string name)
         {
             if (value < -limit || value > limit) throw new ArgumentOutOfRangeException(name);
@@ -57,9 +60,10 @@ internal static class DevelopRenderer
     {
         token.ThrowIfCancellationRequested();
         edit.Validate();
-        if (edit == new DevelopSettings() && source.IsFrozen) return source;
         if ((long)source.PixelWidth * source.PixelHeight > ImageThumbnails.MaxActualSizePixels)
             throw new ArgumentException("照片超过 7200 万像素。", nameof(source));
+        source = edit.Crop.Apply(source);
+        if (edit == new DevelopSettings { Crop = edit.Crop }) return source;
         int width = source.PixelWidth, height = source.PixelHeight, stride = width * 3;
         var pixels = new byte[stride * height];
         var bitmap = source.Format == PixelFormats.Bgr24 ? source : new FormatConvertedBitmap(source, PixelFormats.Bgr24, null, 0);

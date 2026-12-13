@@ -93,6 +93,7 @@ internal static partial class Program
         var loaded = Recipe();
         await Guards(files[0]);
         string exports = Folder("develop");
+        string crops = Folder("compose");
         var variants = new HashSet<int>();
         var decode = new List<long>();
         var render = new List<long>();
@@ -108,7 +109,10 @@ internal static partial class Program
             {
                 Check(RawFileAssociations.Find(file).MatchedRawPath == pair);
                 using (File.Open(pair, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
                     variants.Add(await DevelopOne(file, loaded, exports, decode, render, export));
+                    await ComposeOne(file, loaded, crops, export.Count);
+                }
                 stage = "develop";
                 Check(RawFileAssociations.Find(file).MatchedRawPath == pair && File.ReadAllBytes(pair).SequenceEqual(marker));
             }
@@ -119,7 +123,9 @@ internal static partial class Program
         Check(!synthetic || variants.Count == 8);
         Console.WriteLine($"PASS orientation count={count} variants={variants.Count}");
         Console.WriteLine($"PASS develop preview={count} full={count} paired={count}");
-        Console.WriteLine($"PASS privacy count={count} icc={count}");
+        Check(Directory.GetFileSystemEntries(crops).Length == count * 2);
+        Console.WriteLine($"PASS layout rotated={count} full={count}");
+        Console.WriteLine($"PASS privacy count={count * 2} icc={count * 2}");
         Timing("decode", decode);
         Timing("render", render);
         Timing("export", export);
@@ -163,13 +169,36 @@ internal static partial class Program
         stage = "export";
         string target = Path.Combine(exports, file.Name);
         start = Stopwatch.GetTimestamp();
-        string saved = await DevelopExport.SaveAsync(file, loaded, target, default);
+        string saved = await DevelopExport.SaveAsync(file, loaded, target, default, preview.SourceDigest);
         export.Add(Stopwatch.GetElapsedTime(start).Ticks / 10);
         Check(saved == target);
         Privacy(target);
         VerifyDevelopOutput(target, preview, edited);
         if (synthetic && export.Count == 1) NegativeControls(target, file.FullPath);
         return orientation;
+    }
+
+    static async Task ComposeOne(PhotoFile file, DevelopSettings loaded, string folder, int index)
+    {
+        stage = "layout";
+        var preview = FramePhoto.Load(file, DevelopEdge);
+        var crop = new DevelopCrop(0, .11, .23, .87, .91);
+        int turns = 1 + index % 3;
+        for (int i = 0; i < turns; ++i) crop = crop.RotateClockwise();
+        var edit = loaded with { Crop = crop };
+        string target = Path.Combine(folder, file.Name);
+        string path = Path.ChangeExtension(target, ".vestige-edit");
+        DevelopRecipe.SaveNew(path, edit);
+        var restored = DevelopRecipe.Read(path);
+        Check(restored == edit);
+        var proof = DevelopRenderer.Render(preview.Image, restored);
+        // Independently predict the output dimensions from the initial selection, before rotation.
+        int width = (int)Math.Floor(preview.Width * .76 + .5);
+        int height = (int)Math.Floor(preview.Height * .68 + .5);
+        if (turns % 2 == 1) (width, height) = (height, width);
+        await DevelopExport.SaveAsync(file, restored, target, default, preview.SourceDigest);
+        Privacy(target);
+        VerifyDevelopOutput(target, preview with { Image = crop.Apply(preview.Image), Width = width, Height = height }, proof);
     }
 
     static void VerifyDevelopOutput(string target, FramePhoto preview, BitmapSource edited)

@@ -1,5 +1,5 @@
 # Run in a fresh PowerShell process. Never pass source paths on a command line.
-param([switch]$SelfTest, [switch]$Raw)
+param([switch]$SelfTest, [switch]$Raw, [switch]$RawOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $source = $env:REVIEWPROOF_SOURCE
@@ -19,6 +19,8 @@ try {
     $root = [IO.Directory]::CreateTempSubdirectory('ReviewProof-')
     Assert-LocalDirectory $root
     $work = $root.FullName
+    $stage = 'input'
+    if ($RawOnly -and $Raw) { throw 'mode' }
     $stage = 'build'
     $env:TEMP = $env:TMP = $env:DOTNET_CLI_HOME = $env:NUGET_HTTP_CACHE_PATH = $work
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = $env:DOTNET_NOLOGO = $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
@@ -51,10 +53,11 @@ try {
     $options = @()
     if ($SelfTest) { $options += 'synthetic' }
     if ($Raw) { $options += 'raw' }
+    if ($RawOnly) { $options += 'rawonly' }
     $output = & $dotnet "$work/tools/ReviewProof/bin/Release/net10.0-windows/Vestige.Tests.dll" @options 2>&1
     $result = $LASTEXITCODE
     foreach ($line in $output) {
-        if ($line -is [string] -and $line -cmatch '^(PASS|FAIL|SKIP) (input|scan|associations|sample|thumbnails|preview|raw|comparison|decisions|filters|reopen|position|import|photoshop|transfer|inventory|runtime)( (nonraw|raw|unique|ambiguous|missing|count)=[0-9]+)*$') {
+        if ($line -is [string] -and $line -cmatch '^(PASS|FAIL|SKIP) (input|scan|associations|sample|thumbnails|preview|raw|rawactual|rawguard|rawpane|integrity|comparison|decisions|filters|reopen|position|import|photoshop|transfer|inventory|runtime)( (nonraw|raw|unique|ambiguous|missing|count)=[0-9]+)*$') {
             $line
         } else { throw 'output' }
     }

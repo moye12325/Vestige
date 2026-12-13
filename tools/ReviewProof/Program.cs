@@ -25,7 +25,9 @@ internal static partial class Program
         {
             try
             {
-                await Run(args.Contains("synthetic"), args.Contains("raw"));
+                Check(args.All(arg => arg is "synthetic" or "raw" or "rawonly") &&
+                      !(args.Contains("raw") && args.Contains("rawonly")));
+                await Run(args.Contains("synthetic"), args.Contains("raw"), args.Contains("rawonly"));
                 result = 0;
             }
             catch { Console.WriteLine($"FAIL {stage}"); }
@@ -36,14 +38,15 @@ internal static partial class Program
         return result;
     }
 
-    private static async Task Run(bool synthetic, bool raw)
+    private static async Task Run(bool synthetic, bool raw, bool rawOnly)
     {
         var work = new DirectoryInfo(Path.GetTempPath());
         Check(work.Name.StartsWith("ReviewProof-", StringComparison.Ordinal) &&
               !work.FullName.StartsWith("F:", StringComparison.OrdinalIgnoreCase) &&
               AppContext.BaseDirectory.StartsWith(work.FullName.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
         CheckDirectory(work);
-        var source = synthetic ? Fixture(work) : Environment.GetEnvironmentVariable("REVIEWPROOF_SOURCE");
+        var source = Environment.GetEnvironmentVariable("REVIEWPROOF_SOURCE");
+        if (synthetic) source = rawOnly ? RawFixture(work) : Fixture(work);
         Environment.SetEnvironmentVariable("REVIEWPROOF_SOURCE", null);
         Check(source is not null && Path.IsPathFullyQualified(source) && !source.StartsWith('\\'));
         var origin = new DirectoryInfo(source!);
@@ -53,6 +56,11 @@ internal static partial class Program
         Check(synthetic || !string.Equals(origin.Root.Name, work.Root.Name, StringComparison.OrdinalIgnoreCase));
 
         stage = "scan";
+        if (rawOnly)
+        {
+            await VerifyRawOnly(work, root, synthetic);
+            return; // The general import/handoff suite would sample additional originals.
+        }
         var normal = FolderCatalog.Read(root, default);
         var all = FolderCatalog.Read(root, default, includeRaw: true);
         var raws = all.Where(IsRaw).ToArray();
@@ -189,16 +197,22 @@ internal static partial class Program
             yield return files[(int)((long)i * (files.Length - 1) / Math.Max(1, count - 1))];
     }
 
-    private static void CopySample(string root, PhotoFile file, string library, int index)
+    private static FileStream OpenSample(string root, PhotoFile file)
     {
         var item = new FileInfo(file.FullPath);
         Check(item.FullName.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase));
         CheckDirectory(item.Directory!);
-        Check(!item.Attributes.HasFlag(FileAttributes.ReparsePoint) && item.Length == file.Length &&
+        Check((item.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Offline)) == 0 && item.Length == file.Length &&
               item.LastWriteTimeUtc.Ticks == file.ModifiedTicks && file.Length is > 0 and <= 536870912);
         var extension = item.Extension.ToLowerInvariant();
         Check(ImageFormats.Supports(extension) || RawFormats.Supports(extension));
-        using var input = new FileStream(item.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return new FileStream(item.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
+    }
+
+    private static void CopySample(string root, PhotoFile file, string library, int index)
+    {
+        using var input = OpenSample(root, file);
+        var extension = Path.GetExtension(file.Name).ToLowerInvariant();
         using var output = new FileStream(Path.Combine(library, $"{index:D6}{extension}"), FileMode.CreateNew, FileAccess.Write);
         input.CopyTo(output);
         Check(output.Length == file.Length);

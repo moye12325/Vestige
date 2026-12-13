@@ -8,6 +8,12 @@ function Assert-ProofRun([string[]]$Options, [int]$ExpectedCode, [string[]]$Expe
     }
 }
 $env:REVIEWPROOF_SOURCE = 'invalid-private-marker'
+Assert-ProofRun @('-SelfTest','-RawOnly') 0 @(
+    'PASS sample count=2', 'PASS rawactual count=2', 'PASS rawguard count=2',
+    'PASS rawpane count=2', 'PASS integrity count=2', 'PASS cleanup'
+)
+Assert-ProofRun @('-RawOnly','-Raw') 1 @('FAIL input', 'PASS cleanup')
+Assert-ProofRun @('-RawOnly') 1 @('FAIL input', 'PASS cleanup')
 Assert-ProofRun @() 1 @('FAIL input', 'PASS cleanup')
 Assert-ProofRun @('-SelfTest') 0 @(
     'PASS scan nonraw=8 raw=3', 'PASS associations unique=1 ambiguous=1 missing=6',

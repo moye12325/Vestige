@@ -19,6 +19,19 @@ internal sealed class CameraPlate
     public static CameraPlate? Layout(FramePhoto photo, FrameStyle style, int border, double typeScale,
         Brush ink, Brush muted)
     {
+        double unit = Math.Min(photo.Width, photo.Height);
+        double baseEm = unit * typeScale;
+        // A panorama is viewed fit to width. Limit the growth against the short side
+        // and retain the original vertical padding so the print still leads.
+        double wideEm = Math.Min(photo.Width * .68, unit * 3.4);
+        if (style.Template == FrameTemplate.Camera && wideEm > baseEm &&
+            Arrange(photo, style, border, ink, muted, baseEm, wideEm) is { } panorama) return panorama;
+        return Arrange(photo, style, border, ink, muted, baseEm, baseEm);
+    }
+
+    private static CameraPlate? Arrange(FramePhoto photo, FrameStyle style, int border, Brush ink, Brush muted,
+        double baseEm, double em)
+    {
         bool glass = style.Template == FrameTemplate.Frost;
         string model = style.ShowCamera ? photo.CameraLabel(style.ShowMake) : "";
         string lens = style.ShowLens ? photo.Lens : "";
@@ -26,8 +39,6 @@ internal sealed class CameraPlate
         if (model.Length + exposure.Length + lens.Length == 0 && style.Mark is null) return null;
 
         var plate = new CameraPlate { badge = style.Badge, ink = ink };
-        double unit = Math.Min(photo.Width, photo.Height);
-        double em = unit * typeScale;
         double left = Math.Max(border, em * .041);
         double right = photo.Width + border * 2 - left;
         double width = right - left;
@@ -39,7 +50,7 @@ internal sealed class CameraPlate
             var text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 face, Math.Max(1, size * em), color, 1);
             if (previousSize > 0 && Span(text) > width) text.SetFontSize(Math.Max(1, previousSize * em));
-            if (previousSize > 0 && Span(text) > width)
+            if (em == baseEm && previousSize > 0 && Span(text) > width)
                 throw new InvalidDataException("拍摄信息超出铭牌宽度，请关闭部分字段或更换字体。");
             return text;
         }
@@ -65,7 +76,13 @@ internal sealed class CameraPlate
         if (optics is not null && settings is not null && Span(camera) <= besideSettings &&
             Span(optics) > besideSettings && Span(optics) * compactLensSize <= besideSettings * lensSize)
             optics.SetFontSize(Math.Max(1, compactLensSize * em));
-        if (optics is not null && Span(optics) > width - graphic)
+        // Enlargement is optional. Retry at the old scale before adding rows,
+        // moving the badge or rejecting metadata that previously fitted.
+        bool wrapLens = Span(optics) > width - graphic;
+        if (em > baseEm && (wrapLens || Span(camera) > width - graphic ||
+            settings is not null && (camera is null ? Span(optics) : Span(camera)) > besideSettings))
+            return null;
+        if (optics is not null && wrapLens)
         {
             // Try beside the badge, then use the full row. Never ellipsize a lens suffix.
             double twoLines = 2 * optics.Height + .5;
@@ -79,10 +96,14 @@ internal sealed class CameraPlate
         double labelHeight = (camera?.Height ?? 0) + (optics?.Height ?? 0);
         bool stackLogo = graphic + labelWidth > width;
         double free = width - graphic - labelWidth - Span(settings);
-        bool stackSettings = settings is not null && (stackLogo || free < gap * 2);
+        // Let a single long lens run under the exposure when the model leaves
+        // enough room beside it. Keep wrapped lenses and crowded models stacked.
+        bool besideModel = !glass && !wrapLens && camera is not null && optics is not null && settings is not null &&
+            free < gap * 2 && Span(camera) <= besideSettings;
+        bool stackSettings = settings is not null && !besideModel && (stackLogo || free < gap * 2);
         double headHeight = stackLogo ? iconHeight + gap + labelHeight : Math.Max(iconHeight, labelHeight);
         double body = stackSettings ? headHeight + gap * .6 + settings!.Height : Math.Max(headHeight, settings?.Height ?? 0);
-        double pad = Math.Max(em * .032, border * (glass ? .48 : .35));
+        double pad = Math.Max(baseEm * .032, border * (glass ? .48 : .35));
         double top = photo.Height + border + pad;
         plate.Height = body + pad * 2;
         double center = top + (stackSettings ? headHeight : body) / 2;
@@ -102,8 +123,9 @@ internal sealed class CameraPlate
             bool single = labelWidth + graphic == 0;
             double sx = single ? (left + right - settings.Width) / 2 : stackSettings ? left : right - Span(settings);
             double sy = stackSettings ? top + body - settings.Height : center - settings.Height / 2;
+            if (besideModel) sy = y + camera!.Baseline - settings.Baseline;
             plate.lines.Add((settings, new Point(sx, sy)));
-            if (!stackSettings && !single)
+            if (!stackSettings && !single && !besideModel)
                 plate.rule = new Rect(sx - Math.Min(1.65 * gap, free / 2), center - em * .015, Math.Max(1, em * .001), em * .030);
         }
         return plate;

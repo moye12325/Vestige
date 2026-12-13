@@ -23,6 +23,10 @@ internal abstract record DevelopMask
     private protected static double Positive(double value, string name) => value > 0 && double.IsFinite(value)
         ? value : throw new ArgumentOutOfRangeException(name);
 
+    // Inclusive hard edges: subtracting normalized coordinates loses precision before
+    // aspect scaling. Bound the allowance relative to the feature, even for tiny radii.
+    private protected static double EdgeError(double span, double scale) => Math.Min(span * 1e-9, scale * 1e-15);
+
     // Distance and radius share units. Only the feathered band needs a square root.
     private protected static double Falloff(double squared, double radius, double feather)
     {
@@ -115,10 +119,11 @@ internal sealed record DevelopLinearMask : DevelopMask
         double scale = Math.Max(Math.Abs(dx), Math.Abs(dy));
         double ux = dx / scale * width, uy = dy / scale * height;
         double span = (End.X - Start.X) * ux + (End.Y - Start.Y) * uy;
+        double threshold = span - EdgeError(span, Math.Abs(ux) + Math.Abs(uy));
         return (x, y) =>
         {
             double projected = (x - Start.X) * ux + (y - Start.Y) * uy;
-            if (Feather == 0) return projected * 2 >= span ? 1 : 0;
+            if (Feather == 0) return projected * 2 >= threshold ? 1 : 0;
             return Math.Clamp(.5 + (projected / span - .5) / Feather, 0, 1);
         };
     }
@@ -145,12 +150,16 @@ internal sealed record DevelopRadialMask : DevelopMask
     {
         var (sin, cos) = double.SinCosPi((AngleDegrees % 360) / 180);
         double xy = sin * height / width, yx = -sin * width / height;
+        double error = EdgeError(1, (Math.Abs(cos) + Math.Abs(xy)) / RadiusX + (Math.Abs(cos) + Math.Abs(yx)) / RadiusY);
+        double hardLimit = (1 + error) * (1 + error);
         return (x, y) =>
         {
             double dx = x - Center.X, dy = y - Center.Y;
             double u = (cos * dx + xy * dy) / RadiusX;
             double v = (yx * dx + cos * dy) / RadiusY;
-            return Falloff(u * u + v * v, 1, Feather);
+            double squared = u * u + v * v;
+            if (Feather == 0) return squared <= hardLimit ? 1 : 0;
+            return Falloff(squared, 1, Feather);
         };
     }
 }
@@ -212,6 +221,13 @@ internal sealed record DevelopBrushMask : DevelopMask
         double shortSide = Math.Min(width, height);
         double sx = width / shortSide, sy = height / shortSide;
         var index = new StrokeIndex(Strokes, sx, sy);
+        if (Feather == 0)
+        {
+            double outer = Radius + EdgeError(Radius, Math.Max(sx, sy));
+            double hardLimit = outer * outer;
+            // The search itself must include the same tolerance as the final comparison.
+            return (x, y) => index.NearestSquared(x * sx, y * sy, hardLimit, hardLimit) <= hardLimit ? 1 : 0;
+        }
         double inner = Radius * (1 - Feather);
         double limit = Radius * Radius, innerSquared = inner * inner;
         return (x, y) =>
@@ -221,19 +237,40 @@ internal sealed record DevelopBrushMask : DevelopMask
         };
     }
 
-    // Balanced hierarchy over consecutive segments. Build once in linear time and space.
+    // Balanced hierarchy over segments. Only the temporary index is reordered or compacted.
+    // Long freehand paths retain their original locality and linear build cost.
     // A nearest-distance query gives the union of all strokes, including round end caps.
     private sealed class StrokeIndex
     {
         private const int LeafSize = 8;
         private readonly Segment[] segments;
         private readonly Rect[] boxes;
+        private readonly int count;
+        private readonly Vector axis;
 
         private readonly struct Segment(Point a, Point b)
         {
             private readonly Vector delta = b - a;
             private readonly double lengthSquared = (b - a).LengthSquared;
-            public Rect Bounds => new(a, b);
+            public bool SameEndpoints(Point first, Point last) =>
+                (a == first && b == last) || (a == last && b == first);
+
+            public Rect Bounds(Vector axis) => axis == default ? new(a, b) : new(Rotate(a, axis), Rotate(b, axis));
+
+            public uint SpatialKey(double sx, double sy)
+            {
+                // Interleave 16-bit midpoint coordinates for spatial locality. Keys affect only
+                // traversal order, never distances or which points belong to each stroke.
+                static uint Spread(uint v)
+                {
+                    v = (v | v << 8) & 0x00FF00FF;
+                    v = (v | v << 4) & 0x0F0F0F0F;
+                    v = (v | v << 2) & 0x33333333;
+                    return (v | v << 1) & 0x55555555;
+                }
+                return Spread((uint)((a.X + b.X) * .5 / sx * 65535)) |
+                    (Spread((uint)((a.Y + b.Y) * .5 / sy * 65535)) << 1);
+            }
 
             public double DistanceSquared(double x, double y)
             {
@@ -255,25 +292,56 @@ internal sealed record DevelopBrushMask : DevelopMask
             }
         }
 
+        private static Point Rotate(Point p, Vector axis) =>
+            new(p.X * axis.X + p.Y * axis.Y, p.Y * axis.X - p.X * axis.Y);
+
         public StrokeIndex(ImmutableArray<ImmutableArray<Point>> strokes, double sx, double sy)
         {
             Point Scale(Point p) => new(p.X * sx, p.Y * sy);
             segments = new Segment[strokes.Sum(path => Math.Max(1, path.Length - 1))];
-            int next = 0;
+            int next = 0, diagonal = 0, votes = 0;
+            Vector direction = default;
+            void Add(Point a, Point b)
+            {
+                // Consecutive identical or reversed segments have exactly the same support.
+                if (next != 0 && segments[next - 1].SameEndpoints(a, b)) return;
+                segments[next++] = new(a, b);
+                Vector d = b - a;
+                if (Math.Abs(d.X) > .1 && Math.Abs(d.Y) > .1)
+                {
+                    diagonal++;
+                    // Majority vote for a common axis, ignoring the direction of travel.
+                    // One outlying stroke at the end must not reorient the whole index.
+                    d.Normalize();
+                    if (votes == 0) direction = d;
+                    votes += Math.Abs(Vector.CrossProduct(direction, d)) < 1e-6 ? 1 : -1;
+                }
+            }
             foreach (var path in strokes)
             {
                 Point previous = Scale(path[0]);
-                if (path.Length == 1) segments[next++] = new(previous, previous);
+                if (path.Length == 1) Add(previous, previous);
                 for (int i = 1; i < path.Length; i++)
                 {
                     Point current = Scale(path[i]);
-                    segments[next++] = new(previous, current);
+                    Add(previous, current);
                     previous = current;
                 }
             }
-            int leaves = (segments.Length - 1) / LeafSize + 1;
+            count = next;
+            if (strokes.Length >= 64)
+            {
+                var keys = new uint[count];
+                for (int i = 0; i < count; i++) keys[i] = segments[i].SpatialKey(sx, sy);
+                Array.Sort(keys, segments, 0, count);
+            }
+            // Overlapping long diagonal strokes can occupy the same axis-aligned box.
+            // Orient the hierarchy along a representative segment. Exact distances still
+            // use the original points. Inflate leaf bounds for rotation roundoff.
+            if (count >= 64 && diagonal > count / 2 && votes > 0) axis = direction;
+            int leaves = (count - 1) / LeafSize + 1;
             boxes = new Rect[2 * (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)leaves)];
-            Build(1, 0, segments.Length);
+            Build(1, 0, count);
         }
 
         private Rect Build(int node, int start, int end)
@@ -281,8 +349,13 @@ internal sealed record DevelopBrushMask : DevelopMask
             Rect box;
             if (end - start <= LeafSize)
             {
-                box = segments[start].Bounds;
-                for (int i = start + 1; i < end; i++) box.Union(segments[i].Bounds);
+                box = segments[start].Bounds(axis);
+                for (int i = start + 1; i < end; i++) box.Union(segments[i].Bounds(axis));
+                if (axis != default)
+                {
+                    double pad = 4e-15 * (1 + Math.Abs(box.X) + Math.Abs(box.Y) + box.Width + box.Height);
+                    box.Inflate(pad, pad);
+                }
             }
             else
             {
@@ -295,9 +368,10 @@ internal sealed record DevelopBrushMask : DevelopMask
 
         public double NearestSquared(double x, double y, double limit, double innerSquared)
         {
-            if (LowerBound(1, x, y) > limit) return double.PositiveInfinity;
+            Point query = axis == default ? new(x, y) : Rotate(new(x, y), axis);
+            if (LowerBound(1, query.X, query.Y) > limit) return double.PositiveInfinity;
             // Hard edges include points exactly at the radius. Use a strictly larger sentinel.
-            return Search(1, 0, segments.Length, x, y, innerSquared, Math.BitIncrement(limit));
+            return Search(1, 0, count, x, y, query, innerSquared, Math.BitIncrement(limit));
         }
 
         private double LowerBound(int node, double x, double y)
@@ -308,7 +382,7 @@ internal sealed record DevelopBrushMask : DevelopMask
             return dx * dx + dy * dy;
         }
 
-        private double Search(int node, int start, int end, double x, double y, double innerSquared, double best)
+        private double Search(int node, int start, int end, double x, double y, Point query, double innerSquared, double best)
         {
             if (end - start <= LeafSize)
             {
@@ -322,16 +396,16 @@ internal sealed record DevelopBrushMask : DevelopMask
 
             // Visit the nearer child first. Its result can rule out the other subtree.
             int mid = start + (end - start) / 2, left = node * 2, right = left + 1;
-            double a = LowerBound(left, x, y), b = LowerBound(right, x, y);
+            double a = LowerBound(left, query.X, query.Y), b = LowerBound(right, query.X, query.Y);
             if (a <= b)
             {
-                if (a < best) best = Search(left, start, mid, x, y, innerSquared, best);
-                if (best > innerSquared && b < best) best = Search(right, mid, end, x, y, innerSquared, best);
+                if (a < best) best = Search(left, start, mid, x, y, query, innerSquared, best);
+                if (best > innerSquared && b < best) best = Search(right, mid, end, x, y, query, innerSquared, best);
             }
             else
             {
-                if (b < best) best = Search(right, mid, end, x, y, innerSquared, best);
-                if (best > innerSquared && a < best) best = Search(left, start, mid, x, y, innerSquared, best);
+                if (b < best) best = Search(right, mid, end, x, y, query, innerSquared, best);
+                if (best > innerSquared && a < best) best = Search(left, start, mid, x, y, query, innerSquared, best);
             }
             return best;
         }

@@ -61,13 +61,12 @@ internal static class DevelopRenderer
         return table;
     }
 
-    private sealed class Adjustment(DevelopSettings edit)
+    private sealed class Adjustment(DevelopSettings edit, float[] tone)
     {
         private readonly float red = MathF.Pow(2, edit.Exposure / 100f + edit.Temperature * .005f + edit.Tint * .002f);
         private readonly float green = MathF.Pow(2, edit.Exposure / 100f - edit.Tint * .003f);
         private readonly float blue = MathF.Pow(2, edit.Exposure / 100f - edit.Temperature * .005f + edit.Tint * .002f);
         private readonly float saturation = 1 + edit.Saturation / 100f;
-        private readonly float[] tone = ToneGain(edit);
 
         public void Apply(ref float r, ref float g, ref float b, float weight)
         {
@@ -95,9 +94,28 @@ internal static class DevelopRenderer
         int fullWidth = source.PixelWidth, fullHeight = source.PixelHeight;
         var bounds = edit.Crop.PixelBounds(fullWidth, fullHeight);
         source = edit.Crop.Apply(source);
-        var global = edit.HasColorEdits ? new Adjustment(edit) : null;
+        token.ThrowIfCancellationRequested();
+        // Curves depend only on these three controls. Share the table within this render,
+        // keeping the order, exposure, color balance and saturation of each adjustment.
+        Dictionary<(int, int, int), float[]>? curves = null;
+        Adjustment PrepareColor(DevelopSettings color)
+        {
+            var key = (color.Contrast, color.Highlights, color.Shadows);
+            if (key == default) return new(color, []);
+            curves ??= new();
+            if (!curves.TryGetValue(key, out var tone)) curves.Add(key, tone = ToneGain(color));
+            return new(color, tone);
+        }
+        var global = edit.HasColorEdits ? PrepareColor(edit) : null;
         var layers = edit.Layers.Where(l => l.Visible && l.Opacity > 0 && l.Settings.HasColorEdits)
-            .Select(l => (Mask: l.Prepare(fullWidth, fullHeight), Color: new Adjustment(l.Settings))).ToArray();
+            .Select(l =>
+            {
+                token.ThrowIfCancellationRequested();
+                var mask = l.Prepare(fullWidth, fullHeight);
+                token.ThrowIfCancellationRequested();
+                return (Mask: mask, Color: PrepareColor(l.Settings));
+            }).ToArray();
+        token.ThrowIfCancellationRequested();
         if (global == null && layers.Length == 0) return source;
         int width = source.PixelWidth, height = source.PixelHeight, stride = width * 3;
         var pixels = new byte[stride * height];
@@ -110,11 +128,11 @@ internal static class DevelopRenderer
             int i = row * stride;
             for (int column = 0; column < width; column++, i += 3)
             {
+                if ((column & 63) == 0) token.ThrowIfCancellationRequested();
                 float b = Linear[pixels[i]], g = Linear[pixels[i + 1]], r = Linear[pixels[i + 2]];
                 global?.Apply(ref r, ref g, ref b, 1);
                 if (layers.Length != 0)
                 {
-                    if ((column & 1023) == 0) token.ThrowIfCancellationRequested();
                     // Invert the actual integer crop and turn, including rounded edges on odd dimensions.
                     int x = column + bounds.X, y = row + bounds.Y;
                     (int u, int v) = edit.Crop.QuarterTurns switch
@@ -138,6 +156,7 @@ internal static class DevelopRenderer
         token.ThrowIfCancellationRequested();
         var result = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null, pixels, stride);
         result.Freeze();
+        token.ThrowIfCancellationRequested();
         return result;
     }
 }

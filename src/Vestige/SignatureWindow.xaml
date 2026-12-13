@@ -84,7 +84,7 @@
         </Grid>
         <DockPanel Grid.Row="2" Margin="0,6,0,0">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button x:Name="SaveButton" Content="另存透明 PNG…" IsEnabled="False" Click="OnSave" />
+                <Button x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG 或矢量 SVG" IsEnabled="False" Click="OnSave" />
                 <Button Content="取消" IsCancel="True" Margin="8,0" />
                 <Button x:Name="ApplyButton" Content="用作落款" Click="OnApply" IsDefault="True" IsEnabled="False"
                         Foreground="White" Background="{StaticResource Accent}" />

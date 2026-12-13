@@ -143,12 +143,24 @@ public partial class SignatureWindow : Window
 
     private void OnSave(object sender, RoutedEventArgs e)
     {
-        var picker = new SaveFileDialog { Filter = "透明 PNG|*.png", FileName = "摄影签名.png", AddToRecent = false, OverwritePrompt = false, DefaultExt = ".png" };
+        var picker = new SaveFileDialog
+        {
+            Filter = "透明 PNG|*.png|矢量 SVG|*.svg", FileName = "摄影签名", AddToRecent = false,
+            OverwritePrompt = false, DefaultExt = ".png", AddExtension = true
+        };
         if (picker.ShowDialog(this) != true) return;
         try
         {
-            FrameMark.SaveNew(picker.FileName, SelectedMark());
-            Note.Text = "已保存透明 PNG。";
+            if (picker.FilterIndex == 2)
+            {
+                SignatureArt.SaveVector(picker.FileName, Recipe);
+                Note.Text = "已保存矢量 SVG。";
+            }
+            else
+            {
+                FrameMark.SaveNew(picker.FileName, SelectedMark());
+                Note.Text = "已保存透明 PNG。";
+            }
         }
         catch (IOException) when (File.Exists(picker.FileName)) { Note.Text = "文件已存在，请使用新名称。"; }
         catch (Exception ex) { Note.Text = ex.Message; }

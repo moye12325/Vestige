@@ -31,8 +31,12 @@ internal static class FrameMark
     {
         if (!string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("请将签名保存为 .png 文件。");
+        WriteNew(path, Encode(mark));
+    }
+
+    internal static void WriteNew(string path, byte[] bytes)
+    {
         string pending = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, $".vestige-{Guid.NewGuid():N}.tmp");
-        var bytes = Encode(mark);
         bool created = false;
         try
         {

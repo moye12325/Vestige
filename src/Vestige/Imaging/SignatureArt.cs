@@ -11,7 +11,7 @@ internal enum SignatureKind { Sweep, Script, Seal, Gesture }
 
 internal static partial class SignatureArt
 {
-    public static BitmapSource Create(string name, SignatureKind kind, int variant = 0, int weight = 100, int edge = 2048)
+    private static (DrawingGroup Drawing, int Width, int Height) Compose(string name, SignatureKind kind, int variant, int weight, int edge)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) || name.Trim().Length > 24 ||
             !name.EnumerateRunes().Any(Rune.IsLetterOrDigit))
@@ -38,13 +38,19 @@ internal static partial class SignatureArt
         double scale = edge * .96 / Math.Max(bounds.Width, bounds.Height);
         int width = (int)Math.Round(bounds.Width * scale + edge * .04);
         int height = (int)Math.Round(bounds.Height * scale + edge * .04);
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
+        var layout = new DrawingGroup
         {
-            dc.PushTransform(new MatrixTransform(scale, 0, 0, scale, edge * .02 - bounds.X * scale, edge * .02 - bounds.Y * scale));
-            dc.DrawDrawing(drawing);
-            dc.Pop();
-        }
+            Transform = new MatrixTransform(scale, 0, 0, scale, edge * .02 - bounds.X * scale, edge * .02 - bounds.Y * scale),
+            Children = { drawing }
+        };
+        return (layout, width, height);
+    }
+
+    public static BitmapSource Create(string name, SignatureKind kind, int variant = 0, int weight = 100, int edge = 2048)
+    {
+        var (drawing, width, height) = Compose(name, kind, variant, weight, edge);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen()) dc.DrawDrawing(drawing);
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Freeze();

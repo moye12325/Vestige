@@ -88,6 +88,12 @@ public partial class SignatureWindow : Window
         }
     }
 
+    private static string GestureName(int group) => group switch
+    {
+        0 => "舒展", 1 => "交叠", 2 => "回锋",
+        _ => ((group - 3) % 4) switch { 0 => "飞弧", 1 => "垂锋", 2 => "斜锋", _ => "环抱" }
+    };
+
     private static Choice[] GenerateChoices(string name, int group, int weight)
     {
         var choices = new List<Choice>();
@@ -97,7 +103,7 @@ public partial class SignatureWindow : Window
             try
             {
                 var preview = SignatureArt.Create(name, kind, group, weight, 720);
-                string label = kind switch { SignatureKind.Gesture => "草签", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => "印章" };
+                string label = kind switch { SignatureKind.Gesture => $"草签 · {GestureName(group)}", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => "印章" };
                 choices.Add(new(kind, label, preview));
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or FileFormatException)

@@ -328,6 +328,13 @@ public sealed class ReviewUiTests
                 Assert.HasCount(4, choices.Items);
                 Assert.AreEqual(SignatureKind.Gesture, studio.Recipe.Kind);
                 Assert.AreEqual(FrameInk.Auto, studio.Ink);
+                string? GestureLabel() => (string?)choices.Items[0].GetType().GetProperty("Label")!.GetValue(choices.Items[0]);
+                Assert.AreEqual("草签 · 舒展", GestureLabel());
+                studio.Restore(new("春日", SignatureKind.Gesture, 3, 100));
+                await Until(() => apply.IsEnabled);
+                Assert.AreEqual("草签 · 飞弧", GestureLabel());
+                studio.Restore(new("春日", SignatureKind.Gesture, 0, 100));
+                await Until(() => apply.IsEnabled);
                 choices.SelectedIndex = 3;
                 ((Button)studio.FindName("NextGroup")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Until(() => apply.IsEnabled);

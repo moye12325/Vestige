@@ -11,6 +11,13 @@ internal static partial class SignatureArt
     {
         var letters = name.EnumerateRunes().Where(Rune.IsLetterOrDigit).ToArray();
         bool brush = letters.Any(IsCjk);
+        if (variant >= 3)
+        {
+            var pen = new GesturePen(dc, ink, pressure * (brush ? 1.48 : 1.13));
+            pen.Draw(letters, seed, variant - 3);
+            return;
+        }
+
         bool angular = letters.All(Rune.IsUpper);
         bool loop = Rune.IsLower(letters[0]);
         int style = variant % 3;

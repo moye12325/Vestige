@@ -12,7 +12,9 @@ internal sealed record SignatureRecipe(string Name, SignatureKind Kind, int Vari
 
 public partial class SignatureWindow : Window
 {
-    private sealed record Choice(SignatureKind Kind, string Label, BitmapSource Preview);
+    private sealed record Choice(SignatureKind Kind, int Group, string Label, BitmapSource Preview);
+    internal delegate BitmapSource PreviewRenderer(string name, SignatureKind kind, int group, int weight, int edge);
+    private readonly PreviewRenderer renderPreview;
     private int variant;
     private int revision;
     private SignatureKind selection = SignatureKind.Gesture;
@@ -20,9 +22,13 @@ public partial class SignatureWindow : Window
     internal BitmapSource? Mark { get; private set; }
     internal FrameInk Ink => selection == SignatureKind.Seal ? FrameInk.Original : FrameInk.Auto;
 
-    public SignatureWindow()
+    public SignatureWindow() : this(SignatureArt.Create) { }
+
+    internal SignatureWindow(PreviewRenderer renderPreview)
     {
+        this.renderPreview = renderPreview;
         InitializeComponent();
+        InitializeOverview();
         NameInput.TextChanged += (_, _) => { variant = 0; Refresh(); };
         WeightSlider.ValueChanged += (_, _) => Refresh();
         Loaded += (_, _) => NameInput.Focus();
@@ -51,41 +57,54 @@ public partial class SignatureWindow : Window
         Refresh();
     }
 
-    private async void Refresh()
+    private async void Refresh(bool immediate = false)
     {
         int current = ++revision;
-        var name = NameInput.Text.Trim();
-        int weight = (int)WeightSlider.Value, group = variant;
+        var recipe = Recipe;
+        bool comparing = overview;
         PreviousGroup.IsEnabled = SaveButton.IsEnabled = ApplyButton.IsEnabled = NextGroup.IsEnabled = false;
+        Choices.IsEnabled = false;
         Note.Text = "";
-        if (name.Length == 0)
+        if (comparing) ResetOverview();
+        if (recipe.Name.Length == 0)
         {
-            Choices.ItemsSource = null;
-            LargePreview.Source = LightInk.Source = DarkInk.Source = null;
-            Prompt.Text = "在上方输入名字";
+            ClearPreview("在上方输入名字");
             return;
         }
         try
         {
-            await Task.Delay(140);
+            if (!immediate) await Task.Delay(140);
             if (current != revision) return;
-            var previews = await Task.Run(() => GenerateChoices(name, group, weight));
+            var previews = await Task.Run(() => GenerateChoices(recipe, comparing));
             if (current != revision) return;
+            if (comparing)
+            {
+                ShowOverview(recipe, previews);
+                return;
+            }
             Choices.ItemsSource = previews;
-            Choices.SelectedItem = previews.FirstOrDefault(item => item.Kind == selection) ?? previews[0];
+            Choices.SelectedItem = previews.FirstOrDefault(item => item.Kind == recipe.Kind) ?? previews[0];
+            Choices.IsEnabled = true;
             Prompt.Text = "";
-            Note.Text = previews.Length == Enum.GetValues<SignatureKind>().Length ? $"第 {group + 1} 组  ·  透明底，长边 2048 像素" : $"第 {group + 1} 组  ·  部分笔迹暂不可用";
-            PreviousGroup.IsEnabled = group > 0;
-            SaveButton.IsEnabled = ApplyButton.IsEnabled = NextGroup.IsEnabled = true;
+            string status = previews.Length == Enum.GetValues<SignatureKind>().Length ? "透明底，长边 2048 像素" : "部分笔迹暂不可用";
+            Note.Text = $"第 {recipe.Variant + 1L} 组  ·  {status}";
+            PreviousGroup.IsEnabled = recipe.Variant > 0;
+            NextGroup.IsEnabled = recipe.Variant < int.MaxValue;
+            SaveButton.IsEnabled = ApplyButton.IsEnabled = true;
         }
         catch (Exception ex)
         {
             if (current != revision) return;
-            Choices.ItemsSource = null;
-            LargePreview.Source = LightInk.Source = DarkInk.Source = null;
-            Prompt.Text = "请调整名字后重试";
+            ClearPreview("请调整名字后重试");
             Note.Text = ex.Message;
         }
+    }
+
+    private void ClearPreview(string message)
+    {
+        Choices.ItemsSource = null;
+        LargePreview.Source = LightInk.Source = DarkInk.Source = null;
+        Prompt.Text = OverviewPrompt.Text = message;
     }
 
     private static string GestureName(int group) => group switch
@@ -94,22 +113,33 @@ public partial class SignatureWindow : Window
         _ => ((group - 3) % 4) switch { 0 => "飞弧", 1 => "垂锋", 2 => "斜锋", _ => "环抱" }
     };
 
-    private static Choice[] GenerateChoices(string name, int group, int weight)
+    private Choice[] GenerateChoices(SignatureRecipe recipe, bool comparing)
     {
         var choices = new List<Choice>();
         Exception? failure = null;
-        foreach (var kind in new[] { SignatureKind.Gesture, SignatureKind.Sweep, SignatureKind.Script, SignatureKind.Seal })
+        void Render(SignatureKind kind, int group)
         {
             try
             {
-                var preview = SignatureArt.Create(name, kind, group, weight, 720);
+                var preview = renderPreview(recipe.Name, kind, group, recipe.Weight, 720);
                 string label = kind switch { SignatureKind.Gesture => $"草签 · {GestureName(group)}", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => "印章" };
-                choices.Add(new(kind, label, preview));
+                choices.Add(new(kind, group, label, preview));
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or FileFormatException)
             {
                 failure = error;
             }
+        }
+        if (comparing)
+        {
+            for (int i = 0; i < GestureCount; i++) Render(SignatureKind.Gesture, i);
+            if (choices.Count > 0 && (recipe.Kind != SignatureKind.Gesture || recipe.Variant >= GestureCount))
+                Render(recipe.Kind, recipe.Variant);
+        }
+        else
+        {
+            foreach (var kind in new[] { SignatureKind.Gesture, SignatureKind.Sweep, SignatureKind.Script, SignatureKind.Seal })
+                Render(kind, recipe.Variant);
         }
         if (choices.Count == 0) throw failure!;
         return choices.ToArray();
@@ -125,14 +155,16 @@ public partial class SignatureWindow : Window
         }
         selection = item.Kind;
         LargePreview.Source = LightInk.Source = item.Preview;
-        if (Ink == FrameInk.Original) DarkInk.Source = item.Preview;
-        else
-        {
-            var mask = new ImageBrush(item.Preview);
-            var geometry = new RectangleGeometry(new Rect(0, 0, item.Preview.PixelWidth, item.Preview.PixelHeight));
-            var white = new GeometryDrawing(Brushes.WhiteSmoke, null, geometry);
-            DarkInk.Source = new DrawingImage(new DrawingGroup { OpacityMask = mask, Children = { white } });
-        }
+        DarkInk.Source = OnCharcoal(item);
+    }
+
+    private static ImageSource OnCharcoal(Choice item)
+    {
+        if (item.Kind == SignatureKind.Seal) return item.Preview;
+        var mask = new ImageBrush(item.Preview);
+        var geometry = new RectangleGeometry(new Rect(0, 0, item.Preview.PixelWidth, item.Preview.PixelHeight));
+        var white = new GeometryDrawing(Brushes.WhiteSmoke, null, geometry);
+        return new DrawingImage(new DrawingGroup { OpacityMask = mask, Children = { white } });
     }
 
     internal BitmapSource SelectedMark() => SignatureArt.Create(NameInput.Text, selection, variant, (int)WeightSlider.Value);

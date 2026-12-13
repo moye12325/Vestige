@@ -55,33 +55,7 @@ internal static partial class Program
         int orientation = m?.GetQuery("/app1/ifd/{ushort=274}") is ushort value ? value : 1;
         int w = frame.PixelWidth, h = frame.PixelHeight;
         var preview = FramePhoto.Load(file, Edge);
-        stage = "orientation";
-        Check(orientation is >= 1 and <= 8);
-        Check((preview.Width, preview.Height) == (orientation >= 5 ? (h, w) : (w, h)));
-        Check(Math.Max(preview.Image.PixelWidth, preview.Image.PixelHeight) == Math.Min(Edge, Math.Max(w, h)));
-        // Independently decode the stored raster, then map physical points into display coordinates.
-        using var stream = File.OpenRead(file.FullPath);
-        var raw = new BitmapImage();
-        raw.BeginInit();
-        raw.CacheOption = BitmapCacheOption.OnLoad;
-        raw.StreamSource = stream;
-        if (Math.Max(w, h) > Edge)
-        {
-            if (w > h) raw.DecodePixelWidth = Edge;
-            else raw.DecodePixelHeight = Edge;
-        }
-        raw.EndInit();
-        var source = Bgra(raw);
-        var actual = Bgra(preview.Image);
-        int right = raw.PixelWidth - 1, bottom = raw.PixelHeight - 1;
-        foreach (int x in new[] { 0, right / 3, right })
-            foreach (int y in new[] { 0, bottom / 3, bottom })
-            {
-                int dx = orientation is 2 or 3 or 7 or 8 ? right - x : x;
-                int dy = orientation is 3 or 4 or 6 or 7 ? bottom - y : y;
-                if (orientation >= 5) (dx, dy) = (dy, dx);
-                Check(Pixel(source, x, y).SequenceEqual(Pixel(actual, dx, dy)));
-            }
+        VerifyOrientation(file, preview, orientation, w, h, Edge);
         stage = "metadata";
         static string Text(object? o) => (o as string ?? "").Trim(' ', '\0').ReplaceLineEndings(" ");
         Check(preview.Make == Text(m?.GetQuery("/app1/ifd/{ushort=271}")));
@@ -113,6 +87,37 @@ internal static partial class Program
         Check(preview.FormatParameters(new(ShowFocalLength: false, ShowAperture: false, ShowShutter: false)) == preview.Iso);
         return new(file, preview.Width, preview.Height, orientation, Math.Max(w, h) > Edge,
             values.Select(s => s.Length > 0).ToArray(), frame.ColorContexts?.Count > 0);
+    }
+
+    static void VerifyOrientation(PhotoFile file, FramePhoto preview, int orientation, int w, int h, int edge)
+    {
+        stage = "orientation";
+        Check(orientation is >= 1 and <= 8);
+        Check((preview.Width, preview.Height) == (orientation >= 5 ? (h, w) : (w, h)));
+        Check(Math.Max(preview.Image.PixelWidth, preview.Image.PixelHeight) == Math.Min(edge, Math.Max(w, h)));
+        // Independently decode the stored raster, then map physical points into display coordinates.
+        using var stream = File.OpenRead(file.FullPath);
+        var raw = new BitmapImage();
+        raw.BeginInit();
+        raw.CacheOption = BitmapCacheOption.OnLoad;
+        raw.StreamSource = stream;
+        if (Math.Max(w, h) > edge)
+        {
+            if (w > h) raw.DecodePixelWidth = edge;
+            else raw.DecodePixelHeight = edge;
+        }
+        raw.EndInit();
+        var source = Bgra(raw);
+        var actual = Bgra(preview.Image);
+        int right = raw.PixelWidth - 1, bottom = raw.PixelHeight - 1;
+        foreach (int x in new[] { 0, right / 3, right })
+            foreach (int y in new[] { 0, bottom / 3, bottom })
+            {
+                int dx = orientation is 2 or 3 or 7 or 8 ? right - x : x;
+                int dy = orientation is 3 or 4 or 6 or 7 ? bottom - y : y;
+                if (orientation >= 5) (dx, dy) = (dy, dx);
+                Check(Pixel(source, x, y).SequenceEqual(Pixel(actual, dx, dy)));
+            }
     }
 
     static BitmapSource Bgra(BitmapSource image) => image.Format == PixelFormats.Bgra32 ? image :

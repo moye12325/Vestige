@@ -27,9 +27,9 @@ internal static partial class Program
         {
             try
             {
-                synthetic = args is ["synthetic"];
-                Check(synthetic || args.Length == 0);
-                await Run();
+                Check(args is [] or ["synthetic"] or ["develop"] or ["synthetic", "develop"]);
+                synthetic = args.Contains("synthetic");
+                await Run(args.Contains("develop"));
                 code = 0;
             }
             catch { Console.WriteLine($"FAIL {stage}"); }
@@ -55,7 +55,7 @@ internal static partial class Program
     {
         Check(Inside(root, file.FullPath));
         Local(Path.GetDirectoryName(file.FullPath)!);
-        Check(!File.GetAttributes(file.FullPath).HasFlag(FileAttributes.ReparsePoint));
+        Check((File.GetAttributes(file.FullPath) & (FileAttributes.ReparsePoint | FileAttributes.Offline)) == 0);
         FramePhoto.Verify(file);
         return File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
     }
@@ -66,7 +66,7 @@ internal static partial class Program
         return SHA256.HashData(stream);
     }
 
-    static async Task Run()
+    static async Task Run(bool develop)
     {
         work = Local(Path.GetTempPath());
         Check(char.ToUpperInvariant(work[0]) != 'F' && Path.GetFileName(work).StartsWith("FrameProof-", StringComparison.Ordinal)
@@ -78,10 +78,10 @@ internal static partial class Program
         stage = "scan";
         var available = FolderCatalog.Read(source, default).Where(p => RawFileAssociations.IsJpeg(Path.GetExtension(p.Name))).ToArray();
         Console.WriteLine($"PASS scan jpeg={available.Length}");
-        Check(available.Length >= 2);
+        Check(available.Length >= (develop ? 8 : 2));
         stage = "sample";
         string copies = Folder("copies");
-        int count = Math.Min(24, available.Length);
+        int count = Math.Min(develop ? 10 : 24, available.Length);
         var originals = new List<PhotoFile>();
         for (int i = 0; i < count; i++)
         {
@@ -95,6 +95,35 @@ internal static partial class Program
         var files = FolderCatalog.Read(copies, default);
         Check(files.Length == count);
         var digests = files.Select(file => Digest(copies, file)).ToArray();
+        try
+        {
+            if (develop)
+            {
+                for (int i = 0; i < count; i++)
+                    Check(digests[i].SequenceEqual(Digest(source, originals[i])));
+                Console.WriteLine($"PASS sample count={count}");
+                await Develop(files);
+            }
+            else await Frame(files);
+        }
+        finally
+        {
+            string previous = stage;
+            stage = "integrity";
+            for (int i = 0; i < count; i++)
+            {
+                Check(digests[i].SequenceEqual(Digest(copies, files[i])));
+                Check(digests[i].SequenceEqual(Digest(source, originals[i])));
+            }
+            Check(Directory.GetFileSystemEntries(copies).Length == count);
+            Console.WriteLine($"PASS integrity count={count}");
+            stage = previous;
+        }
+    }
+
+    static async Task Frame(PhotoFile[] files)
+    {
+        int count = files.Length;
         var samples = files.Select(Inspect).ToArray();
         int wide = samples.Count(s => s.Width > s.Height), tall = samples.Count(s => s.Height > s.Width);
         Console.WriteLine($"PASS sample count={count} landscape={wide} portrait={tall} rotated={samples.Count(s => s.Orientation != 1)} scaled={samples.Count(s => s.Scaled)}");
@@ -117,13 +146,5 @@ internal static partial class Program
         stage = "privacy";
         Check(outputs == 28);
         Console.WriteLine($"PASS privacy count={outputs} icc={outputs}");
-        stage = "integrity";
-        for (int i = 0; i < files.Length; i++)
-        {
-            Check(digests[i].SequenceEqual(Digest(copies, files[i])));
-            Check(digests[i].SequenceEqual(Digest(source, originals[i])));
-        }
-        Check(Directory.GetFileSystemEntries(copies).Length == count);
-        Console.WriteLine($"PASS integrity count={count}");
     }
 }

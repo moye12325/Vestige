@@ -1,5 +1,5 @@
 # Invoke in a new pwsh process. The build never inherits the input location.
-param([switch]$SelfTest)
+param([switch]$SelfTest, [switch]$DevelopOnly)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $source = $env:FRAMEPROOF_SOURCE
@@ -51,11 +51,12 @@ try {
     $stage = 'runtime'
     $options = @()
     if ($SelfTest) { $options += 'synthetic' } else { $env:FRAMEPROOF_SOURCE = $source }
+    if ($DevelopOnly) { $options += 'develop' }
     $output = & $dotnet "$work/tools/FrameProof/bin/Release/net10.0-windows/Vestige.Tests.dll" @options 2>&1
     $result = $LASTEXITCODE
     if (!$output) { throw 'output' }
     foreach ($line in $output) {
-        if ($line -isnot [string] -or $line -cnotmatch '^(PASS|FAIL|SKIP) (input|scan|sample|decode|orientation|metadata|templates|preview|export|layout|pixels|marks|preset|window|batch|privacy|icc|integrity|runtime)( (count|jpeg|variants|landscape|portrait|rotated|make|camera|lens|focal|aperture|shutter|iso|preview|full|icc|kinds|prints|blocked|scaled|complete|private|distinct)=[0-9]+)*$') { throw 'output' }
+        if ($line -isnot [string] -or $line -cnotmatch '^(PASS|FAIL|SKIP) (input|scan|sample|decode|orientation|metadata|templates|preview|export|layout|pixels|marks|preset|window|batch|privacy|icc|integrity|recipe|conflicts|cancel|develop|timing|runtime)( (count|jpeg|variants|landscape|portrait|rotated|make|camera|lens|focal|aperture|shutter|iso|preview|full|icc|kinds|prints|blocked|scaled|complete|private|distinct|decode|render|export|paired|p50us|p95us|maxus)=[0-9]+)*$') { throw 'output' }
         $line
     }
     $exitCode = if ($result -eq 0) { 0 } else { 1 }

@@ -32,6 +32,85 @@ public sealed class FramingTests
         return new(name, path, info.Length, info.LastWriteTimeUtc.Ticks);
     }
 
+    private static FramePhoto Bands()
+    {
+        var pixels = new byte[300 * 200 * 3];
+        for (int i = 0; i < pixels.Length / 3; i++)
+            pixels[i * 3 + (i % 300 / 100)] = 240;
+        var image = BitmapSource.Create(300, 200, 96, 96, PixelFormats.Bgr24, null, pixels, 900);
+        return new(image, 300, 200, "", "", "", "", "", "");
+    }
+
+    private static byte[] Region(BitmapSource bitmap, int x, int y, int width, int height)
+    {
+        var bytes = new byte[width * height * 4];
+        bitmap.CopyPixels(new System.Windows.Int32Rect(x, y, width, height), bytes, width * 4, 0);
+        return bytes;
+    }
+
+    [TestMethod]
+    public void NewFramesPreserveEveryPixelOfTheForeground()
+    {
+        var photo = Bands();
+        var plain = FrameRenderer.Render(photo, new(Border: 0));
+        foreach (var template in new[] { FrameTemplate.Frost, FrameTemplate.Palette, FrameTemplate.Film })
+        {
+            var framed = FrameRenderer.Render(photo, new(template, 10));
+            Assert.AreEqual(340, framed.PixelWidth);
+            CollectionAssert.AreEqual(Region(plain, 0, 0, 300, 200), Region(framed, 20, 20, 300, 200));
+            Assert.IsTrue(framed.IsFrozen);
+        }
+    }
+
+    [TestMethod]
+    public void FrostDiffusesTheBackgroundAndRespondsToTint()
+    {
+        var photo = Bands();
+        var style = new FrameStyle(FrameTemplate.Frost, 10, Blur: 1);
+        var soft = FrameRenderer.Render(photo, style);
+        var diffuse = FrameRenderer.Render(photo, style with { Blur = 10 });
+        var dark = FrameRenderer.Render(photo, style with { Paper = FramePaper.Charcoal });
+        Assert.AreEqual(240, soft.PixelHeight);
+        Assert.IsGreaterThan(Region(soft, 100, 5, 1, 1)[1], Region(diffuse, 100, 5, 1, 1)[1]);
+        Assert.IsGreaterThan(Region(dark, 10, 5, 1, 1)[2], Region(soft, 10, 5, 1, 1)[2]);
+        Assert.AreEqual(255, Region(diffuse, 0, 0, 1, 1)[3]);
+    }
+
+    [TestMethod]
+    public void PaletteRespondsToPixelsAndFilmUsesActualSelectionNumber()
+    {
+        var photo = Bands();
+        var palette = FrameRenderer.Render(photo, new(FrameTemplate.Palette, 10));
+        Assert.IsGreaterThan(240, palette.PixelHeight);
+        var strip = Region(palette, 20, 220, 300, palette.PixelHeight - 220);
+        Assert.IsTrue(strip.Chunk(4).Any(pixel => pixel[0] > pixel[2] + 80));
+        Assert.IsTrue(strip.Chunk(4).Any(pixel => pixel[2] > pixel[0] + 80));
+        var film = new FrameStyle(FrameTemplate.Film, 10);
+        var first = FrameRenderer.Render(photo, film);
+        var second = FrameRenderer.Render(photo, film with { Number = 2 });
+        Assert.IsLessThan((byte)40, Region(first, 2, 2, 1, 1)[0]);
+        CollectionAssert.AreNotEqual(Region(first, 0, 220, 340, first.PixelHeight - 220),
+            Region(second, 0, 220, 340, second.PixelHeight - 220));
+    }
+
+    [TestMethod]
+    public void NewStylesScaleFromOrientedPhotoAndDoNotInventExtraSwatches()
+    {
+        using var ws = new TestWorkspace();
+        var file = Sample(ws);
+        var full = FramePhoto.Load(file);
+        var small = FramePhoto.Load(file, 300);
+        Assert.HasCount(1, FrameEffects.Palette(full.Image));
+        foreach (var template in new[] { FrameTemplate.Frost, FrameTemplate.Palette, FrameTemplate.Film })
+        {
+            var style = new FrameStyle(template, 15, Signature: "冬日 / No. 25");
+            var result = FrameRenderer.Render(full, style);
+            var preview = FrameRenderer.Render(small, style);
+            Assert.AreEqual(260, preview.PixelWidth);
+            Assert.AreEqual((result.PixelHeight + 1) / 2, preview.PixelHeight);
+        }
+    }
+
     [TestMethod]
     public void OrientationAndParametersArePerPhoto()
     {

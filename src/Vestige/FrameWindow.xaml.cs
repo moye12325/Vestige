@@ -15,6 +15,8 @@ public partial class FrameWindow : Window
     private int index;
     private int skipped;
     private int revision;
+    private int standardBorder = 4, frostBorder = 10;
+    private bool frostSelected;
     private FramePhoto? photo;
     private CancellationTokenSource? export;
     private PhotoFile[] pending = [];
@@ -57,6 +59,7 @@ public partial class FrameWindow : Window
         int current = ++revision;
         var file = files[index];
         photo = null;
+        foreach (ListBoxItem item in TemplatePicker.Items) item.Tag = null;
         PhotoPreview.Source = null;
         PreviewMessage.Text = "正在读取照片…";
         FileLabel.Text = (skipped > 0 ? $"已跳过 {skipped} 张非 JPEG 图片    ·    " : "") + file.RelativePath;
@@ -78,6 +81,7 @@ public partial class FrameWindow : Window
             ExifNote.Text = string.Join("\n", new[] { loaded.Camera, loaded.Lens, loaded.Parameters }.Where(s => s.Length > 0));
             if (ExifNote.Text.Length == 0) ExifNote.Text = "这张照片没有可用的拍摄信息，将仅保留边框。";
             RefreshPreview();
+            await LoadSamplesAsync(loaded, index + 1);
         }
         catch (Exception ex)
         {
@@ -85,22 +89,67 @@ public partial class FrameWindow : Window
         }
     }
 
+    private async Task LoadSamplesAsync(FramePhoto input, int number)
+    {
+        var samples = await Task.Run(() =>
+        {
+            var photo = input with { Image = FrameEffects.Reduce(input.Image, 200) };
+            return Enum.GetValues<FrameTemplate>().Select(template =>
+            {
+                var style = new FrameStyle(template, template == FrameTemplate.Frost ? 10 : 4,
+                    template == FrameTemplate.Editorial ? FramePaper.Warm : FramePaper.White,
+                    Title: "作品标题", Number: number);
+                try { return FrameRenderer.Render(photo, style); }
+                catch (InvalidDataException) { return FrameRenderer.Render(photo, new()); }
+            }).ToArray();
+        });
+        if (!ReferenceEquals(input, photo)) return;
+        for (int i = 0; i < samples.Length; i++) ((ListBoxItem)TemplatePicker.Items[i]).Tag = samples[i];
+    }
+
     private FrameStyle StyleOptions() => new((FrameTemplate)TemplatePicker.SelectedIndex, (int)BorderSlider.Value,
         (FramePaper)PaperPicker.SelectedIndex, TitleInput.Text, SignatureInput.Text,
         ShowCamera: CameraCheck.IsChecked == true, ShowLens: LensCheck.IsChecked == true,
         ShowFocalLength: FocalCheck.IsChecked == true, ShowAperture: ApertureCheck.IsChecked == true,
-        ShowShutter: ShutterCheck.IsChecked == true, ShowIso: IsoCheck.IsChecked == true);
+        ShowShutter: ShutterCheck.IsChecked == true, ShowIso: IsoCheck.IsChecked == true,
+        Blur: (int)BlurSlider.Value, Number: index + 1);
 
     private void UpdateFields()
     {
         var template = (FrameTemplate)TemplatePicker.SelectedIndex;
+        bool frost = template == FrameTemplate.Frost;
+        if (frostSelected != frost)
+        {
+            if (frost) standardBorder = (int)BorderSlider.Value;
+            else frostBorder = (int)BorderSlider.Value;
+            frostSelected = frost;
+            BorderSlider.Value = frost ? frostBorder : standardBorder;
+        }
+        TemplateNote.Text = template switch
+        {
+            FrameTemplate.Camera => "只排印照片中已有的拍摄信息。",
+            FrameTemplate.Editorial => "用标题和题注编排一组作品。",
+            FrameTemplate.Frost => "将画面延伸到边缘，仅虚化外框。",
+            FrameTemplate.Palette => "从每张照片提取色彩，按明暗排列。",
+            FrameTemplate.Film => $"深黑底片，按选片顺序编号  {index + 1:00}。",
+            _ => "简洁留白，可在照片下方署名。"
+        };
+        PaperLabel.Text = frost ? "玻璃底色" : "纸色";
+        BlurArea.Visibility = frost ? Visibility.Visible : Visibility.Collapsed;
+        PaperArea.Visibility = template == FrameTemplate.Film ? Visibility.Collapsed : Visibility.Visible;
         TitleArea.Visibility = template == FrameTemplate.Editorial ? Visibility.Visible : Visibility.Collapsed;
-        SignatureArea.Visibility = template != FrameTemplate.Camera ? Visibility.Visible : Visibility.Collapsed;
+        SignatureArea.Visibility = template is not (FrameTemplate.Camera or FrameTemplate.Frost) ? Visibility.Visible : Visibility.Collapsed;
         ExifArea.Visibility = template == FrameTemplate.Camera ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnStyleChanged(object sender, RoutedEventArgs e)
     {
+        // Ctrl-click can clear a single-selection ListBox. Keep an explicit style selected.
+        if (e is SelectionChangedEventArgs { Source: ListBox { SelectedIndex: -1 } list, RemovedItems.Count: > 0 } change)
+        {
+            list.SelectedItem = change.RemovedItems[0];
+            return;
+        }
         UpdateFields();
         if (sender != OriginalToggle && OriginalToggle.IsChecked == true)
         {
@@ -190,15 +239,17 @@ public partial class FrameWindow : Window
         try
         {
             ExportList.Items.Clear();
-            foreach (var file in pending)
+            for (int i = 0; i < pending.Length; i++)
             {
+                var file = pending[i];
                 string name = Path.GetFileName(FrameExport.Destination(file, directory));
                 ProgressLabel.Text = $"正在另存 {ExportList.Items.Count + 1} / {pending.Length}    {name}";
                 try
                 {
                     request.Token.ThrowIfCancellationRequested();
                     if (blocked.Contains(name)) throw new IOException("已有同名 JPEG、RAW 或同批重名。");
-                    await FrameExport.SaveAsync(file, style, directory, request.Token);
+                    var options = pending.Length > 1 ? style with { Number = i + 1 } : style;
+                    await FrameExport.SaveAsync(file, options, directory, request.Token);
                     ExportList.Items.Add($"已保存    {file.FullPath}   →   {name}");
                     saved++;
                 }

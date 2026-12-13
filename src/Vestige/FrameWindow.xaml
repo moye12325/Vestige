@@ -13,11 +13,82 @@
         </Style>
         <Style x:Key="LabelText" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,22,0,9" />
+            <Setter Property="Margin" Value="0,16,0,8" />
         </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Padding" Value="9,7" />
-            <Setter Property="FontSize" Value="14" />
+        <Style x:Key="Choices" TargetType="ListBox">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Card" BorderThickness="1" BorderBrush="{StaticResource Line}"
+                                            CornerRadius="6" Margin="3" Padding="5,7" Background="{StaticResource Surface}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                            <Setter TargetName="Card" Property="Background" Value="#E3EFEB" />
+                                            <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                                            <Setter TargetName="Card" Property="Padding" Value="4,6" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Rail" TargetType="RepeatButton">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent"><Border Background="{TemplateBinding Background}" Height="3" /></Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Track x:Name="PART_Track" Height="22">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Background="{StaticResource Accent}" Style="{StaticResource Rail}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Width="16" Height="16" Cursor="Hand">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Fill="White" Stroke="{StaticResource Accent}" StrokeThickness="2" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Background="{StaticResource Line}" Style="{StaticResource Rail}" />
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style TargetType="TextBox">
             <Setter Property="Padding" Value="8,6" />
@@ -34,36 +105,62 @@
             <DockPanel Margin="22,14">
                 <TextBlock FontSize="20" FontWeight="SemiBold" Text="装裱" VerticalAlignment="Center" />
                 <Button DockPanel.Dock="Right" Content="另选照片…" Click="OnChoose" />
-                <TextBlock x:Name="FileLabel" Margin="20,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="FileLabel" Foreground="{StaticResource Muted}" Margin="20,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
-                    <ColumnDefinition Width="304" />
+                    <ColumnDefinition Width="344" />
                 </Grid.ColumnDefinitions>
-                <Grid Background="#E6E9E7">
-                    <Image x:Name="PhotoPreview" Margin="36" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                <Grid Background="#DCE0DE">
+                    <Image x:Name="PhotoPreview" Margin="40" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
                         <Image.Effect>
-                            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.16" />
+                            <DropShadowEffect BlurRadius="24" ShadowDepth="5" Direction="270" Opacity="0.21" />
                         </Image.Effect>
                     </Image>
                     <TextBlock x:Name="PreviewMessage" VerticalAlignment="Center" HorizontalAlignment="Center"
                                Margin="30" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
                 </Grid>
                 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="22,0,22,20" x:Name="Settings">
+                    <StackPanel Margin="19,0,19,20" x:Name="Settings">
                         <TextBlock Text="版式" Style="{StaticResource LabelText}" />
-                        <ComboBox x:Name="TemplatePicker" SelectedIndex="0">
-                            <ComboBoxItem Content="画廊    Gallery" />
-                            <ComboBoxItem Content="相机铭牌    Camera" />
-                            <ComboBoxItem Content="摄影画册    Editorial" />
-                        </ComboBox>
-                        <TextBlock Text="纸色" Style="{StaticResource LabelText}" />
-                        <ComboBox x:Name="PaperPicker" SelectedIndex="0">
-                            <ComboBoxItem Content="纸白" />
-                            <ComboBoxItem Content="暖白" />
-                            <ComboBoxItem Content="炭黑" />
-                        </ComboBox>
+                        <ListBox x:Name="TemplatePicker" Style="{StaticResource Choices}" SelectedIndex="0"
+                                 AutomationProperties.Name="版式" Margin="-3,0" FontSize="13">
+                            <ListBox.Resources>
+                                <DataTemplate x:Key="Sample">
+                                    <StackPanel>
+                                        <Image Height="48" Width="74" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                               Source="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                                        <TextBlock Text="{Binding}" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.Resources>
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="画廊" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="相机铭牌" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="摄影画册" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="毛玻璃" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="取色卡" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="胶片" />
+                        </ListBox>
+                        <TextBlock x:Name="TemplateNote" TextWrapping="Wrap" FontSize="13" Margin="0,7,0,0" Foreground="{StaticResource Muted}" />
+                        <StackPanel x:Name="PaperArea">
+                            <TextBlock x:Name="PaperLabel" Text="纸色" Style="{StaticResource LabelText}" />
+                            <ListBox x:Name="PaperPicker" Style="{StaticResource Choices}" SelectedIndex="0"
+                                     AutomationProperties.Name="底色" Margin="-3,0" FontSize="13">
+                                <ListBox.Resources>
+                                    <DataTemplate x:Key="Swatch">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="15" Height="15" Margin="0,0,7,0" Stroke="#30000000"
+                                                     Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                                            <TextBlock Text="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.Resources>
+                                <ListBoxItem ContentTemplate="{StaticResource Swatch}" Content="纸白" Tag="White" />
+                                <ListBoxItem ContentTemplate="{StaticResource Swatch}" Content="暖白" Tag="#F8F5ED" />
+                                <ListBoxItem ContentTemplate="{StaticResource Swatch}" Content="炭黑" Tag="#222323" />
+                            </ListBox>
+                        </StackPanel>
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
                                        Text="{Binding ElementName=BorderSlider, Path=Value, StringFormat={}{0:0}%}" />
@@ -71,6 +168,15 @@
                         </DockPanel>
                         <Slider x:Name="BorderSlider" Minimum="0" Maximum="15" Value="4" TickFrequency="1"
                                 IsSnapToTickEnabled="True" AutomationProperties.Name="边宽百分比" />
+                        <StackPanel x:Name="BlurArea">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                           Text="{Binding ElementName=BlurSlider, Path=Value, StringFormat={}{0:0} / 10}" />
+                                <TextBlock Text="玻璃雾度" Style="{StaticResource LabelText}" />
+                            </DockPanel>
+                            <Slider x:Name="BlurSlider" Minimum="1" Maximum="10" Value="6" TickFrequency="1"
+                                    IsSnapToTickEnabled="True" AutomationProperties.Name="玻璃雾度" />
+                        </StackPanel>
                         <StackPanel x:Name="TitleArea">
                             <TextBlock Text="作品标题 · 留空则隐藏" Style="{StaticResource LabelText}" />
                             <TextBox x:Name="TitleInput" AutomationProperties.Name="作品标题" />

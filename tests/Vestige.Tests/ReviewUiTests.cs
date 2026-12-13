@@ -149,28 +149,58 @@ public sealed class ReviewUiTests
     {
         using var inputs = new TestWorkspace();
         var first = FramingTests.Sample(inputs);
-        var second = FramingTests.Sample(inputs, "plain.jpeg", false);
+        var second = FramingTests.Sample(inputs, "春日2.jpeg", false);
         inputs.CreateFile("春日.NEF");
         await Open(main, inputs.Root);
         foreach (var tile in Field<Array>(main, "tiles"))
             tile.GetType().GetMethod("SetChecked")!.Invoke(tile, [true]);
         var selected = (PhotoFile[])Invoke(main, "FramingSelection")!;
         Assert.HasCount(2, selected);
-        var frame = new FrameWindow([first, second]) { ShowActivated = false, WindowState = WindowState.Minimized };
+        var frame = new FrameWindow(selected) { ShowActivated = false, WindowState = WindowState.Minimized };
         frame.Show();
         try
         {
             var preview = (Image)frame.FindName("PhotoPreview");
-            var picker = (ComboBox)frame.FindName("TemplatePicker");
+            var picker = (ListBox)frame.FindName("TemplatePicker");
             await Until(() => preview.Source is BitmapSource { PixelWidth: 432, PixelHeight: 632 });
-            picker.SelectedIndex = 1;
-            await Until(() => preview.Source is BitmapSource { PixelHeight: > 632 });
+            Assert.HasCount(6, picker.Items);
+            static int CountImages(DependencyObject parent)
+            {
+                int count = parent is Image { Source: BitmapSource } ? 1 : 0;
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+                    count += CountImages(VisualTreeHelper.GetChild(parent, i));
+                return count;
+            }
+            await Until(() => CountImages(picker) == 6);
+            picker.SelectedIndex = (int)FrameTemplate.Frost;
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 480, PixelHeight: 680 });
+            var blur = (Slider)frame.FindName("BlurSlider");
+            Assert.IsTrue(blur.IsVisible);
+            picker.SelectedIndex = -1;
+            Assert.AreEqual((int)FrameTemplate.Frost, picker.SelectedIndex);
+            var paper = (ListBox)frame.FindName("PaperPicker");
+            paper.SelectedIndex = (int)FramePaper.Charcoal;
+            paper.SelectedIndex = -1;
+            Assert.AreEqual(FramePaper.Charcoal, ((FrameStyle)Invoke(frame, "StyleOptions")!).Paper);
+            blur.Value = 3;
+            Assert.AreEqual(3, ((FrameStyle)Invoke(frame, "StyleOptions")!).Blur);
+            picker.SelectedIndex = (int)FrameTemplate.Palette;
+            Assert.IsFalse(blur.IsVisible);
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 432, PixelHeight: > 632 });
+            picker.SelectedIndex = (int)FrameTemplate.Camera;
+            await Until(() => ((Button)frame.FindName("SaveOne")).IsEnabled);
             var original = (CheckBox)frame.FindName("OriginalToggle");
             original.IsChecked = true;
             await Until(() => preview.Source is BitmapSource { PixelWidth: 400 });
             original.IsChecked = false;
             ((Button)frame.FindName("NextPhoto")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Until(() => preview.Source is BitmapSource { PixelWidth: 632, PixelHeight: 432 });
+            picker.SelectedIndex = (int)FrameTemplate.Film;
+            await Until(() => preview.Source is BitmapSource { PixelHeight: > 432 });
+            Assert.AreEqual(2, ((FrameStyle)Invoke(frame, "StyleOptions")!).Number);
+            using var single = new TestWorkspace();
+            await (Task)Invoke(frame, "PrepareAsync", new[] { second }, single.Root)!;
+            await (Task)Invoke(frame, "ExportAsync")!;
             using var cancelled = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", selected, cancelled.Root)!;
             Assert.IsTrue(((Button)frame.FindName("StartButton")).IsEnabled);
@@ -184,6 +214,8 @@ public sealed class ReviewUiTests
             await (Task)Invoke(frame, "ExportAsync")!;
             Assert.IsTrue(File.Exists(FrameExport.Destination(first, inputs.Root)));
             Assert.IsTrue(File.Exists(FrameExport.Destination(second, inputs.Root)));
+            CollectionAssert.AreEqual(File.ReadAllBytes(FrameExport.Destination(second, single.Root)),
+                File.ReadAllBytes(FrameExport.Destination(second, inputs.Root)));
             Assert.IsTrue(File.Exists(Path.Combine(inputs.Root, "春日.NEF")));
             await (Task)Invoke(frame, "PrepareAsync", selected, inputs.Root)!;
             Assert.IsFalse(((Button)frame.FindName("StartButton")).IsEnabled);

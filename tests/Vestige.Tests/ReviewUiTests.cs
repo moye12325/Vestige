@@ -47,6 +47,12 @@ public sealed class ReviewUiTests
                     await Open(window, workspace.Root);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
                     Assert.IsFalse(Field<bool>(window, "includeRaw"));
+                    var transfer = (MenuItem)window.FindName("KeptRawButton");
+                    Assert.IsFalse(transfer.IsEnabled);
+                    Invoke(window, "Mark", Decision.Kept, null);
+                    Assert.IsTrue(transfer.IsEnabled);
+                    Invoke(window, "UndoMark");
+                    Assert.IsFalse(transfer.IsEnabled);
                     Invoke(window, "Mark", Decision.Rejected, null);
 
                     using var pageLoad = new CancellationTokenSource();

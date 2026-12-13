@@ -1,0 +1,159 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using System.Windows;
+using System.Windows.Input;
+using Microsoft.Data.Sqlite;
+using Microsoft.Win32;
+using Vestige.Library;
+
+namespace Vestige;
+
+public partial class KeptRawWindow : Window
+{
+    private readonly string root;
+    private readonly IReadOnlyList<PhotoFile> photos;
+    private readonly Func<ReviewSnapshot> loadReview;
+    private CancellationTokenSource? work;
+    private KeptRawPlan? plan;
+    private string? destination;
+    private int remaining;
+
+    internal KeptRawWindow(string root, IReadOnlyList<PhotoFile> photos, Func<ReviewSnapshot> loadReview)
+    {
+        this.root = root;
+        this.photos = photos;
+        this.loadReview = loadReview;
+        InitializeComponent();
+        FileList.Text = $"审片目录  {root}";
+    }
+
+    private async void OnChoose(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFolderDialog { Title = "选择 RAW 交接目录", AddToRecent = false, DereferenceLinks = false };
+        if (picker.ShowDialog(this) == true) await ReviewAsync(picker.FolderName);
+    }
+
+    private async void OnRefresh(object sender, RoutedEventArgs e)
+    {
+        if (destination != null) await ReviewAsync(destination);
+    }
+
+    internal async Task ReviewAsync(string folder)
+    {
+        if (work != null) return;
+        destination = folder;
+        Destination.Text = folder;
+        plan = null;
+        remaining = 0;
+        ConfirmButton.Content = "确认复制";
+        Summary.Text = "正在核对文件、配对与目标目录…";
+        FileList.Clear();
+        await RunAsync(async token =>
+        {
+            var reviewed = await Task.Run(() => KeptRawPlan.Prepare(root, photos, loadReview(), folder, token), token);
+            token.ThrowIfCancellationRequested();
+            plan = reviewed;
+            remaining = plan.ReadyCount;
+            ShowList(plan, []);
+            ConfirmButton.Content = $"确认复制 {remaining} 份";
+            Status.Text = remaining > 0 ? "请核对每组路径。确认后仅复制清单中标为待复制的原片。" :
+                "没有可复制的原片。请检查目标目录、配对和保留标记，必要时重新打开审片目录。";
+        });
+    }
+
+    private async void OnConfirm(object sender, RoutedEventArgs e) => await CopyAsync();
+
+    internal async Task CopyAsync()
+    {
+        if (work != null || remaining == 0 || plan is not { } confirmed) return;
+        await RunAsync(async token =>
+        {
+            var timer = Stopwatch.StartNew();
+            var progress = new Progress<(KeptRawEntry Entry, long Bytes)>(p =>
+            {
+                if (work?.Token != token || token.IsCancellationRequested) return;
+                ProgressBar.IsIndeterminate = false;
+                ProgressBar.Value = p.Bytes / (double)Math.Max(1, p.Entry.Raw!.Photo.Length);
+                Status.Text = $"正在复制 {p.Entry.Raw.Photo.RelativePath}  {ProgressBar.Value:P0}";
+            });
+            var results = await Task.Run(() => confirmed.Copy(loadReview, token, (entry, bytes) =>
+            {
+                if (bytes > 0 && timer.ElapsedMilliseconds < 100) return;
+                timer.Restart();
+                ((IProgress<(KeptRawEntry, long)>)progress).Report((entry, bytes));
+            }));
+            remaining = results.Count(r => r.Status != KeptRawResultStatus.Copied);
+            ShowList(confirmed, results);
+            ConfirmButton.Content = remaining > 0 ? $"重试未完成的 {remaining} 份" : "已完成";
+            Status.Text = remaining > 0 ? "已复制的文件保留。解除占用后可重试未完成项。若配对或决定变化，请重新复查。" :
+                "本次确认的 RAW 已复制完成。请从上方目录手动导入 Lightroom。";
+        });
+    }
+
+    private void ShowList(KeptRawPlan reviewed, IReadOnlyList<KeptRawResult> results)
+    {
+        var entries = reviewed.Entries;
+        int Count(KeptRawStatus status) => entries.Count(e => e.Status == status);
+        string totals = results.Count == 0 ? $"待复制 {reviewed.ReadyCount}" :
+            $"已复制 {results.Count - remaining}   失败 {results.Count(r => r.Status == KeptRawResultStatus.Failed)}   取消 {results.Count(r => r.Status == KeptRawResultStatus.Cancelled)}";
+        Summary.Text = $"保留 JPG {entries.Count}   {totals}   缺失 {Count(KeptRawStatus.Missing)}   歧义 {Count(KeptRawStatus.Ambiguous)}   冲突 {Count(KeptRawStatus.Conflict)}   其他跳过 {Count(KeptRawStatus.Blocked)}";
+        var outcomes = results.ToDictionary(r => r.Entry);
+        var text = new StringBuilder();
+        foreach (var entry in entries)
+        {
+            text.AppendLine(outcomes.TryGetValue(entry, out var result) ? result.Message :
+                entry.Status == KeptRawStatus.Ready ? entry.Message : "跳过 · " + entry.Message);
+            text.AppendLine("JPG   " + entry.Image.FullPath);
+            if (entry.Raw != null) text.AppendLine("RAW  " + entry.Raw.Photo.FullPath);
+            if (entry.Target != null) text.AppendLine("目标  " + entry.Target);
+            text.AppendLine();
+        }
+        FileList.Text = text.ToString();
+        FileList.ScrollToHome();
+    }
+
+    private async Task RunAsync(Func<CancellationToken, Task> action)
+    {
+        using var request = new CancellationTokenSource();
+        work = request;
+        ChooseButton.IsEnabled = RefreshButton.IsEnabled = ConfirmButton.IsEnabled = false;
+        CancelButton.Content = "取消操作";
+        ProgressBar.Visibility = Visibility.Visible;
+        ProgressBar.IsIndeterminate = true;
+        Status.Text = "";
+        try { await action(request.Token); }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { Summary.Text = "复查已取消。"; }
+        catch (Exception error) when (KeptRawPlan.IsFileError(error) || error is SqliteException)
+        {
+            Summary.Text = "无法核对文件或审片记录，请检查后重新复查。";
+            FileList.Text = error.Message;
+            remaining = 0;
+        }
+        finally
+        {
+            work = null;
+            ProgressBar.Visibility = Visibility.Collapsed;
+            CancelButton.Content = "关闭";
+            ChooseButton.IsEnabled = RefreshButton.IsEnabled = true;
+            ConfirmButton.IsEnabled = remaining > 0;
+        }
+    }
+
+    private void OnCancel(object sender, RoutedEventArgs e) => Close();
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        e.Handled = true;
+        Close();
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (work == null) return;
+        e.Cancel = true;
+        work.Cancel();
+        Status.Text = "正在取消，请等待当前操作结束。";
+    }
+}

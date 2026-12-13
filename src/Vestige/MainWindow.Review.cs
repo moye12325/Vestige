@@ -131,6 +131,7 @@ public partial class MainWindow
         OpenButton.IsEnabled = !recycling;
         OpenImageButton.IsEnabled = !recycling;
         FrameButton.IsEnabled = available;
+        KeptRawButton.IsEnabled = CanKeptRaw;
         EmptyOpenButton.IsEnabled = !recycling;
         RawModeCheckBox.IsEnabled = available;
         FilterPicker.IsEnabled = available;

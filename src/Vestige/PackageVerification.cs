@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Data.Sqlite;
 using Vestige.Imaging;
 using Vestige.Library;
@@ -61,11 +64,120 @@ internal static class PackageVerification
                 throw new InvalidOperationException("The application is using a globally installed .NET runtime.");
             report["loadedModules"] = paths;
             report["dotnet"] = typeof(object).Assembly.Location;
+            await VerifyWorkflowAsync(fixturePath, report);
             report["success"] = true;
             exitCode = 0;
         }
         catch (Exception error) { report["error"] = error.ToString(); }
         await File.WriteAllTextAsync(reportPath, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         return exitCode;
+    }
+
+    internal static async Task VerifyWorkflowAsync(string fixturePath, Dictionary<string, object?> report)
+    {
+        var workspace = Directory.CreateTempSubdirectory("Vestige.Package-");
+        try
+        {
+            report["workspaceName"] = workspace.Name;
+            report["cleanup"] = false;
+            string card = workspace.CreateSubdirectory("card").FullName;
+            string imported = workspace.CreateSubdirectory("imported").FullName;
+            string output = workspace.CreateSubdirectory("output").FullName;
+            const string jpeg = @"DCIM\100TEST\sample.jpg";
+            var samples = new Dictionary<string, byte[]>
+            {
+                [jpeg] = CreateJpeg(),
+                [@"DCIM\100TEST\sample.dng"] = File.ReadAllBytes(fixturePath),
+                [@"PRIVATE\index.bin"] = [1, 3, 5, 7]
+            };
+            foreach (var (relative, bytes) in samples)
+            {
+                string path = Path.Combine(card, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+
+            var plan = CardImportPlan.Prepare(card, imported);
+            int copied = CheckImport(plan.Copy(), CardImportStatus.Copied, samples.Count);
+            int verifiedOnRetry = CheckImport(plan.Copy(), CardImportStatus.Verified, samples.Count);
+            var photo = FolderCatalog.Read(imported, default).Single();
+            if (photo.RelativePath != jpeg) throw new InvalidDataException("Unexpected imported JPEG path.");
+            await VerifyFrameAsync(photo, output, report);
+
+            // Compare both trees with the original bytes after export, including files outside DCIM.
+            foreach (string root in new[] { card, imported })
+            {
+                if (Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length != samples.Count)
+                    throw new InvalidDataException("Unexpected files in the synthetic card or its copy.");
+                foreach (var (relative, bytes) in samples)
+                    if (!File.ReadAllBytes(Path.Combine(root, relative)).AsSpan().SequenceEqual(bytes))
+                        throw new InvalidDataException($"Card content mismatch: {relative}");
+            }
+            report["cardImport"] = new { copied, verifiedOnRetry, contentMatched = true };
+        }
+        finally
+        {
+            workspace.Delete(recursive: true);
+            if (Path.Exists(workspace.FullName)) throw new IOException("Package verification workspace was not removed.");
+            report["cleanup"] = true;
+        }
+    }
+
+    private static int CheckImport(CardImportResult result, CardImportStatus expected, int count)
+    {
+        if (!result.Complete || result.Items.Count != count || result.Items.Any(item => item.Status != expected))
+            throw new InvalidDataException($"Expected {count} {expected} files. {result.Error} {string.Join(", ", result.Items)}");
+        return result.Items.Count;
+    }
+
+    private static byte[] CreateJpeg()
+    {
+        const int width = 600, height = 400;
+        var pixels = new byte[width * height * 3];
+        for (int i = 0; i < width * height; i++)
+            pixels[3 * i + (i % width / 200)] = 200;
+        var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null, pixels, width * 3);
+        var encoder = new JpegBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
+    }
+
+    private static async Task VerifyFrameAsync(PhotoFile photo, string output, Dictionary<string, object?> report)
+    {
+        string png = Path.Combine(output, "signature.png");
+        FrameMark.SaveNew(png, SignatureArt.Create("Vestige", SignatureKind.Sweep, edge: 512));
+        var mark = FrameMark.Load(png);
+        var pixels = new byte[mark.PixelWidth * mark.PixelHeight * 4];
+        new FormatConvertedBitmap(mark, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, mark.PixelWidth * 4, 0);
+        var alpha = pixels.Where((_, index) => index % 4 == 3);
+        if (mark.PixelWidth != 512 || !alpha.Contains((byte)0) || !alpha.Any(a => a > 128))
+            throw new InvalidDataException("Signature PNG has invalid dimensions, missing ink or no transparency.");
+        report["signature"] = new { width = mark.PixelWidth, height = mark.PixelHeight, transparent = true };
+
+        var source = FramePhoto.Load(photo);
+        if (source.Width != 600 || source.Height != 400)
+            throw new InvalidDataException("Unexpected imported JPEG dimensions.");
+        var style = new FrameStyle(FrameTemplate.Signature, Border: 10, Ratio: FrameRatio.Square, Mark: mark);
+        string saved = await FrameExport.SaveAsync(photo, style, output, CancellationToken.None);
+        var (width, height) = ReadSignedFrame(saved);
+        report["frame"] = new { sourceWidth = source.Width, sourceHeight = source.Height, width, height, signatureVisible = true };
+    }
+
+    internal static (int Width, int Height) ReadSignedFrame(string saved)
+    {
+        using var stream = File.OpenRead(saved);
+        var frame = new JpegBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Single();
+        if (frame.PixelWidth != 680 || frame.PixelHeight != 680)
+            throw new InvalidDataException($"Unexpected framed JPEG dimensions: {frame.PixelWidth} x {frame.PixelHeight}.");
+
+        // Below the photograph, only the centered signature can add dark pixels to the white paper.
+        var footer = new byte[160 * 48];
+        new FormatConvertedBitmap(frame, PixelFormats.Gray8, null, 0)
+            .CopyPixels(new Int32Rect(260, 540, 160, 48), footer, 160, 0);
+        if (footer.Count(value => value < 180) < 10 || footer.Count(value => value > 240) < footer.Length / 2)
+            throw new InvalidDataException("Signature missing from the framed JPEG.");
+        return (frame.PixelWidth, frame.PixelHeight);
     }
 }

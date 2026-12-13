@@ -22,9 +22,27 @@ foreach ($item in $manifest.files) {
         throw "CRT hash mismatch: $($item.file)"
     }
 }
-$fixture = Join-Path $reports 'synthetic.dng'
-python (Join-Path $PSScriptRoot 'generate-smoke-dng.py') $fixture
-if ($LASTEXITCODE -ne 0) { throw 'Could not generate the RAW smoke fixture.' }
+function Assert-WorkflowReport($result) {
+    $card = $result.cardImport
+    if ($card.copied -ne 3 -or $card.verifiedOnRetry -ne 3 -or !($card.contentMatched -is [bool] -and $card.contentMatched)) {
+        throw 'Synthetic card import, retry or byte comparison failed.'
+    }
+    $signature = $result.signature
+    if ($signature.width -ne 512 -or $signature.height -le 0 -or $signature.height -gt 512 -or
+        !($signature.transparent -is [bool] -and $signature.transparent)) {
+        throw 'Transparent signature PNG verification failed.'
+    }
+    $frame = $result.frame
+    if ($frame.sourceWidth -ne 600 -or $frame.sourceHeight -ne 400 -or $frame.width -ne 680 -or $frame.height -ne 680 -or
+        !($frame.signatureVisible -is [bool] -and $frame.signatureVisible)) {
+        throw 'Signed JPEG export or decoded dimensions verification failed.'
+    }
+    if (!($result.cleanup -is [bool] -and $result.cleanup) -or $result.workspaceName -notmatch '^Vestige\.Package-[a-zA-Z0-9._-]+$' -or
+        (Test-Path -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) $result.workspaceName))) {
+        throw 'The synthetic verification workspace was not cleaned up.'
+    }
+}
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ("Vestige-Smoke-{0}.dng" -f [Guid]::NewGuid())
 function Invoke-PackageCheck([string] $report) {
     $arguments = @('--verify-package', ('"' + $fixture + '"'), ('"' + $report + '"'))
     $process = Start-Process -FilePath (Join-Path $package 'Vestige.exe') -ArgumentList $arguments -WorkingDirectory $reports -WindowStyle Hidden -PassThru
@@ -34,27 +52,34 @@ function Invoke-PackageCheck([string] $report) {
     }
     return $process.ExitCode
 }
-$report = Join-Path $reports 'package-verification.json'
-if ((Invoke-PackageCheck $report) -ne 0) {
-    if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
-    throw 'Packaged RAW/SQLite/runtime verification failed.'
-}
-$result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-if (!$result.success) { throw 'Packaged verification did not report success.' }
-# A developer machine may have a global CRT: missing package files must still fail.
-$crt = Join-Path $package 'msvcp140.dll'
-$hidden = Join-Path $package 'msvcp140.dll.verification-disabled'
-if (Test-Path -LiteralPath $hidden) { throw 'A previous verification left a disabled CRT.' }
-Move-Item -LiteralPath $crt -Destination $hidden
 try {
-    $negativeReport = Join-Path $reports 'missing-crt-verification.json'
-    if ((Invoke-PackageCheck $negativeReport) -eq 0) { throw 'Missing CRT was silently accepted.' }
-    $failure = Get-Content -LiteralPath $negativeReport -Raw | ConvertFrom-Json
-    if ($failure.success -or $failure.error -notlike '*msvcp140.dll*') {
-        throw 'Missing CRT did not produce the expected diagnostic.'
+    python (Join-Path $PSScriptRoot 'generate-smoke-dng.py') $fixture
+    if ($LASTEXITCODE -ne 0) { throw 'Could not generate the RAW smoke fixture.' }
+    $report = Join-Path $reports 'package-verification.json'
+    if ((Invoke-PackageCheck $report) -ne 0) {
+        if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
+        throw 'Packaged RAW/SQLite/runtime or card and frame verification failed.'
+    }
+    $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+    if (!$result.success) { throw 'Packaged verification did not report success.' }
+    Assert-WorkflowReport $result
+    # A developer machine may have a global CRT: missing package files must still fail.
+    $crt = Join-Path $package 'msvcp140.dll'
+    $hidden = Join-Path $package 'msvcp140.dll.verification-disabled'
+    if (Test-Path -LiteralPath $hidden) { throw 'A previous verification left a disabled CRT.' }
+    Move-Item -LiteralPath $crt -Destination $hidden
+    try {
+        $negativeReport = Join-Path $reports 'missing-crt-verification.json'
+        if ((Invoke-PackageCheck $negativeReport) -eq 0) { throw 'Missing CRT was silently accepted.' }
+        $failure = Get-Content -LiteralPath $negativeReport -Raw | ConvertFrom-Json
+        if ($failure.success -or $failure.error -notlike '*msvcp140.dll*') {
+            throw 'Missing CRT did not produce the expected diagnostic.'
+        }
+    } finally {
+        Move-Item -LiteralPath $hidden -Destination $crt
     }
 } finally {
-    Move-Item -LiteralPath $hidden -Destination $crt
+    if (Test-Path -LiteralPath $fixture -PathType Leaf) { Remove-Item -LiteralPath $fixture }
 }
 $application = Start-Process -FilePath (Join-Path $package 'Vestige.exe') -WorkingDirectory $reports -WindowStyle Hidden -PassThru
 try {
@@ -65,4 +90,4 @@ try {
     if (!$application.HasExited) { Stop-Process -Id $application.Id }
 }
 Get-Content -LiteralPath $report
-Write-Output 'Package verification passed: local runtimes, RAW, SQLite, missing-CRT rejection, and application startup.'
+Write-Output 'Package verification passed: local runtimes, RAW, SQLite, card import, signature, framed JPEG read-back, cleanup, missing-CRT rejection, and application startup.'

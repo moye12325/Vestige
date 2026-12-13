@@ -134,18 +134,24 @@ internal static class FrameEffects
 
     public static void ShadeFooter(DrawingContext dc, Rect canvas, double bottom, double height)
     {
+        // Keep a dark band under the glyphs even on snow. Release the tint on extended mats.
+        double end = Math.Max(height, canvas.Bottom - bottom);
+        double length = end + height * .75;
+        double Stop(double fraction) => height * (.75 + fraction) / length;
+        byte tail = (byte)Math.Round(166 - 72 * Math.Clamp(end / height - 1, 0, 1));
         var fade = new LinearGradientBrush
         {
             MappingMode = BrushMappingMode.Absolute,
             StartPoint = new Point(0, bottom - height * .75),
-            EndPoint = new Point(0, bottom + height * .65),
+            EndPoint = new Point(0, bottom + end),
             GradientStops =
             {
                 new GradientStop(Color.FromArgb(0, 9, 11, 15), 0),
-                new GradientStop(Color.FromArgb(18, 9, 11, 15), .2),
-                new GradientStop(Color.FromArgb(105, 9, 11, 15), .54),
-                new GradientStop(Color.FromArgb(161, 9, 11, 15), .75),
-                new GradientStop(Color.FromArgb(174, 9, 11, 15), 1)
+                new GradientStop(Color.FromArgb(20, 9, 11, 15), Stop(-.45)),
+                new GradientStop(Color.FromArgb(102, 9, 11, 15), Stop(0)),
+                new GradientStop(Color.FromArgb(170, 9, 11, 15), Stop(.23)),
+                new GradientStop(Color.FromArgb(170, 9, 11, 15), Stop(.84)),
+                new GradientStop(Color.FromArgb(tail, 9, 11, 15), 1)
             }
         };
         dc.DrawRectangle(fade, null, canvas);

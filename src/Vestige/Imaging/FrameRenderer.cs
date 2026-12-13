@@ -48,19 +48,23 @@ internal static class FrameRenderer
             _ => Brushes.White
         };
         Brush ink = dark ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromRgb(39, 39, 37));
-        Brush muted = new SolidColorBrush(dark ? Color.FromRgb(198, 198, 194) : Color.FromRgb(95, 95, 90));
+        Brush muted = new SolidColorBrush(frost && plate ? Color.FromRgb(224, 224, 220) :
+            dark ? Color.FromRgb(198, 198, 194) : Color.FromRgb(95, 95, 90));
         // Keep small captions legible when a landscape photograph is fitted to a narrow view.
         double typeScale = Math.Clamp((double)width / height, 1, 1.35);
         var lines = new List<(FormattedText Text, Point Origin)>();
         double rowGap = unit * .006;
         int top = cinema ? border * 2 : border;
         double y = top + height + unit * (museum ? .038 : .026);
-        FormattedText Text(string value, double size, Brush brush, string font = "Segoe UI, Microsoft YaHei UI")
+        FormattedText Text(string value, double size, Brush brush, string font = "Segoe UI, Microsoft YaHei UI",
+            double previousSize = 0)
         {
             if (style.Font.Length > 0 && font != "Consolas") font = style.Font + ", Microsoft YaHei UI";
             var text = new FormattedText(value.Trim(), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(font), Math.Max(1, size * unit * typeScale), brush, 1);
-            if (text.Width + Math.Max(0, text.OverhangTrailing) > width || value.Contains('\n') || value.Contains('\r'))
+            bool TooWide() => text.Width + Math.Max(0, text.OverhangTrailing) > width;
+            if (previousSize > 0 && TooWide()) text.SetFontSize(Math.Max(1, previousSize * unit * typeScale));
+            if (TooWide() || value.Contains('\n') || value.Contains('\r'))
                 throw new InvalidDataException("文字超出画面宽度，请缩短文字或关闭部分字段。");
             return text;
         }
@@ -89,11 +93,11 @@ internal static class FrameRenderer
         }
         if (print && style.Mark is { } signatureMark)
         {
-            double factor = Math.Min(width * .168 / signatureMark.PixelWidth, unit * .066 / signatureMark.PixelHeight)
+            double factor = Math.Min(width * .15 / signatureMark.PixelWidth, unit * .066 / signatureMark.PixelHeight)
                 * style.MarkScale / 100d;
             double mw = signatureMark.PixelWidth * factor, mh = signatureMark.PixelHeight * factor;
             double center = top + height + unit * .068;
-            var number = Text(style.Signature, .017, muted, "Georgia, SimSun");
+            var number = Text(style.Signature, .021, muted, "Georgia, SimSun", .017);
             if (number.Width > 0)
             {
                 lines.Add((number, new Point(border, center - number.Height / 2)));
@@ -152,8 +156,8 @@ internal static class FrameRenderer
         }
         else if (museum)
         {
-            var title = Text(style.Title, .027, ink, "Georgia, SimSun");
-            var label = Text(style.Signature, .017, muted, "Segoe UI, Microsoft YaHei UI");
+            var title = Text(style.Title, .031, ink, "Georgia, SimSun", .027);
+            var label = Text(style.Signature, .021, muted, previousSize: .017);
             if (markBounds.IsEmpty && title.Width > 0 && label.Width > 0 && title.Width + label.Width + unit * .035 <= width)
                 Row(title, label);
             else
@@ -208,6 +212,8 @@ internal static class FrameRenderer
         if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
         var (canvasWidth, canvasHeight) = Expand(layoutWidth, layoutHeight, style.Ratio);
         int dx = (canvasWidth - layoutWidth) / 2, dy = (canvasHeight - layoutHeight) / 2;
+        // Spend part of the extra lower mat on separation without detaching the caption.
+        double inset = strip is not null || museum || print ? Math.Min(dy * .22, unit * .04) : 0;
         double scale = (double)Math.Max(photo.Image.PixelWidth, photo.Image.PixelHeight) / Math.Max(width, height);
         var visual = new DrawingVisual();
         int targetWidth = (int)Math.Ceiling(canvasWidth * scale), targetHeight = (int)Math.Ceiling(canvasHeight * scale);
@@ -220,7 +226,7 @@ internal static class FrameRenderer
             if (frost && (radius > 0 || canvasWidth > width || canvasHeight > height))
             {
                 FrameEffects.Frost(dc, photo.Image, canvas, image, paper, style.Blur);
-                if (strip is not null) FrameEffects.ShadeFooter(dc, canvas, image.Bottom, strip.Height);
+                if (strip is not null) FrameEffects.ShadeFooter(dc, canvas, image.Bottom + inset, strip.Height);
             }
             if (frost || style.Template == FrameTemplate.Float)
                 FrameEffects.Shadow(dc, image, radius, style.Lift, frost);
@@ -230,7 +236,7 @@ internal static class FrameRenderer
             if (radius > 0) dc.PushClip(new RectangleGeometry(image, radius, radius));
             dc.DrawImage(photo.Image, image);
             if (radius > 0) dc.Pop();
-            dc.PushTransform(new TranslateTransform(dx, dy));
+            dc.PushTransform(new TranslateTransform(dx, dy + inset));
             strip?.Draw(dc);
             if (!markBounds.IsEmpty && style.Mark is { } source)
             {

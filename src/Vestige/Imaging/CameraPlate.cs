@@ -31,20 +31,23 @@ internal sealed class CameraPlate
         double left = Math.Max(border, em * .041);
         double right = photo.Width + border * 2 - left;
         double width = right - left;
-        FormattedText? Text(string value, double size, Brush color, bool bold = false)
+        FormattedText? Text(string value, double size, Brush color, double previousSize = 0, bool bold = false)
         {
             if (value.Length == 0) return null;
             var family = new FontFamily((style.Font.Length == 0 ? "Segoe UI" : style.Font) + ", Microsoft YaHei UI");
             var face = new Typeface(family, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal);
             var text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 face, Math.Max(1, size * em), color, 1);
-            if (text.Width + Math.Max(0, text.OverhangTrailing) > width)
+            if (previousSize > 0 && Span(text) > width) text.SetFontSize(Math.Max(1, previousSize * em));
+            if (previousSize > 0 && Span(text) > width)
                 throw new InvalidDataException("拍摄信息超出铭牌宽度，请关闭部分字段或更换字体。");
             return text;
         }
-        var camera = Text(model, .030, ink, true);
-        var optics = Text(lens, .0185, muted);
-        var settings = Text(exposure, .0235, ink);
+        static double Span(FormattedText? text) => text is null ? 0 : text.Width + Math.Max(0, text.OverhangTrailing);
+        var camera = Text(model, .032, ink, .030, bold: true);
+        const double lensSize = .0215, compactLensSize = .0205;
+        var optics = Text(lens, lensSize, muted);
+        var settings = Text(exposure, .026, ink, .0235);
         double gap = .019 * em;
         double iconWidth = 0, iconHeight = 0;
         if (style.Mark is { } mark)
@@ -56,11 +59,27 @@ internal sealed class CameraPlate
         else if (style.Badge != FrameBadge.None && (camera is not null || optics is not null))
             iconWidth = iconHeight = .044 * em;
 
-        double labelWidth = Math.Max(camera?.Width ?? 0, optics?.Width ?? 0);
-        double graphic = iconWidth + (iconWidth > 0 && labelWidth > 0 ? gap : 0);
+        double graphic = iconWidth + (iconWidth > 0 && (camera is not null || optics is not null) ? gap : 0);
+        // A small adjustment to the secondary line can avoid a nearly empty third row.
+        double besideSettings = width - graphic - Span(settings) - 2 * gap;
+        if (optics is not null && settings is not null && Span(camera) <= besideSettings &&
+            Span(optics) > besideSettings && Span(optics) * compactLensSize <= besideSettings * lensSize)
+            optics.SetFontSize(Math.Max(1, compactLensSize * em));
+        if (optics is not null && Span(optics) > width - graphic)
+        {
+            // Try beside the badge, then use the full row. Never ellipsize a lens suffix.
+            double twoLines = 2 * optics.Height + .5;
+            optics.Trimming = TextTrimming.None;
+            optics.MaxTextWidth = width - graphic;
+            if (optics.Height > twoLines) optics.MaxTextWidth = width;
+            if (optics.Height > twoLines || Span(optics) > width)
+                throw new InvalidDataException("镜头名称超过两行，请关闭镜头信息或更换字体。");
+        }
+        double labelWidth = Math.Max(Span(camera), Span(optics));
         double labelHeight = (camera?.Height ?? 0) + (optics?.Height ?? 0);
         bool stackLogo = graphic + labelWidth > width;
-        bool stackSettings = settings is not null && (stackLogo || graphic + labelWidth + gap * 4 + settings.Width > width);
+        double free = width - graphic - labelWidth - Span(settings);
+        bool stackSettings = settings is not null && (stackLogo || free < gap * 2);
         double headHeight = stackLogo ? iconHeight + gap + labelHeight : Math.Max(iconHeight, labelHeight);
         double body = stackSettings ? headHeight + gap * .6 + settings!.Height : Math.Max(headHeight, settings?.Height ?? 0);
         double pad = Math.Max(em * .032, border * (glass ? .48 : .35));
@@ -81,11 +100,11 @@ internal sealed class CameraPlate
         if (settings is not null)
         {
             bool single = labelWidth + graphic == 0;
-            double sx = single ? (left + right - settings.Width) / 2 : stackSettings ? left : right - settings.Width;
+            double sx = single ? (left + right - settings.Width) / 2 : stackSettings ? left : right - Span(settings);
             double sy = stackSettings ? top + body - settings.Height : center - settings.Height / 2;
             plate.lines.Add((settings, new Point(sx, sy)));
             if (!stackSettings && !single)
-                plate.rule = new Rect(sx - 1.65 * gap, center - em * .015, Math.Max(1, em * .001), em * .030);
+                plate.rule = new Rect(sx - Math.Min(1.65 * gap, free / 2), center - em * .015, Math.Max(1, em * .001), em * .030);
         }
         return plate;
     }

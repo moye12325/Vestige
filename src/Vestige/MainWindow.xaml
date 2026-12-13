@@ -40,6 +40,8 @@
                             <Separator />
                             <MenuItem x:Name="KeptRawButton" Header="复制保留的 RAW…" IsEnabled="False" Click="OnKeptRaw"
                                       ToolTip="复查所有保留 JPG 对应的原片，复制到指定目录供 Lightroom 导入" />
+                            <MenuItem x:Name="DevelopButton" Header="调色实验…" IsEnabled="False" Click="OnDevelop"
+                                      ToolTip="调整单张 JPEG 的光线与色彩，另存副本" />
                             <MenuItem x:Name="PhotoshopButton" Header="用 Photoshop 打开…" IsEnabled="False" Click="OnPhotoshop"
                                       ToolTip="核对当前 JPG 或明确选择对应 RAW，再交给 Photoshop" />
                         </MenuItem>
@@ -275,6 +277,8 @@
                 <Button x:Name="ClosePreviewButton" DockPanel.Dock="Left" Content="← 返回网格" Click="OnClosePreview"
                         Style="{StaticResource ToolButton}" ToolTip="返回网格 (Esc)" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="PreviewDevelopButton" Content="调色…" Margin="0,0,8,0" Click="OnDevelop"
+                            IsEnabled="False" Style="{StaticResource ToolButton}" ToolTip="调色实验 · 调整当前侧的 JPEG" />
                     <Button x:Name="PreviewPhotoshopButton" Content="Photoshop…" Margin="0,0,8,0" Click="OnPhotoshop"
                             IsEnabled="False" Style="{StaticResource ToolButton}" ToolTip="用 Photoshop 打开当前侧的 JPG 或对应 RAW" />
                     <Button x:Name="FitPreviewButton" Content="适应窗口" Margin="0,0,8,0" Click="OnFitPreview"

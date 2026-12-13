@@ -1,0 +1,262 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
+using Vestige.Imaging;
+using Vestige.Library;
+
+namespace Vestige;
+
+public partial class DevelopWindow : Window
+{
+    private readonly PhotoFile file;
+    private readonly DevelopSession session = new();
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? render, saving;
+    private bool syncing, closed, closeAfterExport;
+    private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
+    private Proof? original, edited;
+    private string dimensions = "";
+
+    internal DevelopWindow(PhotoFile file)
+    {
+        this.file = file;
+        InitializeComponent();
+        PhotoLabel.Text = file.Name;
+        Closed += (_, _) =>
+        {
+            closed = true;
+            lifetime.Cancel();
+            lifetime.Dispose();
+            Preview.Source = null;
+            original = edited = null;
+        };
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        var token = lifetime.Token;
+        try
+        {
+            var (photo, proof) = await Task.Run(() =>
+            {
+                var photo = FramePhoto.Load(file, 1600);
+                return (photo, new Proof(photo.Image, DevelopHistogram.Measure(photo.Image, token)));
+            }, token);
+            if (closed) return;
+            dimensions = $"{photo.Width} × {photo.Height}";
+            PhotoLabel.Text = $"{file.Name}    ·    {dimensions}";
+            original = edited = proof;
+            Adjustments.IsEnabled = Compare.IsEnabled = true;
+            RefreshLabels();
+            Display();
+            UpdateButtons();
+            Status.Text = "调整只保存在当前窗口。另存配方可继续编辑。";
+        }
+        catch (Exception ex) { if (!closed) Status.Text = ex.Message; }
+    }
+
+    private void UpdateButtons()
+    {
+        bool enabled = original != null && saving == null;
+        UndoButton.IsEnabled = enabled && session.CanUndo;
+        RedoButton.IsEnabled = enabled && session.CanRedo;
+        ResetButton.IsEnabled = enabled && session.Current != new DevelopSettings();
+        ExportButton.IsEnabled = enabled && edited != null && render == null && Compare.IsChecked != true;
+    }
+
+    private void RefreshLabels()
+    {
+        var edit = session.Current;
+        ExposureValue.Text = (edit.Exposure / 100d).ToString("+0.00;-0.00;0.00") + " EV";
+        static string Number(int value) => value.ToString("+0;-0;0");
+        ContrastValue.Text = Number(edit.Contrast);
+        HighlightsValue.Text = Number(edit.Highlights);
+        ShadowsValue.Text = Number(edit.Shadows);
+        TemperatureValue.Text = Number(edit.Temperature);
+        TintValue.Text = Number(edit.Tint);
+        SaturationValue.Text = Number(edit.Saturation);
+    }
+
+    private void OnAdjust(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (syncing || original == null || saving != null) return;
+        session.Set(new((int)Exposure.Value, (int)Contrast.Value, (int)Highlights.Value, (int)Shadows.Value,
+            (int)Temperature.Value, (int)Tint.Value, (int)Saturation.Value));
+        RequestPreview();
+    }
+
+    private void OnDragStart(object sender, MouseButtonEventArgs e) => session.BeginGesture();
+    private void OnDragEnd(object sender, MouseEventArgs e)
+    {
+        session.EndGesture();
+        UpdateButtons();
+    }
+    private void OnSliderReset(object sender, MouseButtonEventArgs e)
+    {
+        ((Slider)sender).Value = 0;
+        e.Handled = true;
+    }
+
+    internal void ApplyRecipe(DevelopSettings settings)
+    {
+        session.EndGesture();
+        session.Set(settings);
+        SyncControls();
+    }
+
+    private void SyncControls()
+    {
+        syncing = true;
+        var edit = session.Current;
+        Exposure.Value = edit.Exposure;
+        Contrast.Value = edit.Contrast;
+        Highlights.Value = edit.Highlights;
+        Shadows.Value = edit.Shadows;
+        Temperature.Value = edit.Temperature;
+        Tint.Value = edit.Tint;
+        Saturation.Value = edit.Saturation;
+        syncing = false;
+        RequestPreview();
+    }
+
+    private void OnUndo(object sender, RoutedEventArgs e) { session.Undo(); SyncControls(); }
+    private void OnRedo(object sender, RoutedEventArgs e) { session.Redo(); SyncControls(); }
+    private void OnReset(object sender, RoutedEventArgs e) => ApplyRecipe(new());
+
+    private async void RequestPreview()
+    {
+        if (original is not { } source || closed) return;
+        render?.Cancel();
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        render = request;
+        var token = request.Token;
+        var edit = session.Current;
+        Compare.IsChecked = false;
+        RefreshLabels();
+        UpdateButtons();
+        Status.Text = "正在更新预览…";
+        try
+        {
+            await Task.Delay(45, token);
+            var proof = edit == new DevelopSettings() ? source : await Task.Run(() =>
+            {
+                var image = DevelopRenderer.Render(source.Image, edit, token);
+                return new Proof(image, DevelopHistogram.Measure(image, token));
+            }, token);
+            if (token.IsCancellationRequested) return;
+            edited = proof;
+            Display();
+            Status.Text = "预览按窗口缩放，另存时使用完整尺寸。";
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (token.IsCancellationRequested) return;
+            edited = null;
+            Display();
+            Status.Text = ex.Message;
+        }
+        finally
+        {
+            if (render == request && !closed) { render = null; UpdateButtons(); }
+        }
+    }
+
+    private void OnCompare(object sender, RoutedEventArgs e) { Display(); UpdateButtons(); }
+    private void Display()
+    {
+        bool comparing = Compare.IsChecked == true;
+        OriginalLabel.Visibility = comparing ? Visibility.Visible : Visibility.Collapsed;
+        var proof = comparing ? original : edited;
+        Preview.Source = proof?.Image;
+        if (proof == null) return;
+        var hist = proof.Histogram;
+        double peak = Math.Max(1, Math.Max(hist.Red.Max(), Math.Max(hist.Green.Max(), hist.Blue.Max())));
+        PointCollection Curve(int[] channel)
+        {
+            var points = new PointCollection { new(0, 80) };
+            for (int i = 0; i < 256; i++) points.Add(new(i + .5, 80 - 78 * Math.Sqrt(channel[i] / peak)));
+            points.Add(new(256, 80));
+            return points;
+        }
+        Red.Points = Curve(hist.Red);
+        Green.Points = Curve(hist.Green);
+        Blue.Points = Curve(hist.Blue);
+    }
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        if (saving != null && e.Key == Key.Escape) { saving.Cancel(); e.Handled = true; return; }
+        if (original == null || saving != null) return;
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z && UndoButton.IsEnabled) OnUndo(sender, e);
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y && RedoButton.IsEnabled) OnRedo(sender, e);
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Oem5) Compare.IsChecked = Compare.IsChecked != true;
+        else return;
+        e.Handled = true;
+    }
+
+    private const string RecipeFilter = "Vestige 调色配方|*.vestige-edit";
+    private void OnLoadRecipe(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = RecipeFilter, AddToRecent = false };
+        if (dialog.ShowDialog(this) != true) return;
+        try { ApplyRecipe(DevelopRecipe.Read(dialog.FileName)); }
+        catch (Exception ex) { Status.Text = ex.Message; }
+    }
+
+    private void OnSaveRecipe(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Filter = RecipeFilter, FileName = "调色配方", DefaultExt = ".vestige-edit",
+            AddToRecent = false, OverwritePrompt = false };
+        if (dialog.ShowDialog(this) != true) return;
+        try { DevelopRecipe.SaveNew(dialog.FileName, session.Current); Status.Text = "已保存调色配方。"; }
+        catch (IOException) when (File.Exists(dialog.FileName)) { Status.Text = "配方文件已存在，请使用新名称。"; }
+        catch (Exception ex) { Status.Text = ex.Message; }
+    }
+
+    private async void OnExport(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Filter = "JPEG 成片|*.jpg;*.jpeg", DefaultExt = ".jpg", AddToRecent = false,
+            FileName = Path.GetFileNameWithoutExtension(file.Name) + "-调色.jpg", OverwritePrompt = false };
+        if (dialog.ShowDialog(this) == true) await ExportAsync(dialog.FileName);
+    }
+
+    internal async Task ExportAsync(string path)
+    {
+        if (!ExportButton.IsEnabled) return;
+        using var request = new CancellationTokenSource();
+        saving = request;
+        Adjustments.IsEnabled = Compare.IsEnabled = false;
+        CancelButton.Visibility = Visibility.Visible;
+        UpdateButtons();
+        Status.Text = "正在另存完整尺寸 JPEG…";
+        try
+        {
+            await DevelopExport.SaveAsync(file, session.Current, path, request.Token);
+            Status.Text = $"已保存 {dimensions}  ·  {Path.GetFileName(path)}";
+        }
+        catch (OperationCanceledException) { Status.Text = "已取消导出。"; }
+        catch (Exception ex) { Status.Text = ex.Message; }
+        finally
+        {
+            saving = null;
+            Adjustments.IsEnabled = Compare.IsEnabled = true;
+            CancelButton.Visibility = Visibility.Collapsed;
+            UpdateButtons();
+            if (closeAfterExport) Close();
+        }
+    }
+
+    private void OnCancel(object sender, RoutedEventArgs e) => saving?.Cancel();
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (saving == null) return;
+        e.Cancel = closeAfterExport = true;
+        saving.Cancel();
+    }
+}

@@ -66,6 +66,7 @@ public sealed class ReviewUiTests
                     var photoshop = (MenuItem)window.FindName("PhotoshopButton");
                     Assert.IsNotNull(photoshop);
                     Assert.IsTrue(photoshop.IsEnabled);
+                    Assert.IsTrue(((MenuItem)window.FindName("DevelopButton")).IsEnabled);
                     var transfer = (MenuItem)window.FindName("KeptRawButton");
                     Assert.IsFalse(transfer.IsEnabled);
                     Invoke(window, "Mark", Decision.Kept, null);
@@ -113,12 +114,16 @@ public sealed class ReviewUiTests
                     var right = (PreviewPane)window.FindName("RightPreview");
                     var send = (Button)window.FindName("PreviewPhotoshopButton");
                     Assert.IsNotNull(send);
+                    var develop = (Button)window.FindName("PreviewDevelopButton");
                     bool leftJpeg = Field<PhotoFile[]>(window, "allPhotos")[0].FullPath == jpg;
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
+                    Assert.AreEqual(leftJpeg, develop.IsEnabled);
                     Invoke(window, "SetActivePreview", right);
                     Assert.AreEqual(!leftJpeg, send.IsEnabled);
+                    Assert.AreEqual(!leftJpeg, develop.IsEnabled);
                     Invoke(window, "SetActivePreview", left);
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
+                    Assert.AreEqual(leftJpeg, develop.IsEnabled);
                     await Until(() => Field<object?>(left, "request") is null && Field<object?>(right, "request") is null);
                     var panes = new[] { left, right };
                     ImageSource?[] Sources(string name) => panes.Select(pane => ((Image)pane.FindName(name)).Source).ToArray();

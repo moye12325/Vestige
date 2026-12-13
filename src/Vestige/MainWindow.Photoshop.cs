@@ -7,19 +7,23 @@ public partial class MainWindow
 {
     private bool showingPhotoshop;
 
-    private PhotoFile? PhotoshopTarget => showingPhotoshop || recycling || scanRequest != null ? null :
+    private PhotoFile? SingleJpegTarget => showingPhotoshop || recycling || scanRequest != null ? null :
         PhotoshopHandoff.Select(CurrentTile?.File, tiles.Where(t => t.IsChecked).Select(t => t.File),
             previewTile?.File, rightPreviewTile?.File,
             activePreview == null ? null : ReferenceEquals(activePreview, RightPreview));
 
-    private bool CanPhotoshop => PhotoshopTarget != null;
-
     private void UpdatePhotoshopControls() =>
-        PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = CanPhotoshop;
+        PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled =
+            DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = SingleJpegTarget != null;
+
+    private void OnDevelop(object sender, RoutedEventArgs e)
+    {
+        if (SingleJpegTarget is { } photo) new DevelopWindow(photo) { Owner = this }.ShowDialog();
+    }
 
     private void OnPhotoshop(object sender, RoutedEventArgs e)
     {
-        if (PhotoshopTarget is not { } photo) return;
+        if (SingleJpegTarget is not { } photo) return;
         showingPhotoshop = true;
         try
         {

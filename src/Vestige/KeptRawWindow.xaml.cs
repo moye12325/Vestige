@@ -51,8 +51,13 @@ public partial class KeptRawWindow : Window
         FileList.Clear();
         await RunAsync(async token =>
         {
-            var reviewed = await Task.Run(() => KeptRawPlan.Prepare(root, photos, loadReview(), folder, token), token);
+            var (reviewed, space) = await Task.Run(() =>
+            {
+                var prepared = KeptRawPlan.Prepare(root, photos, loadReview(), folder, token);
+                return (prepared, CopySpace.ForRaw(prepared, token));
+            }, token);
             token.ThrowIfCancellationRequested();
+            SpaceHint.DataContext = space;
             plan = reviewed;
             remaining = plan.ReadyCount;
             ShowList(plan, []);
@@ -70,10 +75,11 @@ public partial class KeptRawWindow : Window
         await RunAsync(async token =>
         {
             var timer = Stopwatch.StartNew();
+            bool reporting = true;
             IProgress<(KeptRawEntry Entry, long Bytes, bool Checking)> progress =
                 new Progress<(KeptRawEntry Entry, long Bytes, bool Checking)>(p =>
                 {
-                    if (work?.Token != token || token.IsCancellationRequested) return;
+                    if (!reporting || work?.Token != token || token.IsCancellationRequested) return;
                     ProgressBar.IsIndeterminate = false;
                     double total = p.Entry.Raw!.Photo.Length * (p.Checking ? 2d : 1d);
                     ProgressBar.Value = p.Bytes / Math.Max(1, total);
@@ -87,9 +93,23 @@ public partial class KeptRawWindow : Window
             }
             var results = await Task.Run(() => confirmed.Copy(loadReview, token,
                 (entry, bytes) => Report(entry, bytes, false), (entry, bytes) => Report(entry, bytes, true)));
+            reporting = false;
             remaining = results.Count(r => r.Status != KeptRawResultStatus.Copied);
             ShowList(confirmed, results);
             ConfirmButton.Content = remaining > 0 ? "重试并重新核对" : "已完成";
+            if (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    var space = await Task.Run(() => CopySpace.ForRaw(confirmed, token,
+                        results.Where(r => r.Published).Select(r => r.Entry)), token);
+                    if (!token.IsCancellationRequested) SpaceHint.DataContext = space;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    // Cancelling the estimate must not discard the transfer report.
+                }
+            }
             Status.Text = results.Any(r => r.Published && r.Status == KeptRawResultStatus.Failed)
                 ? "副本核对失败，请暂勿交接。重试只核对已发布项，不会补写或覆盖。缺失或变更时请重新复查。"
                 : remaining > 0 ? "交接未完成。重试会复制未发布项，已发布项只重新核对。配对或决定变化时请重新复查。"
@@ -123,6 +143,7 @@ public partial class KeptRawWindow : Window
     {
         using var request = new CancellationTokenSource();
         work = request;
+        SpaceHint.DataContext = null;
         ChooseButton.IsEnabled = RefreshButton.IsEnabled = ConfirmButton.IsEnabled = false;
         CancelButton.Content = "取消操作";
         ProgressBar.Visibility = Visibility.Visible;

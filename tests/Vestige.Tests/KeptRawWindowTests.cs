@@ -11,6 +11,32 @@ namespace Vestige.Tests;
 public sealed class KeptRawWindowTests
 {
     [TestMethod]
+    public void SpaceEstimateTracksOnlyOutstandingWritesAndClearsOnRefresh()
+    {
+        RunWindow(async (sample, window, gate) =>
+        {
+            var hint = (TextBlock)window.FindName("SpaceHint");
+            long bytes = sample.Photos[1].Length;
+            Assert.IsNull(hint.DataContext);
+            await window.ReviewAsync(sample.Output);
+            Assert.AreEqual(bytes, ((CopySpace)hint.DataContext).AdditionalBytes);
+            StringAssert.Contains(hint.Text, "预计新增");
+            using (File.Open(sample.Photos[1].FullPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                await window.CopyAsync();
+            Assert.AreEqual(bytes, ((CopySpace)hint.DataContext).AdditionalBytes);
+            await window.CopyAsync();
+            Assert.AreEqual(0L, ((CopySpace)hint.DataContext).AdditionalBytes);
+            Assert.AreEqual(bytes, ((CopySpace)hint.DataContext).SourceBytes);
+            gate.Reset();
+            var review = window.ReviewAsync(sample.Output);
+            try { Assert.IsNull(hint.DataContext); }
+            finally { gate.Set(); }
+            await review;
+            Assert.AreEqual(0L, ((CopySpace)hint.DataContext).SourceBytes);
+        });
+    }
+
+    [TestMethod]
     public void ReviewRequiresConfirmationAndRetryOnlyCopiesUnfinishedRows()
     {
         RunWindow(async (sample, window, gate) =>

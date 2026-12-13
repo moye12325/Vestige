@@ -9,9 +9,14 @@ internal sealed record DevelopSettings(int Exposure = 0, int Contrast = 0, int H
 {
     public DevelopCrop Crop { get; init; } = new();
 
+    public DevelopLayers Layers { get; init; } = DevelopLayers.Empty;
+    public bool HasColorEdits => Exposure != 0 || Contrast != 0 || Highlights != 0 || Shadows != 0 ||
+        Temperature != 0 || Tint != 0 || Saturation != 0;
+
     public void Validate()
     {
         ArgumentNullException.ThrowIfNull(Crop);
+        ArgumentNullException.ThrowIfNull(Layers);
         static void Check(int value, int limit, string name)
         {
             if (value < -limit || value > limit) throw new ArgumentOutOfRangeException(name);
@@ -56,36 +61,78 @@ internal static class DevelopRenderer
         return table;
     }
 
+    private sealed class Adjustment(DevelopSettings edit)
+    {
+        private readonly float red = MathF.Pow(2, edit.Exposure / 100f + edit.Temperature * .005f + edit.Tint * .002f);
+        private readonly float green = MathF.Pow(2, edit.Exposure / 100f - edit.Tint * .003f);
+        private readonly float blue = MathF.Pow(2, edit.Exposure / 100f - edit.Temperature * .005f + edit.Tint * .002f);
+        private readonly float saturation = 1 + edit.Saturation / 100f;
+        private readonly float[] tone = ToneGain(edit);
+
+        public void Apply(ref float r, ref float g, ref float b, float weight)
+        {
+            float nr = r * red, ng = g * green, nb = b * blue;
+            float y = .2126f * nr + .7152f * ng + .0722f * nb;
+            float gain = tone.Length == 0 || y >= 1 ? 1 : tone[(int)(y * Resolution + .5f)];
+            // Retain values above display white until final encoding. A later exposure can recover them.
+            float Blend(float input, float shifted)
+            {
+                float adjusted = Math.Max(0, (y + (shifted - y) * saturation) * gain);
+                return weight == 1 ? adjusted : input + (adjusted - input) * weight;
+            }
+            r = Blend(r, nr);
+            g = Blend(g, ng);
+            b = Blend(b, nb);
+        }
+    }
+
     public static BitmapSource Render(BitmapSource source, DevelopSettings edit, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         edit.Validate();
         if ((long)source.PixelWidth * source.PixelHeight > ImageThumbnails.MaxActualSizePixels)
             throw new ArgumentException("照片超过 7200 万像素。", nameof(source));
+        int fullWidth = source.PixelWidth, fullHeight = source.PixelHeight;
+        var bounds = edit.Crop.PixelBounds(fullWidth, fullHeight);
         source = edit.Crop.Apply(source);
-        if (edit == new DevelopSettings { Crop = edit.Crop }) return source;
+        var global = edit.HasColorEdits ? new Adjustment(edit) : null;
+        var layers = edit.Layers.Where(l => l.Visible && l.Opacity > 0 && l.Settings.HasColorEdits)
+            .Select(l => (Mask: l.Prepare(fullWidth, fullHeight), Color: new Adjustment(l.Settings))).ToArray();
+        if (global == null && layers.Length == 0) return source;
         int width = source.PixelWidth, height = source.PixelHeight, stride = width * 3;
         var pixels = new byte[stride * height];
         var bitmap = source.Format == PixelFormats.Bgr24 ? source : new FormatConvertedBitmap(source, PixelFormats.Bgr24, null, 0);
         bitmap.CopyPixels(pixels, stride, 0);
         token.ThrowIfCancellationRequested();
-        float red = MathF.Pow(2, edit.Exposure / 100f + edit.Temperature * .005f + edit.Tint * .002f);
-        float green = MathF.Pow(2, edit.Exposure / 100f - edit.Tint * .003f);
-        float blue = MathF.Pow(2, edit.Exposure / 100f - edit.Temperature * .005f + edit.Tint * .002f);
-        float saturation = 1 + edit.Saturation / 100f;
-        var tone = ToneGain(edit);
         var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 8 };
         Parallel.For(0, height, options, row =>
         {
-            int end = (row + 1) * stride;
-            for (int i = row * stride; i < end; i += 3)
+            int i = row * stride;
+            for (int column = 0; column < width; column++, i += 3)
             {
-                float b = Linear[pixels[i]] * blue, g = Linear[pixels[i + 1]] * green, r = Linear[pixels[i + 2]] * red;
-                float luminance = .2126f * r + .7152f * g + .0722f * b;
-                float gain = tone.Length == 0 || luminance >= 1 ? 1 : tone[(int)(luminance * Resolution + .5f)];
-                pixels[i] = Channel((luminance + (b - luminance) * saturation) * gain);
-                pixels[i + 1] = Channel((luminance + (g - luminance) * saturation) * gain);
-                pixels[i + 2] = Channel((luminance + (r - luminance) * saturation) * gain);
+                float b = Linear[pixels[i]], g = Linear[pixels[i + 1]], r = Linear[pixels[i + 2]];
+                global?.Apply(ref r, ref g, ref b, 1);
+                if (layers.Length != 0)
+                {
+                    if ((column & 1023) == 0) token.ThrowIfCancellationRequested();
+                    // Invert the actual integer crop and turn, including rounded edges on odd dimensions.
+                    int x = column + bounds.X, y = row + bounds.Y;
+                    (int u, int v) = edit.Crop.QuarterTurns switch
+                    {
+                        1 => (y, fullHeight - 1 - x),
+                        2 => (fullWidth - 1 - x, fullHeight - 1 - y),
+                        3 => (fullWidth - 1 - y, x),
+                        _ => (x, y)
+                    };
+                    foreach (var layer in layers)
+                    {
+                        float weight = (float)layer.Mask.PixelWeight(u, v);
+                        if (weight > 0) layer.Color.Apply(ref r, ref g, ref b, weight);
+                    }
+                }
+                pixels[i] = Channel(b);
+                pixels[i + 1] = Channel(g);
+                pixels[i + 2] = Channel(r);
             }
         });
         token.ThrowIfCancellationRequested();

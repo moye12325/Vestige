@@ -26,7 +26,9 @@ public sealed class CardImportWindowTests
             await window.CopyAsync();
             Assert.IsFalse(window.ReviewButton.IsEnabled);
             StringAssert.Contains(window.CopyButton.Content.ToString()!, "重试");
-            StringAssert.Contains(window.Summary.Text, "冲突 1");
+            StringAssert.Contains(window.Summary.Text, "冲突 2");
+            Assert.IsFalse(File.Exists(sample.Target("day/a.NEF")), "同组 JPG 内容不一致时不能发布 RAW。");
+            CollectionAssert.AreEqual(new byte[] { 6, 6, 6 }, File.ReadAllBytes(obstacle));
             File.Move(obstacle, obstacle + ".saved");
             await window.CopyAsync();
             StringAssert.Contains(window.Summary.Text, "已核对 2");

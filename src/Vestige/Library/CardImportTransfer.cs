@@ -50,7 +50,7 @@ internal static class CardImportTransfer
 
     // Keep exclusive ownership of the same file through write, read-back, rename and any cleanup.
     public static KeptRawFiles.Source Publish(string root, string target, FileStream input, long modifiedTicks, Action<long> progress,
-        CancellationToken token)
+        CancellationToken token, Action beforePublish)
     {
         string staging = Path.Combine(Path.GetDirectoryName(target)!, $".vestige-card-{Guid.NewGuid():N}.tmp");
         const uint readWriteDelete = 0xC0010000;
@@ -65,6 +65,8 @@ internal static class CardImportTransfer
             DeleteOnClose(handle, staging, true);
             if (!Compare(input, output, true, progress, token)) throw new IOException("回读校验失败，未发布文件。");
             File.SetLastWriteTimeUtc(handle, new DateTime(modifiedTicks, DateTimeKind.Utc));
+            token.ThrowIfCancellationRequested();
+            beforePublish();
             token.ThrowIfCancellationRequested();
             DeleteOnClose(handle, staging, false);
             Rename(handle, target);

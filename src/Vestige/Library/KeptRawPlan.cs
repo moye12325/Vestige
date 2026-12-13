@@ -75,7 +75,7 @@ internal sealed partial class KeptRawPlan
                 try
                 {
                     var matches = index[Path.GetFileNameWithoutExtension(image.Name)].ToArray();
-                    entries.Add(Review(root, image, matches, review, catalog, destination));
+                    entries.Add(Review(root, image, matches, review, catalog, destination, token));
                 }
                 catch (Exception error) when (IsFileError(error))
                 {
@@ -111,7 +111,7 @@ internal sealed partial class KeptRawPlan
     }
 
     private static KeptRawEntry Review(string root, PhotoFile image, FileInfo[] matches, ReviewSnapshot review,
-        ILookup<string, PhotoFile> catalog, string destination)
+        ILookup<string, PhotoFile> catalog, string destination, CancellationToken token)
     {
         var jpeg = Snapshot(root, image.FullPath);
         if (jpeg.Photo != image) return new(image, KeptRawStatus.Blocked, "JPG 身份已变化，请重新扫描。");
@@ -127,8 +127,25 @@ internal sealed partial class KeptRawPlan
         var mark = review.Decisions.GetValueOrDefault(PhotoIdentity.From(raw.Photo));
         if (mark == Decision.Rejected) return new(image, KeptRawStatus.Blocked, "RAW 已标记淘汰，请复查决定。", jpeg, raw);
         string target = Path.Combine(destination, raw.Photo.Name);
-        return Exists(target) ? new(image, KeptRawStatus.Conflict, "目标已存在，不覆盖。", jpeg, raw, target) :
-            new(image, KeptRawStatus.Ready, "待复制", jpeg, raw, target, mark);
+        if (Exists(target)) return new(image, KeptRawStatus.Conflict, "目标已存在，不覆盖。", jpeg, raw, target);
+        if (TargetJpeg(target, token) is { } other)
+            return new(image, KeptRawStatus.Conflict, PairWarning(other), jpeg, raw, target);
+        return new(image, KeptRawStatus.Ready, "待复制", jpeg, raw, target, mark);
+    }
+
+    internal static void EnsureUnpairedTarget(string target, CancellationToken token)
+    {
+        if (TargetJpeg(target, token) is { } other) throw new IOException(PairWarning(other));
+    }
+
+    private static string PairWarning(string jpeg) => $"目标目录有同主名 JPG，可能造成错误配对。请选择其他目录。\n{jpeg}";
+
+    private static string? TargetJpeg(string target, CancellationToken token)
+    {
+        string stem = Path.GetFileNameWithoutExtension(target);
+        return Candidates(Path.GetDirectoryName(target)!, stem + ".*", token)
+            .FirstOrDefault(f => RawFileAssociations.IsJpeg(f.Extension) &&
+                string.Equals(Path.GetFileNameWithoutExtension(f.Name), stem, StringComparison.OrdinalIgnoreCase))?.FullName;
     }
 
     private static string Paths(FileInfo[] matches) => string.Join("\n", matches.Select(f => f.FullName).Order());

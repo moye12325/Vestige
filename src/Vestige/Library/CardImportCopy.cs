@@ -33,6 +33,7 @@ internal sealed partial class CardImportPlan
             if (roots.PinDirectory(Root) != sourceId)
                 throw new IOException("源卡已变化，请重新扫描。");
 
+            var pairs = new PairChecks(this, token);
             foreach (var source in sources)
             {
                 token.ThrowIfCancellationRequested();
@@ -65,12 +66,17 @@ internal sealed partial class CardImportPlan
                             results.Add(new(relative, CardImportStatus.Conflict, "同名内容不同或指向同一文件，不覆盖。"));
                             continue;
                         }
+                        pairs.Remember(existing);
                         verified.Add(existing);
                         results.Add(new(relative, CardImportStatus.Verified, "已有文件，内容一致。"));
                     }
                     else
                     {
-                        verified.Add(CardImportTransfer.Publish(Destination, target, input, source.Photo.ModifiedTicks, Report, token));
+                        pairs.Check(target, allowVerification: true);
+                        var published = CardImportTransfer.Publish(Destination, target, input, source.Photo.ModifiedTicks,
+                            Report, token, () => pairs.Check(target));
+                        pairs.Remember(published);
+                        verified.Add(published);
                         results.Add(new(relative, CardImportStatus.Copied, "已复制并核对。"));
                     }
                 }
@@ -102,6 +108,7 @@ internal sealed partial class CardImportPlan
                     token.ThrowIfCancellationRequested();
                     using var pins = new KeptRawFiles();
                     PinOutput(pins, Path.GetDirectoryName(file.Photo.RelativePath)!, create: false);
+                    pairs.Check(file.Photo.FullPath);
                     if (Snapshot(Destination, file.Photo.FullPath) != file)
                         throw new IOException($"目标文件已改变，请重新核对 {file.Photo.RelativePath}");
                 }

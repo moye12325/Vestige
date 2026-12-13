@@ -15,7 +15,7 @@ public partial class SignatureWindow : Window
     private sealed record Choice(SignatureKind Kind, string Label, BitmapSource Preview);
     private int variant;
     private int revision;
-    private SignatureKind selection;
+    private SignatureKind selection = SignatureKind.Gesture;
     internal SignatureRecipe Recipe => new(NameInput.Text.Trim(), selection, variant, (int)WeightSlider.Value);
     internal BitmapSource? Mark { get; private set; }
     internal FrameInk Ink => selection == SignatureKind.Seal ? FrameInk.Original : FrameInk.Auto;
@@ -74,7 +74,7 @@ public partial class SignatureWindow : Window
             Choices.ItemsSource = previews;
             Choices.SelectedItem = previews.FirstOrDefault(item => item.Kind == selection) ?? previews[0];
             Prompt.Text = "";
-            Note.Text = previews.Length == 3 ? $"第 {group + 1} 组  ·  透明底，长边 2048 像素" : $"第 {group + 1} 组  ·  部分笔迹暂不可用";
+            Note.Text = previews.Length == Enum.GetValues<SignatureKind>().Length ? $"第 {group + 1} 组  ·  透明底，长边 2048 像素" : $"第 {group + 1} 组  ·  部分笔迹暂不可用";
             PreviousGroup.IsEnabled = group > 0;
             SaveButton.IsEnabled = ApplyButton.IsEnabled = NextGroup.IsEnabled = true;
         }
@@ -92,12 +92,12 @@ public partial class SignatureWindow : Window
     {
         var choices = new List<Choice>();
         Exception? failure = null;
-        foreach (var kind in Enum.GetValues<SignatureKind>())
+        foreach (var kind in new[] { SignatureKind.Gesture, SignatureKind.Sweep, SignatureKind.Script, SignatureKind.Seal })
         {
             try
             {
                 var preview = SignatureArt.Create(name, kind, group, weight, 720);
-                string label = kind switch { SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => "印章" };
+                string label = kind switch { SignatureKind.Gesture => "草签", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => "印章" };
                 choices.Add(new(kind, label, preview));
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or FileFormatException)

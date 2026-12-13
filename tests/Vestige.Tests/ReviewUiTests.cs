@@ -315,11 +315,13 @@ public sealed class ReviewUiTests
                 Assert.IsFalse(apply.IsEnabled);
                 input.Text = "春日";
                 await Until(() => apply.IsEnabled);
-                Assert.HasCount(3, choices.Items);
-                choices.SelectedIndex = 2;
+                Assert.HasCount(4, choices.Items);
+                Assert.AreEqual(SignatureKind.Gesture, studio.Recipe.Kind);
+                Assert.AreEqual(FrameInk.Auto, studio.Ink);
+                choices.SelectedIndex = 3;
                 ((Button)studio.FindName("NextGroup")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Until(() => apply.IsEnabled);
-                Assert.AreEqual(2, choices.SelectedIndex);
+                Assert.AreEqual(3, choices.SelectedIndex);
                 var previous = (Button)studio.FindName("PreviousGroup");
                 Assert.IsTrue(previous.IsEnabled);
                 previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

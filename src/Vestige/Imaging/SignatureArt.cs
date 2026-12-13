@@ -7,9 +7,9 @@ using System.Windows.Media.Imaging;
 
 namespace Vestige.Imaging;
 
-internal enum SignatureKind { Sweep, Script, Seal }
+internal enum SignatureKind { Sweep, Script, Seal, Gesture }
 
-internal static class SignatureArt
+internal static partial class SignatureArt
 {
     public static BitmapSource Create(string name, SignatureKind kind, int variant = 0, int weight = 100, int edge = 2048)
     {
@@ -27,6 +27,7 @@ internal static class SignatureArt
             double pressure = weight / 100d;
             switch (kind)
             {
+                case SignatureKind.Gesture: Gesture(dc, name, seed, brush, pressure, variant); break;
                 case SignatureKind.Sweep: Sweep(dc, name, seed, brush, pressure, variant); break;
                 case SignatureKind.Script: Script(dc, name, seed, brush, pressure, variant); break;
                 case SignatureKind.Seal: Seal(dc, name, seed, pressure, variant); break;

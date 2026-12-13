@@ -16,7 +16,7 @@ internal static partial class Program
     {
         stage = "marks";
         var ink = new List<byte[]>();
-        foreach (var kind in new[] { SignatureKind.Sweep, SignatureKind.Script, SignatureKind.Seal })
+        foreach (var kind in Enum.GetValues<SignatureKind>())
         {
             var mark = SignatureArt.Create("Proof", kind, edge: 512);
             Check(mark.IsFrozen && mark.Format == PixelFormats.Pbgra32);
@@ -34,11 +34,11 @@ internal static partial class Program
         }
         stage = "preset";
         var path = Path.Combine(work, "print.json");
-        var sweep = SignatureArt.Create("Proof", SignatureKind.Sweep);
-        new FramePresets(path).Save("edition", new(FrameTemplate.Signature, 6, Signature: "03 / 10", Mark: sweep, CollectorsPrint: true));
+        var gesture = SignatureArt.Create("Proof", SignatureKind.Gesture);
+        new FramePresets(path).Save("edition", new(FrameTemplate.Signature, 6, Signature: "03 / 10", Mark: gesture, CollectorsPrint: true));
         var result = new FramePresets(path).Get("edition");
-        Check(!File.ReadAllText(path).Contains("Proof") && result.CollectorsPrint && result.Mark?.PixelWidth == sweep.PixelWidth
-            && result.Mark.PixelHeight == sweep.PixelHeight);
+        Check(!File.ReadAllText(path).Contains("Proof") && result.CollectorsPrint && result.Mark?.PixelWidth == gesture.PixelWidth
+            && result.Mark.PixelHeight == gesture.PixelHeight);
         return result;
     }
 
@@ -84,7 +84,7 @@ internal static partial class Program
             await Export(sample, photo, print, FrameRenderer.Render(photo, print));
         }
         Console.WriteLine("PASS templates count=12 preview=24 full=24");
-        Console.WriteLine("PASS marks kinds=3 prints=2");
+        Console.WriteLine($"PASS marks kinds={Enum.GetValues<SignatureKind>().Length} prints=2");
     }
 
     static string Fingerprint(BitmapSource bitmap)

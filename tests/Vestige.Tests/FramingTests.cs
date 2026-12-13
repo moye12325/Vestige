@@ -133,6 +133,39 @@ public sealed class FramingTests
     }
 
     [TestMethod]
+    public void AdaptivePaperVariesWithExposure()
+    {
+        static BitmapSource Solid(byte r, byte g, byte b) => BitmapSource.Create(1, 1, 96, 96,
+            PixelFormats.Bgr24, null, new byte[] { b, g, r }, 3);
+        var night = FrameEffects.AdaptivePaper(Solid(20, 40, 80));
+        var day = FrameEffects.AdaptivePaper(Solid(140, 170, 230));
+        Assert.IsGreaterThan(12, day.G - night.G);
+        Assert.IsGreaterThan((byte)195, night.R);
+    }
+
+    [TestMethod]
+    public void FrostPreservesDarkCorners()
+    {
+        using var ws = new TestWorkspace();
+        var glass = FrameRenderer.Render(FramePhoto.Load(Sample(ws)), new(FrameTemplate.Frost, 10, FramePaper.Charcoal));
+        Assert.IsLessThan((byte)75, Region(glass, 3, 3, 1, 1)[1]);
+    }
+
+    [TestMethod]
+    public void MuseumBalancesAMarkAgainstTheCaptionAndWrapsWhenNeeded()
+    {
+        var mark = BitmapSource.Create(3, 1, 96, 96, PixelFormats.Bgr24, null,
+            new byte[] { 0, 0, 255, 0, 0, 255, 0, 0, 255 }, 9);
+        var style = new FrameStyle(FrameTemplate.Museum, 10, Title: "Spring", Signature: "Study 01", Mark: mark);
+        var print = FrameRenderer.Render(Bands(), style);
+        Assert.IsGreaterThan((byte)200, Region(print, 300, 235, 1, 1)[2]);
+        Assert.IsLessThan((byte)60, Region(print, 300, 235, 1, 1)[1]);
+        Assert.IsTrue(Region(print, 20, 227, 50, 18).Chunk(4).Any(p => p[1] < 160));
+        var wide = FrameRenderer.Render(Bands(), style with { Title = new string('W', 38) });
+        Assert.IsGreaterThan(print.PixelHeight + 8, wide.PixelHeight);
+    }
+
+    [TestMethod]
     public void AdaptiveCaptionIgnoresHiddenPaperAndMuseumRespectsZeroBorder()
     {
         var photo = Bands();
@@ -330,6 +363,38 @@ public sealed class FramingTests
                 Assert.IsTrue(full.PixelWidth >= w && full.PixelHeight >= h);
             }
         }
+    }
+
+    [TestMethod]
+    public void SignatureInkUsesOnlyAlphaAndRespectsTheScale()
+    {
+        var mark = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null,
+            new byte[] { 255, 0, 0, 255, 0, 0, 0, 0 }, 8);
+        var style = new FrameStyle(FrameTemplate.Signature, 10, Mark: mark, MarkScale: 150, MarkInk: FrameInk.Vermilion);
+        var large = FrameRenderer.Render(Bands(), style);
+        var small = FrameRenderer.Render(Bands(), style with { MarkScale = 50 });
+        Assert.IsGreaterThan(small.PixelHeight + 10, large.PixelHeight);
+        var red = Region(large, 159, 234, 1, 1);
+        Assert.IsGreaterThan(red[0] + 80, (int)red[2]);
+        Assert.AreEqual((byte)255, Region(large, 181, 234, 1, 1)[1]);
+        var dark = FrameRenderer.Render(Bands(), style with { Paper = FramePaper.Charcoal, MarkInk = FrameInk.Auto });
+        Assert.IsGreaterThan((byte)220, Region(dark, 159, 234, 1, 1)[1]);
+    }
+
+    [TestMethod]
+    public void OlderPresetsKeepOriginalColorsAndInvalidMarkSettingsAreRejected()
+    {
+        using var ws = new TestWorkspace();
+        var path = ws.CreateFile("old.json");
+        File.WriteAllText(path, """{"old":{"Style":{"Template":"Museum"}}}""");
+        var presets = new FramePresets(path);
+        var original = presets.Get("old");
+        Assert.AreEqual(FrameInk.Original, original.MarkInk);
+        Assert.AreEqual(100, original.MarkScale);
+        presets.Save("bad", original with { MarkScale = 200 });
+        Assert.Throws<InvalidDataException>(() => presets.Get("bad"));
+        presets.Save("bad", original with { MarkInk = (FrameInk)99 });
+        Assert.Throws<InvalidDataException>(() => presets.Get("bad"));
     }
 
     [TestMethod]

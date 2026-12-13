@@ -73,7 +73,9 @@ internal static class FrameEffects
         if (total == 0) return Color.FromRgb(246, 246, 246);
         double h = Math.Atan2(hueY, hueX) / (Math.PI * 2);
         if (h < 0) h++;
-        double s = Math.Clamp(satSum / total * .40, .045, .20), l = .945;
+        // A deeper, muted stock for low-key scenes. Keep highlights and near-neutral work airy.
+        double l = .825 + .14 * lights.Average();
+        double s = Math.Clamp(satSum / total * .38, .045, .19);
         return Hsl(h, s, l);
     }
 
@@ -110,18 +112,18 @@ internal static class FrameEffects
         dc.DrawImage(background, new Rect((canvas.Width - w * scale) / 2, (canvas.Height - h * scale) / 2,
             w * scale, h * scale));
 
-        dc.PushOpacity(.16);
+        dc.PushOpacity(.11);
         dc.DrawRectangle(tint, null, canvas);
         dc.Pop();
         var light = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-        light.GradientStops.Add(new GradientStop(Color.FromArgb(106, 255, 255, 255), 0));
-        light.GradientStops.Add(new GradientStop(Color.FromArgb(24, 255, 255, 255), .20));
+        light.GradientStops.Add(new GradientStop(Color.FromArgb(30, 255, 255, 255), 0));
+        light.GradientStops.Add(new GradientStop(Color.FromArgb(12, 255, 255, 255), .20));
         light.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), .48));
         light.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), .72));
-        light.GradientStops.Add(new GradientStop(Color.FromArgb(32, 18, 23, 28), 1));
+        light.GradientStops.Add(new GradientStop(Color.FromArgb(20, 18, 23, 28), 1));
         dc.DrawRectangle(light, null, canvas);
         // Extend both reflections across the corners without a join at the photo edge.
-        foreach (var (alpha, end) in new[] { (72, new Point(0, image.Top)), (38, new Point(image.Left, 0)) })
+        foreach (var (alpha, end) in new[] { (22, new Point(0, image.Top)), (11, new Point(image.Left, 0)) })
         {
             if (end.X == 0 && end.Y == 0) continue;
             var glow = new LinearGradientBrush(Color.FromArgb((byte)alpha, 255, 255, 255), Colors.Transparent,
@@ -131,7 +133,7 @@ internal static class FrameEffects
 
         double unit = Math.Min(image.Width, image.Height);
         Shadow(dc, image, .032);
-        var rim = new Pen(new SolidColorBrush(Color.FromArgb(196, 255, 255, 255)), Math.Max(1, unit * .0012));
+        var rim = new Pen(new SolidColorBrush(Color.FromArgb(126, 255, 255, 255)), Math.Max(1, unit * .0012));
         dc.DrawLine(rim, new Point(image.Left, image.Top), new Point(image.Right, image.Top));
         dc.DrawLine(rim, new Point(image.Left, image.Top), new Point(image.Left, image.Bottom));
         var lowerRim = new Pen(new SolidColorBrush(Color.FromArgb(82, 20, 24, 30)), Math.Max(1, unit * .001));
@@ -166,25 +168,25 @@ internal static class FrameEffects
         return tile;
     });
 
-    public static void Linen(DrawingContext dc, Rect canvas, double unit)
+    public static void PaperTexture(DrawingContext dc, Rect canvas, double unit, double opacity)
     {
         double edge = Math.Max(192, unit * .10);
         var texture = new ImageBrush(Grain.Value)
         {
             TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute,
-            Viewport = new Rect(0, 0, edge, edge), Opacity = .065
+            Viewport = new Rect(0, 0, edge, edge), Opacity = opacity
         };
         dc.DrawRectangle(texture, null, canvas);
     }
 
     public static void MuseumMat(DrawingContext dc, Rect image, double unit, Color paper)
     {
-        double bevel = Math.Min(image.Left * .8, unit * .007);
+        double bevel = Math.Min(image.Left * .8, unit * .005);
         var outer = Rect.Inflate(image, bevel, bevel);
         // A recessed mount with light from above left. Both faces share each mitred corner.
-        var shade = Color.FromArgb(54, 13, 12, 10);
+        var shade = Color.FromArgb(44, 13, 12, 10);
         var highlight = Color.FromArgb(32, 255, 255, 255);
-        var softShade = Color.FromArgb(22, 13, 12, 10);
+        var softShade = Color.FromArgb(16, 13, 12, 10);
         var edge = new Pen(new SolidColorBrush(softShade), Math.Min(bevel * .4, Math.Max(1, unit * .0008)));
         dc.DrawRectangle(null, edge, outer);
         Face(outer.TopLeft, outer.TopRight, image.TopRight, image.TopLeft, new Point(0, 1), paper, shade);
@@ -204,13 +206,6 @@ internal static class FrameEffects
             }
             dc.DrawGeometry(new LinearGradientBrush(from, to, new Point(), end), null, geometry);
         }
-    }
-
-    public static void AdaptiveMat(DrawingContext dc, Rect image, double unit, Color paper)
-    {
-        var edge = new Color { A = 92, R = (byte)(paper.R * .67), G = (byte)(paper.G * .67), B = (byte)(paper.B * .67) };
-        dc.DrawRectangle(null, new Pen(new SolidColorBrush(edge), Math.Max(1, unit * .001)),
-            Rect.Inflate(image, unit * .003, unit * .003));
     }
 
     private static void BlurRows(byte[] source, byte[] output, int length, int rows, int step, int stride, int radius)

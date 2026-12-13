@@ -49,12 +49,13 @@ public partial class FrameWindow : Window
         FontPicker.SelectedIndex = 0;
         try { PresetName.ItemsSource = presets.Names; }
         catch (Exception ex) { SettingsNote.Text = ex.Message; }
-        foreach (Selector picker in new Selector[] { TemplatePicker, PaperPicker, RatioPicker, FontPicker })
+        foreach (Selector picker in new Selector[] { TemplatePicker, PaperPicker, RatioPicker, FontPicker, MarkInkPicker })
             picker.SelectionChanged += OnStyleChanged;
         TitleInput.TextChanged += OnStyleChanged;
         SignatureInput.TextChanged += OnStyleChanged;
         BorderSlider.ValueChanged += OnStyleChanged;
         BlurSlider.ValueChanged += OnStyleChanged;
+        MarkScaleSlider.ValueChanged += OnStyleChanged;
         foreach (var toggle in new[] { CameraCheck, LensCheck, FocalCheck, ApertureCheck, ShutterCheck, IsoCheck, OriginalToggle })
         {
             toggle.Checked += OnStyleChanged;
@@ -141,7 +142,8 @@ public partial class FrameWindow : Window
         ShowShutter: ShutterCheck.IsChecked == true, ShowIso: IsoCheck.IsChecked == true,
         Blur: (int)BlurSlider.Value, Number: index + 1, Ratio: (FrameRatio)RatioPicker.SelectedIndex,
         Font: MarkArea.Visibility == Visibility.Visible && FontPicker.SelectedIndex > 0 ? (string)FontPicker.SelectedItem : "",
-        Mark: MarkArea.Visibility == Visibility.Visible ? mark : null);
+        Mark: MarkArea.Visibility == Visibility.Visible ? mark : null,
+        MarkScale: (int)MarkScaleSlider.Value, MarkInk: (FrameInk)MarkInkPicker.SelectedIndex);
 
     private void UpdateFields()
     {
@@ -163,7 +165,7 @@ public partial class FrameWindow : Window
             FrameTemplate.Palette => "从照片提取色彩，按明暗排列。",
             FrameTemplate.Film => $"深黑底片，按选片顺序编号  {index + 1:00}。",
             FrameTemplate.Adaptive => "提取画面主色，自动生成低饱和纸色。",
-            FrameTemplate.Museum => "加细窄压边与展签留白，适合单幅作品。",
+            FrameTemplate.Museum => "搭配文字时，PNG 落款排在展签右侧。",
             FrameTemplate.Signature => "手写落款居中，适合短署名或透明签名。",
             FrameTemplate.Float => "柔影让照片轻轻浮起，适合明亮的画面。",
             FrameTemplate.Cinema => "上下双倍黑边，可添加居中字幕。",
@@ -246,6 +248,7 @@ public partial class FrameWindow : Window
     {
         mark = value;
         MarkPreview.Source = value;
+        MarkOptions.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
         ClearMark.IsEnabled = value is not null;
     }
 
@@ -276,6 +279,8 @@ public partial class FrameWindow : Window
             ShutterCheck.IsChecked = style.ShowShutter;
             IsoCheck.IsChecked = style.ShowIso;
             SetMark(style.Mark);
+            MarkScaleSlider.Value = style.MarkScale;
+            MarkInkPicker.SelectedIndex = (int)style.MarkInk;
             FontPicker.SelectedIndex = Math.Max(0, FontPicker.Items.IndexOf(style.Font));
             SettingsNote.Text = style.Font.Length > 0 && FontPicker.SelectedIndex == 0
                 ? "该字体未安装，已使用版式默认字体。" : "已应用预设。";

@@ -9,12 +9,14 @@ namespace Vestige.Imaging;
 internal enum FrameTemplate { Gallery, Camera, Editorial, Frost, Palette, Film, Adaptive, Museum, Signature, Float, Cinema, Linen }
 internal enum FrameRatio { Auto, Square, Portrait, Wide, Story, Print, VerticalPrint, Classic, VerticalClassic }
 internal enum FramePaper { White, Warm, Charcoal }
+internal enum FrameInk { Original, Auto, Vermilion }
 internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery, int Border = 4,
     FramePaper Paper = FramePaper.White, string Title = "", string Signature = "",
     bool ShowCamera = true, bool ShowParameters = true, bool ShowLens = false,
     bool ShowFocalLength = true, bool ShowAperture = true, bool ShowShutter = true, bool ShowIso = true,
     int Blur = 6, int Number = 1, FrameRatio Ratio = FrameRatio.Auto, string Font = "",
-    [property: System.Text.Json.Serialization.JsonIgnore] BitmapSource? Mark = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] BitmapSource? Mark = null,
+    int MarkScale = 100, FrameInk MarkInk = FrameInk.Original);
 
 internal static class FrameRenderer
 {
@@ -42,6 +44,7 @@ internal static class FrameRenderer
         // Keep small captions legible when a landscape photograph is fitted to a narrow view.
         double typeScale = Math.Clamp((double)width / height, 1, 1.35);
         var lines = new List<(FormattedText Text, Point Origin)>();
+        double rowGap = unit * .006;
         int top = cinema ? border * 2 : border;
         double y = top + height + unit * (museum ? .038 : .026);
         FormattedText Text(string value, double size, Brush brush, string font = "Segoe UI, Microsoft YaHei UI")
@@ -60,17 +63,20 @@ internal static class FrameRenderer
             lines.Add((left, new Point(border, y + baseline - left.Baseline)));
             if (right is not null)
                 lines.Add((right, new Point(border + width - right.Width, y + baseline - right.Baseline)));
-            y += baseline + Math.Max(left.Height - left.Baseline, right is null ? 0 : right.Height - right.Baseline) + unit * .006;
+            y += baseline + Math.Max(left.Height - left.Baseline, right is null ? 0 : right.Height - right.Baseline) + rowGap;
         }
 
         var accents = new List<(Brush Brush, Rect Bounds)>();
         Rect markBounds = Rect.Empty;
+        double captionTop = y;
+        bool pairMark = style.Template is FrameTemplate.Gallery or FrameTemplate.Adaptive or FrameTemplate.Museum
+            or FrameTemplate.Editorial or FrameTemplate.Float or FrameTemplate.Linen;
         if (style.Mark is { } mark && style.Template != FrameTemplate.Frost)
         {
-            double factor = Math.Min(unit * .20 / mark.PixelWidth, unit * .065 / mark.PixelHeight);
+            double factor = Math.Min(unit * .20 / mark.PixelWidth, unit * .065 / mark.PixelHeight) * style.MarkScale / 100d;
             double mw = mark.PixelWidth * factor, mh = mark.PixelHeight * factor;
             markBounds = new Rect(border + (width - mw) / 2, y, mw, mh);
-            y += mh + unit * .012;
+            if (!pairMark) y += mh + unit * .012;
         }
         if (style.Template == FrameTemplate.Signature || cinema)
         {
@@ -124,7 +130,7 @@ internal static class FrameRenderer
         {
             var title = Text(style.Title, .027, ink, "Georgia, SimSun");
             var label = Text(style.Signature, .017, muted, "Segoe UI, Microsoft YaHei UI");
-            if (title.Width > 0 && label.Width > 0 && title.Width + label.Width + unit * .035 <= width)
+            if (markBounds.IsEmpty && title.Width > 0 && label.Width > 0 && title.Width + label.Width + unit * .035 <= width)
                 Row(title, label);
             else
             {
@@ -152,6 +158,32 @@ internal static class FrameRenderer
             Row(Text(style.Signature, .023, muted));
         }
 
+        // Balance a left-aligned caption block with the signature, keeping its natural aspect ratio.
+        if (pairMark && !markBounds.IsEmpty)
+        {
+            if (lines.Count == 0) y = markBounds.Bottom;
+            else
+            {
+                double captionHeight = y - captionTop - rowGap;
+                double textWidth = lines.Max(line => line.Text.Width + Math.Max(0, line.Text.OverhangTrailing));
+                markBounds.X = border + width - markBounds.Width;
+                if (textWidth + unit * .045 + markBounds.Width <= width)
+                {
+                    double shift = (markBounds.Height - captionHeight) / 2;
+                    markBounds.Y += Math.Max(0, -shift);
+                    if (shift > 0)
+                        for (int i = 0; i < lines.Count; i++)
+                            lines[i] = (lines[i].Text, lines[i].Origin + new Vector(0, shift));
+                    y = captionTop + Math.Max(captionHeight, markBounds.Height);
+                }
+                else
+                {
+                    markBounds.Y = y + unit * .012;
+                    y = markBounds.Bottom;
+                }
+            }
+        }
+
         int layoutWidth = width + 2 * border;
         bool empty = lines.Count == 0 && accents.Count == 0 && markBounds.IsEmpty;
         int layoutHeight = empty ? height + 2 * top : (int)Math.Ceiling(y + Math.Max(unit * .02, top * .7));
@@ -170,12 +202,24 @@ internal static class FrameRenderer
             if (style.Template == FrameTemplate.Frost && (canvasWidth > width || canvasHeight > height))
                 FrameEffects.Frost(dc, photo.Image, canvas, image, paper, style.Blur);
             if (style.Template == FrameTemplate.Float && border > 0) FrameEffects.Shadow(dc, image, .06);
-            if (style.Template == FrameTemplate.Linen) FrameEffects.Linen(dc, canvas, unit);
+            if (style.Template == FrameTemplate.Linen) FrameEffects.PaperTexture(dc, canvas, unit, .065);
+            if ((museum || adaptive) && border > 0) FrameEffects.PaperTexture(dc, canvas, unit, .026);
             if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, paper.Color);
-            if (adaptive && border > 0) FrameEffects.AdaptiveMat(dc, image, unit, paper.Color);
             dc.DrawImage(photo.Image, image);
             dc.PushTransform(new TranslateTransform(dx, dy));
-            if (!markBounds.IsEmpty) dc.DrawImage(style.Mark, markBounds);
+            if (!markBounds.IsEmpty && style.Mark is { } source)
+            {
+                int edge = (int)Math.Ceiling(Math.Max(markBounds.Width, markBounds.Height) * scale);
+                var stamp = FrameEffects.Reduce(source, edge);
+                if (style.MarkInk == FrameInk.Original) dc.DrawImage(stamp, markBounds);
+                else
+                {
+                    dc.PushOpacityMask(new ImageBrush(stamp));
+                    dc.DrawRectangle(style.MarkInk == FrameInk.Auto ? ink : new SolidColorBrush(Color.FromRgb(173, 57, 42)),
+                        null, markBounds);
+                    dc.Pop();
+                }
+            }
             foreach (var accent in accents) dc.DrawRectangle(accent.Brush, null, accent.Bounds);
             foreach (var line in lines) dc.DrawText(line.Text, line.Origin);
             dc.Pop();

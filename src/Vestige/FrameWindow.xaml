@@ -230,7 +230,21 @@
                                     <Button Content="移除" x:Name="ClearMark" Click="OnClearMark" IsEnabled="False" Margin="8,0" />
                                     <Image x:Name="MarkPreview" Stretch="Uniform" Width="70" Height="32" />
                                 </WrapPanel>
-                                <TextBlock Text="请仅使用获授权的标识。签名保留透明度，位于照片下方。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                                <StackPanel x:Name="MarkOptions" Visibility="Collapsed" Margin="0,6,0,8">
+                                    <ComboBox x:Name="MarkInkPicker" SelectedIndex="0" Padding="8,5" AutomationProperties.Name="签名墨色">
+                                        <ComboBoxItem Content="原色 · 保留 PNG 颜色" />
+                                        <ComboBoxItem Content="自动 · 随纸色切换黑白" />
+                                        <ComboBoxItem Content="朱砂" />
+                                    </ComboBox>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                                   Text="{Binding ElementName=MarkScaleSlider, Path=Value, StringFormat={}{0:0}%}" />
+                                        <TextBlock Text="签名大小" Style="{StaticResource LabelText}" />
+                                    </DockPanel>
+                                    <Slider x:Name="MarkScaleSlider" Minimum="50" Maximum="150" Value="100" TickFrequency="5"
+                                            IsSnapToTickEnabled="True" AutomationProperties.Name="签名大小百分比" />
+                                </StackPanel>
+                                <TextBlock Text="请仅使用获授权的标识。换色时只保留 PNG 的透明度，请使用透明背景。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
                             </StackPanel>
                         </Expander>
                         <Expander Header="个人预设" Margin="0,16,0,0" x:Name="PresetArea">

@@ -56,6 +56,7 @@ internal static partial class Program
         await Previews(decoder, files, false);
         await Previews(decoder, Sample(files, 8), true);
         await Pressure(files);
+        await Zoom(Sample(files, 8));
     }
 
     static async Task Thumbnails(PhotoFile[] files)
@@ -111,6 +112,35 @@ internal static partial class Program
             timing.Report(files.Length);
         }
         Memory(actual ? "actual" : "fit");
+    }
+
+    static async Task Zoom(PhotoFile[] files)
+    {
+        stage = "zoom";
+        var fit = new Timing("zoomOut");
+        var actual = new Timing("zoomIn");
+        var decoder = new ImageThumbnails();
+        int retained = 0;
+        foreach (var file in files)
+        {
+            var session = new PreviewSession(decoder, file, false);
+            var small = await session.LoadAsync(1920, 1080, false, default);
+            var large = await session.LoadAsync(1920, 1080, true, default);
+            Require(small?.Image is { IsFrozen: true } && large?.Image is { IsFrozen: true });
+            long start = Stopwatch.GetTimestamp();
+            var againSmall = await session.LoadAsync(1920, 1080, false, default);
+            fit.Stop(start);
+            Require(ReferenceEquals(small, againSmall));
+            start = Stopwatch.GetTimestamp();
+            var againLarge = await session.LoadAsync(1920, 1080, true, default);
+            actual.Stop(start);
+            Require(againLarge?.Image is { IsFrozen: true });
+            if (ReferenceEquals(large, againLarge)) retained++;
+        }
+        fit.Report(files.Length);
+        actual.Report(files.Length);
+        Console.WriteLine($"PASS zoom fit={files.Length} actual={retained}");
+        Memory("zoom");
     }
 
     // Snapshot the LRU without warming it or changing its order.

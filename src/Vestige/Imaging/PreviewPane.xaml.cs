@@ -16,9 +16,8 @@ public partial class PreviewPane : UserControl
     {
         Interval = TimeSpan.FromMilliseconds(160)
     };
-    private ImageThumbnails? decoder;
+    private PreviewSession? session;
     private PhotoFile? file;
-    private bool includeRaw;
     private CancellationTokenSource? request;
     private Point center = new(0.5, 0.5);
     private Point? panStart;
@@ -46,9 +45,8 @@ public partial class PreviewPane : UserControl
         bool canMark, bool includeRaw = false)
     {
         Reset();
-        decoder = thumbnails;
+        session = new PreviewSession(thumbnails, photo, includeRaw);
         file = photo;
-        this.includeRaw = includeRaw;
         FileTitle.Text = photo.Name;
         FileTitle.ToolTip = photo.RelativePath;
         System.Windows.Automation.AutomationProperties.SetName(Viewport, photo.Name);
@@ -62,6 +60,7 @@ public partial class PreviewPane : UserControl
     {
         resizeTimer.Stop();
         request?.Cancel();
+        session = null;
         file = null;
         EndPan();
         centerVersion++;
@@ -116,22 +115,21 @@ public partial class PreviewPane : UserControl
 
     private async Task LoadAsync()
     {
-        if (file is not { } photo || decoder is null)
+        if (file is not { } photo || session is null)
             return;
         request?.Cancel();
         using var pending = new CancellationTokenSource();
         request = pending;
         bool actual = IsActualSize;
-        bool loadIncludesRaw = includeRaw;
         bool isRaw = RawFormats.Supports(Path.GetExtension(photo.FullPath));
         Status.Text = actual ? "正在读取原尺寸…" : "正在读取大图…";
         try
         {
             var dpi = VisualTreeHelper.GetDpi(Viewport);
-            var preview = await decoder.LoadPreviewAsync(photo,
+            var preview = await session.LoadAsync(
                 Math.Max(1, (int)Math.Ceiling((Viewport.ActualWidth - 16) * dpi.DpiScaleX)),
                 Math.Max(1, (int)Math.Ceiling((Viewport.ActualHeight - 16) * dpi.DpiScaleY)),
-                actual, pending.Token, loadIncludesRaw);
+                actual, pending.Token);
             pending.Token.ThrowIfCancellationRequested();
             if (preview is null)
             {

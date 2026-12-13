@@ -57,14 +57,15 @@ try {
     $result = $LASTEXITCODE
     # Do not forward application logs, paths, stack traces or unexpected text.
     $allowed = @(
-        '^FAIL (input|scan|sample|runtime|integrity|thumb|cache|pages|fit|actual|pressure|memory|stats)$',
+        '^FAIL (input|scan|sample|runtime|integrity|thumb|cache|pages|fit|actual|pressure|zoom|memory|stats)$',
         '^PASS sample jpeg=\d+ count=\d+$',
         '^PASS integrity count=\d+$',
         '^PASS cache hits=\d+ checks=\d+$',
+        '^PASS zoom fit=\d+ actual=\d+$',
         '^PASS pages count=\d+ reused=\d+$',
         '^PASS pressure budget_kib=\d+ used_kib=\d+ entries=\d+ evicted=1$',
-        '^TIME (thumb|reuse|initial|immediate|forward|back|fit|fitRepeat|actual|actualRepeat) n=\d+ p50_us=\d+\.\d+ p95_us=\d+\.\d+ max_us=\d+\.\d+$',
-        '^MEM (baseline|thumb|pages|fit|actual|pressure|collected) ws_mib=\d+ private_mib=\d+ managed_mib=\d+ peak_ws_mib=\d+$'
+        '^TIME (thumb|reuse|initial|immediate|forward|back|fit|fitRepeat|actual|actualRepeat|zoomOut|zoomIn) n=\d+ p50_us=\d+\.\d+ p95_us=\d+\.\d+ max_us=\d+\.\d+$',
+        '^MEM (baseline|thumb|pages|fit|actual|pressure|zoom|collected) ws_mib=\d+ private_mib=\d+ managed_mib=\d+ peak_ws_mib=\d+$'
     ) -join '|'
     if (!$output) { throw 'output' }
     foreach ($line in $output) {

@@ -120,14 +120,24 @@ public sealed class ReviewUiTests
                     Invoke(window, "SetActivePreview", left);
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
                     await Until(() => Field<object?>(left, "request") is null && Field<object?>(right, "request") is null);
-                    Assert.IsNotNull(((Image)left.FindName("FitImage")).Source);
-                    Assert.IsNotNull(((Image)right.FindName("FitImage")).Source);
-                    left.SetZoom(true);
-                    right.SetZoom(true);
-                    await Until(() => Field<object?>(left, "request") is null && Field<object?>(right, "request") is null);
-                    Assert.IsNotNull(((Image)left.FindName("ActualImage")).Source);
-                    Assert.IsNotNull(((Image)right.FindName("ActualImage")).Source);
+                    var panes = new[] { left, right };
+                    ImageSource?[] Sources(string name) => panes.Select(pane => ((Image)pane.FindName(name)).Source).ToArray();
+                    async Task Zoom(bool actual)
+                    {
+                        foreach (var pane in panes) pane.SetZoom(actual);
+                        await Until(() => panes.All(pane => Field<object?>(pane, "request") is null));
+                    }
+                    var fits = Sources("FitImage");
+                    Assert.IsTrue(fits.All(image => image is not null));
+                    await Zoom(true);
+                    var originals = Sources("ActualImage");
+                    Assert.IsTrue(originals.All(image => image is not null));
+                    await Zoom(false);
+                    CollectionAssert.AreEqual(fits, Sources("FitImage"), "Switching back must reuse both fit images.");
+                    await Zoom(true);
+                    CollectionAssert.AreEqual(originals, Sources("ActualImage"), "Returning to 100% must reuse both full images.");
                     Invoke(window, "ClosePreview", true);
+                    Assert.IsTrue(Sources("ActualImage").Concat(Sources("FitImage")).All(image => image is null));
                     Invoke(window, "FlushReviewPosition");
                     Assert.IsTrue(store.Load(workspace.Root).Position!.IncludeRaw);
                     await Open(window, workspace.Root);

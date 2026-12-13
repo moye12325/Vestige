@@ -427,6 +427,24 @@ public sealed class ReviewUiTests
             Assert.IsTrue(File.Exists(FrameExport.Destination(second, partial.Root)));
             Assert.IsEmpty(Directory.EnumerateFiles(partial.Root, "*.tmp"));
             StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "未保存 1 张");
+            // Both photos were previewed. Preserve file size, timestamps, dimensions and valid JPEG data.
+            foreach (var item in selected)
+            {
+                var bytes = File.ReadAllBytes(item.FullPath);
+                Assert.AreEqual((byte)0xff, bytes[^2]);
+                // JPEG quantization tables contain non-zero values. Change one coefficient.
+                int offset = bytes.AsSpan().IndexOf(new byte[] { 0xff, 0xdb });
+                Assert.IsGreaterThan(0, offset);
+                bytes[offset + 5] = (byte)(bytes[offset + 5] == 1 ? 2 : 1);
+                File.WriteAllBytes(item.FullPath, bytes);
+                File.SetLastWriteTimeUtc(item.FullPath, new DateTime(item.ModifiedTicks, DateTimeKind.Utc));
+                Assert.IsNotNull(FramePhoto.Load(item));
+            }
+            using var replaced = new TestWorkspace();
+            await (Task)Invoke(frame, "PrepareAsync", selected, replaced.Root)!;
+            await (Task)Invoke(frame, "ExportAsync")!;
+            Assert.IsEmpty(Directory.EnumerateFiles(replaced.Root));
+            StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "未保存 2 张");
         }
         finally { frame.Close(); }
     }

@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vestige.Library;
@@ -25,25 +27,61 @@ internal static class FrameExport
         return conflicts;
     }
 
+    public static Task<string> SaveAsync(PhotoFile file, FrameStyle style, string directory, CancellationToken token,
+        string? expectedDigest = null) =>
+        JpegExport.SaveAsync(file, Destination(file, directory), photo => FrameRenderer.Render(photo, style), token, expectedDigest);
+}
+
+internal static class JpegExport
+{
     private static void CheckTarget(string path)
     {
         string stem = Path.GetFileNameWithoutExtension(path);
         var matches = Directory.EnumerateFiles(Path.GetDirectoryName(path)!, stem + ".*");
         if (matches.Any(candidate => string.Equals(Path.GetFileNameWithoutExtension(candidate), stem, StringComparison.OrdinalIgnoreCase) &&
             (RawFileAssociations.IsJpeg(Path.GetExtension(candidate)) || RawFormats.Supports(Path.GetExtension(candidate)))))
-            throw new IOException("目标目录已有同名 JPEG 或 RAW，请更换目录。");
+            throw new IOException("目标目录已有同名 JPEG 或 RAW，请更换名称或目录。");
     }
 
-    public static Task<string> SaveAsync(PhotoFile file, FrameStyle style, string directory, CancellationToken token) =>
-        Task.Run(() => Save(file, style, directory, token), token);
-
-    private static string Save(PhotoFile file, FrameStyle style, string directory, CancellationToken token)
+    private static void Publish(string staging, string path, CancellationToken token)
     {
-        string path = Destination(file, directory);
+        // Coordinate Vestige instances in this Windows session. Lock the stem only, so
+        // alternate spellings of the same directory cannot bypass the final check.
+        string stem = Path.GetFileNameWithoutExtension(path).ToUpperInvariant();
+        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stem)));
+        using var mutex = new Mutex(false, @"Local\Vestige.Jpeg." + key);
+        try
+        {
+            if (WaitHandle.WaitAny([token.WaitHandle, mutex]) == 0) throw new OperationCanceledException(token);
+        }
+        catch (AbandonedMutexException) { /* The next holder still has to check the directory. */ }
+        try
+        {
+            CheckTarget(path);
+            token.ThrowIfCancellationRequested();
+            File.Move(staging, path, overwrite: false);
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
+    internal static Task<string> SaveAsync(PhotoFile file, string path, Func<FramePhoto, BitmapSource> render, CancellationToken token,
+        string? expectedDigest = null) =>
+        Task.Run(() => Save(file, path, render, token, expectedDigest), token);
+
+    private static string Save(PhotoFile file, string path, Func<FramePhoto, BitmapSource> render, CancellationToken token,
+        string? expectedDigest)
+    {
+        if (!Path.IsPathFullyQualified(path) || !RawFileAssociations.IsJpeg(Path.GetExtension(path)))
+            throw new ArgumentException("请选择 JPEG 文件路径。", nameof(path));
+        string directory = Path.GetDirectoryName(path)!;
         CheckTarget(path);
-        var photo = FramePhoto.Load(file);
+        if (!RawFileAssociations.IsJpeg(Path.GetExtension(file.FullPath)))
+            throw new InvalidDataException("装裱仅支持 JPG / JPEG 成片。");
+        // Keep the same input handle through publication, including rendering and encoding.
+        using var source = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var photo = FramePhoto.Load(file, source, expectedDigest: expectedDigest);
         token.ThrowIfCancellationRequested();
-        var image = FrameRenderer.Render(photo, style);
+        var image = render(photo);
         token.ThrowIfCancellationRequested();
         var encoder = new JpegBitmapEncoder { QualityLevel = 95 };
         var profiles = new ReadOnlyCollection<ColorContext>([new ColorContext(PixelFormats.Bgra32)]);
@@ -59,9 +97,7 @@ internal static class FrameExport
                 output.Flush(true);
             }
             FramePhoto.Verify(file);
-            CheckTarget(path);
-            token.ThrowIfCancellationRequested();
-            File.Move(staging, path, overwrite: false);
+            Publish(staging, path, token);
             pending = false;
             return path;
         }

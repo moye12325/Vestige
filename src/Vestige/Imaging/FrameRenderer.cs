@@ -240,8 +240,8 @@ internal static class FrameRenderer
                 else
                 {
                     dc.PushOpacityMask(new ImageBrush(stamp));
-                    dc.DrawRectangle(style.MarkInk == FrameInk.Auto ? ink : new SolidColorBrush(Color.FromRgb(173, 57, 42)),
-                        null, markBounds);
+                    var vermilion = dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);
+                    dc.DrawRectangle(style.MarkInk == FrameInk.Auto ? ink : new SolidColorBrush(vermilion), null, markBounds);
                     dc.Pop();
                 }
             }

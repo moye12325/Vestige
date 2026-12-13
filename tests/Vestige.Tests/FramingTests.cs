@@ -467,6 +467,25 @@ public sealed class FramingTests
     }
 
     [TestMethod]
+    public void VermilionPreservesWarmPrintInkAndLiftsFineLinesOnCharcoal()
+    {
+        var mark = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 37, 60, 123, 255 }, 4);
+        byte[] Center(FramePaper paper, FrameInk ink)
+        {
+            var frame = FrameRenderer.Render(Bands(), new(FrameTemplate.Signature, 10, paper,
+                Mark: mark, MarkScale: 150, MarkInk: ink));
+            return Region(frame, 170, 234, 1, 1);
+        }
+        CollectionAssert.AreEqual(new byte[] { 42, 57, 173, 255 }, Center(FramePaper.Warm, FrameInk.Vermilion));
+        CollectionAssert.AreEqual(new byte[] { 37, 60, 123, 255 }, Center(FramePaper.Charcoal, FrameInk.Original));
+        var red = Center(FramePaper.Charcoal, FrameInk.Vermilion);
+        Assert.IsGreaterThan((byte)220, red[2]);
+        Assert.IsGreaterThan((byte)92, red[1]);
+        Assert.IsGreaterThan(red[1] + 90, (int)red[2]);
+        Assert.IsLessThan(red[1], red[0]);
+    }
+
+    [TestMethod]
     public void OlderPresetsKeepOriginalColorsAndInvalidMarkSettingsAreRejected()
     {
         using var ws = new TestWorkspace();

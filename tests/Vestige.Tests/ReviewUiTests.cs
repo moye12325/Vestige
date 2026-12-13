@@ -43,6 +43,22 @@ public sealed class ReviewUiTests
                     }).ToArray();
                     window = new MainWindow(null, store, MoveSamples) { ShowActivated = false, WindowState = WindowState.Minimized };
                     window.Show();
+                    var card = (MenuItem)window.FindName("CardImportButton");
+                    Assert.IsNotNull(card);
+                    Assert.IsTrue(card.IsEnabled);
+                    bool openedImport = false;
+                    var dismiss = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+                    dismiss.Tick += (_, _) =>
+                    {
+                        if (app.Windows.OfType<CardImportWindow>().FirstOrDefault() is not { } dialog) return;
+                        openedImport = !card.IsEnabled;
+                        dialog.Close();
+                        dismiss.Stop();
+                    };
+                    dismiss.Start();
+                    card.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    Assert.IsTrue(openedImport);
+                    Assert.IsTrue(card.IsEnabled);
                     await CheckFraming(window);
                     await Open(window, workspace.Root);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));

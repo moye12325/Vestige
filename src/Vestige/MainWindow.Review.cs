@@ -132,6 +132,7 @@ public partial class MainWindow
         OpenButton.IsEnabled = !recycling;
         OpenImageButton.IsEnabled = !recycling;
         FrameButton.IsEnabled = available;
+        CardImportButton.IsEnabled = CanCardImport;
         KeptRawButton.IsEnabled = CanKeptRaw;
         UpdatePhotoshopControls();
         EmptyOpenButton.IsEnabled = !recycling;

@@ -35,6 +35,9 @@
                               ToolTip="默认关闭；开启后读取 RAW 图片，加载可能较慢" />
                     <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="14">
                         <MenuItem Header="文件(_F)" Padding="9,6" AutomationProperties.Name="文件">
+                            <MenuItem x:Name="CardImportButton" Header="读卡器导入…" Click="OnCardImport"
+                                      ToolTip="复制整卡或指定目录，核对文件后再进入审片" />
+                            <Separator />
                             <MenuItem x:Name="KeptRawButton" Header="复制保留的 RAW…" IsEnabled="False" Click="OnKeptRaw"
                                       ToolTip="复查所有保留 JPG 对应的原片，复制到指定目录供 Lightroom 导入" />
                             <MenuItem x:Name="PhotoshopButton" Header="用 Photoshop 打开…" IsEnabled="False" Click="OnPhotoshop"

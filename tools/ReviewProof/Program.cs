@@ -184,6 +184,8 @@ internal static partial class Program
         Console.WriteLine($"PASS retryrestored count={count}");
         stage = "transfer";
         Console.WriteLine($"PASS transfer count={count}");
+        VerifyPairedDecisions(work, photos, input, original);
+        CheckOutputs();
 
         void CheckOutputs()
         {

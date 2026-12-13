@@ -21,7 +21,7 @@ Assert-ProofRun @('-SelfTest') 0 @(
     'PASS comparison', 'PASS decisions', 'PASS filters', 'PASS reopen', 'PASS position',
     'PASS import count=6', 'PASS photoshop count=6',
     'PASS retrychanged count=1', 'PASS retrymissing count=1', 'PASS retryrestored count=3',
-    'PASS transfer count=3',
+    'PASS transfer count=3', 'PASS pairkeep count=3', 'PASS pairlock count=3', 'PASS pairrestore count=6',
     'PASS integrity count=14', 'PASS inventory', 'PASS cleanup'
 )
 # The synthetic RAWs are intentionally invalid. Fail closed after anonymous copies exist.

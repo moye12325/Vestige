@@ -11,12 +11,12 @@ $expectedDevelop = @(
     'PASS scan jpeg=8', 'PASS sample count=8', 'PASS recipe count=1 blocked=3',
     'PASS conflicts blocked=5', 'PASS cancel blocked=3', 'PASS privacy blocked=3',
     'PASS orientation count=8 variants=8', 'PASS develop preview=8 full=8 paired=8',
-    'PASS layout rotated=8 full=8', 'PASS privacy count=16 icc=16', 'PASS integrity count=8', 'PASS cleanup'
+    'PASS layout rotated=8 full=8', 'PASS layers preview=8 full=8 kinds=3', 'PASS privacy count=24 icc=24', 'PASS integrity count=8', 'PASS cleanup'
 )
 $timings = @($develop | Where-Object { $_ -cmatch '^PASS timing ' })
 $checks = @($develop | Where-Object { $_ -cnotmatch '^PASS timing ' })
-if (($checks -join '|') -cne ($expectedDevelop -join '|') -or $timings.Count -ne 3) { throw 'develop result' }
-foreach ($kind in 'decode','render','export') {
+if (($checks -join '|') -cne ($expectedDevelop -join '|') -or $timings.Count -ne 5) { throw 'develop result' }
+foreach ($kind in 'decode','render','export','localrender','localexport') {
     $row = @($timings -cmatch "^PASS timing $kind=8 ")
     if ($row.Count -ne 1 -or $row[0] -cnotmatch ' p50us=(\d+) p95us=(\d+) maxus=(\d+)$' -or
         [long]$Matches[1] -le 0 -or [long]$Matches[1] -gt [long]$Matches[2] -or [long]$Matches[2] -ne [long]$Matches[3]) {

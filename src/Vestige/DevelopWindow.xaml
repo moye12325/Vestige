@@ -28,6 +28,62 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#ECECEB" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Row" Background="Transparent" Padding="8,6" CornerRadius="3">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#3A514C" /></Trigger>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="#515151" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#ECECEB" />
+            <Setter Property="MaxDropDownHeight" Value="310" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="#393939" CornerRadius="4">
+                                            <Path Data="M 0,0 L 4,4 8,0" Stroke="#BFD2CD" StrokeThickness="1.4"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Border x:Name="Outline" BorderThickness="1" CornerRadius="4" IsHitTestVisible="False">
+                                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  Margin="7,2,20,2" VerticalAlignment="Center" />
+                            </Border>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                                <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Background="#303030" BorderBrush="#585858" BorderThickness="1" CornerRadius="4" Padding="3">
+                                    <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#D9EAE4" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#ABC1B9" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <LinearGradientBrush x:Key="Warmth" StartPoint="0,0" EndPoint="1,0">
             <GradientStop Offset="0" Color="#729AD2" /><GradientStop Offset="0.5" Color="#878787" /><GradientStop Offset="1" Color="#E6BB75" />
         </LinearGradientBrush>
@@ -132,6 +188,42 @@
                             </Grid>
                         </Viewbox>
                     </Border>
+                    <DockPanel Margin="0,14,0,8">
+                        <Button DockPanel.Dock="Right" x:Name="RemoveLayer" Content="移除" Padding="9,2" Margin="6,0,0,0"
+                                Click="OnRemoveLayer" Visibility="Collapsed" ToolTip="移除当前局部调整，可撤销" />
+                        <ComboBox x:Name="LayerPicker" VerticalContentAlignment="Center" MinHeight="30" Padding="6,4"
+                                  AutomationProperties.Name="当前调色范围" SelectionChanged="OnPickLayer" />
+                    </DockPanel>
+                    <UniformGrid x:Name="MaskTools" Columns="3">
+                        <Button x:Name="AddLinear" Content="＋ 渐变" Padding="4,2" Margin="0,0,3,0" Click="OnDrawTool" ToolTip="从透明处拖向完全生效处" />
+                        <Button x:Name="AddRadial" Content="＋ 径向" Padding="4,2" Margin="3,0" Click="OnDrawTool" ToolTip="从对角拖出椭圆范围" />
+                        <Button x:Name="AddBrush" Content="＋ 画笔" Padding="4,2" Margin="3,0,0,0" Click="OnDrawTool" ToolTip="新建画笔图层，可多次落笔" />
+                    </UniformGrid>
+                    <StackPanel x:Name="LocalPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                        <DockPanel Margin="0,2,0,8">
+                            <CheckBox x:Name="ShowMask" Content="显示蒙版" Foreground="#F2B1AC" Checked="OnShowMask" Unchecked="OnShowMask" ToolTip="红色表示作用区域，快捷键 O" />
+                            <CheckBox x:Name="LayerInvert" Content="反转" Margin="15,0,0,0" Foreground="White" Checked="OnLayerSwitch" Unchecked="OnLayerSwitch" />
+                            <CheckBox x:Name="LayerVisible" Content="启用" HorizontalAlignment="Right" Foreground="White" Checked="OnLayerSwitch" Unchecked="OnLayerSwitch" />
+                        </DockPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="46" /><ColumnDefinition /><ColumnDefinition Width="49" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="28" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <TextBlock Text="强度" VerticalAlignment="Center" />
+                            <Slider x:Name="LayerStrength" Grid.Column="1" Minimum="0" Value="100" Margin="0" ToolTip="局部调整强度，双击恢复 100%" AutomationProperties.Name="图层强度" />
+                            <TextBlock x:Name="StrengthValue" Grid.Column="2" Foreground="#BCDACC" VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="Consolas" />
+                            <TextBlock Grid.Row="1" Text="羽化" VerticalAlignment="Center" />
+                            <Slider x:Name="LayerFeather" Grid.Row="1" Grid.Column="1" Minimum="0" Margin="0" ToolTip="控制过渡边缘，双击恢复默认" AutomationProperties.Name="蒙版羽化" />
+                            <TextBlock Grid.Row="1" x:Name="FeatherValue" Grid.Column="2" Foreground="#BCDACC" VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="Consolas" />
+                            <Grid x:Name="BrushPanel" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,3,0,0">
+                                <DockPanel>
+                                    <Button x:Name="ContinueBrush" DockPanel.Dock="Right" Content="补画" Padding="6,1" Margin="8,0,0,0" Click="OnDrawTool" ToolTip="在当前图层继续落笔" />
+                                    <TextBlock Text="半径" VerticalAlignment="Center" Width="46" />
+                                    <TextBlock x:Name="RadiusValue" DockPanel.Dock="Right" Foreground="#BCDACC" VerticalAlignment="Center" FontFamily="Consolas" />
+                                    <Slider x:Name="BrushSize" Minimum="1" Maximum="250" Margin="0,0,8,0" Value="40" ToolTip="相对整图短边，当前画笔图层共用半径" AutomationProperties.Name="画笔半径" />
+                                </DockPanel>
+                            </Grid>
+                        </Grid>
+                    </StackPanel>
                     <TextBlock Text="光线" FontWeight="SemiBold" FontSize="16" Margin="0,18,0,12" />
                     <Grid>
                         <TextBlock Text="曝光" />
@@ -175,23 +267,34 @@
             </ScrollViewer>
         </DockPanel>
         <DockPanel Background="#181818">
-            <WrapPanel DockPanel.Dock="Bottom" x:Name="CropTools" HorizontalAlignment="Center" Margin="8,0,8,12" IsEnabled="False">
-                <CheckBox x:Name="CropMode" Content="框选" Foreground="White" VerticalAlignment="Center"
-                          Checked="OnCropMode" Unchecked="OnCropMode" ToolTip="R 开始框选，Esc 取消" Margin="4,0,10,0" />
-                <ComboBox x:Name="CropRatio" SelectedIndex="0" Width="69" VerticalContentAlignment="Center"
-                          AutomationProperties.Name="裁切宽高比" SelectionChanged="OnCropRatio" Margin="0,3,6,3">
-                    <ComboBoxItem Content="自由" /><ComboBoxItem Content="1 : 1" /><ComboBoxItem Content="3 : 2" />
-                    <ComboBoxItem Content="2 : 3" /><ComboBoxItem Content="4 : 5" /><ComboBoxItem Content="5 : 4" />
-                    <ComboBoxItem Content="16 : 9" /><ComboBoxItem Content="9 : 16" />
-                </ComboBox>
-                <Button x:Name="CenterCrop" Content="居中裁切" Padding="8,5" Click="OnCenterCrop" Margin="0,2,6,2" IsEnabled="False" />
-                <Button x:Name="RotateButton" Content="右转 90°" Padding="8,5" Click="OnRotate" Margin="0,2,6,2" />
-                <Button x:Name="ClearCrop" Content="取消裁切" Padding="8,5" Click="OnClearCrop" Margin="0,2,0,2" />
-            </WrapPanel>
+            <Grid DockPanel.Dock="Bottom" Margin="8,0,8,12">
+                <WrapPanel x:Name="CropTools" HorizontalAlignment="Center" IsEnabled="False">
+                    <CheckBox x:Name="CropMode" Content="框选" Foreground="White" VerticalAlignment="Center"
+                              Checked="OnCropMode" Unchecked="OnCropMode" ToolTip="R 开始框选，Esc 取消" Margin="4,0,10,0" />
+                    <ComboBox x:Name="CropRatio" SelectedIndex="0" Width="69" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="裁切宽高比" SelectionChanged="OnCropRatio" Margin="0,3,6,3">
+                        <ComboBoxItem Content="自由" /><ComboBoxItem Content="1 : 1" /><ComboBoxItem Content="3 : 2" />
+                        <ComboBoxItem Content="2 : 3" /><ComboBoxItem Content="4 : 5" /><ComboBoxItem Content="5 : 4" />
+                        <ComboBoxItem Content="16 : 9" /><ComboBoxItem Content="9 : 16" />
+                    </ComboBox>
+                    <Button x:Name="CenterCrop" Content="居中裁切" Padding="8,5" Click="OnCenterCrop" Margin="0,2,6,2" IsEnabled="False" />
+                    <Button x:Name="RotateButton" Content="右转 90°" Padding="8,5" Click="OnRotate" Margin="0,2,6,2" />
+                    <Button x:Name="ClearCrop" Content="取消裁切" Padding="8,5" Click="OnClearCrop" Margin="0,2,0,2" />
+                </WrapPanel>
+                <Button x:Name="FinishMask" Content="完成绘制  Esc" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Padding="14,4" Visibility="Collapsed" Click="OnFinishMask" />
+            </Grid>
             <Grid Margin="20" x:Name="Viewport" Background="Transparent" SizeChanged="OnViewportSize"
                   MouseLeftButtonDown="OnPhotoDown" MouseMove="OnPhotoMove" MouseLeftButtonUp="OnPhotoUp"
-                  LostMouseCapture="OnPhotoLostCapture">
+                  MouseLeave="OnPhotoLeave" LostMouseCapture="OnPhotoLostCapture">
                 <Image x:Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Image x:Name="MaskOverlay" IsHitTestVisible="False" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                <Canvas x:Name="MaskGuide" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
+                    <Polyline x:Name="BrushStroke" Stroke="#70FF3A5B" StrokeLineJoin="Round"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path x:Name="GuideShadow" Stroke="#99000000" StrokeThickness="4" />
+                    <Path x:Name="GuideShape" Stroke="White" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                </Canvas>
                 <Canvas x:Name="CropOverlay" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
                     <Path x:Name="CropShade" Fill="#8A000000" />
                     <Border x:Name="SelectionBox" BorderBrush="White" BorderThickness="1">

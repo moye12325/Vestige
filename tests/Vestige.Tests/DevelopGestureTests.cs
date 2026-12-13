@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Vestige.Imaging;
 
 namespace Vestige.Tests;
 
@@ -192,6 +193,152 @@ public sealed class DevelopGestureTests
         Assert.IsFalse(w.CropMode.IsChecked);
         Assert.IsFalse(w.UndoButton.IsEnabled);
         Assert.IsTrue(w.ExportButton.IsEnabled);
+    });
+
+    private static void Click(Button button)
+    {
+        Assert.IsTrue(button.IsEnabled, button.Name);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static void Draw(Pointer mouse)
+    {
+        mouse.Image(.2, .25, "AbsoluteMove");
+        mouse.Image(.2, .25, "Button1Press");
+        mouse.Image(.8, .75, "AbsoluteMove");
+        mouse.Image(.8, .75, "Button1Release");
+    }
+
+    [TestMethod]
+    public void GradientSeparatesGlobalAndLocalControlsAndCanBeRemovedAndRestored() => WithWindow((w, mouse) =>
+    {
+        Click(w.AddLinear);
+        Assert.IsFalse(w.ExportButton.IsEnabled);
+        Draw(mouse);
+        Assert.AreEqual(1, w.LayerPicker.SelectedIndex);
+        Assert.IsInstanceOfType<DevelopLinearMask>(w.CurrentEdit.Layers[0].Mask);
+        Assert.IsTrue(w.ShowMask.IsChecked);
+        w.Exposure.Value = 45;
+        Assert.IsFalse(w.ShowMask.IsChecked);
+        w.LayerStrength.Value = 52;
+        w.LayerInvert.IsChecked = true;
+        w.LayerVisible.IsChecked = false;
+        var layer = w.CurrentEdit.Layers.Single();
+        Assert.AreEqual(45, layer.Settings.Exposure);
+        Assert.AreEqual(.52, layer.Opacity);
+        Assert.IsTrue(layer.Inverted);
+        Assert.IsFalse(layer.Visible);
+        w.LayerPicker.SelectedIndex = 0;
+        Assert.AreEqual(0d, w.Exposure.Value);
+        w.Exposure.Value = -85;
+        w.LayerPicker.SelectedIndex = 1;
+        Assert.AreEqual(45d, w.Exposure.Value);
+        Assert.AreEqual(-85, w.CurrentEdit.Exposure);
+        Click(w.RemoveLayer);
+        Assert.AreEqual(0, w.CurrentEdit.Layers.Count);
+        Assert.AreEqual(-85d, w.Exposure.Value);
+        Undo(w);
+        Assert.AreEqual(layer, w.CurrentEdit.Layers.Single());
+    });
+
+    [TestMethod]
+    public void BrushCursorTracksFootprintAndLeavesPhotoUnobstructed() => WithWindow((w, mouse) =>
+    {
+        var before = w.Viewport.RenderSize;
+        Click(w.AddBrush);
+        mouse.Image(.22, .23, "AbsoluteMove");
+        Assert.AreEqual(before, w.Viewport.RenderSize);
+        Assert.IsFalse(w.Viewport.IsAncestorOf(w.FinishMask));
+        Assert.IsTrue(w.MaskGuide.IsVisible);
+        var footprint = w.GuideShape.Data.Bounds;
+        Assert.AreEqual(Math.Min(w.Preview.ActualWidth, w.Preview.ActualHeight) * .08, footprint.Height, 1.0);
+        mouse.Image(.22, .23, "Button1Press");
+        mouse.Image(.52, .63, "AbsoluteMove");
+        var path = w.BrushStroke;
+        Assert.IsGreaterThanOrEqualTo(2, path.Points.Count);
+        Assert.AreEqual(footprint.Height, path.StrokeThickness, .01);
+        w.Viewport.ReleaseMouseCapture();
+        Assert.IsFalse(w.MaskGuide.IsVisible);
+        Assert.IsEmpty(path.Points);
+        Assert.IsEmpty(w.CurrentEdit.Layers);
+    });
+
+    [TestMethod]
+    public void BrushStrokeFeedbackAndEscapeNeverLeaveAnUnfinishedLayer() => WithWindow((w, mouse) =>
+    {
+        Click(w.AddBrush);
+        mouse.Image(.25, .33, "AbsoluteMove");
+        mouse.Image(.25, .33, "Button1Press");
+        mouse.Image(.71, .64, "AbsoluteMove");
+        Assert.IsTrue(w.MaskGuide.IsVisible);
+        Assert.IsFalse(w.ExportButton.IsEnabled);
+        w.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(w)!,
+            Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        mouse.Image(.71, .64, "Button1Release");
+        Assert.IsFalse(w.MaskGuide.IsVisible);
+        Assert.IsEmpty(w.CurrentEdit.Layers);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+        Assert.IsTrue(w.ExportButton.IsEnabled);
+    });
+
+    [TestMethod]
+    public void RadialSelectionUsesBoundingCornersAndCancelsCrop() => WithWindow((w, mouse) =>
+    {
+        w.CropMode.IsChecked = true;
+        Click(w.AddRadial);
+        Assert.IsFalse(w.CropMode.IsChecked);
+        Draw(mouse);
+        var mask = (DevelopRadialMask)w.CurrentEdit.Layers.Single().Mask;
+        Assert.AreEqual(.5, mask.Center.X, .01);
+        Assert.AreEqual(.5, mask.Center.Y, .01);
+        Assert.AreEqual(.3, mask.RadiusX, .01);
+        Assert.AreEqual(.25, mask.RadiusY, .01);
+        w.LayerFeather.Value = 25;
+        Assert.AreEqual(.25, w.CurrentEdit.Layers.Single().Mask.Feather);
+        Undo(w);
+        Assert.AreEqual(mask, w.CurrentEdit.Layers.Single().Mask);
+        Undo(w);
+        Assert.AreEqual(0, w.LayerPicker.SelectedIndex);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+    });
+
+    [TestMethod]
+    public void RepeatedDabsStayInOneBrushLayerAndUndoIndependently() => WithWindow((w, mouse) =>
+    {
+        Click(w.AddBrush);
+        void Dab(double at)
+        {
+            mouse.Image(at, at, "AbsoluteMove");
+            mouse.Image(at, at, "Button1Press");
+            mouse.Image(at, at, "Button1Release");
+        }
+        Dab(.2);
+        Dab(.8);
+        var brush = (DevelopBrushMask)w.CurrentEdit.Layers.Single().Mask;
+        Assert.HasCount(2, brush.Strokes);
+        Assert.IsTrue(brush.Strokes.All(stroke => stroke.Length == 1));
+        Assert.AreEqual(0d, brush.Prepare(400, 600).Weight(.5, .5));
+        Undo(w);
+        Assert.HasCount(1, ((DevelopBrushMask)w.CurrentEdit.Layers.Single().Mask).Strokes);
+        Undo(w);
+        Assert.IsEmpty(w.CurrentEdit.Layers);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+    });
+
+    [TestMethod]
+    public void SwitchingToCompareOrCropAbortsTheDrawingTool() => WithWindow((w, mouse) =>
+    {
+        Click(w.AddLinear);
+        w.Compare.IsChecked = true;
+        Assert.IsFalse(w.AddBrush.IsEnabled);
+        Draw(mouse);
+        w.Compare.IsChecked = false;
+        Assert.IsTrue(w.ExportButton.IsEnabled);
+        Click(w.AddRadial);
+        w.CropMode.IsChecked = true;
+        Draw(mouse);
+        Assert.IsEmpty(w.CurrentEdit.Layers);
+        Assert.AreNotEqual(new DevelopCrop(), w.CurrentEdit.Crop);
     });
 
     private static void Undo(DevelopWindow w)

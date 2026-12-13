@@ -23,7 +23,7 @@ public sealed class DevelopWindowTests
                 try
                 {
                     using var workspace = new TestWorkspace();
-                    var file = FramingTests.Sample(workspace);
+                    var file = FramingTests.Sample(workspace, ramp: true);
                     window = new DevelopWindow(file)
                     {
                         ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
@@ -40,6 +40,17 @@ public sealed class DevelopWindowTests
                     window.Height = window.MinHeight;
                     window.UpdateLayout();
                     Assert.IsLessThan(45d, window.CropTools.ActualHeight, "最小窗口下工具栏应保持单行");
+                    foreach (var combo in new[] { window.CropRatio, window.LayerPicker })
+                    {
+                        var ink = (System.Windows.Media.SolidColorBrush)combo.Foreground;
+                        Assert.IsGreaterThan((byte)200, ink.Color.R);
+                        combo.IsDropDownOpen = true;
+                        window.UpdateLayout();
+                        var popup = (System.Windows.Controls.Primitives.Popup)combo.Template.FindName("PART_Popup", combo);
+                        Assert.IsTrue(popup.IsOpen);
+                        Assert.IsNotNull(combo.ItemContainerGenerator.ContainerFromIndex(0));
+                        combo.IsDropDownOpen = false;
+                    }
                     var panel = (ScrollViewer)window.Adjustments.Children.OfType<ScrollViewer>().Single();
                     Assert.IsGreaterThan(0d, panel.ScrollableHeight);
                     panel.ScrollToBottom();
@@ -111,6 +122,37 @@ public sealed class DevelopWindowTests
                     await window.ExportAsync(destination);
                     Assert.IsTrue(window.ExportButton.IsEnabled);
                     StringAssert.Contains(window.Status.Text, "同名");
+                    var localEdit = window.CurrentEdit with
+                    {
+                        Layers = new([new(new DevelopRadialMask(new(.5, .33), .3, .25), new(48, Temperature: 24))])
+                    };
+                    window.ApplyRecipe(localEdit);
+                    await Ready();
+                    window.LayerPicker.SelectedIndex = 1;
+                    window.CropMode.IsChecked = true;
+                    window.ShowMask.IsChecked = true;
+                    Assert.IsFalse(window.CropMode.IsChecked);
+                    StringAssert.Contains(window.Status.Text, "按 O");
+                    for (int i = 0; window.MaskOverlay.Source == null && i < 200; i++) await Task.Delay(10);
+                    Assert.IsNotNull(window.MaskOverlay.Source);
+                    Assert.IsFalse(window.ExportButton.IsEnabled);
+                    var blocked = Path.Combine(workspace.Root, "masked.jpg");
+                    await window.ExportAsync(blocked);
+                    Assert.IsFalse(File.Exists(blocked));
+                    ToggleOriginal();
+                    Assert.IsNull(window.MaskOverlay.Source);
+                    Assert.IsFalse(window.ShowMask.IsChecked);
+                    ToggleOriginal();
+                    window.ShowMask.IsChecked = true;
+                    window.ShowMask.IsChecked = false;
+                    await Task.Delay(60);
+                    Assert.IsNull(window.MaskOverlay.Source);
+                    Assert.IsTrue(window.ExportButton.IsEnabled);
+                    Assert.AreEqual(localEdit, window.CurrentEdit);
+                    var adjusted = Path.Combine(workspace.Root, "adjusted.jpg");
+                    await window.ExportAsync(adjusted);
+                    Assert.IsTrue(File.Exists(adjusted));
+                    CollectionAssert.AreNotEqual(File.ReadAllBytes(destination), File.ReadAllBytes(adjusted));
                     var changed = File.ReadAllBytes(file.FullPath);
                     changed[^1] ^= 1;
                     File.WriteAllBytes(file.FullPath, changed);

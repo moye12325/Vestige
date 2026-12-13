@@ -44,6 +44,7 @@ public partial class DevelopWindow
     private void OnCropMode(object sender, RoutedEventArgs e)
     {
         bool active = CropMode.IsChecked == true;
+        if (active) { EndDrawing(); ShowMask.IsChecked = false; }
         Viewport.Cursor = active ? Cursors.Cross : null;
         if (!active) ClearSelection();
         Status.Text = active ? "在照片上拖动框选，松开应用，Esc 取消。" : $"另存尺寸 {Dimensions(session.Current.Crop)}。";
@@ -65,15 +66,20 @@ public partial class DevelopWindow
     private void OnViewportSize(object sender, SizeChangedEventArgs e)
     {
         if (cropStart != null) ExitCrop();
+        if (drawingView != null) EndDrawing();
+        MaskGuide.Visibility = Visibility.Collapsed;
+        if (original != null) UpdateOverlay();
     }
 
     private void OnPhotoLostCapture(object sender, MouseEventArgs e)
     {
         if (cropStart != null) ExitCrop();
+        if (drawingView != null) EndDrawing();
     }
 
     private void OnPhotoDown(object sender, MouseButtonEventArgs e)
     {
+        if (drawing != DrawingTool.None) { StartMask(e.GetPosition(Viewport)); e.Handled = true; return; }
         if (CropMode.IsChecked != true || !CropTools.IsEnabled || edited == null) return;
         var point = e.GetPosition(Viewport);
         if (!DevelopCropSelection.ImageBounds(new Rect(Viewport.RenderSize), new Size(edited.Image.Width, edited.Image.Height)).Contains(point)) return;
@@ -90,6 +96,8 @@ public partial class DevelopWindow
 
     private void OnPhotoMove(object sender, MouseEventArgs e)
     {
+        if (drawingView != null) { MoveMask(e.GetPosition(Viewport)); return; }
+        if (drawing is DrawingTool.Brush or DrawingTool.Append) { HoverBrush(e.GetPosition(Viewport)); return; }
         if (cropStart == null) return;
         if (SelectionAt(e.GetPosition(Viewport)) is not { } selection)
         {
@@ -110,6 +118,7 @@ public partial class DevelopWindow
 
     private void OnPhotoUp(object sender, MouseButtonEventArgs e)
     {
+        if (drawingView != null) { CommitMask(e.GetPosition(Viewport)); e.Handled = true; return; }
         if (cropStart == null) return;
         var selection = SelectionAt(e.GetPosition(Viewport));
         ClearSelection();

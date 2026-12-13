@@ -94,6 +94,9 @@ internal static partial class Program
         await Guards(files[0]);
         string exports = Folder("develop");
         string crops = Folder("compose");
+        string local = Folder("local");
+        var localRender = new List<long>();
+        var localExport = new List<long>();
         var variants = new HashSet<int>();
         var decode = new List<long>();
         var render = new List<long>();
@@ -112,6 +115,7 @@ internal static partial class Program
                 {
                     variants.Add(await DevelopOne(file, loaded, exports, decode, render, export));
                     await ComposeOne(file, loaded, crops, export.Count);
+                    await LocalOne(file, loaded, local, localRender, localExport);
                 }
                 stage = "develop";
                 Check(RawFileAssociations.Find(file).MatchedRawPath == pair && File.ReadAllBytes(pair).SequenceEqual(marker));
@@ -125,10 +129,14 @@ internal static partial class Program
         Console.WriteLine($"PASS develop preview={count} full={count} paired={count}");
         Check(Directory.GetFileSystemEntries(crops).Length == count * 2);
         Console.WriteLine($"PASS layout rotated={count} full={count}");
-        Console.WriteLine($"PASS privacy count={count * 2} icc={count * 2}");
+        Check(Directory.GetFileSystemEntries(local).Length == count * 2);
+        Console.WriteLine($"PASS layers preview={count} full={count} kinds=3");
+        Console.WriteLine($"PASS privacy count={count * 3} icc={count * 3}");
         Timing("decode", decode);
         Timing("render", render);
         Timing("export", export);
+        Timing("localrender", localRender);
+        Timing("localexport", localExport);
     }
 
     static void Timing(string kind, List<long> times)
@@ -199,6 +207,44 @@ internal static partial class Program
         await DevelopExport.SaveAsync(file, restored, target, default, preview.SourceDigest);
         Privacy(target);
         VerifyDevelopOutput(target, preview with { Image = crop.Apply(preview.Image), Width = width, Height = height }, proof);
+    }
+
+    static async Task LocalOne(PhotoFile file, DevelopSettings loaded, string folder, List<long> render, List<long> export)
+    {
+        stage = "layers";
+        var preview = FramePhoto.Load(file, DevelopEdge);
+        var crop = new DevelopCrop(render.Count % 4, .08, .13, .93, .87);
+        var edit = loaded with
+        {
+            Crop = crop,
+            Layers = new([
+                new(new DevelopLinearMask(new(.04, .2), new(.8, .7)), new(-82, Contrast: 15, Temperature: -35), .8, inverted: true),
+                new(new DevelopRadialMask(new(.42, .4), .33, .26, .72, 26), new(83, Tint: 15)),
+                new(DevelopBrushMask.FromStrokes([[new(.1, .2), new(.65, .6)], [new(.35, .79)]], .11, .78),
+                    new(-100, Shadows: 12, Saturation: -83), .9)
+            ])
+        };
+        string target = Path.Combine(folder, file.Name);
+        string path = Path.ChangeExtension(target, ".vestige-edit");
+        DevelopRecipe.SaveNew(path, edit);
+        var restored = DevelopRecipe.Read(path);
+        Check(edit == restored);
+        var start = Stopwatch.GetTimestamp();
+        var proof = DevelopRenderer.Render(preview.Image, restored);
+        render.Add(Stopwatch.GetElapsedTime(start).Ticks / 10);
+        // Independently render the uncropped version and apply composition last to detect mask drift.
+        var full = DevelopRenderer.Render(preview.Image, edit with { Crop = new() });
+        Check(Fingerprint(Bgra(proof)) == Fingerprint(Bgra(crop.Apply(full))));
+        var neutral = crop.Apply(preview.Image);
+        var global = DevelopRenderer.Render(neutral, loaded);
+        Check(Fingerprint(Bgra(proof)) != Fingerprint(Bgra(global)));
+        start = Stopwatch.GetTimestamp();
+        await DevelopExport.SaveAsync(file, restored, target, default, preview.SourceDigest);
+        export.Add(Stopwatch.GetElapsedTime(start).Ticks / 10);
+        Privacy(target);
+        var bounds = crop.PixelBounds(preview.Width, preview.Height);
+        // Output must agree with the proof more closely than with global edits alone.
+        VerifyDevelopOutput(target, preview with { Image = global, Width = bounds.Width, Height = bounds.Height }, proof);
     }
 
     static void VerifyDevelopOutput(string target, FramePhoto preview, BitmapSource edited)

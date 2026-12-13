@@ -38,7 +38,7 @@ public partial class DevelopWindow : Window
             closed = true;
             lifetime.Cancel();
             lifetime.Dispose();
-            Preview.Source = null;
+            MaskOverlay.Source = Preview.Source = null;
             original = edited = null;
         };
     }
@@ -58,7 +58,7 @@ public partial class DevelopWindow : Window
             (sourceWidth, sourceHeight) = (photo.Width, photo.Height);
             original = edited = proof;
             Adjustments.IsEnabled = Compare.IsEnabled = true;
-            RefreshLabels();
+            SyncControls(renderPreview: false);
             Display();
             UpdateButtons();
             Status.Text = "调整只保存在当前窗口。另存配方可继续编辑。";
@@ -75,12 +75,18 @@ public partial class DevelopWindow : Window
         ResetButton.IsEnabled = enabled && session.Current != new DevelopSettings();
         CropTools.IsEnabled = enabled && edited != null && render == null && Compare.IsChecked != true;
         ClearCrop.IsEnabled = session.Current.Crop != new DevelopCrop(session.Current.Crop.QuarterTurns);
-        ExportButton.IsEnabled = CropTools.IsEnabled && cropStart == null;
+        MaskTools.IsEnabled = CropTools.IsEnabled && Layers.Count < DevelopLayers.MaxCount;
+        ContinueBrush.IsEnabled = CropTools.IsEnabled;
+        ShowMask.IsEnabled = enabled && Compare.IsChecked != true;
+        ExportButton.IsEnabled = CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
     }
 
     private void RefreshLabels()
     {
-        var edit = session.Current;
+        var edit = ActiveColor;
+        StrengthValue.Text = $"{LayerStrength.Value}%";
+        FeatherValue.Text = $"{LayerFeather.Value}%";
+        RadiusValue.Text = $"{BrushSize.Value / 10:0.#}%";
         ExposureValue.Text = (edit.Exposure / 100d).ToString("+0.00;-0.00;0.00") + " EV";
         static string Number(int value) => value.ToString("+0;-0;0");
         ContrastValue.Text = Number(edit.Contrast);
@@ -95,7 +101,8 @@ public partial class DevelopWindow : Window
     {
         if (syncing || original == null || saving != null) return;
         if (pendingClick != null) FinishGesture();
-        session.Set(session.Current with
+        if (sender != BrushSize && sender != LayerFeather || drawing != DrawingTool.Append) EndDrawing();
+        AdjustActive(sender, ActiveColor with
         {
             Exposure = (int)Exposure.Value, Contrast = (int)Contrast.Value,
             Highlights = (int)Highlights.Value, Shadows = (int)Shadows.Value,
@@ -115,7 +122,8 @@ public partial class DevelopWindow : Window
         {
             // Keep the first track jump and the reset in the same undo step.
             pendingClick = null;
-            slider.Value = 0;
+            slider.Value = slider == LayerStrength ? 100 : slider == BrushSize ? InitialBrushRadius * 1000 :
+                slider == LayerFeather ? SelectedLayer?.Mask is DevelopLinearMask ? 100 : 50 : 0;
             FinishGesture();
             e.Handled = true;
             return;
@@ -184,14 +192,24 @@ public partial class DevelopWindow : Window
     internal void ApplyRecipe(DevelopSettings settings)
     {
         FinishGesture();
+        ClearTools();
+        selectedLayer = -1;
         session.Set(settings);
         SyncControls();
     }
 
-    private void SyncControls()
+    private void ClearTools()
+    {
+        EndDrawing();
+        ExitCrop();
+        ShowMask.IsChecked = false;
+    }
+
+    private void SyncControls(bool renderPreview = true)
     {
         syncing = true;
-        var edit = session.Current;
+        SyncLayerPicker();
+        var edit = ActiveColor;
         Exposure.Value = edit.Exposure;
         Contrast.Value = edit.Contrast;
         Highlights.Value = edit.Highlights;
@@ -200,11 +218,12 @@ public partial class DevelopWindow : Window
         Tint.Value = edit.Tint;
         Saturation.Value = edit.Saturation;
         syncing = false;
-        RequestPreview();
+        if (renderPreview) RequestPreview();
+        else { RefreshLabels(); UpdateButtons(); }
     }
 
-    private void OnUndo(object sender, RoutedEventArgs e) { FinishGesture(); session.Undo(); SyncControls(); }
-    private void OnRedo(object sender, RoutedEventArgs e) { FinishGesture(); session.Redo(); SyncControls(); }
+    private void OnUndo(object sender, RoutedEventArgs e) { FinishGesture(); ClearTools(); session.Undo(); SyncControls(); }
+    private void OnRedo(object sender, RoutedEventArgs e) { FinishGesture(); ClearTools(); session.Redo(); SyncControls(); }
     private void OnReset(object sender, RoutedEventArgs e) => ApplyRecipe(new());
 
     private async void RequestPreview()
@@ -231,7 +250,7 @@ public partial class DevelopWindow : Window
             if (token.IsCancellationRequested) return;
             edited = proof;
             Display();
-            Status.Text = $"预览按窗口缩放，另存尺寸 {Dimensions(edit.Crop)}。";
+            PreviewStatus();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
@@ -247,13 +266,14 @@ public partial class DevelopWindow : Window
         }
     }
 
-    private void OnCompare(object sender, RoutedEventArgs e) { ExitCrop(); Display(); UpdateButtons(); }
+    private void OnCompare(object sender, RoutedEventArgs e) { ClearTools(); Display(); UpdateButtons(); }
     private void Display()
     {
         bool comparing = Compare.IsChecked == true;
         OriginalLabel.Visibility = comparing ? Visibility.Visible : Visibility.Collapsed;
         var proof = comparing ? original : edited;
         Preview.Source = proof?.Image;
+        UpdateOverlay();
         if (proof == null) return;
         PhotoLabel.Text = $"{file.Name}    ·    {Dimensions(comparing ? new() : session.Current.Crop)}";
         var hist = proof.Histogram;
@@ -274,7 +294,12 @@ public partial class DevelopWindow : Window
     {
         if (saving != null && e.Key == Key.Escape) { saving.Cancel(); e.Handled = true; return; }
         if (original == null || saving != null) return;
-        if (e.Key == Key.Escape && CropMode.IsChecked == true) ExitCrop();
+        if (e.Key == Key.Escape && (drawing != DrawingTool.None || ShowMask.IsChecked == true)) OnFinishMask(sender, e);
+        else if (e.Key == Key.Escape && CropMode.IsChecked == true) ExitCrop();
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.O && SelectedLayer != null && ShowMask.IsEnabled)
+        {
+            if (!e.IsRepeat) { ExitCrop(); ShowMask.IsChecked = ShowMask.IsChecked != true; }
+        }
         else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.R && CropTools.IsEnabled)
         {
             if (!e.IsRepeat) CropMode.IsChecked = CropMode.IsChecked != true;

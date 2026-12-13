@@ -56,7 +56,7 @@ try {
     $result = $LASTEXITCODE
     if (!$output) { throw 'output' }
     foreach ($line in $output) {
-        if ($line -isnot [string] -or $line -cnotmatch '^(PASS|FAIL|SKIP) (input|scan|sample|decode|orientation|metadata|templates|preview|export|layout|pixels|marks|preset|window|batch|privacy|icc|integrity|recipe|conflicts|cancel|develop|timing|runtime)( (count|jpeg|variants|landscape|portrait|rotated|make|camera|lens|focal|aperture|shutter|iso|preview|full|icc|kinds|prints|blocked|scaled|complete|private|distinct|decode|render|export|paired|p50us|p95us|maxus)=[0-9]+)*$') { throw 'output' }
+        if ($line -isnot [string] -or $line -cnotmatch '^(PASS|FAIL|SKIP) (input|scan|sample|decode|orientation|metadata|templates|preview|export|layout|pixels|marks|preset|window|batch|privacy|icc|integrity|recipe|conflicts|cancel|develop|layers|timing|runtime)( (count|jpeg|variants|landscape|portrait|rotated|make|camera|lens|focal|aperture|shutter|iso|preview|full|icc|kinds|prints|blocked|scaled|complete|private|distinct|decode|render|export|localrender|localexport|paired|p50us|p95us|maxus)=[0-9]+)*$') { throw 'output' }
         $line
     }
     $exitCode = if ($result -eq 0) { 0 } else { 1 }

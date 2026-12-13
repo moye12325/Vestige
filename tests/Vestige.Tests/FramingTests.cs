@@ -8,7 +8,7 @@ namespace Vestige.Tests;
 [TestClass]
 public sealed class FramingTests
 {
-    internal static PhotoFile Sample(TestWorkspace ws, string name = "春日.JPG", bool tagged = true)
+    internal static PhotoFile Sample(TestWorkspace ws, string name = "春日.JPG", bool tagged = true, bool ramp = false)
     {
         string path = ws.CreateFile(name);
         var metadata = new BitmapMetadata("jpg");
@@ -26,7 +26,10 @@ public sealed class FramingTests
             metadata.SetQuery("/app1/ifd/gps/{ushort=1}", "N");
         }
         var encoder = new JpegBitmapEncoder();
-        var source = BitmapSource.Create(600, 400, 96, 96, PixelFormats.Bgr24, null, new byte[720000], 1800);
+        var pixels = new byte[720000];
+        if (ramp)
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = (byte)(20 + (i / 3 % 600) / 4);
+        var source = BitmapSource.Create(600, 400, 96, 96, PixelFormats.Bgr24, null, pixels, 1800);
         encoder.Frames.Add(BitmapFrame.Create(source, null, metadata, null));
         using (var stream = File.Create(path)) encoder.Save(stream);
         var info = new FileInfo(path);

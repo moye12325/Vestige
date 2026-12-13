@@ -40,6 +40,7 @@ public partial class FrameWindow : Window
     private (BitmapSource? Mark, double Scale, int Ink) inactiveMark = (null, 100, 0);
     private bool applyingPreset;
     private FramePhoto? photo;
+    private readonly Dictionary<PhotoFile, string> previewDigests = [];
     private CancellationTokenSource? export;
     private PhotoFile[] pending = [];
     private string directory = "";
@@ -78,6 +79,7 @@ public partial class FrameWindow : Window
     {
         var chosen = MainWindow.ChooseFrameFiles(this, Path.GetDirectoryName(files[index].FullPath));
         if (chosen.Length == 0) return;
+        previewDigests.Clear();
         files = chosen;
         index = skipped = 0;
         LoadPhoto();
@@ -112,6 +114,7 @@ public partial class FrameWindow : Window
         {
             var loaded = await Task.Run(() => FramePhoto.Load(file, 1800));
             if (current != revision) return;
+            previewDigests[file] = loaded.SourceDigest!;
             photo = loaded;
             UpdateFields();
             ExifNote.Text = string.Join("\n", new[] { loaded.CameraLabel(true), loaded.Lens, loaded.Parameters }.Where(s => s.Length > 0));
@@ -295,10 +298,12 @@ public partial class FrameWindow : Window
     private void OnGenerateSignature(object sender, RoutedEventArgs e)
     {
         var studio = new SignatureWindow { Owner = this };
+        if (photo != null) studio.SetProof(photo, StyleOptions());
         if (recipe is not null) studio.Restore(recipe);
         if (studio.ShowDialog() != true) return;
         SetMark(studio.Mark);
         recipe = studio.Recipe;
+        if (studio.ProofScale is int size) MarkScaleSlider.Value = size;
         MarkInkPicker.SelectedIndex = (int)studio.Ink;
         MarkArea.IsExpanded = true;
         SettingsNote.Text = "已应用签名。保存为个人预设后可再次使用。";
@@ -458,7 +463,7 @@ public partial class FrameWindow : Window
                     request.Token.ThrowIfCancellationRequested();
                     if (blocked.Contains(name)) throw new IOException("已有同名 JPEG、RAW 或同批重名。");
                     var options = pending.Length > 1 ? style with { Number = i + 1 } : style;
-                    await FrameExport.SaveAsync(file, options, directory, request.Token);
+                    await FrameExport.SaveAsync(file, options, directory, request.Token, previewDigests.GetValueOrDefault(file));
                     ExportList.Items.Add($"已保存    {file.FullPath}   →   {name}");
                     saved++;
                 }

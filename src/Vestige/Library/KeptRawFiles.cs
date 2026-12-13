@@ -66,37 +66,35 @@ internal sealed class KeptRawFiles : IDisposable
         CancellationToken token)
     {
         string staging = Path.Combine(Path.GetDirectoryName(target)!, $".vestige-{Guid.NewGuid():N}.tmp");
-        const uint writeDelete = 0x40000000 | 0x00010000;
-        using var handle = Open(staging, writeDelete, FileShare.None, FileMode.CreateNew, OpenReparsePoint);
-        using var output = new FileStream(handle, FileAccess.Write, bufferSize: 1);
+        const uint readWriteDelete = 0xC0010000;
+        using var handle = Open(staging, readWriteDelete, FileShare.None, FileMode.CreateNew, OpenReparsePoint);
+        using var output = new FileStream(handle, FileAccess.ReadWrite, bufferSize: 1);
         try
         {
-            var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(256 * 1024);
-            try
-            {
-                long total = 0;
-                while (true)
+            // Keep Windows responsible for cleanup even if the process exits without unwinding.
+            DeleteOnClose(handle, staging, true);
+            long length = input.Length;
+            if (!CardImportTransfer.Compare(input, output, true, bytes =>
                 {
-                    token.ThrowIfCancellationRequested();
-                    int count = input.Read(buffer);
-                    if (count == 0) break;
-                    output.Write(buffer, 0, count);
-                    progress(total += count);
-                }
-                if (total != input.Length) throw new IOException("RAW 长度不一致，请重新扫描。");
-            }
-            finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
-            output.Flush(flushToDisk: true);
+                    if (bytes <= length) progress(bytes);
+                }, token))
+                throw new IOException("临时副本回读核对失败，未发布。");
             recheck();
             token.ThrowIfCancellationRequested();
+            DeleteOnClose(handle, staging, false);
             Rename(handle, target);
         }
         catch
         {
-            if (!SetFileInformationByHandle(handle, 4 /* FileDispositionInfo */, [1], 1))
-                throw new IOException($"临时文件清理失败，请检查 {staging}", Error(staging));
+            DeleteOnClose(handle, staging, true);
             throw;
         }
+    }
+
+    private static void DeleteOnClose(SafeFileHandle handle, string staging, bool delete)
+    {
+        if (!SetFileInformationByHandle(handle, 4 /* FileDispositionInfo */, [delete ? (byte)1 : (byte)0], 1))
+            throw new IOException($"无法设置临时文件清理状态，请检查 {staging}", Error(staging));
     }
 
     // FILE_RENAME_INFO with ReplaceIfExists = false and an absolute name. Same-directory rename only.
@@ -145,7 +143,11 @@ internal sealed class KeptRawFiles : IDisposable
         return handle;
     }
 
-    private static IOException Error(string path) => new($"{path}（{new Win32Exception(Marshal.GetLastWin32Error()).Message}）");
+    private static IOException Error(string path)
+    {
+        var cause = new Win32Exception(Marshal.GetLastPInvokeError());
+        return new IOException($"{path}（{cause.Message}）", cause);
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct HandleInfo

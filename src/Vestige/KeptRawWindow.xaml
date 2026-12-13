@@ -21,6 +21,23 @@
             </DockPanel>
             <TextBlock x:Name="Summary" Margin="0,16,0,10" FontWeight="SemiBold" TextWrapping="Wrap"
                        Text="选择目标后生成复查清单，确认前不会复制文件。" />
+            <TextBlock x:Name="SpaceHint" Margin="0,0,0,10" TextWrapping="Wrap" FontSize="13"
+                       Text="{Binding Summary, StringFormat='RAW {0}'}" ToolTip="{Binding Details}" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Insufficient}" Value="True">
+                                <Setter Property="Foreground" Value="#993C13" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
             <ProgressBar x:Name="ProgressBar" Height="4" Margin="0,10,0,0" Foreground="{DynamicResource Accent}"

@@ -50,7 +50,7 @@ internal static class CardImportTransfer
 
     // Keep exclusive ownership of the same file through write, read-back, rename and any cleanup.
     public static KeptRawFiles.Source Publish(string root, string target, FileStream input, long modifiedTicks, Action<long> progress,
-        CancellationToken token)
+        CancellationToken token, Action beforePublish)
     {
         string staging = Path.Combine(Path.GetDirectoryName(target)!, $".vestige-card-{Guid.NewGuid():N}.tmp");
         const uint readWriteDelete = 0xC0010000;
@@ -65,6 +65,8 @@ internal static class CardImportTransfer
             DeleteOnClose(handle, staging, true);
             if (!Compare(input, output, true, progress, token)) throw new IOException("回读校验失败，未发布文件。");
             File.SetLastWriteTimeUtc(handle, new DateTime(modifiedTicks, DateTimeKind.Utc));
+            token.ThrowIfCancellationRequested();
+            beforePublish();
             token.ThrowIfCancellationRequested();
             DeleteOnClose(handle, staging, false);
             Rename(handle, target);
@@ -95,12 +97,17 @@ internal static class CardImportTransfer
         if (!SetFileInformationByHandle(handle, 3 /* FileRenameInfo */, info, info.Length))
         {
             var error = Error($"无法发布，不覆盖已有目标 {target}");
+            if (CopyDiskFull.Matches(error)) throw error;
             if (KeptRawFiles.Exists(target)) throw new CardImportConflict($"目标已出现同名项，不覆盖 {target}");
             throw error;
         }
     }
 
-    private static IOException Error(string path) => new($"{path}（{new Win32Exception(Marshal.GetLastWin32Error()).Message}）");
+    private static IOException Error(string path)
+    {
+        var cause = new Win32Exception(Marshal.GetLastPInvokeError());
+        return new IOException($"{path}（{cause.Message}）", cause);
+    }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, IntPtr security,

@@ -2,8 +2,10 @@ using System.IO;
 
 namespace Vestige.Library;
 
-internal sealed record RejectedReviewGroup(PhotoFile Image, PhotoFile? Raw)
+internal sealed record RejectedReviewGroup(KeptRawFiles.Source JpegSource, KeptRawFiles.Source? RawSource)
 {
+    public PhotoFile Image => JpegSource.Photo;
+    public PhotoFile? Raw => RawSource?.Photo;
     public IReadOnlyList<PhotoFile> Files => Raw is null ? [Image] : [Raw, Image];
 }
 
@@ -36,20 +38,20 @@ internal sealed class RejectedReviewOperation
             }
             try
             {
-                if (!SafeIdentity(image.FullPath, folder, out var current) || current!.Length != image.Length || current.ModifiedTicks != image.ModifiedTicks)
+                if (!SafeIdentity(image.FullPath, folder, out var current) || current!.Photo != image)
                 { diagnostics.Add($"{image.RelativePath}：文件已变化、缺失或不在安全目录内，跳过。"); continue; }
                 var entry = RejectedFilePlan.Build([image]).Entries.Single();
                 if (entry.Status is not (RejectedFilePlanEntryStatus.Ready or RejectedFilePlanEntryStatus.MissingRaw))
                 { diagnostics.Add($"{image.RelativePath}：配对有歧义或文件已变化，整组跳过。"); continue; }
-                PhotoFile? raw = null;
+                KeptRawFiles.Source? raw = null;
                 if (entry.MatchedRawPath is { } rawPath)
                 {
                     if (!SafeIdentity(rawPath, folder, out raw))
                     { diagnostics.Add($"{image.RelativePath}：RAW 已变化或路径不安全，整组跳过。"); continue; }
-                    if (snapshot.Decisions.GetValueOrDefault(PhotoIdentity.From(raw!)) == Decision.Kept)
+                    if (snapshot.Decisions.GetValueOrDefault(PhotoIdentity.From(raw!.Photo)) == Decision.Kept)
                     { diagnostics.Add($"{image.RelativePath}：对应 RAW 已标记保留，整组跳过；请先复查 RAW 决定。"); continue; }
                 }
-                groups.Add(new(image, raw));
+                groups.Add(new(current, raw));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             { diagnostics.Add($"{image.RelativePath}：无法安全核对文件，跳过（{e.Message}）。"); }
@@ -66,7 +68,7 @@ internal sealed class RejectedReviewOperation
             var latest = loadDecisions();
             var checkedPlan = Prepare(folder, [group.Image], latest);
             var checkedGroup = checkedPlan.Groups.SingleOrDefault();
-            bool same = checkedGroup is not null && checkedGroup.Image == group.Image && checkedGroup.Raw == group.Raw;
+            bool same = checkedGroup == group;
             same &= group.Files.All(f => latest.Decisions.GetValueOrDefault(PhotoIdentity.From(f)) ==
                 confirmedDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(f)));
             if (!same)
@@ -87,7 +89,8 @@ internal sealed class RejectedReviewOperation
                     break;
                 }
                 var file = group.Files[i];
-                if (!SafeIdentity(file.FullPath, folder, out var current) || current != file)
+                var expected = i == 0 && group.RawSource is not null ? group.RawSource : group.JpegSource;
+                if (!SafeIdentity(file.FullPath, folder, out var current) || current != expected)
                 {
                     outcomes.AddRange(group.Files.Skip(i).Select(f => new RecycleFileResult(f.FullPath, false, "执行前文件已变化，跳过。")));
                     break;
@@ -107,17 +110,23 @@ internal sealed class RejectedReviewOperation
     private static bool IsJpeg(string path) => Path.GetExtension(path).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
         Path.GetExtension(path).Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
 
-    private static bool SafeIdentity(string path, string root, out PhotoFile? photo)
+    private static bool SafeIdentity(string path, string root, out KeptRawFiles.Source? photo)
     {
         photo = null;
         string fullPath = Path.GetFullPath(path);
         string relative = Path.GetRelativePath(root, fullPath);
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar)) return false;
-        var info = new FileInfo(fullPath);
-        if (!info.Exists || (info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0) return false;
-        for (var directory = info.Directory; directory is not null; directory = directory.Parent)
-            if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) return false;
-        photo = new(relative, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
-        return true;
+        try
+        {
+            // Capture identity and change time without opening image data, including for RAW.
+            using var pins = new KeptRawFiles();
+            pins.PinDirectory(Path.GetDirectoryName(fullPath)!);
+            photo = KeptRawFiles.Snapshot(root, fullPath);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

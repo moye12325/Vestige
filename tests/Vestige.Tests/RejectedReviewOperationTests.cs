@@ -6,6 +6,52 @@ namespace Vestige.Tests;
 public sealed class RejectedReviewOperationTests
 {
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void IdenticalLengthAndWriteTimeDoNotAuthorizeReplacement(bool changeRaw, bool replace)
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.cr3"));
+        var snapshot = Snapshot(jpg);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        Assert.HasCount(1, plan.Groups);
+        var target = changeRaw ? raw : jpg;
+        ChangeWithoutResizing(target, replace);
+        Assert.AreEqual(target, Photo(target.FullPath));
+        var result = plan.Execute(() => snapshot, _ => throw new AssertFailedException("Unexpected recycle"));
+        Assert.HasCount(2, result);
+        Assert.IsTrue(result.All(r => !r.Succeeded));
+    }
+
+    [TestMethod]
+    public void ReplacingJpegWhileRawIsProcessedPreservesNewFile()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.nef"));
+        var snapshot = Snapshot(jpg);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        var result = plan.Execute(() => snapshot, paths =>
+        {
+            Assert.AreEqual(raw.FullPath, paths.Single());
+            ChangeWithoutResizing(jpg, true);
+            return [new(raw.FullPath, true, null)];
+        });
+        Assert.IsTrue(result[0].Succeeded);
+        Assert.IsFalse(result[1].Succeeded);
+    }
+
+    private static void ChangeWithoutResizing(PhotoFile target, bool replace)
+    {
+        if (replace) File.Move(target.FullPath, target.FullPath + ".old");
+        File.WriteAllBytes(target.FullPath, [6, 7, 8]);
+        File.SetLastWriteTimeUtc(target.FullPath, new DateTime(target.ModifiedTicks, DateTimeKind.Utc));
+    }
+
+    [TestMethod]
     public void ChangedRawAfterConfirmationPreventsWholePairFromExecuting()
     {
         using var w = new TestWorkspace();

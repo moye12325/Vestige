@@ -35,6 +35,35 @@ public sealed class SignatureGestureTests
         a.Zip(b, (x, y) => Math.Abs(x - y)).Sum() / (double)(a.Sum() + b.Sum());
 
     [TestMethod]
+    [DataRow("bloom", "gloom")]
+    [DataRow("mira", "tira")]
+    [DataRow("olive", "clive")]
+    [DataRow("milly", "milla")]
+    [DataRow("maze", "male")]
+    public void LowercaseStrokesRespondToAscendersAndDescenders(string a, string b)
+    {
+        var differences = Enumerable.Range(0, 3).Select(i =>
+            Difference(Silhouette(Mark(a, i)), Silhouette(Mark(b, i)))).ToArray();
+        Assert.IsGreaterThan(.27, differences.Average(), string.Join(", ", differences.Select(d => d.ToString("F2"))));
+    }
+
+    [TestMethod]
+    [DataRow("Mira", "Tira")]
+    [DataRow("Oren", "Tren")]
+    [DataRow("Beam", "Ream")]
+    [DataRow("Vale", "Dale")]
+    [DataRow("Will", "Gill")]
+    [DataRow("North", "north")]
+    [DataRow("Rose", "rose")]
+    public void OpeningGroupsVaryTheirInitialStroke(string a, string b)
+    {
+        double[] differences = Enumerable.Range(0, 3).Select(i =>
+            Difference(Silhouette(Mark(a, i)), Silhouette(Mark(b, i)))).ToArray();
+        Assert.IsTrue(differences.Min() > .21 && differences.Average() > .32,
+            string.Join(", ", differences.Select(d => d.ToString("F2"))));
+    }
+
+    [TestMethod]
     [DataRow("Beam", "Ream")]
     [DataRow("Peak", "Beak")]
     [DataRow("Bloom", "bloom")]
@@ -73,7 +102,7 @@ public sealed class SignatureGestureTests
     [DataRow("7")]
     public void SmallPrintsRetainInkAndRespectWeight(string text)
     {
-        foreach (int i in new[] { 3, 4, 5, 6, 27, int.MaxValue })
+        foreach (int i in new[] { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, int.MaxValue })
         {
             var mark = Mark(text, i, edge: 720);
             double scale = Math.Min(42d / mark.PixelWidth, 17d / mark.PixelHeight);
@@ -83,5 +112,34 @@ public sealed class SignatureGestureTests
             CollectionAssert.AreEqual(light, Alpha(Mark(text, i, 60)));
             Assert.IsGreaterThan(light.Sum(a => (int)a), Alpha(Mark(text, i, 160)).Sum(a => (int)a));
         }
+    }
+
+    [TestMethod]
+    [DataRow("North")]
+    [DataRow("NORTH")]
+    [DataRow("north")]
+    [DataRow("明月")]
+    [DataRow("M 山")]
+    public void SecondPageIncludesACompactMonogramAndALowHorizontalLine(string text)
+    {
+        var monogram = Mark(text, 7);
+        var line = Mark(text, 8);
+        Assert.IsLessThan(1.65, (double)monogram.PixelWidth / monogram.PixelHeight);
+        Assert.IsGreaterThan(3.1, (double)line.PixelWidth / line.PixelHeight);
+        var all = Enumerable.Range(7, 7).Select(i => Silhouette(Mark(text, i))).ToArray();
+        for (int i = 0; i < all.Length; i++)
+        for (int j = 0; j < i; j++)
+            Assert.IsGreaterThan(.25, Difference(all[i], all[j]), $"Groups {i + 8} and {j + 8}");
+    }
+
+    [TestMethod]
+    [DataRow("Aster", "ASTER")]
+    [DataRow("ASTER", "aster")]
+    [DataRow("ASTER", "清风")]
+    [DataRow("松林", "木槿")]
+    public void FoldedStrokesVaryWithScriptAndCase(string a, string b)
+    {
+        var difference = Difference(Silhouette(Mark(a, 9)), Silhouette(Mark(b, 9)));
+        Assert.IsGreaterThan(.34, difference);
     }
 }

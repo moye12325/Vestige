@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Windows.Media.Imaging;
 using Vestige.Library;
 
@@ -8,6 +9,8 @@ namespace Vestige.Imaging;
 internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, string Camera, string Lens,
     string FocalLength, string Aperture, string Shutter, string Iso, string Make = "")
 {
+    internal string? SourceDigest { get; private init; }
+
     public string Parameters => FormatParameters(new());
 
     public string CameraLabel(bool showMake)
@@ -32,7 +35,21 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         if (!RawFileAssociations.IsJpeg(Path.GetExtension(file.FullPath)))
             throw new InvalidDataException("装裱仅支持 JPG / JPEG 成片。");
         using var stream = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Load(file, stream, previewEdge);
+    }
+
+    internal static FramePhoto Load(PhotoFile file, FileStream stream, int previewEdge = 0, string? expectedDigest = null)
+    {
         Verify(file);
+        string? digest = null;
+        if (previewEdge > 0 || expectedDigest != null)
+        {
+            stream.Position = 0;
+            digest = Convert.ToHexString(SHA256.HashData(stream));
+            stream.Position = 0;
+            if (expectedDigest != null && expectedDigest != digest)
+                throw new IOException("源照片内容与预览不一致，请重新选择照片。");
+        }
         var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
         if (decoder is not JpegBitmapDecoder) throw new InvalidDataException("文件内容不是 JPEG。");
         var frame = decoder.Frames[0];
@@ -71,7 +88,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         bitmap.Freeze();
         if (orientation is >= 5 and <= 8) (width, height) = (height, width);
         return new(ImageThumbnails.Orient(bitmap, orientation), width, height, camera, lens, focal, aperture, shutter, iso,
-            Clean(metadata?.CameraManufacturer));
+            Clean(metadata?.CameraManufacturer)) { SourceDigest = digest };
     }
 
     internal static void Verify(PhotoFile file)

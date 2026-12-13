@@ -11,6 +11,11 @@ internal static partial class SignatureArt
     {
         var letters = name.EnumerateRunes().Where(Rune.IsLetterOrDigit).ToArray();
         bool brush = letters.Any(IsCjk);
+        if (variant is >= 7 and <= 13)
+        {
+            new Inscription(dc, ink, pressure * (brush ? 1.42 : 1.08), letters, seed).Draw(variant);
+            return;
+        }
         if (variant >= 3)
         {
             var pen = new GesturePen(dc, ink, pressure * (brush ? 1.48 : 1.13));
@@ -18,95 +23,114 @@ internal static partial class SignatureArt
             return;
         }
 
+        if (brush)
+        {
+            BrushGesture(dc, letters, seed, ink, pressure, variant);
+            return;
+        }
+
         bool angular = letters.All(Rune.IsUpper);
         bool loop = Rune.IsLower(letters[0]);
-        int style = variant % 3;
+        int style = variant;
         double pitch = seed[0] / 255d;
         double height = 85 + 22 * pitch;
         double slant = seed[1] * .04;
-        double weight = pressure * (brush ? 1.32 : loop ? .95 : 1.08);
+        double weight = pressure * (loop ? .99 : 1.08);
         dc.PushTransform(new RotateTransform(-2 - seed[2] * .02));
         dc.PushTransform(new SkewTransform(-5 - slant, 0));
         void Pen(Nib start, params Nib[] controls) => Stroke(dc, ink, weight, start, controls);
-        if (brush && style == 1)
+        // Leave a counter between the lead stroke and the faster, lighter phrase.
+        bool compact = style == 1;
+        double x = compact ? 112 : 94, y = 0;
+        double h0 = height + (compact ? 26 : 0);
+        double foot = compact ? 66 : 32;
+        int initial = letters[0].Value;
+        if (initial is 'o' or 'a' or 'g' or 'q')
         {
-            Pen(new(-12, -68, 0), new(34, -42, 14), new(91, -117, 7), new(167, -88, 0));
-            Pen(new(25, -height - 25, 0), new(52, -height - 16, 18), new(36, -70, 8), new(54, -50, 0));
-            Pen(new(127, -height - 51, 0), new(154, -height - 40, 13), new(48, -29, 7), new(16, -10, 2),
-                new(-20, 12, 3), new(123, -68, 12), new(75, -11, 10),
-                new(58, 10, 8), new(14, 53, 10), new(-13, 57, 0));
-            Pen(new(11, 21, 0), new(59, 1, 7), new(128, -41, 8), new(154, -24, 0));
+            Pen(new(69, -28, 0), new(132, -h0, 6), new(7, -h0 * .61, 9), new(4, -3, 8),
+                new(1, 32, 6), new(58, -13, 4), new(71, -56, 4),
+                new(78, -80, 3), new(22, 26, 10), new(x, 0, 2.4));
+            if (initial is 'g' or 'q')
+                Pen(new(98, -71, 0), new(98, -42, 13), new(3, 126, 10), new(-13, 69, 4),
+                    new(-29, 12, 4), new(105, 9, 3), new(162, -25, 0));
         }
-        else if (style == 1)
-        {
-            // Upright counterstroke crossing a loose oval, with one open side.
-            double peak = height + 20;
-            double foot = 53 + seed[3] * .1;
-            Pen(new(-17, 23, 0), new(40, 7, 3), new(168, -peak - 36, 4), new(117, -peak, 6),
-                new(67, -peak + 34, 11), new(11, 67, 14), new(75, foot, 2),
-                new(138, foot + 5, 2), new(229, -84, 3), new(196, -94, 0));
-            Pen(new(15, -42, 0), new(92, -35, 7), new(161, -64, 3), new(216, -peak + 13, 0));
-            if (angular)
-                Pen(new(157, -peak - 10, 0), new(185, -peak, 13), new(102, 26, 9), new(140, 56, 0));
-            else
-                Pen(new(1, -7, 0), new(48, -100, 4), new(207, -113, 4), new(144, -29, 8),
-                    new(104, 24, 6), new(177, 28, 4), new(216, 0, 0));
-        }
-        else if (brush)
-        {
-            Pen(new(-14, -59, 0), new(20, -42, 17), new(68, -97, 9), new(127, -81, 0));
-            Pen(new(21, -height, 0), new(41, -height + 7, 19), new(32, -57, 9), new(42, -45, 0));
-            Pen(new(86, -height - 13, 0), new(110, -height, 17), new(54, -29, 5), new(22, -20, 1),
-                new(2, -15, 3), new(117, -59, 11), new(72, -25, 10),
-                new(43, -4, 10), new(18, 13, 8), new(-13, 27, 0));
-            Pen(new(-10, 3, 0), new(31, -7, 14), new(80, -25, 5), new(128, -26, 0));
-        }
+        else if (initial is 'm' or 'n' or 'v' or 'w' or 'u')
+            Pen(new(-74, 4, 0), new(4, 11, 5), new(54, -h0 * .98, 3), new(38, -h0 * .59, 6),
+                new(22, -h0 * .2, 11), new(-7, 22, 7), new(22, -4, 4),
+                new(68, -45, 4), new(103, -83, 4), new(76, -42, 6),
+                new(49, -1, 11), new(54, 29, 7), new(x, 0, 2.4));
         else if (loop)
         {
-            Pen(new(-42, 16, 0), new(29, 11, 3), new(127, -height - 38, 3), new(80, -height, 4),
-                new(48, -height + 27, 6), new(-9, 62, 11), new(52, 0, 3),
-                new(132, -78, 3), new(95, -27, 5), new(44, -13, 0));
+            bool tall = initial is 'b' or 'd' or 'f' or 'h' or 'k' or 'l' or 't';
+            double rise = tall ? h0 : h0 * .63;
+            Pen(new(-66, 5, 0), new(0, 34, 4), new(137, -rise - 33, 3), new(78, -rise, 6),
+                new(32, -rise + 26, 9), new(-28, 65, 10), new(51, -4, 3),
+                new(108, -54, 3), new(112, -12, 8), new(37, -4, 2),
+                new(80, -16, 9), new(64, 23, 7), new(x, 0, 2.4));
+        }
+        else if (initial is 'O' or 'G' or 'Q' or 'C' or 'S' or 'U')
+        {
+            Pen(new(74, -h0 * .48, 0), new(187, -h0 - 67, 5), new(31, -h0 - 23, 6), new(-5, -32, 11),
+                new(-49, 65, 11), new(82, 21, 5), new(94, -58, 3),
+                new(104, -121, 2), new(8, 31, 7), new(x, 0, 2.4));
+            if (initial is 'G' or 'Q')
+                Pen(new(21, -19, 0), new(58, -42, 10), new(93, foot + 13, 7), new(185, foot - 11, 0));
+        }
+        else if (initial is 'M' or 'N' or 'W' or 'V' or 'A')
+        {
+            Pen(new(-66, 25, 0), new(-17, 2, 4), new(59, -h0 - 44, 3), new(43, -h0, 6),
+                new(27, -h0 + 44, 10), new(-19, 17, 14), new(-4, 4, 5),
+                new(11, -9, 3), new(124, -h0 - 7, 4), new(93, -h0 + 23, 6),
+                new(62, -h0 + 53, 10), new(35, 38, 9), new(x, 0, 2.4));
+            if (initial is 'A' or 'W')
+                Pen(new(-82, -19, 0), new(-4, -20, 6), new(115, -h0 * .6, 4), new(175, -h0 * .5, 0));
+        }
+        else if (initial is 'B' or 'D' or 'P' or 'R')
+        {
+            Pen(new(58, -h0 - 3, 0), new(53, -h0 + 12, 12), new(-4, -6, 11), new(-5, foot, 0));
+            if (initial is 'B' or 'D')
+                Pen(new(-35, -h0 * .56, 0), new(4, -h0 - 57, 6), new(211, -h0 - 26, 8), new(34, -53, 4),
+                    new(186, -82, 6), new(20, 74, 11), new(15, 14, 4),
+                    new(10, -16, 2), new(59, 24, 5), new(x, 0, 2.4));
+            else
+                Pen(new(-76, -h0 * .5, 0), new(15, -h0 - 59, 5), new(200, -h0 - 27, 10), new(28, -35, 3),
+                    new(66, -52, 8), new(51, 29, 10), new(x, 0, 2.4));
+        }
+        else if (initial is 'T' or 'F' or 'E' or 'J' or 'I' or 'L')
+        {
+            Pen(new(98, -h0 - 14, 0), new(75, -h0 - 23, 13), new(-47, foot + 51, 10), new(x, 0, 2.4));
+            Pen(new(-83, -h0 + 19, 0), new(-34, -h0 + 64, 8), new(108, -h0 - 37, 4), new(216, -h0 + 5, 0));
+            if (initial is 'F' or 'E')
+                Pen(new(-18, -22, 0), new(37, -29, 9), new(129, -63, 4), new(169, -48, 0));
         }
         else
         {
-            Pen(new(-24, -4, 0), new(16, -28, 3), new(118, -height - 44, 5), new(78, -height + 6, 7),
-                new(55, -height * .59, 12), new(12, -7, 8), new(11, 38, 0));
-            Pen(new(157, -height + (angular ? -12 : 8), 0), new(108, -height + 19, 6), new(41, -26, 3), new(-14, -9, 0));
+            Pen(new(-37, -6, 0), new(17, -28, 3), new(120, -h0 - 47, 5), new(80, -h0, 7),
+                new(40, -h0 + 47, 12), new(12, -7, 9), new(11, foot, 0));
+            Pen(new(176, -h0 + (angular ? -14 : 8), 0), new(136, -h0 + 18, 6), new(55, -24, 4), new(13, -19, 2),
+                new(67, -43, 9), new(52, 26, 9), new(x, 0, 2.4));
         }
-
-        double x = style == 1 ? 111 : 93, y = 0;
-        Pen(new(27, -15, 0), new(57, -37, 10), new(47, 36, 9), new(x, y, 2.4));
-        if (brush)
-        {
-            // A second, lighter movement with a broken cross stroke and a hooked finish.
-            double arm = style == 1 ? 171 : 212 + seed[6] * .11;
-            double rise = 32 + seed[7] * .13;
-            double tip = style == 1 ? 259 : style == 0 ? 388 : 303;
-            Pen(new(x, y, 2.4), new(x + 19, -14, 3), new(x + 65, -rise - 23, 9), new(x + 37, -rise + 4, 7),
-                new(x + 11, -16, 9), new(x + 13, -6, 4), new(arm - 4, -35, 4),
-                new(arm + 14, -42, 7), new(tip - 35, -61, 6), new(tip, -42, 0));
-            Pen(new(arm + 23, -height, 0), new(arm + 41, -height + 18, 16), new(arm - 41, 3, 8), new(arm - 26, 34, 5),
-                new(arm - 18, 48, 4), new(arm + 21, 4, 2), new(arm + 37, -2, 0));
-            if (style == 2)
-                Pen(new(12, 32, 0), new(39, 72, 8), new(109, -2, 4), new(337, 14, 0));
-            else
-                Pen(new(arm - 4, -42, 0), new(arm + 7, -46, 2), new(tip - 51, -58, 2), new(tip - 34, -54, 0));
-            dc.Pop();
-            dc.Pop();
-            return;
-        }
+        if (compact)
+            Pen(new(1, -14, 0), new(-30, 134, 9), new(207, 7, 4), new(189, -118, 0));
         int beats = Math.Clamp(letters.Length - 1, 2, style == 1 ? 3 : 5);
         for (int i = 0; i < beats; ++i)
         {
-            double width = (style == 1 ? 25 : 40) + seed[4 + i] * .06;
-            double h = (angular ? 55 : 19) + seed[10 + i] * .115;
+            int letter = letters[(i + 1) * (letters.Length - 1) / beats].Value;
+            bool tall = letter is 'b' or 'd' or 'f' or 'h' or 'k' or 'l' or 't';
+            bool descender = letter is 'g' or 'j' or 'p' or 'q' or 'y';
+            double width = (compact ? 26 : 40) + seed[4 + i] * .06 + (letter is 'm' or 'w' ? 14 : 0);
+            double h = (angular ? 55 : tall ? 68 : 19) + seed[10 + i] * .115;
             double end = seed[16 + i] * .07 - 13;
             double lift = x + width * (.83 + seed[22 + i] * .002);
             if (angular && i == beats - 1)
                 Pen(new(x, y, 2.4), new(x + 38, -h, 4), new(x + width + 61, -h - 25, 2), new(x + width * .5, -h * .62, 4),
                     new(x - 11, -h * .4, 7), new(x + 84, -h * .76, 5), new(x + 36, -h * .39, 4),
                     new(x - 29, 13, 8), new(x + 28, -1, 6), new(x + width, end, 2.4));
-            else if ((i + variant / 3) % 2 == 0 && !angular)
+            else if (descender)
+                Pen(new(x, y, 2.4), new(x + 37, -28, 5), new(lift + 9, -64, 4), new(lift - 4, -28, 6),
+                    new(lift - 17, 8, 12), new(x - 46, 115, 7), new(x - 69, 67, 4),
+                    new(x - 92, 19, 3), new(x + 8, 17, 5), new(x + width, end, 2.4));
+            else if (!angular && !tall && (i % 2 == 0 || letter is 'a' or 'e' or 'o'))
                 Pen(new(x, y, 2.4), new(x + width, -h * .74, 3), new(lift, -h - 10, 5), new(x + 15, -h * .5, 6),
                     new(x - 28, 17, 9), new(x + 7, 13, 4), new(x + width, end, 2.4));
             else
@@ -130,10 +154,10 @@ internal static partial class SignatureArt
                 new(x - 25, 16, 6), new(x + 23, 30, 2), new(x + 55, 21, 0));
         else
         {
-            Pen(new(x, y, 2.4), new(x + 146, -92, 3), new(x + 103, 27, 7), new(41, 52, 3),
-                new(-23, 59, 2), new(121, -16, 4), new(x + 138, 41 - finish, 0));
-            if (loop)
-                Pen(new(x - 8, -height, 0), new(x + 32, -height + 15, 13), new(x - 50, 67, 8), new(x + 14, 49, 0));
+            double turn = seed[28] * .39 + 18;
+            double drop = 52 + seed[29] * .13;
+            Pen(new(x, y, 2.4), new(x + 92, -70, 3), new(x + 149, 4, 7), new(turn, drop, 4),
+                new(turn - 98, drop + 12, 2), new(turn + 83, -12, 4), new(x + 123, 33 - finish, 0));
         }
         dc.Pop();
         dc.Pop();

@@ -9,12 +9,19 @@ namespace Vestige;
 
 public partial class CardImportWindow : Window
 {
+    private readonly Func<string, long>? available;
     private string? source, destination;
     private CardImportPlan? plan;
     private CancellationTokenSource? work;
     internal string? ReviewDestination { get; private set; }
 
-    public CardImportWindow() => InitializeComponent();
+    public CardImportWindow() : this(null) { }
+
+    internal CardImportWindow(Func<string, long>? available)
+    {
+        this.available = available;
+        InitializeComponent();
+    }
 
     private async void OnChoose(object sender, RoutedEventArgs e)
     {
@@ -47,12 +54,21 @@ public partial class CardImportWindow : Window
         CopyButton.Content = "开始导入";
         await RunAsync(async token =>
         {
-            var scanned = await Task.Run(() => CardImportPlan.Prepare(root, target, token));
+            var (scanned, space, rows) = await Task.Run(() =>
+            {
+                var scan = CardImportPlan.Prepare(root, target, token);
+                var estimate = CopySpace.ForImport(scan, token, available);
+                var files = scan.Files.Select(f => $"{f.RelativePath}    {f.Length:N0} 字节").ToArray();
+                return (scan, estimate, files);
+            }, token);
             token.ThrowIfCancellationRequested();
             plan = scanned;
-            Summary.Text = $"共 {plan.Files.Count:N0} 个文件 · {plan.TotalBytes:N0} 字节";
-            FileList.ItemsSource = plan.Files.Select(f => $"{f.RelativePath}    {f.Length:N0} 字节").ToArray();
-            Status.Text = "请核对源卡、目标和相对路径。导入时逐文件核对 SHA-256，完成前请保持连接。";
+            Summary.Text = $"共 {plan.Files.Count:N0} 个文件";
+            SpaceHint.DataContext = space;
+            FileList.ItemsSource = rows;
+            Status.Text = space.Insufficient
+                ? "仍可核对已有文件。新增文件可能复制失败，建议先释放空间再重新扫描。"
+                : "请核对源卡、目标和相对路径。导入时逐文件核对 SHA-256，完成前请保持连接。";
         });
     }
 
@@ -81,19 +97,35 @@ public partial class CardImportWindow : Window
             }));
             int Count(CardImportStatus state) => result.Items.Count(i => i.Status == state);
             int copied = Count(CardImportStatus.Copied), existing = Count(CardImportStatus.Verified);
+            int deferred = Count(CardImportStatus.Deferred);
             bool cancelled = result.Cancelled || token.IsCancellationRequested;
             ReviewButton.IsEnabled = result.Complete && !cancelled;
             Summary.Text = (cancelled ? "已取消 · " : ReviewButton.IsEnabled ? "导入完成 · " : "未完成 · ") +
                 $"已核对 {copied + existing} / {current.Files.Count}    新复制 {copied}    已有 {existing}    " +
-                $"冲突 {Count(CardImportStatus.Conflict)}    失败 {Count(CardImportStatus.Failed)}";
+                $"冲突 {Count(CardImportStatus.Conflict)}    失败 {Count(CardImportStatus.Failed)}" +
+                (deferred > 0 ? $"    未写入 {deferred}" : "");
             var rows = result.Items.OrderByDescending(i => i.Status).Select(i => $"{i.RelativePath}    {i.Message}")
                 .Concat(current.Files.Skip(result.Items.Count).Select(f => $"{f.RelativePath}    未核对"));
             FileList.ItemsSource = (result.Error == null ? rows : rows.Prepend(result.Error)).ToArray();
             FileList.ScrollIntoView(FileList.Items[0]);
+            CopyButton.Content = ReviewButton.IsEnabled ? "重新核对" : "重新核对并重试";
+            if (!ReviewButton.IsEnabled && !cancelled)
+            {
+                Status.Text = "请勿拔卡。正在更新剩余文件的容量估算…";
+                try
+                {
+                    var remaining = await Task.Run(() => CopySpace.ForImport(current, token, available), token);
+                    if (!token.IsCancellationRequested) SpaceHint.DataContext = remaining;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    // Only the estimate was cancelled. Keep the completed copy report.
+                }
+            }
             Status.Text = ReviewButton.IsEnabled
                 ? "所选范围已全部核对，可在 Windows 中安全弹出后拔卡。审片将打开电脑上的目标目录。"
+                : result.DiskFull ? "请勿拔卡。磁盘空间不足，已暂停新增写入。请释放空间后重试，已有文件会重新核对。"
                 : "请勿拔卡。检查冲突、磁盘空间或连接后重试，已有文件将重新核对。源清单有变时请重新扫描。";
-            CopyButton.Content = ReviewButton.IsEnabled ? "重新核对" : "重新核对并重试";
         });
     }
 
@@ -104,6 +136,7 @@ public partial class CardImportWindow : Window
         SourceButton.IsEnabled = TargetButton.IsEnabled = RefreshButton.IsEnabled = false;
         ReviewButton.IsEnabled = CopyButton.IsEnabled = false;
         ReviewDestination = null;
+        SpaceHint.DataContext = null;
         CancelButton.Content = "取消操作";
         ProgressBar.Visibility = Visibility.Visible;
         ProgressBar.IsIndeterminate = true;

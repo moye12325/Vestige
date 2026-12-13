@@ -26,6 +26,23 @@
             </DockPanel>
             <TextBlock x:Name="Summary" Margin="0,16,0,10" FontWeight="SemiBold" TextWrapping="Wrap"
                        Text="选好两个目录后会列出清单，点击开始导入才会写入目标。" />
+            <TextBlock x:Name="SpaceHint" Margin="0,0,0,10" TextWrapping="Wrap" FontSize="13"
+                       Text="{Binding Summary}" ToolTip="{Binding Details}" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Insufficient}" Value="True">
+                                <Setter Property="Foreground" Value="#993C13" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
             <ProgressBar x:Name="ProgressBar" Margin="0,12,0,0" Height="5" Maximum="1" Visibility="Collapsed"

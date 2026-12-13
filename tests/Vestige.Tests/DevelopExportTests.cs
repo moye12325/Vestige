@@ -1,0 +1,53 @@
+using System.Windows.Media.Imaging;
+using Vestige.Imaging;
+using Vestige.Library;
+
+namespace Vestige.Tests;
+
+[TestClass]
+public sealed class DevelopExportTests
+{
+    [TestMethod]
+    public async Task ExportRespectsOrientationStripsMetadataAndIgnoresAssociatedRaw()
+    {
+        using var ws = new TestWorkspace();
+        var file = FramingTests.Sample(ws);
+        var before = File.ReadAllBytes(file.FullPath);
+        var raw = ws.CreateFile("春日.CR3");
+        using var busy = File.Open(raw, FileMode.Open, FileAccess.Read, FileShare.None);
+        var target = Path.Combine(ws.Root, "另一版本.JPEG");
+        await DevelopExport.SaveAsync(file, new(Exposure: 100), target, default);
+        var copy = BitmapFrame.Create(new Uri(target), BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
+        Assert.AreEqual(400, copy.PixelWidth);
+        Assert.AreEqual(600, copy.PixelHeight);
+        Assert.IsGreaterThan(0, copy.ColorContexts?.Count ?? 0);
+        var metadata = (BitmapMetadata?)copy.Metadata;
+        Assert.IsNull(metadata?.CameraModel);
+        Assert.IsNull(metadata?.GetQuery("/app1/ifd/exif/{ushort=42033}"));
+        Assert.IsNull(metadata?.GetQuery("/app1/ifd/gps/{ushort=1}"));
+        Assert.AreEqual(raw, RawFileAssociations.Find(file).MatchedRawPath);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(file.FullPath));
+        await Assert.ThrowsAsync<IOException>(() => DevelopExport.SaveAsync(file, new(), target, default));
+    }
+
+    [TestMethod]
+    public async Task ConflictsInvalidNamesAndCancellationNeverReplaceFiles()
+    {
+        using var ws = new TestWorkspace();
+        var file = FramingTests.Sample(ws);
+        string target = Path.Combine(ws.Root, "输出.jpg");
+        foreach (var ext in new[] { ".NEF", ".jpeg", ".JPG" })
+        {
+            var other = ws.CreateFile("输出" + ext);
+            await Assert.ThrowsAsync<IOException>(() => DevelopExport.SaveAsync(file, new(), target, default));
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(other));
+            File.Delete(other);
+        }
+        await Assert.ThrowsAsync<ArgumentException>(() => DevelopExport.SaveAsync(file, new(), target + ".ARW", default));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => DevelopExport.SaveAsync(file, new(), target, new(true)));
+        File.AppendAllText(file.FullPath, "changed");
+        await Assert.ThrowsAsync<IOException>(() => DevelopExport.SaveAsync(file, new(), target, default));
+        Assert.IsFalse(File.Exists(target));
+        Assert.IsEmpty(Directory.EnumerateFiles(ws.Root, "*.tmp"));
+    }
+}

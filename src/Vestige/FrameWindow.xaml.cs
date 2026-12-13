@@ -35,6 +35,7 @@ public partial class FrameWindow : Window
 
     private readonly FramePresets presets;
     private BitmapSource? mark;
+    private SignatureRecipe? recipe;
     private bool applyingPreset;
     private FramePhoto? photo;
     private CancellationTokenSource? export;
@@ -62,7 +63,7 @@ public partial class FrameWindow : Window
         LiftSlider.ValueChanged += OnStyleChanged;
         CornerSlider.ValueChanged += OnStyleChanged;
         MarkScaleSlider.ValueChanged += OnStyleChanged;
-        foreach (var toggle in new[] { CameraCheck, MakeCheck, FrostInfoCheck, LensCheck, FocalCheck, ApertureCheck, ShutterCheck, IsoCheck, OriginalToggle })
+        foreach (var toggle in new[] { CollectorsCheck, CameraCheck, MakeCheck, FrostInfoCheck, LensCheck, FocalCheck, ApertureCheck, ShutterCheck, IsoCheck, OriginalToggle })
         {
             toggle.Checked += OnStyleChanged;
             toggle.Unchecked += OnStyleChanged;
@@ -151,7 +152,8 @@ public partial class FrameWindow : Window
         Mark: MarkArea.Visibility == Visibility.Visible ? mark : null,
         MarkScale: (int)MarkScaleSlider.Value, MarkInk: (FrameInk)MarkInkPicker.SelectedIndex,
         Corner: (int)CornerSlider.Value, Lift: (int)LiftSlider.Value, FrostInfo: FrostInfoCheck.IsChecked == true,
-        Badge: (FrameBadge)BadgePicker.SelectedIndex, ShowMake: MakeCheck.IsChecked == true);
+        Badge: (FrameBadge)BadgePicker.SelectedIndex, ShowMake: MakeCheck.IsChecked == true,
+        CollectorsPrint: CollectorsCheck.IsChecked == true);
 
     private void UpdateFields()
     {
@@ -187,7 +189,7 @@ public partial class FrameWindow : Window
             FrameTemplate.Film => $"深黑底片，按选片顺序编号  {index + 1:00}。",
             FrameTemplate.Adaptive => "提取画面主色，自动生成低饱和纸色。",
             FrameTemplate.Museum => "搭配文字时，PNG 落款排在展签右侧。",
-            FrameTemplate.Signature => "手写落款居中，适合短署名或透明签名。",
+            FrameTemplate.Signature => "生成签名或选择透明 PNG，可居中或落在右下角。",
             FrameTemplate.Float => "柔影让照片轻轻浮起，适合明亮的画面。",
             FrameTemplate.Cinema => "上下双倍黑边，可添加居中字幕。",
             FrameTemplate.Linen => "细密织纹纸面，适合静物与柔和色调。",
@@ -205,6 +207,10 @@ public partial class FrameWindow : Window
         PaperArea.Visibility = template is FrameTemplate.Film or FrameTemplate.Adaptive or FrameTemplate.Cinema ? Visibility.Collapsed : Visibility.Visible;
         TitleArea.Visibility = template is FrameTemplate.Editorial or FrameTemplate.Museum ? Visibility.Visible : Visibility.Collapsed;
         SignatureArea.Visibility = template is FrameTemplate.Camera or FrameTemplate.Frost ? Visibility.Collapsed : Visibility.Visible;
+        CollectorsCheck.Visibility = template == FrameTemplate.Signature ? Visibility.Visible : Visibility.Collapsed;
+        CollectorsCheck.IsEnabled = mark is not null;
+        SignatureLabel.Text = template == FrameTemplate.Signature && mark is not null && CollectorsCheck.IsChecked == true
+            ? "左侧题注或版号 · 可选" : "署名或题注 · 可选";
         ExifArea.Visibility = showInfo ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -258,6 +264,19 @@ public partial class FrameWindow : Window
         }
     }
 
+    private void OnGenerateSignature(object sender, RoutedEventArgs e)
+    {
+        var studio = new SignatureWindow { Owner = this };
+        if (recipe is not null) studio.Restore(recipe);
+        if (studio.ShowDialog() != true) return;
+        SetMark(studio.Mark);
+        recipe = studio.Recipe;
+        MarkInkPicker.SelectedIndex = (int)studio.Ink;
+        MarkArea.IsExpanded = true;
+        SettingsNote.Text = "已应用签名。保存为个人预设后可再次使用。";
+        OnStyleChanged(sender, e);
+    }
+
     private void OnMark(object sender, RoutedEventArgs e)
     {
         var picker = new OpenFileDialog { Filter = "PNG 签名或标识|*.png", AddToRecent = false };
@@ -273,6 +292,7 @@ public partial class FrameWindow : Window
 
     private void SetMark(BitmapSource? value)
     {
+        recipe = null;
         mark = value;
         MarkPreview.Source = value;
         MarkOptions.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
@@ -302,6 +322,7 @@ public partial class FrameWindow : Window
             FrostInfoCheck.IsChecked = style.FrostInfo;
             BadgePicker.SelectedIndex = (int)style.Badge;
             MakeCheck.IsChecked = style.ShowMake;
+            CollectorsCheck.IsChecked = style.CollectorsPrint;
             TitleInput.Text = style.Title;
             SignatureInput.Text = style.Signature;
             CameraCheck.IsChecked = style.ShowCamera;

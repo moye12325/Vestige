@@ -19,7 +19,7 @@ internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery
     [property: System.Text.Json.Serialization.JsonIgnore] BitmapSource? Mark = null,
     int MarkScale = 100, FrameInk MarkInk = FrameInk.Original,
     int Corner = 0, int Lift = 6, bool FrostInfo = false, FrameBadge Badge = FrameBadge.Camera,
-    bool ShowMake = true);
+    bool ShowMake = true, bool CollectorsPrint = false);
 
 internal static class FrameRenderer
 {
@@ -29,6 +29,7 @@ internal static class FrameRenderer
         int width = photo.Width, height = photo.Height;
         int unit = Math.Min(width, height);
         int border = (int)Math.Round(unit * style.Border / 100d);
+        bool print = style.Template == FrameTemplate.Signature && style.CollectorsPrint && style.Mark is not null;
         bool film = style.Template == FrameTemplate.Film;
         bool adaptive = style.Template == FrameTemplate.Adaptive;
         bool museum = style.Template == FrameTemplate.Museum;
@@ -78,14 +79,29 @@ internal static class FrameRenderer
         bool pairMark = style.Template is FrameTemplate.Gallery or FrameTemplate.Adaptive or FrameTemplate.Museum
             or FrameTemplate.Editorial or FrameTemplate.Float or FrameTemplate.Linen;
         CameraPlate? strip = null;
-        if (style.Mark is { } mark && !frost && !plate)
+        if (style.Mark is { } mark && !frost && !plate && !print)
         {
             double factor = Math.Min(unit * .20 / mark.PixelWidth, unit * .065 / mark.PixelHeight) * style.MarkScale / 100d;
             double mw = mark.PixelWidth * factor, mh = mark.PixelHeight * factor;
             markBounds = new Rect(border + (width - mw) / 2, y, mw, mh);
             if (!pairMark) y += mh + unit * .012;
         }
-        if (style.Template == FrameTemplate.Signature || cinema)
+        if (print && style.Mark is { } signatureMark)
+        {
+            double factor = Math.Min(width * .168 / signatureMark.PixelWidth, unit * .066 / signatureMark.PixelHeight)
+                * style.MarkScale / 100d;
+            double mw = signatureMark.PixelWidth * factor, mh = signatureMark.PixelHeight * factor;
+            double center = top + height + unit * .068;
+            var number = Text(style.Signature, .017, muted, "Georgia, SimSun");
+            if (number.Width > 0)
+            {
+                lines.Add((number, new Point(border, center - number.Height / 2)));
+                if (number.Width + mw + .04 * unit > width) center += number.Height / 2 + mh / 2 + unit * .012;
+            }
+            markBounds = new Rect(border + width - mw, center - mh / 2, mw, mh);
+            y = center + unit * .068;
+        }
+        else if (style.Template == FrameTemplate.Signature || cinema)
         {
             var signature = Text(style.Signature, cinema ? .019 : .043, ink,
                 cinema ? "Segoe UI, Microsoft YaHei UI" : "Segoe Script, KaiTi, Microsoft YaHei UI");
@@ -186,6 +202,7 @@ internal static class FrameRenderer
         int layoutWidth = width + 2 * border;
         bool empty = lines.Count == 0 && accents.Count == 0 && markBounds.IsEmpty;
         int layoutHeight = empty ? height + 2 * top : (int)Math.Ceiling(y + Math.Max(unit * .02, top * .7));
+        if (print) layoutHeight = (int)Math.Ceiling(y);
         if (strip is not null) layoutHeight = (int)Math.Ceiling(top + height + strip.Height);
         if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
         var (canvasWidth, canvasHeight) = Expand(layoutWidth, layoutHeight, style.Ratio);
@@ -207,7 +224,7 @@ internal static class FrameRenderer
             if (frost || style.Template == FrameTemplate.Float)
                 FrameEffects.Shadow(dc, image, radius, style.Lift, frost);
             if (style.Template == FrameTemplate.Linen) FrameEffects.PaperTexture(dc, canvas, unit, .065);
-            if ((museum || adaptive) && border > 0) FrameEffects.PaperTexture(dc, canvas, unit, .026);
+            if ((museum || adaptive || print) && border > 0) FrameEffects.PaperTexture(dc, canvas, unit, .026);
             if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, paper.Color, radius);
             if (radius > 0) dc.PushClip(new RectangleGeometry(image, radius, radius));
             dc.DrawImage(photo.Image, image);

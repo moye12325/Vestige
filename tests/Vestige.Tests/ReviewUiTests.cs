@@ -256,6 +256,36 @@ public sealed class ReviewUiTests
             picker.SelectedIndex = (int)FrameTemplate.Adaptive;
             Assert.AreEqual(7d, border.Value);
             picker.SelectedIndex = (int)FrameTemplate.Signature;
+            var collector = (CheckBox)frame.FindName("CollectorsCheck");
+            Assert.IsTrue(collector.IsVisible);
+            var studio = new SignatureWindow { ShowActivated = false, WindowState = WindowState.Minimized };
+            studio.Show();
+            try
+            {
+                var apply = (Button)studio.FindName("ApplyButton");
+                var choices = (ListBox)studio.FindName("Choices");
+                var input = (TextBox)studio.FindName("NameInput");
+                Assert.IsFalse(apply.IsEnabled);
+                input.Text = "春日";
+                await Until(() => apply.IsEnabled);
+                Assert.HasCount(3, choices.Items);
+                choices.SelectedIndex = 2;
+                ((Button)studio.FindName("NextGroup")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => apply.IsEnabled);
+                Assert.AreEqual(2, choices.SelectedIndex);
+                var previous = (Button)studio.FindName("PreviousGroup");
+                Assert.IsTrue(previous.IsEnabled);
+                previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => apply.IsEnabled);
+                Assert.IsFalse(previous.IsEnabled);
+                var generated = studio.SelectedMark();
+                Assert.AreEqual(2048, Math.Max(generated.PixelWidth, generated.PixelHeight));
+                Assert.AreEqual(FrameInk.Original, studio.Ink);
+                input.Text = " ";
+                Assert.IsFalse(apply.IsEnabled);
+            }
+            finally { studio.Close(); }
+            collector.IsChecked = true;
             var ratio = (ComboBox)frame.FindName("RatioPicker");
             var font = (ComboBox)frame.FindName("FontPicker");
             ratio.SelectedIndex = (int)FrameRatio.Square;
@@ -271,11 +301,13 @@ public sealed class ReviewUiTests
             Invoke(frame, "EditPreset", false);
             Assert.IsTrue(original.IsChecked);
             picker.SelectedIndex = (int)FrameTemplate.Gallery;
+            collector.IsChecked = false;
             ratio.SelectedIndex = font.SelectedIndex = ink.SelectedIndex = 0;
             scale.Value = 100;
             ((TextBox)frame.FindName("SignatureInput")).Text = "";
             Invoke(frame, "OnApplyPreset", frame, new RoutedEventArgs());
             Assert.AreEqual((int)FrameTemplate.Signature, picker.SelectedIndex);
+            Assert.IsTrue(collector.IsChecked);
             Assert.AreEqual(1, font.SelectedIndex);
             Assert.AreEqual(85, scale.Value);
             Assert.AreEqual((int)FrameInk.Auto, ink.SelectedIndex);

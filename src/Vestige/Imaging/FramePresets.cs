@@ -27,6 +27,30 @@ internal static class FrameMark
         return mark;
     }
 
+    public static void SaveNew(string path, BitmapSource mark)
+    {
+        if (!string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("请将签名保存为 .png 文件。");
+        string pending = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, $".vestige-{Guid.NewGuid():N}.tmp");
+        var bytes = Encode(mark);
+        bool created = false;
+        try
+        {
+            using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                stream.Write(bytes);
+                stream.Flush(true);
+            }
+            File.Move(pending, path, overwrite: false);
+            created = false;
+        }
+        finally
+        {
+            if (created) File.Delete(pending);
+        }
+    }
+
     public static byte[] Encode(BitmapSource mark)
     {
         using var output = new MemoryStream();

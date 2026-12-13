@@ -222,7 +222,11 @@
                             <TextBox x:Name="TitleInput" AutomationProperties.Name="作品标题" />
                         </StackPanel>
                         <StackPanel x:Name="SignatureArea">
-                            <TextBlock Text="署名或题注 · 可选" Style="{StaticResource LabelText}" />
+                            <DockPanel Margin="0,14,0,0">
+                                <Button Content="生成签名…" Click="OnGenerateSignature" DockPanel.Dock="Left" Margin="0,0,12,0" />
+                                <CheckBox x:Name="CollectorsCheck" Content="收藏版 · 右下落款" IsChecked="True" Margin="0" />
+                            </DockPanel>
+                            <TextBlock x:Name="SignatureLabel" Text="署名或题注 · 可选" Style="{StaticResource LabelText}" />
                             <TextBox x:Name="SignatureInput" AutomationProperties.Name="署名或题注" />
                         </StackPanel>
                         <StackPanel x:Name="ExifArea">

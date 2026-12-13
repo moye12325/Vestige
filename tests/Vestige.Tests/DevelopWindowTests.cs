@@ -77,6 +77,14 @@ public sealed class DevelopWindowTests
                     await window.ExportAsync(destination);
                     Assert.IsTrue(window.ExportButton.IsEnabled);
                     StringAssert.Contains(window.Status.Text, "同名");
+                    var changed = File.ReadAllBytes(file.FullPath);
+                    changed[^1] ^= 1;
+                    File.WriteAllBytes(file.FullPath, changed);
+                    File.SetLastWriteTimeUtc(file.FullPath, new DateTime(file.ModifiedTicks, DateTimeKind.Utc));
+                    var stale = Path.Combine(workspace.Root, "stale.jpg");
+                    await window.ExportAsync(stale);
+                    Assert.IsFalse(File.Exists(stale));
+                    StringAssert.Contains(window.Status.Text, "与预览不一致");
                     window.Shadows.Value = 80;
                 }
                 catch (Exception error) { failure = error; }

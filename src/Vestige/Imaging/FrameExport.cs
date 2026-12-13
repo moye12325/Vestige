@@ -34,8 +34,9 @@ internal static class FrameExport
 
 internal static class DevelopExport
 {
-    public static Task<string> SaveAsync(PhotoFile file, DevelopSettings settings, string path, CancellationToken token) =>
-        JpegExport.SaveAsync(file, path, photo => DevelopRenderer.Render(photo.Image, settings, token), token);
+    public static Task<string> SaveAsync(PhotoFile file, DevelopSettings settings, string path, CancellationToken token,
+        string? expectedDigest = null) =>
+        JpegExport.SaveAsync(file, path, photo => DevelopRenderer.Render(photo.Image, settings, token), token, expectedDigest);
 }
 
 internal static class JpegExport

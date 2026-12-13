@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -20,7 +21,12 @@ public partial class DevelopWindow : Window
     private bool syncing, closed, closeAfterExport;
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
+    private string? sourceDigest;
     private string dimensions = "";
+    private Slider? dragging, pendingClick;
+    private Track? dragTrack;
+    private double? clickX;
+    private DevelopSettings? gestureStart;
 
     internal DevelopWindow(PhotoFile file)
     {
@@ -48,6 +54,7 @@ public partial class DevelopWindow : Window
                 return (photo, new Proof(photo.Image, DevelopHistogram.Measure(photo.Image, token)));
             }, token);
             if (closed) return;
+            sourceDigest = photo.SourceDigest;
             dimensions = $"{photo.Width} × {photo.Height}";
             PhotoLabel.Text = $"{file.Name}    ·    {dimensions}";
             original = edited = proof;
@@ -63,8 +70,9 @@ public partial class DevelopWindow : Window
     private void UpdateButtons()
     {
         bool enabled = original != null && saving == null;
-        UndoButton.IsEnabled = enabled && session.CanUndo;
-        RedoButton.IsEnabled = enabled && session.CanRedo;
+        bool changed = gestureStart != null && gestureStart != session.Current;
+        UndoButton.IsEnabled = enabled && (session.CanUndo || changed);
+        RedoButton.IsEnabled = enabled && !changed && session.CanRedo;
         ResetButton.IsEnabled = enabled && session.Current != new DevelopSettings();
         ExportButton.IsEnabled = enabled && edited != null && render == null && Compare.IsChecked != true;
     }
@@ -85,26 +93,92 @@ public partial class DevelopWindow : Window
     private void OnAdjust(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (syncing || original == null || saving != null) return;
+        if (pendingClick != null) FinishGesture();
         session.Set(new((int)Exposure.Value, (int)Contrast.Value, (int)Highlights.Value, (int)Shadows.Value,
             (int)Temperature.Value, (int)Tint.Value, (int)Saturation.Value));
         RequestPreview();
     }
 
-    private void OnDragStart(object sender, MouseButtonEventArgs e) => session.BeginGesture();
+    private void OnDragStart(object sender, MouseButtonEventArgs e)
+    {
+        var slider = (Slider)sender;
+        var track = (Track)slider.Template.FindName("PART_Track", slider);
+        bool onThumb = track.Thumb.IsMouseOver;
+        double x = e.GetPosition(track).X;
+        slider.Focus();
+        if (e.ClickCount == 2 && pendingClick == slider)
+        {
+            // Keep the first track jump and the reset in the same undo step.
+            pendingClick = null;
+            slider.Value = 0;
+            FinishGesture();
+            e.Handled = true;
+            return;
+        }
+
+        FinishGesture();
+        gestureStart = session.Current;
+        session.BeginGesture();
+        if (!onThumb)
+        {
+            // Capture can synchronously re-enter MouseMove. Use the original press position.
+            e.Handled = true;
+            slider.CaptureMouse();
+            dragTrack = track;
+            SetTrackValue(slider, track, x);
+        }
+        clickX = x;
+        dragging = slider;
+    }
+
+    private static void SetTrackValue(Slider slider, Track track, double x)
+    {
+        double width = track.ActualWidth - track.Thumb.ActualWidth;
+        if (width <= 0) return;
+        double fraction = Math.Clamp((x - track.Thumb.ActualWidth / 2) / width, 0, 1);
+        slider.Value = Math.Round(slider.Minimum + fraction * (slider.Maximum - slider.Minimum));
+    }
+
+    private void OnDragMove(object sender, MouseEventArgs e)
+    {
+        if (sender != dragging || dragTrack == null) return;
+        double x = e.GetPosition(dragTrack).X;
+        if (clickX is double start && Math.Abs(x - start) >= SystemParameters.MinimumHorizontalDragDistance)
+            clickX = null;
+        SetTrackValue(dragging, dragTrack, x);
+        e.Handled = true;
+    }
+
+    private void OnDragLeave(object sender, MouseEventArgs e)
+    {
+        if (sender == dragging && dragTrack != null && !dragging.IsMouseCaptured) FinishGesture();
+    }
+
     private void OnDragEnd(object sender, MouseEventArgs e)
     {
-        session.EndGesture();
-        UpdateButtons();
+        if (sender != dragging) return;
+        bool click = dragTrack == null ? gestureStart == session.Current : clickX != null;
+        FinishGesture(keepClick: click && e is MouseButtonEventArgs);
     }
-    private void OnSliderReset(object sender, MouseButtonEventArgs e)
+
+    private void FinishGesture(bool keepClick = false)
     {
-        ((Slider)sender).Value = 0;
-        e.Handled = true;
+        // Let WPF identify a double click. A single click is committed on the next independent edit.
+        var slider = dragging;
+        pendingClick = keepClick ? slider : null;
+        dragging = null;
+        dragTrack = null;
+        if (!keepClick)
+        {
+            gestureStart = null;
+            session.EndGesture();
+        }
+        if (slider?.IsMouseCaptured == true) slider.ReleaseMouseCapture();
     }
 
     internal void ApplyRecipe(DevelopSettings settings)
     {
-        session.EndGesture();
+        FinishGesture();
         session.Set(settings);
         SyncControls();
     }
@@ -124,8 +198,8 @@ public partial class DevelopWindow : Window
         RequestPreview();
     }
 
-    private void OnUndo(object sender, RoutedEventArgs e) { session.Undo(); SyncControls(); }
-    private void OnRedo(object sender, RoutedEventArgs e) { session.Redo(); SyncControls(); }
+    private void OnUndo(object sender, RoutedEventArgs e) { FinishGesture(); session.Undo(); SyncControls(); }
+    private void OnRedo(object sender, RoutedEventArgs e) { FinishGesture(); session.Redo(); SyncControls(); }
     private void OnReset(object sender, RoutedEventArgs e) => ApplyRecipe(new());
 
     private async void RequestPreview()
@@ -195,7 +269,10 @@ public partial class DevelopWindow : Window
         if (original == null || saving != null) return;
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z && UndoButton.IsEnabled) OnUndo(sender, e);
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y && RedoButton.IsEnabled) OnRedo(sender, e);
-        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Oem5) Compare.IsChecked = Compare.IsChecked != true;
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Oem5)
+        {
+            if (!e.IsRepeat) Compare.IsChecked = Compare.IsChecked != true;
+        }
         else return;
         e.Handled = true;
     }
@@ -237,7 +314,7 @@ public partial class DevelopWindow : Window
         Status.Text = "正在另存完整尺寸 JPEG…";
         try
         {
-            await DevelopExport.SaveAsync(file, session.Current, path, request.Token);
+            await DevelopExport.SaveAsync(file, session.Current, path, request.Token, sourceDigest);
             Status.Text = $"已保存 {dimensions}  ·  {Path.GetFileName(path)}";
         }
         catch (OperationCanceledException) { Status.Text = "已取消导出。"; }

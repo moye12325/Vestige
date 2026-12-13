@@ -83,14 +83,14 @@
             <Setter Property="Minimum" Value="-100" />
             <Setter Property="Maximum" Value="100" />
             <Setter Property="IsSnapToTickEnabled" Value="True" />
-            <Setter Property="IsMoveToPointEnabled" Value="True" />
             <Setter Property="TickFrequency" Value="1" />
             <Setter Property="Margin" Value="0,3,0,9" />
             <Setter Property="ToolTip" Value="双击归零，方向键微调" />
-            <EventSetter Event="MouseDoubleClick" Handler="OnSliderReset" />
             <EventSetter Event="ValueChanged" Handler="OnAdjust" />
             <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnDragStart" />
+            <EventSetter Event="PreviewMouseMove" Handler="OnDragMove" />
             <EventSetter Event="LostMouseCapture" Handler="OnDragEnd" />
+            <EventSetter Event="MouseLeave" Handler="OnDragLeave" />
             <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnDragEnd" />
         </Style>
     </Window.Resources>

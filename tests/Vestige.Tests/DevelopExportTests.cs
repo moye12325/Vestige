@@ -31,6 +31,28 @@ public sealed class DevelopExportTests
     }
 
     [TestMethod]
+    public async Task ConcurrentDevelopExportsProtectSameStemAcrossExtensions()
+    {
+        using var ws = new TestWorkspace();
+        var file = FramingTests.Sample(ws);
+        async Task<bool> Save(string name)
+        {
+            try
+            {
+                await DevelopExport.SaveAsync(file, new(Exposure: 15), Path.Combine(ws.Root, name), default);
+                return true;
+            }
+            catch (IOException) { return false; }
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            var results = await Task.WhenAll(Save($"Edit{i}.jpg"), Save($"EDIT{i}.JPEG"));
+            Assert.AreEqual(1, results.Count(done => done));
+        }
+        Assert.IsEmpty(Directory.EnumerateFiles(ws.Root, "*.tmp"));
+    }
+
+    [TestMethod]
     public async Task ConflictsInvalidNamesAndCancellationNeverReplaceFiles()
     {
         using var ws = new TestWorkspace();

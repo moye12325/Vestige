@@ -77,7 +77,9 @@ public sealed class RawDevelopDecoderTests
         using var ws = new TestWorkspace();
         var file = Photo(Fixture(ws, 6));
         var raw = await RawDevelopDecoder.SelectAsync(file);
-        var preview = await raw.DecodeAsync(32);
+        var preview = await raw.DecodeAsync(32, bitsPerChannel: 16);
+        Assert.AreEqual(PixelFormats.Rgb48, preview.Image.Format);
+        Assert.AreEqual(PixelFormats.Rgb48, await raw.WithFullFrameAsync((_, frame) => frame.Image.Format, default));
         var input = File.ReadAllBytes(file.FullPath);
         var target = Path.Combine(ws.Root, "result.jpg");
         var settings = new DevelopSettings(-5) { Crop = new(1),

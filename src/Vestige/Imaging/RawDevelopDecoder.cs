@@ -49,7 +49,7 @@ internal sealed class RawDevelopDecoder
         string root = Path.GetDirectoryName(source.Photo.FullPath)!;
         if (pins.PinDirectory(root) != parent) throw Changed();
         using var input = KeptRawFiles.OpenVerified(root, source);
-        var frame = await DecodeAsync(token: token).ConfigureAwait(false);
+        var frame = await DecodeAsync(bitsPerChannel: 16, token: token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         return use(source.Photo, frame);
     }

@@ -136,6 +136,7 @@ internal static partial class Program
             window.Show();
             await WaitFor(() => window.ExportButton.IsEnabled || !window.Status.Text.StartsWith("正在"));
             Check(window.ExportButton.IsEnabled && window.Status.Text.Contains("RAW"));
+            Check(Field<BitmapSource>(window, "rawInput").Format == System.Windows.Media.PixelFormats.Rgb48);
             Check(window.Preview.Source is BitmapSource { IsFrozen: true } image && Math.Max(image.PixelWidth, image.PixelHeight) <= 1600);
             var edit = new DevelopSettings(27, 8, -15, 12, 5, 2, 7)
             {

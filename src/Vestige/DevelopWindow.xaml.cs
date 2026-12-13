@@ -23,6 +23,7 @@ public partial class DevelopWindow : Window
     private Proof? original, edited;
     private string? sourceDigest;
     private RawDevelopDecoder? raw;
+    private BitmapSource? rawInput;
     private int sourceWidth, sourceHeight;
     private Slider? dragging, pendingClick;
     private Track? dragTrack;
@@ -41,6 +42,7 @@ public partial class DevelopWindow : Window
             lifetime.Dispose();
             MaskOverlay.Source = Preview.Source = null;
             original = edited = null;
+            rawInput = null;
         };
     }
 
@@ -53,11 +55,16 @@ public partial class DevelopWindow : Window
             {
                 Status.Text = "正在解码单张 RAW，关闭窗口可取消…";
                 raw = await RawDevelopDecoder.SelectAsync(file, token);
-                var frame = await raw.DecodeAsync(1600, token: token);
+                var frame = await raw.DecodeAsync(1600, bitsPerChannel: 16, token: token);
                 (sourceWidth, sourceHeight) = (frame.SourceWidth, frame.SourceHeight);
-                var hist = await Task.Run(() => DevelopHistogram.Measure(frame.Image, token), token);
+                var proof = await Task.Run(() =>
+                {
+                    var image = DevelopRenderer.Render(frame.Image, new(), token);
+                    return new Proof(image, DevelopHistogram.Measure(image, token));
+                }, token);
                 if (closed) return;
-                original = edited = new Proof(frame.Image, hist);
+                rawInput = frame.Image;
+                original = edited = proof;
             }
             else
             {
@@ -75,7 +82,7 @@ public partial class DevelopWindow : Window
             SyncControls(renderPreview: false);
             Display();
             UpdateButtons();
-            Status.Text = raw == null ? "调整只保存在当前窗口。另存配方可继续编辑。" : "RAW · 相机白平衡 · 8 位 sRGB 预览。另存 JPEG 保留原片。";
+            Status.Text = raw == null ? "调整只保存在当前窗口。另存配方可继续编辑。" : "RAW · 相机白平衡 · 16 位 sRGB 输入。另存 8 位 JPEG，保留原片。";
         }
         catch (Exception ex) { if (!closed) Status.Text = ex.Message; }
     }
@@ -249,6 +256,7 @@ public partial class DevelopWindow : Window
         render = request;
         var token = request.Token;
         var edit = session.Current;
+        var input = rawInput ?? source.Image;
         Compare.IsChecked = false;
         RefreshLabels();
         UpdateButtons();
@@ -258,7 +266,7 @@ public partial class DevelopWindow : Window
             await Task.Delay(45, token);
             var proof = edit == new DevelopSettings() ? source : await Task.Run(() =>
             {
-                var image = DevelopRenderer.Render(source.Image, edit, token);
+                var image = DevelopRenderer.Render(input, edit, token);
                 return new Proof(image, DevelopHistogram.Measure(image, token));
             }, token);
             if (token.IsCancellationRequested) return;

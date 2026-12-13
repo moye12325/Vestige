@@ -24,7 +24,11 @@ internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery
 internal static class FrameRenderer
 {
     // Lay out in oriented source pixels even when drawing a reduced preview.
-    public static BitmapSource Render(FramePhoto photo, FrameStyle style)
+    public static BitmapSource Render(FramePhoto photo, FrameStyle style) => RenderPrint(photo, style, out _);
+
+    internal readonly record struct PaperSample(Color Paper, Color Ink, bool Dark);
+
+    internal static BitmapSource RenderPrint(FramePhoto photo, FrameStyle style, out PaperSample sample)
     {
         style = BrandPlate.Apply(photo, style, BrandLogos.Load);
         int width = photo.Width, height = photo.Height;
@@ -47,7 +51,8 @@ internal static class FrameRenderer
             FramePaper.Warm => new SolidColorBrush(Color.FromRgb(248, 245, 237)),
             _ => Brushes.White
         };
-        Brush ink = dark ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromRgb(39, 39, 37));
+        var ink = dark ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromRgb(39, 39, 37));
+        sample = new(paper.Color, ink.Color, dark);
         Brush muted = new SolidColorBrush(frost && plate ? Color.FromRgb(224, 224, 220) :
             dark ? Color.FromRgb(198, 198, 194) : Color.FromRgb(95, 95, 90));
         // Keep small captions legible when a landscape photograph is fitted to a narrow view.
@@ -240,16 +245,7 @@ internal static class FrameRenderer
             strip?.Draw(dc);
             if (!markBounds.IsEmpty && style.Mark is { } source)
             {
-                int edge = (int)Math.Ceiling(Math.Max(markBounds.Width, markBounds.Height) * scale);
-                var stamp = FrameEffects.Reduce(source, edge);
-                if (style.MarkInk == FrameInk.Original) dc.DrawImage(stamp, markBounds);
-                else
-                {
-                    dc.PushOpacityMask(new ImageBrush(stamp));
-                    var vermilion = dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);
-                    dc.DrawRectangle(style.MarkInk == FrameInk.Auto ? ink : new SolidColorBrush(vermilion), null, markBounds);
-                    dc.Pop();
-                }
+                DrawMark(dc, source, markBounds, scale, style.MarkInk, dark, ink);
             }
             foreach (var accent in accents) dc.DrawRectangle(accent.Brush, null, accent.Bounds);
             foreach (var line in lines) dc.DrawText(line.Text, line.Origin);
@@ -260,6 +256,39 @@ internal static class FrameRenderer
         result.Render(visual);
         result.Freeze();
         return result;
+    }
+
+    private static void DrawMark(DrawingContext dc, BitmapSource source, Rect markBounds, double scale,
+        FrameInk markInk, bool dark, Brush ink)
+    {
+        int edge = (int)Math.Ceiling(Math.Max(markBounds.Width, markBounds.Height) * scale);
+        var stamp = FrameEffects.Reduce(source, edge);
+        if (markInk == FrameInk.Original) dc.DrawImage(stamp, markBounds);
+        else
+        {
+            dc.PushOpacityMask(new ImageBrush(stamp));
+            var vermilion = dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);
+            dc.DrawRectangle(markInk == FrameInk.Auto ? ink : new SolidColorBrush(vermilion), null, markBounds);
+            dc.Pop();
+        }
+    }
+
+    internal static BitmapSource SignatureDetail(BitmapSource source, FrameInk ink, PaperSample sample)
+    {
+        const int width = 900, height = 560;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(sample.Paper), null, new Rect(0, 0, width, height));
+            double zoom = Math.Min(width * .83 / source.PixelWidth, height * .77 / source.PixelHeight);
+            double w = source.PixelWidth * zoom, h = source.PixelHeight * zoom;
+            DrawMark(dc, source, new Rect((width - w) / 2, (height - h) / 2, w, h), 1,
+                ink, sample.Dark, new SolidColorBrush(sample.Ink));
+        }
+        var detail = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        detail.Render(visual);
+        detail.Freeze();
+        return detail;
     }
 
     private static (int Width, int Height) Expand(int width, int height, FrameRatio ratio)

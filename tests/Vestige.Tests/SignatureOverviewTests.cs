@@ -254,6 +254,107 @@ public sealed class SignatureOverviewTests
         ? throw new InvalidOperationException("Unavailable page")
         : SignatureArt.Create(name, kind, group, weight, edge));
 
+    [TestMethod]
+    public void PhotoProofUsesCurrentLayoutAndShowsActualInkDetailWithoutWriting() => InStudio(async studio =>
+    {
+        using var ws = new TestWorkspace();
+        var input = FramingTests.Sample(ws);
+        var photo = FramePhoto.Load(input, 500);
+        File.Delete(input.FullPath); // A proof must work from the existing preview alone.
+        Assert.IsFalse(studio.ProofButton.IsVisible);
+        var style = new FrameStyle(FrameTemplate.Signature, Border: 6, Paper: FramePaper.Charcoal,
+            Signature: "10 / 25", MarkScale: 125, Ratio: FrameRatio.Square, CollectorsPrint: true);
+        studio.SetProof(photo, style);
+        studio.Restore(new("秋山", SignatureKind.Gesture, 4, 115));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.IsTrue(studio.ProofButton.IsVisible);
+        Click(studio.ProofButton);
+        await Until(() => studio.PrintProof.Source != null);
+        var result = (BitmapSource)studio.PrintProof.Source;
+        Assert.AreEqual(result.PixelHeight, result.PixelWidth);
+        Assert.IsNotNull(studio.InkDetail.Source);
+        Assert.IsGreaterThanOrEqualTo(720, ((BitmapSource)studio.InkDetail.Source).PixelWidth);
+        Assert.AreEqual(125, studio.ProofScale);
+        studio.UpdateLayout();
+        Assert.IsGreaterThan(70d, studio.PrintProof.ActualHeight);
+        Assert.IsGreaterThan(70d, studio.InkDetail.ActualWidth);
+        studio.ProofSize.Value = 145;
+        Assert.AreEqual(145, studio.ProofScale);
+        studio.Choices.SelectedIndex = 3;
+        await Until(() => studio.PrintProof.Source != null && studio.PrintProof.Source != result);
+        Assert.AreEqual(FrameInk.Original, studio.Ink);
+        var expected = FrameRenderer.Render(photo, style with { Mark = studio.SelectedMark(), MarkScale = 145, MarkInk = studio.Ink });
+        static byte[] Pixels(BitmapSource image)
+        {
+            var bytes = new byte[image.PixelWidth * image.PixelHeight * 4];
+            image.CopyPixels(bytes, image.PixelWidth * 4, 0);
+            return bytes;
+        }
+        CollectionAssert.AreEqual(Pixels(expected), Pixels((BitmapSource)studio.PrintProof.Source));
+        Click(studio.OverviewButton);
+        Assert.IsFalse(studio.ProofButton.IsVisible);
+        await Until(() => Cards(studio)[1].IsEnabled);
+        Click(Cards(studio)[1]);
+        await Until(() => studio.PrintProof.IsVisible && studio.PrintProof.Source != null);
+        Assert.AreEqual(145, studio.ProofScale);
+        studio.NameInput.Text = "";
+        Assert.IsNull(studio.PrintProof.Source);
+        Assert.IsNull(studio.InkDetail.Source);
+        Assert.IsEmpty(Directory.GetFiles(ws.Root));
+    });
+
+    [TestMethod]
+    public void ProofKeepsCustomInkAndNeverPrintsAStaleName() => InStudio(async studio =>
+    {
+        using var ws = new TestWorkspace();
+        var photo = FramePhoto.Load(FramingTests.Sample(ws), 480);
+        var style = new FrameStyle(FrameTemplate.Signature, Paper: FramePaper.Charcoal,
+            MarkInk: FrameInk.Vermilion, Mark: SignatureArt.Create("Sky", SignatureKind.Gesture, 0, 100));
+        studio.SetProof(photo, style);
+        studio.Restore(new("Sky", SignatureKind.Gesture, 0, 100));
+        Click(studio.ProofButton);
+        await Until(() => studio.PrintProof.Source != null);
+        Assert.AreEqual(FrameInk.Vermilion, studio.Ink);
+        studio.ProofInk.SelectedIndex = (int)FrameInk.Auto;
+        studio.NameInput.Text = "Fresh";
+        studio.ProofSize.Value = 140;
+        studio.WeightSlider.Value = 85;
+        Assert.IsNull(studio.PrintProof.Source);
+        await Until(() => studio.PrintProof.Source != null);
+        Assert.AreEqual(FrameInk.Auto, studio.Ink);
+        Assert.AreEqual(new SignatureRecipe("Fresh", SignatureKind.Gesture, 0, 85), studio.Recipe);
+        studio.ProofInk.SelectedIndex = (int)FrameInk.Vermilion;
+        studio.NameInput.Text = "";
+        studio.ProofSize.Value = 85;
+        await Task.Delay(200);
+        Assert.IsNull(studio.PrintProof.Source);
+        Assert.IsNull(studio.InkDetail.Source);
+        Assert.Contains("输入名字", studio.ProofPrompt.Text);
+        studio.NameInput.Text = "Cloud";
+        await Until(() => studio.PrintProof.Source != null);
+        Assert.AreEqual(FrameInk.Vermilion, studio.Ink);
+        Click(studio.ProofButton);
+        Assert.IsTrue(studio.LargePreview.IsVisible);
+        Assert.IsNull(studio.PrintProof.Source);
+        Assert.IsNull(studio.Mark);
+    });
+
+    [TestMethod]
+    public void FailedLayoutDoesNotPreventSavingTheSignature() => InStudio(async studio =>
+    {
+        using var ws = new TestWorkspace();
+        var photo = FramePhoto.Load(FramingTests.Sample(ws), 480);
+        studio.SetProof(photo, new FrameStyle(FrameTemplate.Signature, Signature: "One\nTwo"));
+        studio.NameInput.Text = "Sky";
+        Click(studio.ProofButton);
+        await Until(() => studio.ProofPrompt.Text.Contains("文字"));
+        Assert.IsNull(studio.PrintProof.Source);
+        Assert.IsTrue(studio.SaveButton.IsEnabled);
+        Assert.IsNotNull(studio.SelectedMark());
+        Click(studio.ProofButton);
+        Assert.IsTrue(studio.PaperSamples.IsVisible);
+    });
+
     private static Button[] Cards(SignatureWindow studio) =>
         studio.OverviewCards.Children.OfType<Button>().ToArray();
 

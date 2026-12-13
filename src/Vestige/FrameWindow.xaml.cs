@@ -298,10 +298,12 @@ public partial class FrameWindow : Window
     private void OnGenerateSignature(object sender, RoutedEventArgs e)
     {
         var studio = new SignatureWindow { Owner = this };
+        if (photo != null) studio.SetProof(photo, StyleOptions());
         if (recipe is not null) studio.Restore(recipe);
         if (studio.ShowDialog() != true) return;
         SetMark(studio.Mark);
         recipe = studio.Recipe;
+        if (studio.ProofScale is int size) MarkScaleSlider.Value = size;
         MarkInkPicker.SelectedIndex = (int)studio.Ink;
         MarkArea.IsExpanded = true;
         SettingsNote.Text = "已应用签名。保存为个人预设后可再次使用。";

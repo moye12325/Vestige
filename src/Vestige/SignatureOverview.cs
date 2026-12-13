@@ -41,6 +41,7 @@ public partial class SignatureWindow
     private void SetOverview(bool open)
     {
         overview = open;
+        UpdateProofPanels();
         overviewPage = 0;
         PageNavigation.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = open ? "草签一览" : "签名工坊";
@@ -124,6 +125,12 @@ public partial class SignatureWindow
 
     private void OnStudioKey(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control && ProofButton.IsVisible)
+        {
+            if (!e.IsRepeat) ToggleProof();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.G && Keyboard.Modifiers == ModifierKeys.Control)
         {
             if (!e.IsRepeat) SetOverview(!overview);

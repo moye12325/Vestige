@@ -16,6 +16,9 @@
                         Foreground="{DynamicResource Accent}" BorderBrush="{DynamicResource Accent}"
                         Content="草签一览" Click="OnToggleOverview" AutomationProperties.AcceleratorKey="Ctrl+G"
                         ToolTip="比较十四组草签 (Ctrl+G)" />
+                <Button x:Name="ProofButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,8,0"
+                        Style="{DynamicResource ToolButton}" Content="照片试签" Click="OnToggleProof"
+                        ToolTip="切换笔迹与照片试签 (Ctrl+P)" AutomationProperties.AcceleratorKey="Ctrl+P" />
                 <TextBlock x:Name="Heading" Text="签名工坊" FontFamily="Georgia, SimSun" FontSize="26" />
             </DockPanel>
             <TextBlock x:Name="Hint" Margin="0,6,0,16" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
@@ -37,13 +40,43 @@
         </StackPanel>
         <Grid x:Name="PreviewPanel" Grid.Row="1" Margin="0,20,0,12">
             <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="48" /><RowDefinition Height="100" /></Grid.RowDefinitions>
-            <Border Background="#FAF8F2" CornerRadius="3">
+            <Border x:Name="InkPanel" Background="#FAF8F2" CornerRadius="3">
                 <Grid>
                     <Image x:Name="LargePreview" Margin="34,24" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock x:Name="Prompt" Text="在上方输入名字" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>
-            <UniformGrid Columns="2" Grid.Row="1" Margin="0,5,0,0">
+            <Grid x:Name="ProofPanel" Grid.RowSpan="2" Visibility="Collapsed">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                <Border Background="#333635" CornerRadius="4" Padding="10" Margin="0,0,6,0">
+                    <Grid>
+                        <Image x:Name="PrintProof" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="当前照片试签" />
+                        <TextBlock x:Name="ProofPrompt" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="WhiteSmoke" AutomationProperties.LiveSetting="Polite" />
+                    </Grid>
+                </Border>
+                <DockPanel Grid.Column="1" Margin="8,0,0,0">
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <TextBlock Text="大小" VerticalAlignment="Center" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=ProofSize, Path=Value, StringFormat={}{0:0}%}" Width="40" TextAlignment="Right" VerticalAlignment="Center" />
+                        <Slider x:Name="ProofSize" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                Margin="5,0" AutomationProperties.Name="照片上的落款大小" />
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
+                        <ComboBox x:Name="ProofInk" DockPanel.Dock="Right" Width="100" Padding="6,3" SelectedIndex="1"
+                                  AutomationProperties.Name="照片上的落款墨色" ToolTip="仅调整装裱墨色，另存签名保留原色">
+                            <ComboBoxItem Content="原色" />
+                            <ComboBoxItem Content="自动黑白" />
+                            <ComboBoxItem Content="朱砂" />
+                        </ComboBox>
+                        <TextBlock Text="笔迹放大" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13" />
+                    </DockPanel>
+                    <Border Background="#E6E5E0" CornerRadius="3">
+                        <Image x:Name="InkDetail" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="当前纸色上的签名放大图" />
+                    </Border>
+                </DockPanel>
+            </Grid>
+            <UniformGrid x:Name="PaperSamples" Columns="2" Grid.Row="1" Margin="0,5,0,0">
                 <Border Background="#F3EFE5">
                     <Grid>
                         <TextBlock Text="浅纸" VerticalAlignment="Center" Margin="12,0" Foreground="#6D685C" FontSize="12" />

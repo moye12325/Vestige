@@ -20,7 +20,7 @@ public partial class SignatureWindow : Window
     private SignatureKind selection = SignatureKind.Gesture;
     internal SignatureRecipe Recipe => new(NameInput.Text.Trim(), selection, variant, (int)WeightSlider.Value);
     internal BitmapSource? Mark { get; private set; }
-    internal FrameInk Ink => selection == SignatureKind.Seal ? FrameInk.Original : FrameInk.Auto;
+    internal FrameInk Ink => (FrameInk)ProofInk.SelectedIndex;
 
     public SignatureWindow() : this(SignatureArt.Create) { }
 
@@ -32,7 +32,7 @@ public partial class SignatureWindow : Window
         NameInput.TextChanged += (_, _) => { variant = 0; Refresh(); };
         WeightSlider.ValueChanged += (_, _) => Refresh();
         Loaded += (_, _) => NameInput.Focus();
-        Closed += (_, _) => revision++;
+        Closed += (_, _) => { revision++; ResetProof(); };
     }
 
     internal void Restore(SignatureRecipe recipe)
@@ -60,6 +60,7 @@ public partial class SignatureWindow : Window
     private async void Refresh(bool immediate = false)
     {
         int current = ++revision;
+        ResetProof();
         var recipe = Recipe;
         int? firstGroup = overview ? overviewPage * GesturesPerPage : null;
         PreviousGroup.IsEnabled = SaveButton.IsEnabled = ApplyButton.IsEnabled = NextGroup.IsEnabled = false;
@@ -85,6 +86,7 @@ public partial class SignatureWindow : Window
             Choices.ItemsSource = previews;
             Choices.SelectedItem = previews.FirstOrDefault(item => item.Kind == recipe.Kind) ?? previews[0];
             Choices.IsEnabled = true;
+            RefreshProof();
             Prompt.Text = "";
             string status = previews.Length == Enum.GetValues<SignatureKind>().Length ? "透明底，长边 2048 像素" : "部分笔迹暂不可用";
             Note.Text = $"第 {recipe.Variant + 1L} 组  ·  {status}";
@@ -104,7 +106,7 @@ public partial class SignatureWindow : Window
     {
         Choices.ItemsSource = null;
         LargePreview.Source = LightInk.Source = DarkInk.Source = null;
-        Prompt.Text = OverviewPrompt.Text = message;
+        Prompt.Text = OverviewPrompt.Text = ProofPrompt.Text = message;
     }
 
     private static string GestureName(int group) => SignatureArt.GestureName(group);
@@ -150,9 +152,11 @@ public partial class SignatureWindow : Window
                 Choices.SelectedItem = e.RemovedItems[0];
             return;
         }
+        SelectInk(item.Kind);
         selection = item.Kind;
         LargePreview.Source = LightInk.Source = item.Preview;
         DarkInk.Source = OnCharcoal(item);
+        if (Choices.IsEnabled) RefreshProof();
     }
 
     private static ImageSource OnCharcoal(Choice item)

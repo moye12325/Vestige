@@ -15,6 +15,7 @@ public sealed class FramingTests
         if (tagged)
         {
             metadata.CameraModel = "Test 35";
+            metadata.CameraManufacturer = "Studio";
             metadata.SetQuery("/app1/ifd/{ushort=274}", (ushort)6);
             metadata.SetQuery("/app1/ifd/exif/{ushort=34855}", (ushort)200);
             metadata.SetQuery("/app1/ifd/exif/{ushort=33434}", (250UL << 32) | 1UL);
@@ -60,6 +61,90 @@ public sealed class FramingTests
             CollectionAssert.AreEqual(Region(plain, 0, 0, 300, 200), Region(framed, 20, template == FrameTemplate.Cinema ? 40 : 20, 300, 200));
             Assert.IsTrue(framed.IsFrozen);
         }
+    }
+
+    [TestMethod]
+    public void EdgeToEdgeCameraStripHasAnInsetForTextAndAnUntouchedPhotograph()
+    {
+        using var ws = new TestWorkspace();
+        var photo = FramePhoto.Load(Sample(ws));
+        var framed = FrameRenderer.Render(photo, new(FrameTemplate.Camera, 0));
+        Assert.AreEqual(400, framed.PixelWidth);
+        Assert.IsGreaterThan(638, framed.PixelHeight);
+        CollectionAssert.AreEqual(Region(FrameRenderer.Render(photo, new(Border: 0)), 0, 0, 400, 600),
+            Region(framed, 0, 0, 400, 600));
+        Assert.IsTrue(Region(framed, 0, 600, 8, framed.PixelHeight - 600).All(b => b == 255));
+        Assert.IsTrue(Region(framed, 392, 600, 8, framed.PixelHeight - 600).All(b => b == 255));
+    }
+
+    [TestMethod]
+    public void RoundingOnlyMasksCornersAndFloatingShadowsFollowThePhoto()
+    {
+        var photo = Bands();
+        var plain = FrameRenderer.Render(photo, new(Border: 0));
+        foreach (var template in Enum.GetValues<FrameTemplate>())
+        {
+            var style = new FrameStyle(template, 10, Corner: 8);
+            int top = template == FrameTemplate.Cinema ? 40 : 20;
+            var framed = FrameRenderer.Render(photo, style);
+            CollectionAssert.AreNotEqual(Region(plain, 0, 0, 1, 1), Region(framed, 20, top, 1, 1));
+            CollectionAssert.AreEqual(Region(plain, 0, 16, 300, 168), Region(framed, 20, top + 16, 300, 168));
+            if (template is not (FrameTemplate.Float or FrameTemplate.Frost)) continue;
+            var flat = FrameRenderer.Render(photo, style with { Lift = 0 });
+            Assert.IsGreaterThan(Region(framed, 170, 222, 1, 1)[1], Region(flat, 170, 222, 1, 1)[1]);
+        }
+    }
+
+    [TestMethod]
+    public void FrostPanelUsesOnlySelectedMetadataAndCollapsesForMissingFields()
+    {
+        using var ws = new TestWorkspace();
+        var photo = FramePhoto.Load(Sample(ws));
+        Assert.AreEqual("Studio", photo.Make);
+        var style = new FrameStyle(FrameTemplate.Frost, 8, FrostInfo: true, Corner: 3, Badge: FrameBadge.Aperture);
+        var result = FrameRenderer.Render(photo, style);
+        var plain = FrameRenderer.Render(photo, style with { FrostInfo = false });
+        Assert.IsGreaterThan(plain.PixelHeight, result.PixelHeight);
+        var hidden = FrameRenderer.Render(photo, style with { ShowCamera = false, ShowParameters = false });
+        CollectionAssert.AreEqual(Region(plain, 0, 0, 464, 664), Region(hidden, 0, 0, 464, 664));
+        var missing = FrameRenderer.Render(Bands(), style);
+        Assert.AreEqual(232, missing.PixelHeight);
+        var preview = FrameRenderer.Render(FramePhoto.Load(Sample(ws, "small.jpg"), 300), style);
+        Assert.AreEqual((result.PixelHeight + 1) / 2, preview.PixelHeight);
+        var white = FrameRenderer.Render(photo, style with { Template = FrameTemplate.Camera, Border = 0, Corner = 0 });
+        var camera = FrameRenderer.Render(photo, style with { Template = FrameTemplate.Camera, Border = 0, Corner = 0, Badge = FrameBadge.Camera });
+        CollectionAssert.AreNotEqual(Region(white, 0, 600, 400, white.PixelHeight - 600),
+            Region(camera, 0, 600, 400, camera.PixelHeight - 600));
+    }
+
+    [TestMethod]
+    public void CameraMakeIsNotRepeatedAndCanBeHiddenEvenWhenEmbeddedInTheModel()
+    {
+        var style = new FrameStyle(FrameTemplate.Camera, 0);
+        var photo = Bands() with { Camera = "NIKON Z 8", Make = "NIKON CORPORATION" };
+        byte[] Strip(FramePhoto input, FrameStyle options)
+        {
+            var result = FrameRenderer.Render(input, options);
+            return Region(result, 0, 200, 300, result.PixelHeight - 200);
+        }
+        CollectionAssert.AreEqual(Strip(photo with { Make = "" }, style), Strip(photo, style));
+        CollectionAssert.AreEqual(Strip(photo with { Make = "", Camera = "Z 8" }, style),
+            Strip(photo, style with { ShowMake = false }));
+        CollectionAssert.AreEqual(Strip(photo with { Camera = "Canon EOS R5", Make = "" }, style),
+            Strip(photo with { Camera = "Canon EOS R5", Make = "Canon" }, style));
+    }
+
+    [TestMethod]
+    public void CameraStripUsesCustomPngAndLongMetadataWrapsWithoutClipping()
+    {
+        var stamp = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr24, null, new byte[] { 0, 0, 240 }, 3);
+        var photo = Bands() with { Camera = "Studio 35", FocalLength = "35 mm", Aperture = "f/2", Shutter = "1/250 s", Iso = "ISO 100" };
+        var style = new FrameStyle(FrameTemplate.Camera, 0, Mark: stamp);
+        var plate = FrameRenderer.Render(photo, style);
+        Assert.IsTrue(Region(plate, 0, 200, 50, plate.PixelHeight - 200).Chunk(4).Any(p => p[2] > p[1] + 120));
+        var wide = FrameRenderer.Render(photo with { Camera = new string('W', 27) }, style);
+        Assert.IsGreaterThan(plate.PixelHeight, wide.PixelHeight);
+        Assert.IsTrue(Region(wide, 298, 200, 2, wide.PixelHeight - 200).All(b => b == 255));
     }
 
     [TestMethod]
@@ -391,6 +476,13 @@ public sealed class FramingTests
         var original = presets.Get("old");
         Assert.AreEqual(FrameInk.Original, original.MarkInk);
         Assert.AreEqual(100, original.MarkScale);
+        Assert.AreEqual(0, original.Corner);
+        Assert.IsFalse(original.FrostInfo);
+        foreach (var broken in new[] { original with { Corner = 41 }, original with { Lift = -1 }, original with { Badge = (FrameBadge)99 } })
+        {
+            presets.Save("bad", broken);
+            Assert.Throws<InvalidDataException>(() => presets.Get("bad"));
+        }
         presets.Save("bad", original with { MarkScale = 200 });
         Assert.Throws<InvalidDataException>(() => presets.Get("bad"));
         presets.Save("bad", original with { MarkInk = (FrameInk)99 });

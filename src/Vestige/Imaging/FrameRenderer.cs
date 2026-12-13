@@ -9,6 +9,7 @@ namespace Vestige.Imaging;
 internal enum FrameTemplate { Gallery, Camera, Editorial, Frost, Palette, Film, Adaptive, Museum, Signature, Float, Cinema, Linen }
 internal enum FrameRatio { Auto, Square, Portrait, Wide, Story, Print, VerticalPrint, Classic, VerticalClassic }
 internal enum FramePaper { White, Warm, Charcoal }
+internal enum FrameBadge { Camera, Rangefinder, Aperture, None }
 internal enum FrameInk { Original, Auto, Vermilion }
 internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery, int Border = 4,
     FramePaper Paper = FramePaper.White, string Title = "", string Signature = "",
@@ -16,7 +17,9 @@ internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery
     bool ShowFocalLength = true, bool ShowAperture = true, bool ShowShutter = true, bool ShowIso = true,
     int Blur = 6, int Number = 1, FrameRatio Ratio = FrameRatio.Auto, string Font = "",
     [property: System.Text.Json.Serialization.JsonIgnore] BitmapSource? Mark = null,
-    int MarkScale = 100, FrameInk MarkInk = FrameInk.Original);
+    int MarkScale = 100, FrameInk MarkInk = FrameInk.Original,
+    int Corner = 0, int Lift = 6, bool FrostInfo = false, FrameBadge Badge = FrameBadge.Camera,
+    bool ShowMake = true);
 
 internal static class FrameRenderer
 {
@@ -30,7 +33,10 @@ internal static class FrameRenderer
         bool adaptive = style.Template == FrameTemplate.Adaptive;
         bool museum = style.Template == FrameTemplate.Museum;
         bool cinema = style.Template == FrameTemplate.Cinema;
-        bool dark = film || cinema || (!adaptive && style.Paper == FramePaper.Charcoal);
+        bool frost = style.Template == FrameTemplate.Frost;
+        bool plate = style.Template == FrameTemplate.Camera || (frost && style.FrostInfo);
+        double radius = unit * style.Corner / 100d;
+        bool dark = (frost && plate) || film || cinema || (!adaptive && style.Paper == FramePaper.Charcoal);
         SolidColorBrush paper = style.Paper switch
         {
             _ when adaptive => new SolidColorBrush(FrameEffects.AdaptivePaper(photo.Image)),
@@ -71,7 +77,8 @@ internal static class FrameRenderer
         double captionTop = y;
         bool pairMark = style.Template is FrameTemplate.Gallery or FrameTemplate.Adaptive or FrameTemplate.Museum
             or FrameTemplate.Editorial or FrameTemplate.Float or FrameTemplate.Linen;
-        if (style.Mark is { } mark && style.Template != FrameTemplate.Frost)
+        CameraPlate? strip = null;
+        if (style.Mark is { } mark && !frost && !plate)
         {
             double factor = Math.Min(unit * .20 / mark.PixelWidth, unit * .065 / mark.PixelHeight) * style.MarkScale / 100d;
             double mw = mark.PixelWidth * factor, mh = mark.PixelHeight * factor;
@@ -138,18 +145,10 @@ internal static class FrameRenderer
                 Row(label);
             }
         }
-        else if (style.Template == FrameTemplate.Camera)
+        else if (plate)
         {
-            var camera = Text(style.ShowCamera ? photo.Camera : "", .028, ink, "Segoe UI Semibold, Microsoft YaHei UI");
-            var settings = Text(photo.FormatParameters(style), .025, muted);
-            if (camera.Width > 0 && settings.Width > 0 && camera.Width + settings.Width + .04 * unit <= width)
-                Row(camera, settings);
-            else
-            {
-                Row(camera);
-                Row(settings);
-            }
-            if (style.ShowLens) Row(Text(photo.Lens, .020, muted));
+            strip = CameraPlate.Layout(photo, style, border, typeScale, ink, muted);
+            if (strip is not null) markBounds = strip.Mark;
         }
         else if (style.Template != FrameTemplate.Frost)
         {
@@ -187,6 +186,7 @@ internal static class FrameRenderer
         int layoutWidth = width + 2 * border;
         bool empty = lines.Count == 0 && accents.Count == 0 && markBounds.IsEmpty;
         int layoutHeight = empty ? height + 2 * top : (int)Math.Ceiling(y + Math.Max(unit * .02, top * .7));
+        if (strip is not null) layoutHeight = (int)Math.Ceiling(top + height + strip.Height);
         if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
         var (canvasWidth, canvasHeight) = Expand(layoutWidth, layoutHeight, style.Ratio);
         int dx = (canvasWidth - layoutWidth) / 2, dy = (canvasHeight - layoutHeight) / 2;
@@ -199,14 +199,21 @@ internal static class FrameRenderer
             dc.PushTransform(new ScaleTransform(scale, scale));
             var canvas = new Rect(0, 0, targetWidth / scale, targetHeight / scale);
             var image = new Rect(border + dx, top + dy, width, height);
-            if (style.Template == FrameTemplate.Frost && (canvasWidth > width || canvasHeight > height))
+            if (frost && (radius > 0 || canvasWidth > width || canvasHeight > height))
+            {
                 FrameEffects.Frost(dc, photo.Image, canvas, image, paper, style.Blur);
-            if (style.Template == FrameTemplate.Float && border > 0) FrameEffects.Shadow(dc, image, .06);
+                if (strip is not null) FrameEffects.ShadeFooter(dc, canvas, image.Bottom, strip.Height);
+            }
+            if (frost || style.Template == FrameTemplate.Float)
+                FrameEffects.Shadow(dc, image, radius, style.Lift, frost);
             if (style.Template == FrameTemplate.Linen) FrameEffects.PaperTexture(dc, canvas, unit, .065);
             if ((museum || adaptive) && border > 0) FrameEffects.PaperTexture(dc, canvas, unit, .026);
-            if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, paper.Color);
+            if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, paper.Color, radius);
+            if (radius > 0) dc.PushClip(new RectangleGeometry(image, radius, radius));
             dc.DrawImage(photo.Image, image);
+            if (radius > 0) dc.Pop();
             dc.PushTransform(new TranslateTransform(dx, dy));
+            strip?.Draw(dc);
             if (!markBounds.IsEmpty && style.Mark is { } source)
             {
                 int edge = (int)Math.Ceiling(Math.Max(markBounds.Width, markBounds.Height) * scale);

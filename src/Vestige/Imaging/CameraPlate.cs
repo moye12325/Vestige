@@ -1,0 +1,132 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+
+namespace Vestige.Imaging;
+
+// All coordinates are oriented source pixels, shared by preview and export.
+internal sealed class CameraPlate
+{
+    private readonly List<(FormattedText Text, Point Position)> lines = [];
+    private Rect icon = Rect.Empty;
+    private Rect rule = Rect.Empty;
+    private FrameBadge badge;
+    private Brush ink = Brushes.Black;
+    public Rect Mark { get; private set; } = Rect.Empty;
+    public double Height { get; private set; }
+
+    public static CameraPlate? Layout(FramePhoto photo, FrameStyle style, int border, double typeScale,
+        Brush ink, Brush muted)
+    {
+        bool glass = style.Template == FrameTemplate.Frost;
+        string model = style.ShowCamera ? photo.CameraLabel(style.ShowMake) : "";
+        string lens = style.ShowLens ? photo.Lens : "";
+        string exposure = photo.FormatParameters(style);
+        if (model.Length + exposure.Length + lens.Length == 0 && style.Mark is null) return null;
+
+        var plate = new CameraPlate { badge = style.Badge, ink = ink };
+        double unit = Math.Min(photo.Width, photo.Height);
+        double em = unit * typeScale;
+        double left = Math.Max(border, em * .041);
+        double right = photo.Width + border * 2 - left;
+        double width = right - left;
+        FormattedText? Text(string value, double size, Brush color, bool bold = false)
+        {
+            if (value.Length == 0) return null;
+            var family = new FontFamily((style.Font.Length == 0 ? "Segoe UI" : style.Font) + ", Microsoft YaHei UI");
+            var face = new Typeface(family, FontStyles.Normal, bold ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal);
+            var text = new FormattedText(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                face, Math.Max(1, size * em), color, 1);
+            if (text.Width + Math.Max(0, text.OverhangTrailing) > width)
+                throw new InvalidDataException("拍摄信息超出铭牌宽度，请关闭部分字段或更换字体。");
+            return text;
+        }
+        var camera = Text(model, .030, ink, true);
+        var optics = Text(lens, .0185, muted);
+        var settings = Text(exposure, .0235, ink);
+        double gap = .019 * em;
+        double iconWidth = 0, iconHeight = 0;
+        if (style.Mark is { } mark)
+        {
+            double scale = Math.Min(.119 * em / mark.PixelWidth, .043 * em / mark.PixelHeight) * style.MarkScale / 100d;
+            iconWidth = mark.PixelWidth * scale;
+            iconHeight = mark.PixelHeight * scale;
+        }
+        else if (style.Badge != FrameBadge.None && (camera is not null || optics is not null))
+            iconWidth = iconHeight = .044 * em;
+
+        double labelWidth = Math.Max(camera?.Width ?? 0, optics?.Width ?? 0);
+        double graphic = iconWidth + (iconWidth > 0 && labelWidth > 0 ? gap : 0);
+        double labelHeight = (camera?.Height ?? 0) + (optics?.Height ?? 0);
+        bool stackLogo = graphic + labelWidth > width;
+        bool stackSettings = settings is not null && (stackLogo || graphic + labelWidth + gap * 4 + settings.Width > width);
+        double headHeight = stackLogo ? iconHeight + gap + labelHeight : Math.Max(iconHeight, labelHeight);
+        double body = stackSettings ? headHeight + gap * .6 + settings!.Height : Math.Max(headHeight, settings?.Height ?? 0);
+        double pad = Math.Max(em * .032, border * (glass ? .48 : .35));
+        double top = photo.Height + border + pad;
+        plate.Height = body + pad * 2;
+        double center = top + (stackSettings ? headHeight : body) / 2;
+        if (iconWidth > 0)
+        {
+            var bounds = new Rect(labelWidth == 0 && settings is null ? (left + right - iconWidth) / 2 : left,
+                stackLogo ? top : center - iconHeight / 2, iconWidth, iconHeight);
+            if (style.Mark is null) plate.icon = bounds;
+            else plate.Mark = bounds;
+        }
+        double x = stackLogo ? left : left + graphic;
+        double y = stackLogo ? top + iconHeight + gap : center - labelHeight / 2;
+        if (camera is not null) plate.lines.Add((camera, new Point(x, y)));
+        if (optics is not null) plate.lines.Add((optics, new Point(x, y + (camera?.Height ?? 0))));
+        if (settings is not null)
+        {
+            bool single = labelWidth + graphic == 0;
+            double sx = single ? (left + right - settings.Width) / 2 : stackSettings ? left : right - settings.Width;
+            double sy = stackSettings ? top + body - settings.Height : center - settings.Height / 2;
+            plate.lines.Add((settings, new Point(sx, sy)));
+            if (!stackSettings && !single)
+                plate.rule = new Rect(sx - 1.65 * gap, center - em * .015, Math.Max(1, em * .001), em * .030);
+        }
+        return plate;
+    }
+
+    public void Draw(DrawingContext dc)
+    {
+        if (!rule.IsEmpty)
+        {
+            dc.PushOpacity(.29);
+            dc.DrawRectangle(ink, null, rule);
+            dc.Pop();
+        }
+        foreach (var (text, origin) in lines) dc.DrawText(text, origin);
+        if (icon.IsEmpty) return;
+        dc.PushTransform(new MatrixTransform(icon.Width / 48, 0, 0, icon.Height / 48, icon.X, icon.Y));
+        var pen = new Pen(ink, 2.8) { LineJoin = PenLineJoin.Round };
+        if (badge == FrameBadge.Aperture)
+        {
+            dc.DrawEllipse(null, pen, new Point(24, 24), 21, 21);
+            for (int i = 0; i < 6; i++)
+            {
+                dc.PushTransform(new RotateTransform(60 * i, 24, 24));
+                dc.DrawLine(pen, new Point(19, 15.34), new Point(43, 15.34));
+                dc.Pop();
+            }
+        }
+        else
+        {
+            if (badge == FrameBadge.Camera)
+                dc.DrawGeometry(null, pen, Geometry.Parse("M6 13 H13 L17 7 H31 L35 13 H42 Q46 13 46 17 V36 Q46 40 42 40 H6 Q2 40 2 36 V17 Q2 13 6 13 Z"));
+            else
+            {
+                dc.DrawRoundedRectangle(null, pen, new Rect(2, 9, 44, 30), 3, 3);
+                dc.DrawRectangle(ink, null, new Rect(7, 5, 9, 4));
+                dc.DrawRectangle(ink, null, new Rect(35, 13, 7, 4));
+                dc.DrawRectangle(ink, null, new Rect(6, 15, 4, 20));
+            }
+            var center = new Point(24, badge == FrameBadge.Camera ? 26 : 25);
+            dc.DrawEllipse(null, pen, center, 9, 9);
+            dc.DrawEllipse(ink, null, center, 3, 3);
+        }
+        dc.Pop();
+    }
+}

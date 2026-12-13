@@ -191,6 +191,22 @@
                         </DockPanel>
                         <Slider x:Name="BorderSlider" Minimum="0" Maximum="15" Value="4" TickFrequency="1"
                                 IsSnapToTickEnabled="True" AutomationProperties.Name="边宽百分比" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                       Text="{Binding ElementName=CornerSlider, Path=Value, StringFormat={}{0:0}%}" />
+                            <TextBlock Text="圆角 · 0% 为方角" Style="{StaticResource LabelText}" />
+                        </DockPanel>
+                        <Slider x:Name="CornerSlider" Minimum="0" Maximum="12" Value="0" TickFrequency="1" IsSnapToTickEnabled="True"
+                                AutomationProperties.Name="照片圆角半径占短边的百分比" ToolTip="圆角会遮住照片四角，设为 0 可显示完整照片。" />
+                        <StackPanel x:Name="LiftArea">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                           Text="{Binding ElementName=LiftSlider, Path=Value, StringFormat={}{0:0} / 10}" />
+                                <TextBlock Text="悬浮投影" Style="{StaticResource LabelText}" />
+                            </DockPanel>
+                            <Slider x:Name="LiftSlider" Minimum="0" Maximum="10" Value="6" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="悬浮投影强度" />
+                        </StackPanel>
                         <StackPanel x:Name="BlurArea">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
@@ -199,6 +215,7 @@
                             </DockPanel>
                             <Slider x:Name="BlurSlider" Minimum="1" Maximum="10" Value="6" TickFrequency="1"
                                     IsSnapToTickEnabled="True" AutomationProperties.Name="玻璃雾度" />
+                            <CheckBox x:Name="FrostInfoCheck" Content="底部显示拍摄信息" Margin="0,14,0,0" />
                         </StackPanel>
                         <StackPanel x:Name="TitleArea">
                             <TextBlock Text="作品标题 · 留空则隐藏" Style="{StaticResource LabelText}" />
@@ -210,8 +227,16 @@
                         </StackPanel>
                         <StackPanel x:Name="ExifArea">
                             <TextBlock Text="拍摄信息" Style="{StaticResource LabelText}" />
+                            <ComboBox x:Name="BadgePicker" AutomationProperties.Name="铭牌图标" SelectedIndex="0" Padding="8,5" Margin="0,0,0,6">
+                                <ComboBoxItem Content="相机图标 · 单反" />
+                                <ComboBoxItem Content="相机图标 · 旁轴" />
+                                <ComboBoxItem Content="光圈图标" />
+                                <ComboBoxItem Content="无图标" />
+                            </ComboBox>
+                            <TextBlock x:Name="BadgeNote" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
                             <WrapPanel>
                                 <CheckBox x:Name="CameraCheck" Content="机身" IsChecked="True" />
+                                <CheckBox x:Name="MakeCheck" Content="品牌" IsChecked="True" />
                                 <CheckBox x:Name="LensCheck" Content="镜头" />
                             </WrapPanel>
                             <WrapPanel>
@@ -231,7 +256,7 @@
                                     <Image x:Name="MarkPreview" Stretch="Uniform" Width="70" Height="32" />
                                 </WrapPanel>
                                 <StackPanel x:Name="MarkOptions" Visibility="Collapsed" Margin="0,6,0,8">
-                                    <ComboBox x:Name="MarkInkPicker" SelectedIndex="0" Padding="8,5" AutomationProperties.Name="签名墨色">
+                                    <ComboBox x:Name="MarkInkPicker" SelectedIndex="0" Padding="8,5" AutomationProperties.Name="PNG 墨色">
                                         <ComboBoxItem Content="原色 · 保留 PNG 颜色" />
                                         <ComboBoxItem Content="自动 · 随纸色切换黑白" />
                                         <ComboBoxItem Content="朱砂" />
@@ -239,10 +264,10 @@
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
                                                    Text="{Binding ElementName=MarkScaleSlider, Path=Value, StringFormat={}{0:0}%}" />
-                                        <TextBlock Text="签名大小" Style="{StaticResource LabelText}" />
+                                        <TextBlock Text="PNG 大小" Style="{StaticResource LabelText}" />
                                     </DockPanel>
                                     <Slider x:Name="MarkScaleSlider" Minimum="50" Maximum="150" Value="100" TickFrequency="5"
-                                            IsSnapToTickEnabled="True" AutomationProperties.Name="签名大小百分比" />
+                                            IsSnapToTickEnabled="True" AutomationProperties.Name="PNG 大小百分比" />
                                 </StackPanel>
                                 <TextBlock Text="请仅使用获授权的标识。换色时只保留 PNG 的透明度，请使用透明背景。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
                             </StackPanel>
@@ -255,7 +280,7 @@
                                     <Button Content="保存预设" Click="OnSavePreset" Margin="8,0" />
                                     <Button Content="删除预设" Click="OnDeletePreset" />
                                 </WrapPanel>
-                                <TextBlock Text="输入名称后保存到本机，包含文字和 PNG 签名。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                                <TextBlock Text="输入名称后保存到本机，包含文字和 PNG 标识。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
                             </StackPanel>
                         </Expander>
                         <TextBlock x:Name="SettingsNote" TextWrapping="Wrap" Foreground="{StaticResource Accent}" />

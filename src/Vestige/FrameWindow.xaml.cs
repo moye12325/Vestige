@@ -19,9 +19,13 @@ public partial class FrameWindow : Window
     private int revision;
     private readonly Dictionary<FrameTemplate, double> borders = [];
     private FrameTemplate borderMode;
+    private readonly Dictionary<FrameTemplate, (int Paper, double Corner)> surfaces = [];
+    private FrameTemplate surfaceMode;
+    private bool switchingTemplate;
 
     private static int DefaultBorder(FrameTemplate template) => template switch
     {
+        FrameTemplate.Camera => 0,
         FrameTemplate.Frost => 10,
         FrameTemplate.Museum => 9,
         FrameTemplate.Adaptive or FrameTemplate.Signature or FrameTemplate.Cinema => 6,
@@ -49,14 +53,16 @@ public partial class FrameWindow : Window
         FontPicker.SelectedIndex = 0;
         try { PresetName.ItemsSource = presets.Names; }
         catch (Exception ex) { SettingsNote.Text = ex.Message; }
-        foreach (Selector picker in new Selector[] { TemplatePicker, PaperPicker, RatioPicker, FontPicker, MarkInkPicker })
+        foreach (Selector picker in new Selector[] { TemplatePicker, PaperPicker, RatioPicker, FontPicker, MarkInkPicker, BadgePicker })
             picker.SelectionChanged += OnStyleChanged;
         TitleInput.TextChanged += OnStyleChanged;
         SignatureInput.TextChanged += OnStyleChanged;
         BorderSlider.ValueChanged += OnStyleChanged;
         BlurSlider.ValueChanged += OnStyleChanged;
+        LiftSlider.ValueChanged += OnStyleChanged;
+        CornerSlider.ValueChanged += OnStyleChanged;
         MarkScaleSlider.ValueChanged += OnStyleChanged;
-        foreach (var toggle in new[] { CameraCheck, LensCheck, FocalCheck, ApertureCheck, ShutterCheck, IsoCheck, OriginalToggle })
+        foreach (var toggle in new[] { CameraCheck, MakeCheck, FrostInfoCheck, LensCheck, FocalCheck, ApertureCheck, ShutterCheck, IsoCheck, OriginalToggle })
         {
             toggle.Checked += OnStyleChanged;
             toggle.Unchecked += OnStyleChanged;
@@ -104,8 +110,8 @@ public partial class FrameWindow : Window
             var loaded = await Task.Run(() => FramePhoto.Load(file, 1800));
             if (current != revision) return;
             photo = loaded;
-            ExifNote.Text = string.Join("\n", new[] { loaded.Camera, loaded.Lens, loaded.Parameters }.Where(s => s.Length > 0));
-            if (ExifNote.Text.Length == 0) ExifNote.Text = "这张照片没有可用的拍摄信息，将仅保留边框。";
+            ExifNote.Text = string.Join("\n", new[] { loaded.CameraLabel(true), loaded.Lens, loaded.Parameters }.Where(s => s.Length > 0));
+            if (ExifNote.Text.Length == 0) ExifNote.Text = "这张照片没有可用的拍摄信息。";
             RefreshPreview();
             await LoadSamplesAsync(loaded, index + 1);
         }
@@ -143,25 +149,40 @@ public partial class FrameWindow : Window
         Blur: (int)BlurSlider.Value, Number: index + 1, Ratio: (FrameRatio)RatioPicker.SelectedIndex,
         Font: MarkArea.Visibility == Visibility.Visible && FontPicker.SelectedIndex > 0 ? (string)FontPicker.SelectedItem : "",
         Mark: MarkArea.Visibility == Visibility.Visible ? mark : null,
-        MarkScale: (int)MarkScaleSlider.Value, MarkInk: (FrameInk)MarkInkPicker.SelectedIndex);
+        MarkScale: (int)MarkScaleSlider.Value, MarkInk: (FrameInk)MarkInkPicker.SelectedIndex,
+        Corner: (int)CornerSlider.Value, Lift: (int)LiftSlider.Value, FrostInfo: FrostInfoCheck.IsChecked == true,
+        Badge: (FrameBadge)BadgePicker.SelectedIndex, ShowMake: MakeCheck.IsChecked == true);
 
     private void UpdateFields()
     {
         var template = (FrameTemplate)TemplatePicker.SelectedIndex;
         bool frost = template == FrameTemplate.Frost;
-        var mode = template is FrameTemplate.Camera or FrameTemplate.Editorial or FrameTemplate.Palette or FrameTemplate.Film
+        var mode = template is FrameTemplate.Editorial or FrameTemplate.Palette or FrameTemplate.Film
             ? FrameTemplate.Gallery : template;
-        if (borderMode != mode)
+        if (surfaceMode != template)
         {
-            borders[borderMode] = BorderSlider.Value;
-            borderMode = mode;
-            BorderSlider.Value = borders.GetValueOrDefault(mode, DefaultBorder(mode));
+            switchingTemplate = true;
+            try
+            {
+                surfaces[surfaceMode] = (PaperPicker.SelectedIndex, CornerSlider.Value);
+                surfaceMode = template;
+                var (paper, corner) = surfaces.GetValueOrDefault(template);
+                PaperPicker.SelectedIndex = paper;
+                CornerSlider.Value = corner;
+                if (borderMode != mode)
+                {
+                    borders[borderMode] = BorderSlider.Value;
+                    borderMode = mode;
+                    BorderSlider.Value = borders.GetValueOrDefault(mode, DefaultBorder(mode));
+                }
+            }
+            finally { switchingTemplate = false; }
         }
         TemplateNote.Text = template switch
         {
-            FrameTemplate.Camera => "只排印照片中已有的拍摄信息。",
+            FrameTemplate.Camera => "边宽设为 0 可让照片贴边，底栏保留排版留白。",
             FrameTemplate.Editorial => "用标题和题注编排一组作品。",
-            FrameTemplate.Frost => "柔化背景并叠加微光，照片本身保持清晰。",
+            FrameTemplate.Frost => "可调雾度和投影，底部可选拍摄信息。",
             FrameTemplate.Palette => "从照片提取色彩，按明暗排列。",
             FrameTemplate.Film => $"深黑底片，按选片顺序编号  {index + 1:00}。",
             FrameTemplate.Adaptive => "提取画面主色，自动生成低饱和纸色。",
@@ -174,16 +195,22 @@ public partial class FrameWindow : Window
         };
         PaperLabel.Text = frost ? "玻璃底色" : "纸色";
         BlurArea.Visibility = frost ? Visibility.Visible : Visibility.Collapsed;
-        MarkArea.Visibility = frost ? Visibility.Collapsed : Visibility.Visible;
+        LiftArea.Visibility = frost || template == FrameTemplate.Float ? Visibility.Visible : Visibility.Collapsed;
+        bool showInfo = template == FrameTemplate.Camera || (frost && FrostInfoCheck.IsChecked == true);
+        MarkArea.Visibility = frost && !showInfo ? Visibility.Collapsed : Visibility.Visible;
+        MarkArea.Header = showInfo ? "字体与 PNG 标识" : "字体与 PNG 签名 / 标识";
+        BadgePicker.IsEnabled = mark is null;
+        BadgeNote.Text = mark is null ? "可用下方的 PNG 标识替换图标。" : "当前使用 PNG 标识，移除后可选图标。";
+        MakeCheck.IsEnabled = CameraCheck.IsChecked == true;
         PaperArea.Visibility = template is FrameTemplate.Film or FrameTemplate.Adaptive or FrameTemplate.Cinema ? Visibility.Collapsed : Visibility.Visible;
         TitleArea.Visibility = template is FrameTemplate.Editorial or FrameTemplate.Museum ? Visibility.Visible : Visibility.Collapsed;
         SignatureArea.Visibility = template is FrameTemplate.Camera or FrameTemplate.Frost ? Visibility.Collapsed : Visibility.Visible;
-        ExifArea.Visibility = template == FrameTemplate.Camera ? Visibility.Visible : Visibility.Collapsed;
+        ExifArea.Visibility = showInfo ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnStyleChanged(object sender, RoutedEventArgs e)
     {
-        if (applyingPreset) return;
+        if (applyingPreset || switchingTemplate) return;
         // Ctrl-click can clear a single-selection ListBox. Keep an explicit style selected.
         if (e is SelectionChangedEventArgs { Source: ListBox { SelectedIndex: -1 } list, RemovedItems.Count: > 0 } change)
         {
@@ -270,6 +297,11 @@ public partial class FrameWindow : Window
             PaperPicker.SelectedIndex = (int)style.Paper;
             RatioPicker.SelectedIndex = (int)style.Ratio;
             BlurSlider.Value = style.Blur;
+            CornerSlider.Value = style.Corner;
+            LiftSlider.Value = style.Lift;
+            FrostInfoCheck.IsChecked = style.FrostInfo;
+            BadgePicker.SelectedIndex = (int)style.Badge;
+            MakeCheck.IsChecked = style.ShowMake;
             TitleInput.Text = style.Title;
             SignatureInput.Text = style.Signature;
             CameraCheck.IsChecked = style.ShowCamera;
@@ -279,6 +311,7 @@ public partial class FrameWindow : Window
             ShutterCheck.IsChecked = style.ShowShutter;
             IsoCheck.IsChecked = style.ShowIso;
             SetMark(style.Mark);
+            UpdateFields();
             MarkScaleSlider.Value = style.MarkScale;
             MarkInkPicker.SelectedIndex = (int)style.MarkInk;
             FontPicker.SelectedIndex = Math.Max(0, FontPicker.Items.IndexOf(style.Font));

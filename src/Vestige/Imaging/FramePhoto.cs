@@ -6,9 +6,19 @@ using Vestige.Library;
 namespace Vestige.Imaging;
 
 internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, string Camera, string Lens,
-    string FocalLength, string Aperture, string Shutter, string Iso)
+    string FocalLength, string Aperture, string Shutter, string Iso, string Make = "")
 {
     public string Parameters => FormatParameters(new());
+
+    public string CameraLabel(bool showMake)
+    {
+        string brand = Make.Equals("NIKON CORPORATION", StringComparison.OrdinalIgnoreCase) ? "NIKON" : Make;
+        if (brand.Length == 0) return Camera;
+        if (Camera.Equals(brand, StringComparison.OrdinalIgnoreCase)) return showMake ? Camera : "";
+        if (Camera.StartsWith(brand + " ", StringComparison.OrdinalIgnoreCase))
+            return showMake ? Camera : Camera[brand.Length..].TrimStart();
+        return showMake ? (brand + "  " + Camera).TrimEnd() : Camera;
+    }
 
     public string FormatParameters(FrameStyle style) => !style.ShowParameters ? "" : string.Join("   ",
         new[] { style.ShowFocalLength ? FocalLength : "", style.ShowAperture ? Aperture : "",
@@ -57,7 +67,8 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         bitmap.EndInit();
         bitmap.Freeze();
         if (orientation is >= 5 and <= 8) (width, height) = (height, width);
-        return new(ImageThumbnails.Orient(bitmap, orientation), width, height, camera, lens, focal, aperture, shutter, iso);
+        return new(ImageThumbnails.Orient(bitmap, orientation), width, height, camera, lens, focal, aperture, shutter, iso,
+            Clean(metadata?.CameraManufacturer));
     }
 
     internal static void Verify(PhotoFile file)

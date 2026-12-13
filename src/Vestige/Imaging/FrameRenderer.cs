@@ -220,8 +220,12 @@ internal static class FrameRenderer
             markBounds.Y = (top + height + layoutHeight - markBounds.Height) / 2;
         var (canvasWidth, canvasHeight) = Expand(layoutWidth, layoutHeight, style.Ratio);
         int dx = (canvasWidth - layoutWidth) / 2, dy = (canvasHeight - layoutHeight) / 2;
-        // Spend part of the extra lower mat on separation without detaching the caption.
-        double inset = strip is not null || museum || print ? Math.Min(dy * .22, unit * .04) : 0;
+        // Leave room for the shadow above a frosted caption. Keep other captions closer to the print.
+        double inset = frost && strip is not null ? Math.Min(dy * .42, unit * .09) :
+            strip is not null || museum || print ? Math.Min(dy * .22, unit * .04) : 0;
+        // Restore the heavier lower mat below the title. Move the whole group on integer pixels.
+        if (museum && border > 0 && lines.Count > 0)
+            dy -= (int)Math.Round(Math.Min(dy * .12, unit * .08));
         double scale = (double)Math.Max(photo.Image.PixelWidth, photo.Image.PixelHeight) / Math.Max(width, height);
         var visual = new DrawingVisual();
         int targetWidth = (int)Math.Ceiling(canvasWidth * scale), targetHeight = (int)Math.Ceiling(canvasHeight * scale);

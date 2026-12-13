@@ -103,7 +103,36 @@ internal static partial class Program
             if (++count == 3) break;
         }
         if (count == 0) { Console.WriteLine("SKIP transfer"); return; }
+        stage = "import";
+        string card = input;
+        input = work.CreateSubdirectory("imported").FullName;
+        var import = CardImportPlan.Prepare(card, input);
+        Check(import.Files.Count == 2 * count);
+        using var interrupted = new CancellationTokenSource();
+        var partial = import.Copy(interrupted.Token, step => { if (step.Index == 2) interrupted.Cancel(); });
+        Check(partial.Cancelled && !partial.Complete && Directory.GetFiles(input).Length == 1);
+        var retry = CardImportPlan.Prepare(card, input).Copy();
+        Check(retry.Complete && retry.Items.Count == 2 * count && retry.Items.Count(x => x.Status == CardImportStatus.Verified) == 1);
+        foreach (var file in import.Files)
+        {
+            using var source = File.OpenRead(file.FullPath);
+            using var copy = File.OpenRead(Path.Combine(input, file.RelativePath));
+            Check(System.Security.Cryptography.SHA256.HashData(source).SequenceEqual(System.Security.Cryptography.SHA256.HashData(copy)));
+        }
+        Console.WriteLine($"PASS import count={retry.Items.Count}");
+        stage = "photoshop";
         var photos = FolderCatalog.Read(input, default);
+        Check(photos.Length == count);
+        foreach (var photo in photos)
+        {
+            var handoff = PhotoshopHandoff.Prepare(photo);
+            var opened = new List<string>();
+            handoff.WithVerifiedPhoto(PhotoshopChoice.Jpeg, opened.Add);
+            handoff.WithVerifiedPhoto(PhotoshopChoice.Raw, opened.Add);
+            Check(opened.Count == 2 && opened[0] == photo.FullPath && opened[1] == RawFileAssociations.Find(photo).MatchedRawPath);
+        }
+        Console.WriteLine($"PASS photoshop count={2 * count}");
+        stage = "transfer";
         var saved = new ReviewSnapshot(null, photos.ToDictionary(PhotoIdentity.From, _ => Decision.Kept));
         var plan = KeptRawPlan.Prepare(input, photos, saved, output);
         Check(plan.ReadyCount == count && !Directory.EnumerateFiles(output).Any());

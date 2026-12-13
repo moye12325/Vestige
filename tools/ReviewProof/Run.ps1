@@ -54,7 +54,7 @@ try {
     $output = & $dotnet "$work/tools/ReviewProof/bin/Release/net10.0-windows/Vestige.Tests.dll" @options 2>&1
     $result = $LASTEXITCODE
     foreach ($line in $output) {
-        if ($line -is [string] -and $line -cmatch '^(PASS|FAIL|SKIP) (input|scan|associations|sample|thumbnails|preview|raw|comparison|decisions|filters|reopen|position|transfer|inventory|runtime)( (nonraw|raw|unique|ambiguous|missing|count)=[0-9]+)*$') {
+        if ($line -is [string] -and $line -cmatch '^(PASS|FAIL|SKIP) (input|scan|associations|sample|thumbnails|preview|raw|comparison|decisions|filters|reopen|position|import|photoshop|transfer|inventory|runtime)( (nonraw|raw|unique|ambiguous|missing|count)=[0-9]+)*$') {
             $line
         } else { throw 'output' }
     }

@@ -12,7 +12,7 @@ Assert-ProofRun @() 1 @('FAIL input', 'PASS cleanup')
 Assert-ProofRun @('-SelfTest') 0 @(
     'PASS scan nonraw=8 raw=3', 'PASS associations unique=1 ambiguous=1 missing=6',
     'PASS thumbnails count=8', 'PASS preview count=2', 'SKIP raw',
-    'PASS comparison', 'PASS decisions', 'PASS filters', 'PASS reopen', 'PASS position', 'PASS transfer count=1',
+    'PASS comparison', 'PASS decisions', 'PASS filters', 'PASS reopen', 'PASS position', 'PASS import count=2', 'PASS photoshop count=2', 'PASS transfer count=1',
     'PASS inventory', 'PASS cleanup'
 )
 # The synthetic RAWs are intentionally invalid. Fail closed after anonymous copies exist.

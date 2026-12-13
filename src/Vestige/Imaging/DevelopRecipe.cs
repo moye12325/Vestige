@@ -16,7 +16,7 @@ internal static class DevelopRecipe
     private sealed record Color(int Exposure, int Contrast, int Highlights, int Shadows,
         int Temperature, int Tint, int Saturation);
     private sealed record Layer(Shape Mask, Color Color, double Opacity, bool Visible, bool Inverted);
-    private readonly record struct XY(double X, double Y)
+    private readonly record struct XY([property: JsonRequired] double X, [property: JsonRequired] double Y)
     {
         public static XY From(Point point) => new(point.X, point.Y);
         public Point ToPoint() => new(X, Y);

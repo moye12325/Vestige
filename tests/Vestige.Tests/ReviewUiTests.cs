@@ -109,6 +109,7 @@ public sealed class ReviewUiTests
                     var visible = Field<Array>(window, "tiles");
                     foreach (object tile in visible)
                         tile.GetType().GetMethod("SetChecked")!.Invoke(tile, [true]);
+                    Assert.IsFalse(window.DevelopButton.IsEnabled);
                     Invoke(window, "OpenComparison");
                     var left = (PreviewPane)window.FindName("LeftPreview");
                     var right = (PreviewPane)window.FindName("RightPreview");
@@ -117,13 +118,13 @@ public sealed class ReviewUiTests
                     var develop = (Button)window.FindName("PreviewDevelopButton");
                     bool leftJpeg = Field<PhotoFile[]>(window, "allPhotos")[0].FullPath == jpg;
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
-                    Assert.AreEqual(leftJpeg, develop.IsEnabled);
+                    Assert.IsTrue(develop.IsEnabled);
                     Invoke(window, "SetActivePreview", right);
                     Assert.AreEqual(!leftJpeg, send.IsEnabled);
-                    Assert.AreEqual(!leftJpeg, develop.IsEnabled);
+                    Assert.IsTrue(develop.IsEnabled);
                     Invoke(window, "SetActivePreview", left);
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
-                    Assert.AreEqual(leftJpeg, develop.IsEnabled);
+                    Assert.IsTrue(develop.IsEnabled);
                     await Until(() => Field<object?>(left, "request") is null && Field<object?>(right, "request") is null);
                     var panes = new[] { left, right };
                     ImageSource?[] Sources(string name) => panes.Select(pane => ((Image)pane.FindName(name)).Source).ToArray();

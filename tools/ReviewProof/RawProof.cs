@@ -62,6 +62,12 @@ internal static partial class Program
             for (int i = 0; i < files.Length; i++)
                 await VerifyRawPane(decoder, files[i], sizes[i]);
             Console.WriteLine($"PASS rawpane count={files.Length}");
+            var exports = work.CreateSubdirectory("edits");
+            for (int i = 0; i < files.Length; i++)
+                await VerifyRawDevelop(files[i], sizes[i], Path.Combine(exports.FullName, $"{i}.jpg"));
+            stage = "rawverify";
+            Check(exports.GetFiles().Length == files.Length && FolderCatalog.Read(library, default).Length == 0);
+            Console.WriteLine($"PASS rawdevelop count={files.Length}");
         }
         finally
         {
@@ -115,6 +121,42 @@ internal static partial class Program
         Check(ReferenceEquals(thumb, await decoder.LoadAsync(file, 256, 256, default, includeRaw: true)));
         await CheckDisabled();
         return (w, h);
+    }
+
+    private static async Task VerifyRawDevelop(PhotoFile file, (int Width, int Height) size, string target)
+    {
+        stage = "rawdevelop";
+        var window = new DevelopWindow(file)
+        {
+            ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -12000, Top = -12000
+        };
+        try
+        {
+            window.Show();
+            await WaitFor(() => window.ExportButton.IsEnabled || !window.Status.Text.StartsWith("正在"));
+            Check(window.ExportButton.IsEnabled && window.Status.Text.Contains("RAW"));
+            Check(window.Preview.Source is BitmapSource { IsFrozen: true } image && Math.Max(image.PixelWidth, image.PixelHeight) <= 1600);
+            var edit = new DevelopSettings(27, 8, -15, 12, 5, 2, 7)
+            {
+                Crop = new(1, .12, .17, .92, .88),
+                Layers = new([new(new DevelopRadialMask(new(.4, .3), .25, .35), new(48))])
+            };
+            window.ApplyRecipe(edit);
+            await WaitFor(() => window.ExportButton.IsEnabled);
+            stage = "rawsave";
+            await window.ExportAsync(target);
+            Check(File.Exists(target));
+            stage = "rawverify";
+            var bounds = edit.Crop.PixelBounds(size.Width, size.Height);
+            using var input = File.OpenRead(target);
+            var frame = BitmapFrame.Create(input, BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
+            Check(frame.PixelWidth == bounds.Width && frame.PixelHeight == bounds.Height && frame.ColorContexts?.Count == 1);
+            var meta = frame.Metadata as BitmapMetadata;
+            Check(frame.Thumbnail == null && meta?.CameraModel == null && meta?.GetQuery("/app1/ifd/gps/{ushort=1}") == null);
+            Check(window.ExportButton.IsEnabled);
+        }
+        finally { window.Close(); }
     }
 
     private static async Task VerifyRawPane(ImageThumbnails decoder, PhotoFile file, (int Width, int Height) size)

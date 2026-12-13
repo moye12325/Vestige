@@ -57,7 +57,7 @@ try {
     $output = & $dotnet "$work/tools/ReviewProof/bin/Release/net10.0-windows/Vestige.Tests.dll" @options 2>&1
     $result = $LASTEXITCODE
     foreach ($line in $output) {
-        if ($line -is [string] -and ($line -cmatch '^(PASS|FAIL|SKIP) (input|scan|associations|sample|thumbnails|preview|raw|rawactual|rawguard|rawpane|integrity|comparison|decisions|filters|reopen|position|import|photoshop|transfer|pairkeep|pairlock|pairrestore|inventory|runtime)( (nonraw|raw|unique|ambiguous|missing|count)=[0-9]+)*\z' -or
+        if ($line -is [string] -and ($line -cmatch '^(PASS|FAIL|SKIP) (input|scan|associations|sample|thumbnails|preview|raw|rawactual|rawguard|rawpane|rawdevelop|rawsave|rawverify|integrity|comparison|decisions|filters|reopen|position|import|photoshop|transfer|pairkeep|pairlock|pairrestore|inventory|runtime)( (nonraw|raw|unique|ambiguous|missing|count)=[0-9]+)*\z' -or
             $line -cmatch '^DIFF inventory added=[0-9]+ missing=[0-9]+ changed=[0-9]+\z' -or
             $line -cmatch '^(PASS retry(changed|missing) count=1|PASS retryrestored count=[1-3]|FAIL retry(changed|missing|restored))\z')) {
             $line

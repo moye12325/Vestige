@@ -15,18 +15,8 @@ internal sealed class PhotoshopHandoff
     private PhotoshopHandoff(KeptRawFiles.Source jpeg, KeptRawFiles.Source? raw, string reason)
         => (this.jpeg, this.raw, RawUnavailable) = (jpeg, raw, reason);
 
-    public static PhotoFile? Select(PhotoFile? current, IEnumerable<PhotoFile> checks,
-        PhotoFile? preview = null, PhotoFile? right = null, bool? rightActive = null)
-    {
-        PhotoFile? image;
-        if (right != null)
-            image = rightActive switch { true => right, false => preview, null => null };
-        else if (preview != null)
-            image = preview;
-        else
-            image = checks.Take(2).ToArray() switch { [] => current, [var only] => only, _ => null };
-        return image != null && RawFileAssociations.IsJpeg(Path.GetExtension(image.FullPath)) ? image : null;
-    }
+    public static PhotoFile? JpegTarget(PhotoFile? image) =>
+        image != null && RawFileAssociations.IsJpeg(Path.GetExtension(image.FullPath)) ? image : null;
 
     public static PhotoshopHandoff Prepare(PhotoFile photo)
     {

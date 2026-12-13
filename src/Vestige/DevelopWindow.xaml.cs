@@ -22,6 +22,7 @@ public partial class DevelopWindow : Window
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
     private string? sourceDigest;
+    private RawDevelopDecoder? raw;
     private int sourceWidth, sourceHeight;
     private Slider? dragging, pendingClick;
     private Track? dragTrack;
@@ -48,20 +49,33 @@ public partial class DevelopWindow : Window
         var token = lifetime.Token;
         try
         {
-            var (photo, proof) = await Task.Run(() =>
+            if (RawFormats.Supports(Path.GetExtension(file.FullPath)))
             {
-                var photo = FramePhoto.Load(file, 1600);
-                return (photo, new Proof(photo.Image, DevelopHistogram.Measure(photo.Image, token)));
-            }, token);
-            if (closed) return;
-            sourceDigest = photo.SourceDigest;
-            (sourceWidth, sourceHeight) = (photo.Width, photo.Height);
-            original = edited = proof;
+                Status.Text = "正在解码单张 RAW，关闭窗口可取消…";
+                raw = await RawDevelopDecoder.SelectAsync(file, token);
+                var frame = await raw.DecodeAsync(1600, token: token);
+                (sourceWidth, sourceHeight) = (frame.SourceWidth, frame.SourceHeight);
+                var hist = await Task.Run(() => DevelopHistogram.Measure(frame.Image, token), token);
+                if (closed) return;
+                original = edited = new Proof(frame.Image, hist);
+            }
+            else
+            {
+                var (photo, proof) = await Task.Run(() =>
+                {
+                    var photo = FramePhoto.Load(file, 1600);
+                    return (photo, new Proof(photo.Image, DevelopHistogram.Measure(photo.Image, token)));
+                }, token);
+                if (closed) return;
+                sourceDigest = photo.SourceDigest;
+                (sourceWidth, sourceHeight) = (photo.Width, photo.Height);
+                original = edited = proof;
+            }
             Adjustments.IsEnabled = Compare.IsEnabled = true;
             SyncControls(renderPreview: false);
             Display();
             UpdateButtons();
-            Status.Text = "调整只保存在当前窗口。另存配方可继续编辑。";
+            Status.Text = raw == null ? "调整只保存在当前窗口。另存配方可继续编辑。" : "RAW · 相机白平衡 · 8 位 sRGB 预览。另存 JPEG 保留原片。";
         }
         catch (Exception ex) { if (!closed) Status.Text = ex.Message; }
     }
@@ -352,7 +366,8 @@ public partial class DevelopWindow : Window
         Status.Text = "正在另存完整尺寸 JPEG…";
         try
         {
-            await DevelopExport.SaveAsync(file, session.Current, path, request.Token, sourceDigest);
+            if (raw != null) await DevelopExport.SaveRawAsync(raw, session.Current, path, sourceWidth, sourceHeight, request.Token);
+            else await DevelopExport.SaveAsync(file, session.Current, path, request.Token, sourceDigest);
             Status.Text = $"已保存 {Dimensions(session.Current.Crop)}  ·  {Path.GetFileName(path)}";
         }
         catch (OperationCanceledException) { Status.Text = "已取消导出。"; }

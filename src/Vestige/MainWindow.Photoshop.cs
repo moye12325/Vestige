@@ -1,4 +1,6 @@
+using System.IO;
 using System.Windows;
+using Microsoft.Win32;
 using Vestige.Library;
 
 namespace Vestige;
@@ -7,23 +9,47 @@ public partial class MainWindow
 {
     private bool showingPhotoshop;
 
-    private PhotoFile? SingleJpegTarget => showingPhotoshop || recycling || scanRequest != null ? null :
-        PhotoshopHandoff.Select(CurrentTile?.File, tiles.Where(t => t.IsChecked).Select(t => t.File),
+    private bool CanOpenEditor => !showingPhotoshop && !recycling && scanRequest == null;
+    private PhotoFile? EditorTarget => !CanOpenEditor ? null :
+        PhotoSelection.Single(CurrentTile?.File, tiles.Where(t => t.IsChecked).Select(t => t.File),
             previewTile?.File, rightPreviewTile?.File,
             activePreview == null ? null : ReferenceEquals(activePreview, RightPreview));
 
-    private void UpdatePhotoshopControls() =>
-        PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled =
-            DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = SingleJpegTarget != null;
+    private void UpdatePhotoshopControls()
+    {
+        var target = EditorTarget;
+        PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = PhotoshopHandoff.JpegTarget(target) != null;
+        DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);
+        OpenRawDevelopButton.IsEnabled = CanOpenEditor;
+    }
 
     private void OnDevelop(object sender, RoutedEventArgs e)
     {
-        if (SingleJpegTarget is { } photo) new DevelopWindow(photo) { Owner = this }.ShowDialog();
+        if (EditorTarget is { } photo && PhotoSelection.CanDevelop(photo)) new DevelopWindow(photo) { Owner = this }.ShowDialog();
+    }
+
+    private void OnOpenRawDevelop(object sender, RoutedEventArgs e)
+    {
+        if (!CanOpenEditor) return;
+        var dialog = new OpenFileDialog { Title = "选择一张 RAW 调色", Filter = "相机 RAW|" + RawFormats.FileFilter,
+            AddToRecent = false, Multiselect = false, CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true || !CanOpenEditor) return;
+        try
+        {
+            var info = new FileInfo(dialog.FileName);
+            if (!RawFormats.Supports(info.Extension)) throw new InvalidDataException("请选择一张 RAW 文件。");
+            var photo = new PhotoFile(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
+            new DevelopWindow(photo) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            MessageBox.Show(this, ex.Message, "打开 RAW", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void OnPhotoshop(object sender, RoutedEventArgs e)
     {
-        if (SingleJpegTarget is not { } photo) return;
+        if (PhotoshopHandoff.JpegTarget(EditorTarget) is not { } photo) return;
         showingPhotoshop = true;
         try
         {

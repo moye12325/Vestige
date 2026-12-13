@@ -34,6 +34,21 @@ internal static class FrameExport
 
 internal static class DevelopExport
 {
+    public static Task<string> SaveRawAsync(RawDevelopDecoder raw, DevelopSettings settings, string path,
+        int width, int height, CancellationToken token) =>
+        Task.Run(() =>
+        {
+            settings.Validate();
+            JpegExport.ValidateTarget(path);
+            return raw.WithFullFrameAsync((file, frame) =>
+            {
+                if (frame.SourceWidth != width || frame.SourceHeight != height)
+                    throw new InvalidDataException("RAW 解码尺寸与预览不一致，无法另存。");
+                var image = DevelopRenderer.Render(frame.Image, settings, token);
+                return JpegExport.Write(file, image, path, token);
+            }, token);
+        }, token);
+
     public static Task<string> SaveAsync(PhotoFile file, DevelopSettings settings, string path, CancellationToken token,
         string? expectedDigest = null) =>
         JpegExport.SaveAsync(file, path, photo => DevelopRenderer.Render(photo.Image, settings, token), token, expectedDigest);
@@ -78,18 +93,27 @@ internal static class JpegExport
     private static string Save(PhotoFile file, string path, Func<FramePhoto, BitmapSource> render, CancellationToken token,
         string? expectedDigest)
     {
-        if (!Path.IsPathFullyQualified(path) || !RawFileAssociations.IsJpeg(Path.GetExtension(path)))
-            throw new ArgumentException("请选择 JPEG 文件路径。", nameof(path));
-        string directory = Path.GetDirectoryName(path)!;
-        CheckTarget(path);
+        ValidateTarget(path);
         if (!RawFileAssociations.IsJpeg(Path.GetExtension(file.FullPath)))
             throw new InvalidDataException("装裱仅支持 JPG / JPEG 成片。");
         // Keep the same input handle through publication, including rendering and encoding.
         using var source = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         var photo = FramePhoto.Load(file, source, expectedDigest: expectedDigest);
         token.ThrowIfCancellationRequested();
-        var image = render(photo);
+        return Write(file, render(photo), path, token);
+    }
+
+    internal static void ValidateTarget(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || !RawFileAssociations.IsJpeg(Path.GetExtension(path)))
+            throw new ArgumentException("请选择 JPEG 文件路径。", nameof(path));
+        CheckTarget(path);
+    }
+
+    internal static string Write(PhotoFile file, BitmapSource image, string path, CancellationToken token)
+    {
         token.ThrowIfCancellationRequested();
+        string directory = Path.GetDirectoryName(path)!;
         var encoder = new JpegBitmapEncoder { QualityLevel = 95 };
         var profiles = new ReadOnlyCollection<ColorContext>([new ColorContext(PixelFormats.Bgra32)]);
         encoder.Frames.Add(BitmapFrame.Create(image, null, null, profiles));

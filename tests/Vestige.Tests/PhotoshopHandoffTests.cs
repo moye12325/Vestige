@@ -12,12 +12,12 @@ public sealed class PhotoshopHandoffTests
         var jpg = new PhotoFile("A.JPG", @"C:\A.JPG", 1, 2);
         var other = new PhotoFile("B.jpeg", @"C:\B.jpeg", 1, 2);
         var raw = new PhotoFile("C.NEF", @"C:\C.NEF", 1, 2);
-        Assert.AreSame(jpg, PhotoshopHandoff.Select(jpg, []));
-        Assert.AreSame(other, PhotoshopHandoff.Select(jpg, [other]));
-        Assert.IsNull(PhotoshopHandoff.Select(jpg, [jpg, other]));
-        Assert.IsNull(PhotoshopHandoff.Select(jpg, [raw]));
-        Assert.IsNull(PhotoshopHandoff.Select(raw, []));
-        Assert.IsNull(PhotoshopHandoff.Select(null, []));
+        Assert.AreSame(jpg, PhotoshopHandoff.JpegTarget(PhotoSelection.Single(jpg, [])));
+        Assert.AreSame(other, PhotoshopHandoff.JpegTarget(PhotoSelection.Single(jpg, [other])));
+        Assert.IsNull(PhotoshopHandoff.JpegTarget(PhotoSelection.Single(jpg, [jpg, other])));
+        Assert.IsNull(PhotoshopHandoff.JpegTarget(PhotoSelection.Single(jpg, [raw])));
+        Assert.IsNull(PhotoshopHandoff.JpegTarget(PhotoSelection.Single(raw, [])));
+        Assert.IsNull(PhotoshopHandoff.JpegTarget(PhotoSelection.Single(null, [])));
     }
 
     [TestMethod]
@@ -26,12 +26,12 @@ public sealed class PhotoshopHandoffTests
         var left = new PhotoFile("A.JPG", @"C:\A.JPG", 1, 2);
         var right = new PhotoFile("B.jpeg", @"C:\B.jpeg", 1, 2);
         var png = new PhotoFile("C.png", @"C:\C.png", 1, 2);
-        Assert.AreSame(left, PhotoshopHandoff.Select(right, [right], left));
-        Assert.AreSame(right, PhotoshopHandoff.Select(left, [left, right], left, right, true));
-        Assert.AreSame(left, PhotoshopHandoff.Select(right, [], left, right, false));
-        Assert.IsNull(PhotoshopHandoff.Select(left, [], left, right, null));
-        Assert.IsNull(PhotoshopHandoff.Select(left, [], left, png, true));
-        Assert.IsNull(PhotoshopHandoff.Select(left, [], png));
+        Assert.AreSame(left, PhotoshopHandoff.JpegTarget(PhotoSelection.Single(right, [right], left)));
+        Assert.AreSame(right, PhotoshopHandoff.JpegTarget(PhotoSelection.Single(left, [left, right], left, right, true)));
+        Assert.AreSame(left, PhotoshopHandoff.JpegTarget(PhotoSelection.Single(right, [], left, right, false)));
+        Assert.IsNull(PhotoshopHandoff.JpegTarget(PhotoSelection.Single(left, [], left, right, null)));
+        Assert.IsNull(PhotoshopHandoff.JpegTarget(PhotoSelection.Single(left, [], left, png, true)));
+        Assert.IsNull(PhotoshopHandoff.JpegTarget(PhotoSelection.Single(left, [], png)));
     }
 
     [TestMethod]

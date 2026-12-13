@@ -16,7 +16,7 @@ public class SignatureVectorTests
         using var culture = new CultureScope("fr-FR");
         XNamespace svg = "http://www.w3.org/2000/svg";
         foreach (var kind in Enum.GetValues<SignatureKind>())
-        foreach (int variant in new[] { 0, 1, 2, 6 })
+        foreach (int variant in kind == SignatureKind.Gesture ? Enumerable.Range(0, 14) : new[] { 0, 1, 2, 6 })
         {
             var file = Path.Combine(ws.Root, $"{kind}-{variant}.svg");
             var recipe = new SignatureRecipe(name, kind, variant, 130);

@@ -3,6 +3,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using Vestige.Imaging;
 using Vestige.Library;
@@ -15,26 +17,49 @@ public partial class FrameWindow : Window
     private int index;
     private int skipped;
     private int revision;
-    private int standardBorder = 4, frostBorder = 10;
-    private bool frostSelected;
+    private readonly Dictionary<FrameTemplate, double> borders = [];
+    private FrameTemplate borderMode;
+
+    private static int DefaultBorder(FrameTemplate template) => template switch
+    {
+        FrameTemplate.Frost => 10,
+        FrameTemplate.Museum => 9,
+        FrameTemplate.Adaptive or FrameTemplate.Signature or FrameTemplate.Cinema => 6,
+        FrameTemplate.Float or FrameTemplate.Linen => 8,
+        _ => 4
+    };
+
+    private readonly FramePresets presets;
+    private BitmapSource? mark;
+    private bool applyingPreset;
     private FramePhoto? photo;
     private CancellationTokenSource? export;
     private PhotoFile[] pending = [];
     private string directory = "";
     private HashSet<string> blocked = new(StringComparer.OrdinalIgnoreCase);
 
-    internal FrameWindow(PhotoFile[] inputs, int skipped = 0)
+    internal FrameWindow(PhotoFile[] inputs, int skipped = 0, string? presetPath = null)
     {
         files = inputs;
         this.skipped = skipped;
         InitializeComponent();
-        Settings.AddHandler(Selector.SelectionChangedEvent, new RoutedEventHandler(OnStyleChanged));
-        Settings.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler(OnStyleChanged));
-        Settings.AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>(OnStyleChanged));
-        Settings.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(OnStyleChanged));
-        Settings.AddHandler(ToggleButton.UncheckedEvent, new RoutedEventHandler(OnStyleChanged));
-        OriginalToggle.Checked += OnStyleChanged;
-        OriginalToggle.Unchecked += OnStyleChanged;
+        presets = new(presetPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Vestige", "frame-presets.json"));
+        FontPicker.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order().Prepend("版式默认字体").ToArray();
+        FontPicker.SelectedIndex = 0;
+        try { PresetName.ItemsSource = presets.Names; }
+        catch (Exception ex) { SettingsNote.Text = ex.Message; }
+        foreach (Selector picker in new Selector[] { TemplatePicker, PaperPicker, RatioPicker, FontPicker })
+            picker.SelectionChanged += OnStyleChanged;
+        TitleInput.TextChanged += OnStyleChanged;
+        SignatureInput.TextChanged += OnStyleChanged;
+        BorderSlider.ValueChanged += OnStyleChanged;
+        BlurSlider.ValueChanged += OnStyleChanged;
+        foreach (var toggle in new[] { CameraCheck, LensCheck, FocalCheck, ApertureCheck, ShutterCheck, IsoCheck, OriginalToggle })
+        {
+            toggle.Checked += OnStyleChanged;
+            toggle.Unchecked += OnStyleChanged;
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e) => LoadPhoto();
@@ -96,9 +121,9 @@ public partial class FrameWindow : Window
             var photo = input with { Image = FrameEffects.Reduce(input.Image, 200) };
             return Enum.GetValues<FrameTemplate>().Select(template =>
             {
-                var style = new FrameStyle(template, template == FrameTemplate.Frost ? 10 : 4,
-                    template == FrameTemplate.Editorial ? FramePaper.Warm : FramePaper.White,
-                    Title: "作品标题", Number: number);
+                var style = new FrameStyle(template, DefaultBorder(template),
+                    template is FrameTemplate.Editorial or FrameTemplate.Museum ? FramePaper.Warm : FramePaper.White,
+                    Title: "作品标题", Signature: template == FrameTemplate.Signature ? "Lumière" : "STUDY / 01", Number: number);
                 try { return FrameRenderer.Render(photo, style); }
                 catch (InvalidDataException) { return FrameRenderer.Render(photo, new()); }
             }).ToArray();
@@ -108,42 +133,55 @@ public partial class FrameWindow : Window
     }
 
     private FrameStyle StyleOptions() => new((FrameTemplate)TemplatePicker.SelectedIndex, (int)BorderSlider.Value,
-        (FramePaper)PaperPicker.SelectedIndex, TitleInput.Text, SignatureInput.Text,
+        (FramePaper)PaperPicker.SelectedIndex,
+        Title: TitleArea.Visibility == Visibility.Visible ? TitleInput.Text : "",
+        Signature: SignatureArea.Visibility == Visibility.Visible ? SignatureInput.Text : "",
         ShowCamera: CameraCheck.IsChecked == true, ShowLens: LensCheck.IsChecked == true,
         ShowFocalLength: FocalCheck.IsChecked == true, ShowAperture: ApertureCheck.IsChecked == true,
         ShowShutter: ShutterCheck.IsChecked == true, ShowIso: IsoCheck.IsChecked == true,
-        Blur: (int)BlurSlider.Value, Number: index + 1);
+        Blur: (int)BlurSlider.Value, Number: index + 1, Ratio: (FrameRatio)RatioPicker.SelectedIndex,
+        Font: MarkArea.Visibility == Visibility.Visible && FontPicker.SelectedIndex > 0 ? (string)FontPicker.SelectedItem : "",
+        Mark: MarkArea.Visibility == Visibility.Visible ? mark : null);
 
     private void UpdateFields()
     {
         var template = (FrameTemplate)TemplatePicker.SelectedIndex;
         bool frost = template == FrameTemplate.Frost;
-        if (frostSelected != frost)
+        var mode = template is FrameTemplate.Camera or FrameTemplate.Editorial or FrameTemplate.Palette or FrameTemplate.Film
+            ? FrameTemplate.Gallery : template;
+        if (borderMode != mode)
         {
-            if (frost) standardBorder = (int)BorderSlider.Value;
-            else frostBorder = (int)BorderSlider.Value;
-            frostSelected = frost;
-            BorderSlider.Value = frost ? frostBorder : standardBorder;
+            borders[borderMode] = BorderSlider.Value;
+            borderMode = mode;
+            BorderSlider.Value = borders.GetValueOrDefault(mode, DefaultBorder(mode));
         }
         TemplateNote.Text = template switch
         {
             FrameTemplate.Camera => "只排印照片中已有的拍摄信息。",
             FrameTemplate.Editorial => "用标题和题注编排一组作品。",
-            FrameTemplate.Frost => "将画面延伸到边缘，仅虚化外框。",
-            FrameTemplate.Palette => "从每张照片提取色彩，按明暗排列。",
+            FrameTemplate.Frost => "柔化背景并叠加微光，照片本身保持清晰。",
+            FrameTemplate.Palette => "从照片提取色彩，按明暗排列。",
             FrameTemplate.Film => $"深黑底片，按选片顺序编号  {index + 1:00}。",
+            FrameTemplate.Adaptive => "提取画面主色，自动生成低饱和纸色。",
+            FrameTemplate.Museum => "加细窄压边与展签留白，适合单幅作品。",
+            FrameTemplate.Signature => "手写落款居中，适合短署名或透明签名。",
+            FrameTemplate.Float => "柔影让照片轻轻浮起，适合明亮的画面。",
+            FrameTemplate.Cinema => "上下双倍黑边，可添加居中字幕。",
+            FrameTemplate.Linen => "细密织纹纸面，适合静物与柔和色调。",
             _ => "简洁留白，可在照片下方署名。"
         };
         PaperLabel.Text = frost ? "玻璃底色" : "纸色";
         BlurArea.Visibility = frost ? Visibility.Visible : Visibility.Collapsed;
-        PaperArea.Visibility = template == FrameTemplate.Film ? Visibility.Collapsed : Visibility.Visible;
-        TitleArea.Visibility = template == FrameTemplate.Editorial ? Visibility.Visible : Visibility.Collapsed;
-        SignatureArea.Visibility = template is not (FrameTemplate.Camera or FrameTemplate.Frost) ? Visibility.Visible : Visibility.Collapsed;
+        MarkArea.Visibility = frost ? Visibility.Collapsed : Visibility.Visible;
+        PaperArea.Visibility = template is FrameTemplate.Film or FrameTemplate.Adaptive or FrameTemplate.Cinema ? Visibility.Collapsed : Visibility.Visible;
+        TitleArea.Visibility = template is FrameTemplate.Editorial or FrameTemplate.Museum ? Visibility.Visible : Visibility.Collapsed;
+        SignatureArea.Visibility = template is FrameTemplate.Camera or FrameTemplate.Frost ? Visibility.Collapsed : Visibility.Visible;
         ExifArea.Visibility = template == FrameTemplate.Camera ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnStyleChanged(object sender, RoutedEventArgs e)
     {
+        if (applyingPreset) return;
         // Ctrl-click can clear a single-selection ListBox. Keep an explicit style selected.
         if (e is SelectionChangedEventArgs { Source: ListBox { SelectedIndex: -1 } list, RemovedItems.Count: > 0 } change)
         {
@@ -189,6 +227,84 @@ public partial class FrameWindow : Window
             PhotoPreview.Source = null;
             PreviewMessage.Text = ex.Message;
         }
+    }
+
+    private void OnMark(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog { Filter = "PNG 签名或标识|*.png", AddToRecent = false };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            SetMark(FrameMark.Load(picker.FileName));
+            SettingsNote.Text = "";
+            OnStyleChanged(sender, e);
+        }
+        catch (Exception ex) { SettingsNote.Text = ex.Message; }
+    }
+
+    private void SetMark(BitmapSource? value)
+    {
+        mark = value;
+        MarkPreview.Source = value;
+        ClearMark.IsEnabled = value is not null;
+    }
+
+    private void OnClearMark(object sender, RoutedEventArgs e)
+    {
+        SetMark(null);
+        OnStyleChanged(sender, e);
+    }
+
+    private void OnApplyPreset(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var style = presets.Get(PresetName.Text.Trim());
+            applyingPreset = true;
+            TemplatePicker.SelectedIndex = (int)style.Template;
+            UpdateFields();
+            BorderSlider.Value = style.Border;
+            PaperPicker.SelectedIndex = (int)style.Paper;
+            RatioPicker.SelectedIndex = (int)style.Ratio;
+            BlurSlider.Value = style.Blur;
+            TitleInput.Text = style.Title;
+            SignatureInput.Text = style.Signature;
+            CameraCheck.IsChecked = style.ShowCamera;
+            LensCheck.IsChecked = style.ShowLens;
+            FocalCheck.IsChecked = style.ShowFocalLength;
+            ApertureCheck.IsChecked = style.ShowAperture;
+            ShutterCheck.IsChecked = style.ShowShutter;
+            IsoCheck.IsChecked = style.ShowIso;
+            SetMark(style.Mark);
+            FontPicker.SelectedIndex = Math.Max(0, FontPicker.Items.IndexOf(style.Font));
+            SettingsNote.Text = style.Font.Length > 0 && FontPicker.SelectedIndex == 0
+                ? "该字体未安装，已使用版式默认字体。" : "已应用预设。";
+            OriginalToggle.IsChecked = false;
+            RefreshPreview();
+        }
+        catch (Exception ex) { SettingsNote.Text = ex.Message; }
+        finally { applyingPreset = false; }
+    }
+
+    private void OnSavePreset(object sender, RoutedEventArgs e) => EditPreset(false);
+    private void OnDeletePreset(object sender, RoutedEventArgs e) => EditPreset(true);
+
+    private void EditPreset(bool delete)
+    {
+        try
+        {
+            string name = PresetName.Text.Trim();
+            bool exists = presets.Names.Contains(name, StringComparer.OrdinalIgnoreCase);
+            if (delete && !exists) { SettingsNote.Text = "请先选择已有预设。"; return; }
+            if (exists && MessageBox.Show(this, $"确认{(delete ? "删除" : "覆盖")}预设「{name}」？", "个人预设",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (delete) presets.Delete(name);
+            else presets.Save(name, StyleOptions());
+            PresetName.ItemsSource = presets.Names;
+            PresetName.Text = delete ? "" : name;
+            SettingsNote.Text = delete ? "预设已删除。" : "预设已保存到本机。";
+        }
+        catch (Exception ex) { SettingsNote.Text = ex.Message; }
     }
 
     private async void OnExport(object sender, RoutedEventArgs e)

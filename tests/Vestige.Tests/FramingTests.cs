@@ -49,15 +49,15 @@ public sealed class FramingTests
     }
 
     [TestMethod]
-    public void NewFramesPreserveEveryPixelOfTheForeground()
+    public void AllFramesPreserveEveryPixelOfTheForeground()
     {
         var photo = Bands();
         var plain = FrameRenderer.Render(photo, new(Border: 0));
-        foreach (var template in new[] { FrameTemplate.Frost, FrameTemplate.Palette, FrameTemplate.Film })
+        foreach (var template in Enum.GetValues<FrameTemplate>())
         {
             var framed = FrameRenderer.Render(photo, new(template, 10));
             Assert.AreEqual(340, framed.PixelWidth);
-            CollectionAssert.AreEqual(Region(plain, 0, 0, 300, 200), Region(framed, 20, 20, 300, 200));
+            CollectionAssert.AreEqual(Region(plain, 0, 0, 300, 200), Region(framed, 20, template == FrameTemplate.Cinema ? 40 : 20, 300, 200));
             Assert.IsTrue(framed.IsFrozen);
         }
     }
@@ -112,6 +112,69 @@ public sealed class FramingTests
     }
 
     [TestMethod]
+    public void AdaptivePaperFollowsColorButKeepsMonochromeNeutral()
+    {
+        static BitmapSource Solid(byte r, byte g, byte b)
+        {
+            var pixels = Enumerable.Range(0, 64).SelectMany(_ => new[] { b, g, r, (byte)255 }).ToArray();
+            return BitmapSource.Create(8, 8, 96, 96, PixelFormats.Bgra32, null, pixels, 32);
+        }
+        var warm = FrameEffects.AdaptivePaper(Solid(170, 70, 60));
+        var neutral = FrameEffects.AdaptivePaper(Solid(80, 80, 80));
+        Assert.IsGreaterThan(warm.G, warm.R);
+        Assert.IsLessThan(24, warm.R - warm.B);
+        var redSeam = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgr24, null,
+            new byte[] { 0, 20, 255, 20, 0, 255 }, 6);
+        var seamPaper = FrameEffects.AdaptivePaper(redSeam);
+        Assert.IsGreaterThan(seamPaper.G, seamPaper.R);
+        Assert.IsLessThan(2, Math.Abs(neutral.R - neutral.G));
+        Assert.IsLessThan(2, Math.Abs(neutral.G - neutral.B));
+        Assert.IsGreaterThan(230, neutral.R);
+    }
+
+    [TestMethod]
+    public void AdaptiveCaptionIgnoresHiddenPaperAndMuseumRespectsZeroBorder()
+    {
+        var photo = Bands();
+        var style = new FrameStyle(FrameTemplate.Adaptive, 6, Signature: "STUDY 01");
+        var light = FrameRenderer.Render(photo, style);
+        var dark = FrameRenderer.Render(photo, style with { Paper = FramePaper.Charcoal });
+        CollectionAssert.AreEqual(Region(light, 0, 0, light.PixelWidth, light.PixelHeight),
+            Region(dark, 0, 0, dark.PixelWidth, dark.PixelHeight));
+        var unframed = FrameRenderer.Render(photo, new(FrameTemplate.Museum, 0));
+        Assert.AreEqual(photo.Height, unframed.PixelHeight);
+        Assert.AreEqual(photo.Width, unframed.PixelWidth);
+    }
+
+    [TestMethod]
+    public void MuseumBevelFollowsPaperAndFrostHasNoSideSeam()
+    {
+        var photo = Bands();
+        var dark = FrameRenderer.Render(photo, new(FrameTemplate.Museum, 10, FramePaper.Charcoal));
+        var light = FrameRenderer.Render(photo, new(FrameTemplate.Museum, 10, FramePaper.Warm));
+        Assert.IsLessThan((byte)100, Region(dark, 19, 100, 1, 1)[1]);
+        Assert.IsGreaterThan((byte)170, Region(light, 19, 100, 1, 1)[1]);
+        var glass = FrameRenderer.Render(photo, new(FrameTemplate.Frost, 10));
+        foreach (int y in new[] { 20, 220 })
+            Assert.IsLessThan(12, Math.Abs(Region(glass, 2, y, 1, 1)[1] - Region(glass, 2, y - 1, 1, 1)[1]));
+    }
+
+    [TestMethod]
+    public void AdaptiveAndMuseumFramesPreserveForegroundAndAddDistinctMats()
+    {
+        var photo = Bands();
+        var plain = FrameRenderer.Render(photo, new(Border: 0));
+        var adaptive = FrameRenderer.Render(photo, new(FrameTemplate.Adaptive, 10));
+        var museum = FrameRenderer.Render(photo, new(FrameTemplate.Museum, 10, Title: "Quiet Geometry", Signature: "STUDY  /  01"));
+        Assert.AreEqual(340, adaptive.PixelWidth);
+        Assert.IsGreaterThan(240, museum.PixelHeight);
+        foreach (var framed in new[] { adaptive, museum })
+            CollectionAssert.AreEqual(Region(plain, 0, 0, 300, 200), Region(framed, 20, 20, 300, 200));
+        Assert.IsTrue(museum.IsFrozen);
+        CollectionAssert.AreNotEqual(Region(adaptive, 0, 0, 340, 20), Region(museum, 0, 0, 340, 20));
+    }
+
+    [TestMethod]
     public void OrientationAndParametersArePerPhoto()
     {
         using var ws = new TestWorkspace();
@@ -139,6 +202,10 @@ public sealed class FramingTests
         var camera = FrameRenderer.Render(photo, style);
         var hidden = FrameRenderer.Render(photo, style with { ShowCamera = false, ShowParameters = false });
         var book = FrameRenderer.Render(photo, new(FrameTemplate.Editorial, 5, Title: "春日", Signature: "M. Liu"));
+        var withLens = FrameRenderer.Render(photo with { Lens = "FE 70-200mm F2.8 GM OSS II" }, style with { ShowLens = true });
+        Assert.IsGreaterThan(camera.PixelHeight, withLens.PixelHeight);
+        Assert.Throws<InvalidDataException>(() => FrameRenderer.Render(photo with { Lens = new string('W', 150) },
+            style with { ShowLens = true }));
         Assert.AreEqual(440, camera.PixelWidth);
         Assert.AreEqual(640, hidden.PixelHeight);
         Assert.IsTrue(camera.PixelHeight > hidden.PixelHeight && book.PixelHeight > hidden.PixelHeight);
@@ -182,11 +249,15 @@ public sealed class FramingTests
     {
         using var ws = new TestWorkspace();
         var original = Sample(ws);
+        var store = new ReviewStore(ws.DatabasePath);
+        var id = PhotoIdentity.From(original);
+        Assert.IsTrue(store.SaveDecisions(ws.Root, [new(id, Decision.Pending, Decision.Kept)]));
         string raw = ws.CreateFile("春日.ARW");
         var before = File.ReadAllBytes(original.FullPath);
         using var locked = File.Open(raw, FileMode.Open, FileAccess.Read, FileShare.None);
         string path = await FrameExport.SaveAsync(original, new(Border: 5), ws.Root, default);
         Assert.AreNotEqual(original.FullPath, path);
+        Assert.AreEqual(Decision.Kept, store.Load(ws.Root).Decisions[id]);
         Assert.AreEqual(raw, RawFileAssociations.Find(original).MatchedRawPath);
         CollectionAssert.AreEqual(before, File.ReadAllBytes(original.FullPath));
         var copy = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
@@ -201,6 +272,16 @@ public sealed class FramingTests
     }
 
     [TestMethod]
+    public async Task BlockedFinalMoveCleansStagedJpeg()
+    {
+        using var ws = new TestWorkspace();
+        var file = Sample(ws);
+        Directory.CreateDirectory(FrameExport.Destination(file, ws.Root));
+        await Assert.ThrowsAsync<IOException>(() => FrameExport.SaveAsync(file, new(), ws.Root, default));
+        Assert.IsEmpty(Directory.EnumerateFiles(ws.Root, "*.tmp"));
+    }
+
+    [TestMethod]
     public async Task ConflictsCancellationAndChangedInputLeaveNoOutput()
     {
         using var ws = new TestWorkspace();
@@ -212,5 +293,71 @@ public sealed class FramingTests
         Assert.Throws<IOException>(() => FramePhoto.Load(file));
         Assert.Throws<InvalidDataException>(() => FramePhoto.Load(file with { FullPath = "unavailable.arw" }));
         Assert.HasCount(2, Directory.GetFiles(ws.Root));
+    }
+
+    [TestMethod]
+    public void OutputRatiosOnlyExtendTheMatAndKeepFullPhotoPixels()
+    {
+        var photo = Bands();
+        var plain = FrameRenderer.Render(photo, new(Border: 0));
+        foreach (var (ratio, w, h) in new[] { (FrameRatio.Square, 1, 1), (FrameRatio.Portrait, 4, 5),
+            (FrameRatio.Wide, 16, 9), (FrameRatio.Story, 9, 16), (FrameRatio.Print, 3, 2),
+            (FrameRatio.VerticalPrint, 2, 3), (FrameRatio.Classic, 4, 3), (FrameRatio.VerticalClassic, 3, 4) })
+        {
+            var result = FrameRenderer.Render(photo, new(FrameTemplate.Frost, 0, Ratio: ratio));
+            Assert.AreEqual(result.PixelHeight * w, result.PixelWidth * h);
+            CollectionAssert.AreEqual(Region(plain, 0, 0, 300, 200),
+                Region(result, (result.PixelWidth - 300) / 2, (result.PixelHeight - 200) / 2, 300, 200));
+        }
+        Assert.Throws<InvalidDataException>(() => FrameRenderer.Render(photo with { Width = 20000, Height = 1000 },
+            new(Ratio: FrameRatio.Story)));
+    }
+
+    [TestMethod]
+    public void AllStylesScaleConsistentlyAcrossSixAspectRatios()
+    {
+        foreach (var (w, h) in new[] { (600, 400), (400, 600), (400, 300), (400, 400), (640, 360), (1200, 300) })
+        {
+            var bitmap = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr24, null, new byte[w * h * 3], w * 3);
+            var photo = Bands() with { Image = bitmap, Width = w, Height = h, Camera = "ILCE-7M4", Lens = "E 28-75mm F2.8 A063" };
+            foreach (var template in Enum.GetValues<FrameTemplate>())
+            {
+                var style = new FrameStyle(template, 6, Title: "拾光 / Light", Signature: "No. 01", ShowLens: true);
+                var full = FrameRenderer.Render(photo, style);
+                var preview = FrameRenderer.Render(photo with { Image = FrameEffects.Reduce(bitmap, Math.Max(w, h) / 2) }, style);
+                Assert.AreEqual((full.PixelWidth + 1) / 2, preview.PixelWidth);
+                Assert.AreEqual((full.PixelHeight + 1) / 2, preview.PixelHeight);
+                Assert.IsTrue(full.PixelWidth >= w && full.PixelHeight >= h);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void SignatureMarkAndPresetsRoundTripWithoutDependingOnSourcePaths()
+    {
+        using var ws = new TestWorkspace();
+        string path = ws.CreateFile("mark.png");
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null,
+            new byte[] { 0, 0, 255, 255, 0, 0, 0, 0 }, 8)));
+        using (var output = File.Create(path)) encoder.Save(output);
+        var style = new FrameStyle(FrameTemplate.Signature, Signature: "Winter", Font: "Georgia",
+            Ratio: FrameRatio.Square, Mark: FrameMark.Load(path));
+        File.Delete(path);
+        var presets = new FramePresets(Path.Combine(ws.Root, "presets.json"));
+        presets.Save("自用", style);
+        var loaded = new FramePresets(Path.Combine(ws.Root, "presets.json")).Get("自用");
+        Assert.AreEqual(style with { Mark = null }, loaded with { Mark = null });
+        Assert.IsTrue(loaded.Mark!.IsFrozen);
+        var framed = FrameRenderer.Render(Bands(), loaded);
+        Assert.AreEqual(framed.PixelHeight, framed.PixelWidth);
+        Assert.IsTrue(Region(framed, 136, 235, 44, 45).Chunk(4).Any(px => px[2] > px[1] + 100));
+        presets.Save("自用", new(FrameTemplate.Film, Number: 42));
+        Assert.HasCount(1, presets.Names);
+        Assert.AreEqual(new FrameStyle(FrameTemplate.Film), presets.Get("自用"));
+        Assert.IsEmpty(Directory.EnumerateFiles(ws.Root, "*.tmp"));
+        presets.Delete("自用");
+        Assert.IsEmpty(presets.Names);
+        Assert.Throws<InvalidDataException>(() => FrameMark.Load(Sample(ws).FullPath));
     }
 }

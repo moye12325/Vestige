@@ -126,10 +126,13 @@
                         <TextBlock Text="版式" Style="{StaticResource LabelText}" />
                         <ListBox x:Name="TemplatePicker" Style="{StaticResource Choices}" SelectedIndex="0"
                                  AutomationProperties.Name="版式" Margin="-3,0" FontSize="13">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBox.Resources>
                                 <DataTemplate x:Key="Sample">
                                     <StackPanel>
-                                        <Image Height="48" Width="74" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                        <Image Height="46" Width="54" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
                                                Source="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
                                         <TextBlock Text="{Binding}" HorizontalAlignment="Center" Margin="0,5,0,0" />
                                     </StackPanel>
@@ -141,8 +144,28 @@
                             <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="毛玻璃" />
                             <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="取色卡" />
                             <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="胶片" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="自适应" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="美术馆" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="落款" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="悬浮" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="宽银幕" />
+                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="纸纹" />
                         </ListBox>
                         <TextBlock x:Name="TemplateNote" TextWrapping="Wrap" FontSize="13" Margin="0,7,0,0" Foreground="{StaticResource Muted}" />
+                        <DockPanel Margin="0,14,0,0">
+                            <TextBlock Text="输出画幅" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0" />
+                            <ComboBox x:Name="RatioPicker" SelectedIndex="0" Padding="8,5" AutomationProperties.Name="输出画幅 · 只扩展画布">
+                                <ComboBoxItem Content="自动 · 随作品" />
+                                <ComboBoxItem Content="1:1　方幅" />
+                                <ComboBoxItem Content="4:5　竖幅" />
+                                <ComboBoxItem Content="16:9　横屏" />
+                                <ComboBoxItem Content="9:16　竖屏" />
+                                <ComboBoxItem Content="3:2　横幅" />
+                                <ComboBoxItem Content="2:3　竖幅" />
+                                <ComboBoxItem Content="4:3　横幅" />
+                                <ComboBoxItem Content="3:4　竖幅" />
+                            </ComboBox>
+                        </DockPanel>
                         <StackPanel x:Name="PaperArea">
                             <TextBlock x:Name="PaperLabel" Text="纸色" Style="{StaticResource LabelText}" />
                             <ListBox x:Name="PaperPicker" Style="{StaticResource Choices}" SelectedIndex="0"
@@ -199,9 +222,32 @@
                             </WrapPanel>
                             <TextBlock x:Name="ExifNote" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Muted}" />
                         </StackPanel>
+                        <Expander x:Name="MarkArea" Header="字体与 PNG 签名 / 标识" Margin="0,16,0,0">
+                            <StackPanel>
+                                <ComboBox x:Name="FontPicker" Padding="8,5" Margin="0,10,0,0" AutomationProperties.Name="已安装的字体" />
+                                <WrapPanel Margin="0,10,0,6">
+                                    <Button Content="选择 PNG…" Click="OnMark" />
+                                    <Button Content="移除" x:Name="ClearMark" Click="OnClearMark" IsEnabled="False" Margin="8,0" />
+                                    <Image x:Name="MarkPreview" Stretch="Uniform" Width="70" Height="32" />
+                                </WrapPanel>
+                                <TextBlock Text="请仅使用获授权的标识。签名保留透明度，位于照片下方。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="个人预设" Margin="0,16,0,0" x:Name="PresetArea">
+                            <StackPanel>
+                                <ComboBox x:Name="PresetName" IsEditable="True" Padding="8,5" Margin="0,10,0,0" AutomationProperties.Name="选择或输入预设名称" />
+                                <WrapPanel Margin="0,10,0,6">
+                                    <Button Content="应用" Click="OnApplyPreset" />
+                                    <Button Content="保存预设" Click="OnSavePreset" Margin="8,0" />
+                                    <Button Content="删除预设" Click="OnDeletePreset" />
+                                </WrapPanel>
+                                <TextBlock Text="输入名称后保存到本机，包含文字和 PNG 签名。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                            </StackPanel>
+                        </Expander>
+                        <TextBlock x:Name="SettingsNote" TextWrapping="Wrap" Foreground="{StaticResource Accent}" />
                         <Separator Margin="0,24,0,16" Background="{StaticResource Line}" />
                         <TextBlock Text="JPEG  ·  全尺寸副本" FontWeight="SemiBold" />
-                        <TextBlock Text="保留完整构图，另存为「原名-装裱.jpg」。不复制原片 EXIF，也不覆盖已有文件。"
+                        <TextBlock Text="画幅只向外扩展，另存为「原名-装裱.jpg」。不复制原片 EXIF，也不覆盖已有文件。"
                                    Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
                     </StackPanel>
                 </ScrollViewer>

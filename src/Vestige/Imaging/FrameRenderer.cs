@@ -6,13 +6,15 @@ using System.Windows.Media.Imaging;
 
 namespace Vestige.Imaging;
 
-internal enum FrameTemplate { Gallery, Camera, Editorial, Frost, Palette, Film }
+internal enum FrameTemplate { Gallery, Camera, Editorial, Frost, Palette, Film, Adaptive, Museum, Signature, Float, Cinema, Linen }
+internal enum FrameRatio { Auto, Square, Portrait, Wide, Story, Print, VerticalPrint, Classic, VerticalClassic }
 internal enum FramePaper { White, Warm, Charcoal }
 internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery, int Border = 4,
     FramePaper Paper = FramePaper.White, string Title = "", string Signature = "",
     bool ShowCamera = true, bool ShowParameters = true, bool ShowLens = false,
     bool ShowFocalLength = true, bool ShowAperture = true, bool ShowShutter = true, bool ShowIso = true,
-    int Blur = 6, int Number = 1);
+    int Blur = 6, int Number = 1, FrameRatio Ratio = FrameRatio.Auto, string Font = "",
+    [property: System.Text.Json.Serialization.JsonIgnore] BitmapSource? Mark = null);
 
 internal static class FrameRenderer
 {
@@ -23,9 +25,14 @@ internal static class FrameRenderer
         int unit = Math.Min(width, height);
         int border = (int)Math.Round(unit * style.Border / 100d);
         bool film = style.Template == FrameTemplate.Film;
-        bool dark = film || style.Paper == FramePaper.Charcoal;
-        Brush paper = film ? new SolidColorBrush(Color.FromRgb(22, 22, 21)) : style.Paper switch
+        bool adaptive = style.Template == FrameTemplate.Adaptive;
+        bool museum = style.Template == FrameTemplate.Museum;
+        bool cinema = style.Template == FrameTemplate.Cinema;
+        bool dark = film || cinema || (!adaptive && style.Paper == FramePaper.Charcoal);
+        SolidColorBrush paper = style.Paper switch
         {
+            _ when adaptive => new SolidColorBrush(FrameEffects.AdaptivePaper(photo.Image)),
+            _ when film || cinema => new SolidColorBrush(Color.FromRgb(22, 22, 21)),
             FramePaper.Charcoal => new SolidColorBrush(Color.FromRgb(34, 35, 35)),
             FramePaper.Warm => new SolidColorBrush(Color.FromRgb(248, 245, 237)),
             _ => Brushes.White
@@ -35,9 +42,11 @@ internal static class FrameRenderer
         // Keep small captions legible when a landscape photograph is fitted to a narrow view.
         double typeScale = Math.Clamp((double)width / height, 1, 1.35);
         var lines = new List<(FormattedText Text, Point Origin)>();
-        double y = border + height + unit * .026;
+        int top = cinema ? border * 2 : border;
+        double y = top + height + unit * (museum ? .038 : .026);
         FormattedText Text(string value, double size, Brush brush, string font = "Segoe UI, Microsoft YaHei UI")
         {
+            if (style.Font.Length > 0 && font != "Consolas") font = style.Font + ", Microsoft YaHei UI";
             var text = new FormattedText(value.Trim(), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 new Typeface(font), Math.Max(1, size * unit * typeScale), brush, 1);
             if (text.Width + Math.Max(0, text.OverhangTrailing) > width || value.Contains('\n') || value.Contains('\r'))
@@ -55,7 +64,25 @@ internal static class FrameRenderer
         }
 
         var accents = new List<(Brush Brush, Rect Bounds)>();
-        if (film || style.Template == FrameTemplate.Palette)
+        Rect markBounds = Rect.Empty;
+        if (style.Mark is { } mark && style.Template != FrameTemplate.Frost)
+        {
+            double factor = Math.Min(unit * .20 / mark.PixelWidth, unit * .065 / mark.PixelHeight);
+            double mw = mark.PixelWidth * factor, mh = mark.PixelHeight * factor;
+            markBounds = new Rect(border + (width - mw) / 2, y, mw, mh);
+            y += mh + unit * .012;
+        }
+        if (style.Template == FrameTemplate.Signature || cinema)
+        {
+            var signature = Text(style.Signature, cinema ? .019 : .043, ink,
+                cinema ? "Segoe UI, Microsoft YaHei UI" : "Segoe Script, KaiTi, Microsoft YaHei UI");
+            if (signature.Width > 0)
+            {
+                lines.Add((signature, new Point(border + (width - signature.Width) / 2, y)));
+                y += signature.Height + unit * .006;
+            }
+        }
+        else if (film || style.Template == FrameTemplate.Palette)
         {
             double band = .04 * unit * typeScale;
             double left = border;
@@ -93,6 +120,18 @@ internal static class FrameRenderer
                 }
             }
         }
+        else if (museum)
+        {
+            var title = Text(style.Title, .027, ink, "Georgia, SimSun");
+            var label = Text(style.Signature, .017, muted, "Segoe UI, Microsoft YaHei UI");
+            if (title.Width > 0 && label.Width > 0 && title.Width + label.Width + unit * .035 <= width)
+                Row(title, label);
+            else
+            {
+                Row(title);
+                Row(label);
+            }
+        }
         else if (style.Template == FrameTemplate.Camera)
         {
             var camera = Text(style.ShowCamera ? photo.Camera : "", .028, ink, "Segoe UI Semibold, Microsoft YaHei UI");
@@ -113,8 +152,12 @@ internal static class FrameRenderer
             Row(Text(style.Signature, .023, muted));
         }
 
-        int canvasWidth = width + 2 * border;
-        int canvasHeight = lines.Count == 0 && accents.Count == 0 ? height + 2 * border : (int)Math.Ceiling(y + Math.Max(unit * .02, border * .7));
+        int layoutWidth = width + 2 * border;
+        bool empty = lines.Count == 0 && accents.Count == 0 && markBounds.IsEmpty;
+        int layoutHeight = empty ? height + 2 * top : (int)Math.Ceiling(y + Math.Max(unit * .02, top * .7));
+        if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
+        var (canvasWidth, canvasHeight) = Expand(layoutWidth, layoutHeight, style.Ratio);
+        int dx = (canvasWidth - layoutWidth) / 2, dy = (canvasHeight - layoutHeight) / 2;
         double scale = (double)Math.Max(photo.Image.PixelWidth, photo.Image.PixelHeight) / Math.Max(width, height);
         var visual = new DrawingVisual();
         int targetWidth = (int)Math.Ceiling(canvasWidth * scale), targetHeight = (int)Math.Ceiling(canvasHeight * scale);
@@ -122,17 +165,39 @@ internal static class FrameRenderer
         {
             dc.DrawRectangle(paper, null, new Rect(0, 0, targetWidth, targetHeight));
             dc.PushTransform(new ScaleTransform(scale, scale));
-            var image = new Rect(border, border, width, height);
-            if (style.Template == FrameTemplate.Frost && border > 0)
-                FrameEffects.Frost(dc, photo.Image, new Rect(0, 0, targetWidth / scale, targetHeight / scale), image, paper, style.Blur);
+            var canvas = new Rect(0, 0, targetWidth / scale, targetHeight / scale);
+            var image = new Rect(border + dx, top + dy, width, height);
+            if (style.Template == FrameTemplate.Frost && (canvasWidth > width || canvasHeight > height))
+                FrameEffects.Frost(dc, photo.Image, canvas, image, paper, style.Blur);
+            if (style.Template == FrameTemplate.Float && border > 0) FrameEffects.Shadow(dc, image, .06);
+            if (style.Template == FrameTemplate.Linen) FrameEffects.Linen(dc, canvas, unit);
+            if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, paper.Color);
+            if (adaptive && border > 0) FrameEffects.AdaptiveMat(dc, image, unit, paper.Color);
             dc.DrawImage(photo.Image, image);
+            dc.PushTransform(new TranslateTransform(dx, dy));
+            if (!markBounds.IsEmpty) dc.DrawImage(style.Mark, markBounds);
             foreach (var accent in accents) dc.DrawRectangle(accent.Brush, null, accent.Bounds);
             foreach (var line in lines) dc.DrawText(line.Text, line.Origin);
+            dc.Pop();
             dc.Pop();
         }
         var result = new RenderTargetBitmap(targetWidth, targetHeight, 96, 96, PixelFormats.Pbgra32);
         result.Render(visual);
         result.Freeze();
         return result;
+    }
+
+    private static (int Width, int Height) Expand(int width, int height, FrameRatio ratio)
+    {
+        var (x, y) = ratio switch
+        {
+            FrameRatio.Square => (1, 1), FrameRatio.Portrait => (4, 5), FrameRatio.Wide => (16, 9),
+            FrameRatio.Story => (9, 16), FrameRatio.Print => (3, 2), FrameRatio.VerticalPrint => (2, 3),
+            FrameRatio.Classic => (4, 3), FrameRatio.VerticalClassic => (3, 4), _ => (width, height)
+        };
+        int n = Math.Max((width + x - 1) / x, (height + y - 1) / y);
+        if ((long)n * x * n * y > 150_000_000 || n * Math.Max(x, y) > 65535)
+            throw new InvalidDataException("扩展后的画布过大，请缩小边宽或更改输出画幅。");
+        return (x * n, y * n);
     }
 }

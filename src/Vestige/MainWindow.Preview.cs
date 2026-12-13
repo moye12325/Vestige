@@ -152,6 +152,7 @@ public partial class MainWindow
         RightPreview.Reset();
         PreviewPanel.Visibility = Visibility.Collapsed;
         Workspace.IsEnabled = true;
+        UpdatePhotoshopControls();
         if (!restoreGrid)
             return;
         if (filter != ReviewFilter.All)
@@ -206,6 +207,7 @@ public partial class MainWindow
         if (previewTile is null)
             return;
         activePreview = pane;
+        UpdatePhotoshopControls();
         LeftPreview.SetActive(ReferenceEquals(pane, LeftPreview));
         RightPreview.SetActive(ReferenceEquals(pane, RightPreview));
         UpdateZoomButtons();

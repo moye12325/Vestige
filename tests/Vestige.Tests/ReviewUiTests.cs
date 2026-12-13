@@ -47,6 +47,9 @@ public sealed class ReviewUiTests
                     await Open(window, workspace.Root);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
                     Assert.IsFalse(Field<bool>(window, "includeRaw"));
+                    var photoshop = (MenuItem)window.FindName("PhotoshopButton");
+                    Assert.IsNotNull(photoshop);
+                    Assert.IsTrue(photoshop.IsEnabled);
                     var transfer = (MenuItem)window.FindName("KeptRawButton");
                     Assert.IsFalse(transfer.IsEnabled);
                     Invoke(window, "Mark", Decision.Kept, null);
@@ -92,6 +95,14 @@ public sealed class ReviewUiTests
                     Invoke(window, "OpenComparison");
                     var left = (PreviewPane)window.FindName("LeftPreview");
                     var right = (PreviewPane)window.FindName("RightPreview");
+                    var send = (Button)window.FindName("PreviewPhotoshopButton");
+                    Assert.IsNotNull(send);
+                    bool leftJpeg = Field<PhotoFile[]>(window, "allPhotos")[0].FullPath == jpg;
+                    Assert.AreEqual(leftJpeg, send.IsEnabled);
+                    Invoke(window, "SetActivePreview", right);
+                    Assert.AreEqual(!leftJpeg, send.IsEnabled);
+                    Invoke(window, "SetActivePreview", left);
+                    Assert.AreEqual(leftJpeg, send.IsEnabled);
                     await Until(() => Field<object?>(left, "request") is null && Field<object?>(right, "request") is null);
                     Assert.IsNotNull(((Image)left.FindName("FitImage")).Source);
                     Assert.IsNotNull(((Image)right.FindName("FitImage")).Source);

@@ -123,6 +123,7 @@ public partial class MainWindow
     {
         if (!settingReviewControls)
             ScheduleReviewPosition();
+        UpdatePhotoshopControls();
     }
 
     private void UpdateReviewControls()
@@ -132,6 +133,7 @@ public partial class MainWindow
         OpenImageButton.IsEnabled = !recycling;
         FrameButton.IsEnabled = available;
         KeptRawButton.IsEnabled = CanKeptRaw;
+        UpdatePhotoshopControls();
         EmptyOpenButton.IsEnabled = !recycling;
         RawModeCheckBox.IsEnabled = available;
         FilterPicker.IsEnabled = available;

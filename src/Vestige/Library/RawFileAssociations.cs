@@ -43,7 +43,7 @@ internal static class RawFileAssociations
         return new(image, Sort(reviewImages), Sort(rawFiles));
     }
 
-    private static bool IsJpeg(string extension) => extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+    internal static bool IsJpeg(string extension) => extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
         extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
 
     private static string[] Sort(List<string> paths) => paths.OrderBy(path => path, StringComparer.OrdinalIgnoreCase)

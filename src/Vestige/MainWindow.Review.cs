@@ -130,6 +130,7 @@ public partial class MainWindow
         bool available = !recycling && scanRequest is null;
         OpenButton.IsEnabled = !recycling;
         OpenImageButton.IsEnabled = !recycling;
+        FrameButton.IsEnabled = available;
         EmptyOpenButton.IsEnabled = !recycling;
         RawModeCheckBox.IsEnabled = available;
         FilterPicker.IsEnabled = available;

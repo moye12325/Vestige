@@ -36,6 +36,7 @@ public sealed class ReviewUiTests
                     var store = new ReviewStore(workspace.DatabasePath);
                     window = new MainWindow(null, store) { ShowActivated = false, WindowState = WindowState.Minimized };
                     window.Show();
+                    await CheckFraming(window);
                     await Open(window, workspace.Root);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
                     Assert.IsFalse(Field<bool>(window, "includeRaw"));
@@ -142,6 +143,53 @@ public sealed class ReviewUiTests
         thread.Start();
         Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(45)), "UI test timed out.");
         if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    private static async Task CheckFraming(MainWindow main)
+    {
+        using var inputs = new TestWorkspace();
+        var first = FramingTests.Sample(inputs);
+        var second = FramingTests.Sample(inputs, "plain.jpeg", false);
+        inputs.CreateFile("春日.NEF");
+        await Open(main, inputs.Root);
+        foreach (var tile in Field<Array>(main, "tiles"))
+            tile.GetType().GetMethod("SetChecked")!.Invoke(tile, [true]);
+        var selected = (PhotoFile[])Invoke(main, "FramingSelection")!;
+        Assert.HasCount(2, selected);
+        var frame = new FrameWindow([first, second]) { ShowActivated = false, WindowState = WindowState.Minimized };
+        frame.Show();
+        try
+        {
+            var preview = (Image)frame.FindName("PhotoPreview");
+            var picker = (ComboBox)frame.FindName("TemplatePicker");
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 432, PixelHeight: 632 });
+            picker.SelectedIndex = 1;
+            await Until(() => preview.Source is BitmapSource { PixelHeight: > 632 });
+            var original = (CheckBox)frame.FindName("OriginalToggle");
+            original.IsChecked = true;
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 400 });
+            original.IsChecked = false;
+            ((Button)frame.FindName("NextPhoto")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 632, PixelHeight: 432 });
+            using var cancelled = new TestWorkspace();
+            await (Task)Invoke(frame, "PrepareAsync", selected, cancelled.Root)!;
+            Assert.IsTrue(((Button)frame.FindName("StartButton")).IsEnabled);
+            var batch = (Task)Invoke(frame, "ExportAsync")!;
+            ((Button)frame.FindName("BackButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await batch;
+            Assert.IsFalse(File.Exists(FrameExport.Destination(selected[1], cancelled.Root)));
+            Assert.IsEmpty(Directory.EnumerateFiles(cancelled.Root, "*.tmp"));
+            StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "已取消");
+            await (Task)Invoke(frame, "PrepareAsync", selected, inputs.Root)!;
+            await (Task)Invoke(frame, "ExportAsync")!;
+            Assert.IsTrue(File.Exists(FrameExport.Destination(first, inputs.Root)));
+            Assert.IsTrue(File.Exists(FrameExport.Destination(second, inputs.Root)));
+            Assert.IsTrue(File.Exists(Path.Combine(inputs.Root, "春日.NEF")));
+            await (Task)Invoke(frame, "PrepareAsync", selected, inputs.Root)!;
+            Assert.IsFalse(((Button)frame.FindName("StartButton")).IsEnabled);
+            StringAssert.Contains(((ListBox)frame.FindName("ExportList")).Items[0]!.ToString()!, "冲突");
+        }
+        finally { frame.Close(); }
     }
 
     private static async Task Until(Func<bool> condition)

@@ -1,0 +1,127 @@
+<Window x:Class="Vestige.FrameWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="装裱 · Vestige" Width="1160" Height="790" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Background="{StaticResource Paper}"
+        Foreground="{StaticResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
+        Loaded="OnLoaded" Closing="OnClosing">
+    <Window.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource ToolButton}" />
+        <Style TargetType="CheckBox">
+            <Setter Property="Margin" Value="0,5,14,5" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="LabelText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,22,0,9" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        </Style>
+    </Window.Resources>
+    <Grid Background="{StaticResource Paper}">
+        <Grid x:Name="Editor">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <DockPanel Margin="22,14">
+                <TextBlock FontSize="20" FontWeight="SemiBold" Text="装裱" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="另选照片…" Click="OnChoose" />
+                <TextBlock x:Name="FileLabel" Margin="20,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="304" />
+                </Grid.ColumnDefinitions>
+                <Grid Background="#E6E9E7">
+                    <Image x:Name="PhotoPreview" Margin="36" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                        <Image.Effect>
+                            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.16" />
+                        </Image.Effect>
+                    </Image>
+                    <TextBlock x:Name="PreviewMessage" VerticalAlignment="Center" HorizontalAlignment="Center"
+                               Margin="30" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                </Grid>
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="22,0,22,20" x:Name="Settings">
+                        <TextBlock Text="版式" Style="{StaticResource LabelText}" />
+                        <ComboBox x:Name="TemplatePicker" SelectedIndex="0">
+                            <ComboBoxItem Content="画廊    Gallery" />
+                            <ComboBoxItem Content="相机铭牌    Camera" />
+                            <ComboBoxItem Content="摄影画册    Editorial" />
+                        </ComboBox>
+                        <TextBlock Text="纸色" Style="{StaticResource LabelText}" />
+                        <ComboBox x:Name="PaperPicker" SelectedIndex="0">
+                            <ComboBoxItem Content="纸白" />
+                            <ComboBoxItem Content="暖白" />
+                            <ComboBoxItem Content="炭黑" />
+                        </ComboBox>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                       Text="{Binding ElementName=BorderSlider, Path=Value, StringFormat={}{0:0}%}" />
+                            <TextBlock Text="边宽 · 按照片短边" Style="{StaticResource LabelText}" />
+                        </DockPanel>
+                        <Slider x:Name="BorderSlider" Minimum="0" Maximum="15" Value="4" TickFrequency="1"
+                                IsSnapToTickEnabled="True" AutomationProperties.Name="边宽百分比" />
+                        <StackPanel x:Name="TitleArea">
+                            <TextBlock Text="作品标题 · 留空则隐藏" Style="{StaticResource LabelText}" />
+                            <TextBox x:Name="TitleInput" AutomationProperties.Name="作品标题" />
+                        </StackPanel>
+                        <StackPanel x:Name="SignatureArea">
+                            <TextBlock Text="署名或题注 · 可选" Style="{StaticResource LabelText}" />
+                            <TextBox x:Name="SignatureInput" AutomationProperties.Name="署名或题注" />
+                        </StackPanel>
+                        <StackPanel x:Name="ExifArea">
+                            <TextBlock Text="拍摄信息" Style="{StaticResource LabelText}" />
+                            <WrapPanel>
+                                <CheckBox x:Name="CameraCheck" Content="机身" IsChecked="True" />
+                                <CheckBox x:Name="LensCheck" Content="镜头" />
+                            </WrapPanel>
+                            <WrapPanel>
+                                <CheckBox x:Name="FocalCheck" Content="焦距" IsChecked="True" />
+                                <CheckBox x:Name="ApertureCheck" Content="光圈" IsChecked="True" />
+                                <CheckBox x:Name="ShutterCheck" Content="快门" IsChecked="True" />
+                                <CheckBox x:Name="IsoCheck" Content="ISO" IsChecked="True" />
+                            </WrapPanel>
+                            <TextBlock x:Name="ExifNote" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Muted}" />
+                        </StackPanel>
+                        <Separator Margin="0,24,0,16" Background="{StaticResource Line}" />
+                        <TextBlock Text="JPEG  ·  全尺寸副本" FontWeight="SemiBold" />
+                        <TextBlock Text="保留完整构图，另存为「原名-装裱.jpg」。不复制原片 EXIF，也不覆盖已有文件。"
+                                   Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+            <DockPanel Grid.Row="2" Margin="20,15">
+                <Button x:Name="SaveAll" DockPanel.Dock="Right" Click="OnExport" Margin="8,0,0,0" />
+                <Button x:Name="SaveOne" DockPanel.Dock="Right" Content="另存当前…" Click="OnExport"
+                        Background="{StaticResource Accent}" Foreground="White" IsEnabled="False" />
+                <Button x:Name="PreviousPhoto" Content="上一张" Click="OnNavigate" />
+                <TextBlock x:Name="PositionLabel" Margin="12,0" VerticalAlignment="Center" />
+                <Button x:Name="NextPhoto" Content="下一张" Click="OnNavigate" />
+                <CheckBox x:Name="OriginalToggle" VerticalAlignment="Center" Margin="20,0,0,0" Content="对照原图" ToolTip="取消对照后可另存装裱副本" />
+            </DockPanel>
+        </Grid>
+        <Grid x:Name="ExportPanel" Visibility="Collapsed" Background="{StaticResource Paper}">
+            <DockPanel Margin="32">
+                <TextBlock DockPanel.Dock="Top" Text="另存装裱副本" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock DockPanel.Dock="Top" x:Name="FolderLabel" Margin="0,12,0,6" TextWrapping="Wrap" />
+                <TextBlock DockPanel.Dock="Top" x:Name="ProgressLabel" Foreground="{StaticResource Accent}" Margin="0,4,0,14" />
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                    <Button x:Name="BackButton" Content="返回装裱" Click="OnBack" />
+                    <Button x:Name="StartButton" Content="开始另存" Background="{StaticResource Accent}" Foreground="White"
+                            Margin="10,0,0,0" Click="OnStart" />
+                </StackPanel>
+                <ListBox x:Name="ExportList" Background="{StaticResource Surface}" BorderThickness="0" Padding="10" />
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>

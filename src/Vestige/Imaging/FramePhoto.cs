@@ -1,0 +1,69 @@
+using System.Globalization;
+using System.IO;
+using System.Windows.Media.Imaging;
+using Vestige.Library;
+
+namespace Vestige.Imaging;
+
+internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, string Camera, string Lens,
+    string FocalLength, string Aperture, string Shutter, string Iso)
+{
+    public string Parameters => FormatParameters(new());
+
+    public string FormatParameters(FrameStyle style) => !style.ShowParameters ? "" : string.Join("   ",
+        new[] { style.ShowFocalLength ? FocalLength : "", style.ShowAperture ? Aperture : "",
+            style.ShowShutter ? Shutter : "", style.ShowIso ? Iso : "" }.Where(value => value.Length > 0));
+
+    public static FramePhoto Load(PhotoFile file, int previewEdge = 0)
+    {
+        if (!RawFileAssociations.IsJpeg(Path.GetExtension(file.FullPath)))
+            throw new InvalidDataException("装裱仅支持 JPG / JPEG 成片。");
+        using var stream = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Verify(file);
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
+        if (decoder is not JpegBitmapDecoder) throw new InvalidDataException("文件内容不是 JPEG。");
+        var frame = decoder.Frames[0];
+        int orientation = ImageThumbnails.ReadOrientation(frame);
+        int width = frame.PixelWidth, height = frame.PixelHeight;
+        if ((long)width * height > ImageThumbnails.MaxActualSizePixels)
+            throw new InvalidDataException("照片超过 7200 万像素，无法全尺寸装裱。");
+        var metadata = frame.Metadata as BitmapMetadata;
+        object? Tag(int id) => metadata?.GetQuery($"/app1/ifd/exif/{{ushort={id}}}");
+        static string Clean(string? value) => (value ?? "").Trim('\0', ' ').ReplaceLineEndings(" ");
+        string Ratio(int id, Func<double, string> format)
+        {
+            if (Tag(id) is not ulong packed || (packed >> 32) == 0 || (uint)packed == 0) return "";
+            return format((uint)packed / (double)(packed >> 32));
+        }
+        static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+        string camera = Clean(metadata?.CameraModel), lens = Clean(Tag(42036) as string);
+        string focal = Ratio(37386, n => Number(n) + " mm");
+        string aperture = Ratio(33437, n => "f/" + Number(n));
+        string shutter = Ratio(33434, n => n < 1 && Math.Abs(1 / n - Math.Round(1 / n)) < .01
+            ? "1/" + Number(1 / n) + " s" : n.ToString("0.######", CultureInfo.InvariantCulture) + " s");
+        string iso = Tag(34855) is ushort sensitivity && sensitivity > 0 ? $"ISO {sensitivity}" : "";
+
+        // BitmapImage applies the embedded profile during decoding. Leave color management enabled.
+        stream.Position = 0;
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.StreamSource = stream;
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        if (previewEdge > 0 && Math.Max(width, height) > previewEdge)
+        {
+            if (width >= height) bitmap.DecodePixelWidth = previewEdge;
+            else bitmap.DecodePixelHeight = previewEdge;
+        }
+        bitmap.EndInit();
+        bitmap.Freeze();
+        if (orientation is >= 5 and <= 8) (width, height) = (height, width);
+        return new(ImageThumbnails.Orient(bitmap, orientation), width, height, camera, lens, focal, aperture, shutter, iso);
+    }
+
+    internal static void Verify(PhotoFile file)
+    {
+        var info = new FileInfo(file.FullPath);
+        if (!info.Exists || info.Length != file.Length || info.LastWriteTimeUtc.Ticks != file.ModifiedTicks)
+            throw new IOException("源文件已变化，请重新选择照片。");
+    }
+}

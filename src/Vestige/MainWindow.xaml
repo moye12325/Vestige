@@ -33,6 +33,8 @@
                     <CheckBox x:Name="RawModeCheckBox" Content="审查 RAW（较慢）" IsChecked="False"
                               Margin="0,0,18,0" VerticalAlignment="Center" Click="OnRawReviewChanged"
                               ToolTip="默认关闭；开启后读取 RAW 图片，加载可能较慢" />
+                    <Button x:Name="FrameButton" Style="{StaticResource ToolButton}" Margin="0,0,8,0"
+                            Content="装裱" Click="OnFrame" ToolTip="装裱勾选的 JPEG 或当前照片，另存分享副本" />
                     <Button x:Name="OpenImageButton" Style="{StaticResource ToolButton}" Margin="0,0,8,0"
                             Content="打开图片" Click="OnOpenImage" ToolTip="选择一张图片并浏览所在文件夹 (Ctrl+Shift+O)" />
                     <Button x:Name="OpenButton" Style="{StaticResource ToolButton}"

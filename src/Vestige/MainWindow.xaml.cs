@@ -148,6 +148,7 @@ public partial class MainWindow : Window
         using var request = new CancellationTokenSource();
         scanRequest = request;
         RawModeCheckBox.IsEnabled = false;
+        FrameButton.IsEnabled = false;
         ShowEmpty("正在读取文件夹…", false);
         UpdateFilterCounts();
         UpdateReviewControls();

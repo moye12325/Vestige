@@ -97,11 +97,13 @@ public partial class CardImportWindow : Window
             }));
             int Count(CardImportStatus state) => result.Items.Count(i => i.Status == state);
             int copied = Count(CardImportStatus.Copied), existing = Count(CardImportStatus.Verified);
+            int deferred = Count(CardImportStatus.Deferred);
             bool cancelled = result.Cancelled || token.IsCancellationRequested;
             ReviewButton.IsEnabled = result.Complete && !cancelled;
             Summary.Text = (cancelled ? "已取消 · " : ReviewButton.IsEnabled ? "导入完成 · " : "未完成 · ") +
                 $"已核对 {copied + existing} / {current.Files.Count}    新复制 {copied}    已有 {existing}    " +
-                $"冲突 {Count(CardImportStatus.Conflict)}    失败 {Count(CardImportStatus.Failed)}";
+                $"冲突 {Count(CardImportStatus.Conflict)}    失败 {Count(CardImportStatus.Failed)}" +
+                (deferred > 0 ? $"    未写入 {deferred}" : "");
             var rows = result.Items.OrderByDescending(i => i.Status).Select(i => $"{i.RelativePath}    {i.Message}")
                 .Concat(current.Files.Skip(result.Items.Count).Select(f => $"{f.RelativePath}    未核对"));
             FileList.ItemsSource = (result.Error == null ? rows : rows.Prepend(result.Error)).ToArray();
@@ -122,6 +124,7 @@ public partial class CardImportWindow : Window
             }
             Status.Text = ReviewButton.IsEnabled
                 ? "所选范围已全部核对，可在 Windows 中安全弹出后拔卡。审片将打开电脑上的目标目录。"
+                : result.DiskFull ? "请勿拔卡。磁盘空间不足，已暂停新增写入。请释放空间后重试，已有文件会重新核对。"
                 : "请勿拔卡。检查冲突、磁盘空间或连接后重试，已有文件将重新核对。源清单有变时请重新扫描。";
         });
     }

@@ -143,7 +143,11 @@ internal sealed class KeptRawFiles : IDisposable
         return handle;
     }
 
-    private static IOException Error(string path) => new($"{path}（{new Win32Exception(Marshal.GetLastWin32Error()).Message}）");
+    private static IOException Error(string path)
+    {
+        var cause = new Win32Exception(Marshal.GetLastPInvokeError());
+        return new IOException($"{path}（{cause.Message}）", cause);
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct HandleInfo

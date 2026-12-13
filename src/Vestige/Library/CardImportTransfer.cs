@@ -97,12 +97,17 @@ internal static class CardImportTransfer
         if (!SetFileInformationByHandle(handle, 3 /* FileRenameInfo */, info, info.Length))
         {
             var error = Error($"无法发布，不覆盖已有目标 {target}");
+            if (CopyDiskFull.Matches(error)) throw error;
             if (KeptRawFiles.Exists(target)) throw new CardImportConflict($"目标已出现同名项，不覆盖 {target}");
             throw error;
         }
     }
 
-    private static IOException Error(string path) => new($"{path}（{new Win32Exception(Marshal.GetLastWin32Error()).Message}）");
+    private static IOException Error(string path)
+    {
+        var cause = new Win32Exception(Marshal.GetLastPInvokeError());
+        return new IOException($"{path}（{cause.Message}）", cause);
+    }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, IntPtr security,

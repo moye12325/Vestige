@@ -110,7 +110,14 @@ public partial class KeptRawWindow : Window
                     // Cancelling the estimate must not discard the transfer report.
                 }
             }
-            Status.Text = results.Any(r => r.Published && r.Status == KeptRawResultStatus.Failed)
+            bool verificationFailed = results.Any(r => r.Published && r.Status == KeptRawResultStatus.Failed);
+            if (results.Any(r => r.DiskFull))
+            {
+                Status.Text = (verificationFailed ? "副本核对失败，请暂勿交接。" : "交接未完成。") +
+                    "磁盘空间不足，已暂停新增写入。请释放空间后重试，已发布项只核对，不会补写。";
+                return;
+            }
+            Status.Text = verificationFailed
                 ? "副本核对失败，请暂勿交接。重试只核对已发布项，不会补写或覆盖。缺失或变更时请重新复查。"
                 : remaining > 0 ? "交接未完成。重试会复制未发布项，已发布项只重新核对。配对或决定变化时请重新复查。"
                 : "本次确认的 RAW 已全部核对一致。请从上方目录手动导入 Lightroom。";
@@ -123,6 +130,8 @@ public partial class KeptRawWindow : Window
         int Count(KeptRawStatus status) => entries.Count(e => e.Status == status);
         string totals = results.Count == 0 ? $"待复制 {reviewed.ReadyCount}" :
             $"已核对 {results.Count - remaining}   失败 {results.Count(r => r.Status == KeptRawResultStatus.Failed)}   取消 {results.Count(r => r.Status == KeptRawResultStatus.Cancelled)}";
+        int deferred = results.Count(r => r.Status == KeptRawResultStatus.Deferred);
+        if (deferred > 0) totals += $"   未写入 {deferred}";
         Summary.Text = $"保留 JPG {entries.Count}   {totals}   缺失 {Count(KeptRawStatus.Missing)}   歧义 {Count(KeptRawStatus.Ambiguous)}   冲突 {Count(KeptRawStatus.Conflict)}   其他跳过 {Count(KeptRawStatus.Blocked)}";
         var outcomes = results.ToDictionary(r => r.Entry);
         var text = new StringBuilder();

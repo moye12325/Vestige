@@ -4,9 +4,9 @@ using static Vestige.Library.KeptRawFiles;
 
 namespace Vestige.Library;
 
-internal enum KeptRawResultStatus { Copied, Failed, Cancelled }
+internal enum KeptRawResultStatus { Copied, Failed, Cancelled, Deferred }
 internal sealed record KeptRawResult(KeptRawEntry Entry, KeptRawResultStatus Status, string Message,
-    bool Published = false);
+    bool Published = false, bool DiskFull = false);
 
 internal sealed partial class KeptRawPlan
 {
@@ -21,6 +21,7 @@ internal sealed partial class KeptRawPlan
         try
         {
             var results = new List<KeptRawResult>();
+            bool diskFull = false;
             var verified = new Dictionary<KeptRawEntry, Source>();
             foreach (var entry in Entries.Where(e => e.Status == KeptRawStatus.Ready))
             {
@@ -28,6 +29,11 @@ internal sealed partial class KeptRawPlan
                 {
                     token.ThrowIfCancellationRequested();
                     bool previous = published.Contains(entry);
+                    if (!previous && diskFull)
+                    {
+                        results.Add(new(entry, KeptRawResultStatus.Deferred, CopyDiskFull.Deferred, DiskFull: true));
+                        continue;
+                    }
                     if (!previous)
                     {
                         progress?.Invoke(entry, 0);
@@ -44,6 +50,11 @@ internal sealed partial class KeptRawPlan
                     bool written = published.Contains(entry);
                     results.Add(new(entry, KeptRawResultStatus.Cancelled,
                         written ? "已取消核对。此前已发布，重试只核对，不会补写。" : "已取消，未复制。", written));
+                }
+                catch (IOException error) when (!published.Contains(entry) && CopyDiskFull.Matches(error))
+                {
+                    diskFull = true;
+                    results.Add(new(entry, KeptRawResultStatus.Failed, CopyDiskFull.Failed + error.Message, DiskFull: true));
                 }
                 catch (Exception error) when (IsFileError(error) || error is SqliteException)
                 {

@@ -72,6 +72,11 @@ internal static partial class SignatureArt
         // The baseline is local so phrases can be inset, raised or compressed.
         private void Phrase(double x, double y, double width, double height)
         {
+            if (LongBrushPhrase)
+            {
+                BrushPhrase(x, y, width, height);
+                return;
+            }
             int beats = Math.Clamp(letters.Length - 1, Brush ? 1 : 2, 5);
             double w = width / beats;
             for (int i = 0; i < beats; i++)
@@ -109,6 +114,40 @@ internal static partial class SignatureArt
             }
         }
 
+        private bool LongBrushPhrase => letters.Length >= 4 && letters.All(IsCjk);
+
+        // A compressed brush phrase needs a few broad turns, not a row of identical crosses.
+        private void BrushPhrase(double x, double y, double width, double height)
+        {
+            int beats = width < 135 ? 2 : 3;
+            double w = width / beats;
+            var start = new Nib(x, y, 3);
+            for (int i = 0; i < beats; i++)
+            {
+                int code = letters[(i + 1) * (letters.Length - 1) / beats].Value;
+                double h = height * (1.16 + Drift(10 + i, .32));
+                double peak = x + w * (.69 + Drift(16 + i, .14));
+                var end = new Nib(x + w, i == beats - 1 ? y : y + Drift(19 + i, height * .28), 3);
+                if (i == 0)
+                {
+                    double lift = (code & 1) == 0 ? h * .48 : h * .28;
+                    Pen(start, new(x + w * .34, y - lift * .74, 5), new(peak + 11, y - lift * 1.8, 8), new(peak, y - lift, 3),
+                        new(peak - 11, y - lift * .2, 4), new(x + w * .13, y + 21, 9), end);
+                }
+                else if (((code ^ (code >> 4) ^ i) & 1) == 0)
+                    Pen(start, new(x + w * .45, y - h * .41, 4), new(peak + 14, y - h * 1.43, 5), new(peak, y - h * .72, 7),
+                        new(peak - 14, y - h * .01, 10), new(x + w * .13, y + 14, 5), end);
+                else
+                    Pen(start, new(x + w * .19, y - h * .18, 8), new(peak + 16, y - h * .62, 6), new(peak, y - h * .35, 4),
+                        new(peak - 16, y - h * .08, 6), new(x + w * .11, y + 16, 10), end);
+                if (i == beats / 2)
+                    Pen(new(x + w * .34, y - h - 18, 0), new(x + w * .45, y - h + 4, 11),
+                        new(x + w * .18, y - h * .42, 7), new(x - 8, y - h * .29, 0));
+                x += w;
+                start = end;
+            }
+        }
+
         // Keep mixed scripts on the original paths even when the first letter is Latin.
         private bool Latin => letters.All(r => Rune.IsLetter(r) && r.Value is
             >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= 0x00C0 and <= 0x024F or >= 0x1E00 and <= 0x1EFF);
@@ -142,8 +181,8 @@ internal static partial class SignatureArt
         {
             if (Brush)
             {
-                double top = -91 + Drift(2, 36);
-                double mid = 48 + Drift(8, 31);
+                double top = LongBrushPhrase ? -104 + Drift(2, 18) : -91 + Drift(2, 36);
+                double mid = 48 + Drift(8, LongBrushPhrase ? 10 : 31);
                 Pen(new(-75, top + 39, 0), new(-31, top + 65, 17), new(51, top - 44, 7), new(125, top, 0));
                 Pen(new(-22, top - 38, 0), new(18, top - 27, 17), new(-51, 7, 9), new(-32, 17, 0));
                 Pen(new(84, top - 49, 0), new(110, top - 28, 17), new(-64, 97, 6), new(-90, 52, 2),

@@ -505,7 +505,9 @@ public sealed class FramingTests
             presets.Save("bad", broken);
             Assert.Throws<InvalidDataException>(() => presets.Get("bad"));
         }
-        presets.Save("bad", original with { MarkScale = 200 });
+        presets.Save("large", original with { MarkScale = 175 });
+        Assert.AreEqual(175, presets.Get("large").MarkScale);
+        presets.Save("bad", original with { MarkScale = 176 });
         Assert.Throws<InvalidDataException>(() => presets.Get("bad"));
         presets.Save("bad", original with { MarkInk = (FrameInk)99 });
         Assert.Throws<InvalidDataException>(() => presets.Get("bad"));

@@ -273,10 +273,15 @@ public partial class FrameWindow : Window
         {
             await Task.Delay(65);
             if (current != revision) return;
-            var result = await Task.Run(() => FrameRenderer.Render(input, style));
+            var result = await Task.Run(() =>
+            {
+                var image = FrameRenderer.RenderPrint(input, style, out var paper);
+                return (image, paper.BrandNote);
+            });
             if (current != revision) return;
             PreviewMessage.Text = "";
-            PhotoPreview.Source = result;
+            if (result.BrandNote != null) BadgeNote.Text = result.BrandNote;
+            PhotoPreview.Source = result.image;
             SaveOne.IsEnabled = true;
         }
         catch (Exception ex)

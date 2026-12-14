@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using Vestige.Imaging;
 
 namespace Vestige;
@@ -11,6 +12,55 @@ public partial class SignatureWindow
     private int proofRevision;
     private FrameInk? customInk;
     private bool updatingInk;
+    private bool swappingProof;
+    private sealed record ProofSnapshot(SignatureRecipe Recipe, Choice[] Choices, int Scale,
+        FrameInk? CustomInk, ImageSource Print, ImageSource Detail);
+    private ProofSnapshot? pinnedProof;
+
+    private void UpdateComparison()
+    {
+        var pinned = pinnedProof;
+        bool ready = showingProof && !overview && PrintProof.Source != null && InkDetail.Source != null;
+        bool changed = pinned == null || Recipe != pinned.Recipe || ProofScale != pinned.Scale || customInk != pinned.CustomInk;
+        PinProof.IsEnabled = ready && changed;
+        SwapProof.IsEnabled = ready && changed && pinned != null;
+        PinProof.Content = pinned == null ? "暂存这款" : "更新暂存";
+        if (pinned == null) return;
+        string label = pinned.Choices.First(c => c.Kind == pinned.Recipe.Kind).Label;
+        ComparisonHint.Text = $"已暂存  ·  第 {pinned.Recipe.Variant + 1L} 组  {label}  ·  {pinned.Scale}%";
+    }
+
+    private ProofSnapshot CaptureProof() => new(Recipe, (Choice[])Choices.ItemsSource, (int)ProofSize.Value,
+        customInk, PrintProof.Source, InkDetail.Source);
+
+    private void OnPinProof(object sender, RoutedEventArgs e)
+    {
+        if (!PinProof.IsEnabled) return;
+        pinnedProof = CaptureProof();
+        UpdateComparison();
+    }
+
+    private void OnSwapProof(object sender, RoutedEventArgs e)
+    {
+        if (!SwapProof.IsEnabled || pinnedProof is not { } other) return;
+        pinnedProof = CaptureProof();
+        ++revision;
+        ++proofRevision;
+        swappingProof = true;
+        try
+        {
+            NameInput.Text = other.Recipe.Name;
+            WeightSlider.Value = other.Recipe.Weight;
+            variant = other.Recipe.Variant;
+            customInk = other.CustomInk;
+            ProofSize.Value = other.Scale;
+            ShowChoices(other.Recipe, other.Choices);
+            PrintProof.Source = other.Print;
+            InkDetail.Source = other.Detail;
+            UpdateComparison();
+        }
+        finally { swappingProof = false; }
+    }
 
     private void SelectInk(SignatureKind kind)
     {
@@ -51,6 +101,8 @@ public partial class SignatureWindow
     {
         ProofButton.Visibility = proofPhoto != null && !overview ? Visibility.Visible : Visibility.Collapsed;
         ProofButton.Content = showingProof ? "返回笔迹" : "照片试签";
+        ProofComparison.Visibility = showingProof && !overview ? Visibility.Visible : Visibility.Collapsed;
+        Hint.Visibility = showingProof && !overview ? Visibility.Collapsed : Visibility.Visible;
         ProofPanel.Visibility = showingProof ? Visibility.Visible : Visibility.Collapsed;
         PaperSamples.Visibility = InkPanel.Visibility = showingProof ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -59,11 +111,13 @@ public partial class SignatureWindow
     {
         proofRevision++;
         PrintProof.Source = InkDetail.Source = null;
+        UpdateComparison();
         ProofPrompt.Text = string.IsNullOrWhiteSpace(NameInput.Text) ? "在上方输入名字" : "正在试签…";
     }
 
     private async void RefreshProof()
     {
+        if (swappingProof) return;
         if (showingProof && !overview && !Choices.IsEnabled && Prompt.Text.Length > 0)
         {
             ProofPrompt.Text = Prompt.Text;
@@ -90,6 +144,7 @@ public partial class SignatureWindow
             PrintProof.Source = result.print;
             InkDetail.Source = result.detail;
             ProofPrompt.Text = "";
+            UpdateComparison();
         }
         catch (Exception error)
         {

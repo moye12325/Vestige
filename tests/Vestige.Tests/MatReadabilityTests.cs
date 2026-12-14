@@ -33,6 +33,7 @@ public sealed class MatReadabilityTests
     [TestMethod]
     [DataRow(6, 800, 1000, 100)]
     [DataRow(9, 1200, 800, 150)]
+    [DataRow(0, 800, 1000, 175)]
     [DataRow(0, 800, 1000, 50)]
     public void MarkAloneIsCenteredInLowerMat(int border, int width, int height, int size)
     {
@@ -67,6 +68,18 @@ public sealed class MatReadabilityTests
         int title = InkRows(image, 1080, 70, 300).Length;
         int caption = InkRows(image, 1080, 640, 880).Length;
         Assert.IsTrue(title >= 17 && caption >= 12 && title >= caption + 4, $"Title {title}, caption {caption}");
+    }
+
+    [TestMethod]
+    public void EditionAtLargestSealScaleLeavesRoomForPaperAndCaption()
+    {
+        var image = FrameRenderer.Render(Photo(), new(FrameTemplate.Signature, 0, Mark: Solid(40, 40),
+            MarkScale: 175, Signature: "HHHH", CollectorsPrint: true));
+        var number = InkRows(image, 1000, 0, 300);
+        var mark = InkRows(image, 1000, 500, 800);
+        Assert.IsTrue(mark.Length is >= 91 and <= 94);
+        Assert.IsTrue(mark.First() >= 1007 && mark.Last() <= image.PixelHeight - 8);
+        Assert.IsTrue(number.First() > mark.First() && number.Last() < mark.Last());
     }
 
     [TestMethod]

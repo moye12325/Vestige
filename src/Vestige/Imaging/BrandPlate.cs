@@ -8,19 +8,26 @@ internal static class BrandPlate
 {
     // Resolve at render time. Never embed a camera's logo into a reusable style or preset.
     internal static FrameStyle Apply(FramePhoto photo, FrameStyle style, Func<string, BitmapSource?> read)
+        => Apply(photo, style, read, out _);
+
+    internal static FrameStyle Apply(FramePhoto photo, FrameStyle style, Func<string, BitmapSource?> read, out string? note)
     {
+        note = null;
         if (style.Badge != FrameBadge.Brand || !(style.Template == FrameTemplate.Camera ||
             style.Template == FrameTemplate.Frost && style.FrostInfo)) return style;
         var text = style with { Badge = FrameBadge.None };
         if (!style.ShowCamera || !style.ShowMake || style.Mark is not null ||
-            BrandLogos.Resolve(photo.Make, photo.Camera) is not { } brand || read(brand) is not { } logo)
+            BrandLogos.Resolve(photo.Make, photo.Camera) is not { } brand)
             return text;
         bool dark = style.Template == FrameTemplate.Frost || style.Paper == FramePaper.Charcoal;
-        var mark = Prepare(logo, dark);
+        var mark = read(brand) is { } logo ? Prepare(logo, dark) : null;
+        note = mark == null ? $"{brand} 标识不可用，已保留机身文字。" : $"已显示 {brand} 标识，按当前底色适配。";
         return mark == null ? text : text with { ShowMake = false, Mark = mark, MarkInk = FrameInk.Original };
     }
 
     internal static BitmapSource WithContrast(BitmapSource source, bool dark) => Prepare(source, dark) ?? source;
+
+    internal const byte MinimumAlpha = 32;
 
     private static BitmapSource? Prepare(BitmapSource source, bool dark)
     {
@@ -34,7 +41,7 @@ internal static class BrandPlate
         bool singleInk = true;
         for (int i = 0; i < pixels.Length; i += 4)
         {
-            if (pixels[i + 3] < 32) { clear++; continue; }
+            if (pixels[i + 3] < MinimumAlpha) { clear++; continue; }
             int b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
             int high = Math.Max(r, Math.Max(g, b)), low = Math.Min(r, Math.Min(g, b));
             singleInk &= dark ? high <= 5 : low >= 250;

@@ -122,6 +122,22 @@ public sealed class BrandPlateTests
     private static FramePhoto Photo(string make, string model) => new(Solid(64), 160, 40, model, "", "", "", "", "", make);
 
     [TestMethod]
+    public void PreviewReportsActualLogoOrFallbackFromOneRead()
+    {
+        int reads = 0;
+        var photo = Photo("SONY", "ILCE-1");
+        var result = BrandPlate.Apply(photo, Auto, _ => { reads++; return Solid(0); }, out var applied);
+        Assert.IsNotNull(result.Mark);
+        Assert.Contains("Sony", applied!);
+        Assert.Contains("已显示", applied!);
+        Assert.AreEqual(1, reads);
+        BrandPlate.Apply(photo, Auto, _ => null, out var missing);
+        Assert.Contains("文字", missing!);
+        BrandPlate.Apply(photo, Auto with { ShowMake = false }, _ => throw new AssertFailedException(), out var hidden);
+        Assert.IsNull(hidden);
+    }
+
+    [TestMethod]
     public void EveryPhotoResolvesIndependentlyAndFallsBackToText()
     {
         var first = Solid(0);

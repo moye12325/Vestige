@@ -186,17 +186,27 @@ public partial class SignatureWindow : Window
         catch (Exception ex) { Note.Text = ex.Message; }
     }
 
-    private void OnSave(object sender, RoutedEventArgs e)
+    private async void OnSave(object sender, RoutedEventArgs e)
     {
         var picker = new SaveFileDialog
         {
-            Filter = "透明 PNG|*.png|矢量 SVG|*.svg", FileName = "摄影签名", AddToRecent = false,
+            Filter = "透明 PNG|*.png|矢量 SVG|*.svg|三色签名包（PNG 与 SVG）|*.zip", FileName = "摄影签名", AddToRecent = false,
             OverwritePrompt = false, DefaultExt = ".png", AddExtension = true
         };
         if (picker.ShowDialog(this) != true) return;
         try
         {
-            if (picker.FilterIndex == 2)
+            if (picker.FilterIndex == 3)
+            {
+                var recipe = Recipe;
+                var path = picker.FileName;
+                Note.Text = "正在生成三色签名包…";
+                IsEnabled = false;
+                try { await Task.Run(() => SignatureArt.SaveBundle(path, recipe)); }
+                finally { IsEnabled = true; }
+                Note.Text = "已保存三色签名包，共 6 份。";
+            }
+            else if (picker.FilterIndex == 2)
             {
                 SignatureArt.SaveVector(picker.FileName, Recipe);
                 Note.Text = "已保存矢量 SVG。";

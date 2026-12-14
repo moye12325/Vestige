@@ -211,7 +211,7 @@
                         ToolTip="下一页 (PageDown)" AutomationProperties.AcceleratorKey="PageDown" />
             </StackPanel>
             <StackPanel x:Name="Actions" Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG 或矢量 SVG" IsEnabled="False" Click="OnSave" />
+                <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG、矢量 SVG 或三色签名包（ZIP）" IsEnabled="False" Click="OnSave" />
                 <Button Style="{DynamicResource ToolButton}" Content="取消" IsCancel="True" Margin="8,0" />
                 <Button Style="{DynamicResource ToolButton}" x:Name="ApplyButton" Content="用作落款" Click="OnApply" IsDefault="True" IsEnabled="False"
                         Foreground="White" Background="{DynamicResource Accent}" />

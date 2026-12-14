@@ -413,21 +413,12 @@ internal static partial class SignatureArt
                 plate = NameCartouche(name, pressure, face, out width);
                 break;
             default:
-                // Stagger the capitals and balance the open corners with two short bars.
-                plate = new RectangleGeometry(new Rect(0, 0, 120, 120), 6, 6);
-                var first = Lettering(initial, "Georgia", pressure + .6);
-                if (letters.Length == 1) face.Children.Add(Fit(first, 22, 15, 76, 90));
-                else
-                {
-                    var end = Lettering(char.ToUpperInvariant(second).ToString(), "Georgia", pressure + .6);
-                    face.Children.Add(Fit(first, 11, 12, 46, 77));
-                    face.Children.Add(Fit(end, 63, 31, 46, 77));
-                    face.Children.Add(new RectangleGeometry(new Rect(11, 99, 46, 8)));
-                    face.Children.Add(new RectangleGeometry(new Rect(63, 13, 46, 8)));
-                }
+                plate = new RectangleGeometry(new Rect(0, 0, 120, 120), 5, 5);
+                SquareInitials(face, initial, letters.Length == 1 ? null : char.ToUpperInvariant(second).ToString(), pressure);
                 break;
         }
-        dc.PushTransform(new RotateTransform(-4 + seed[1] * .028, width / 2, 60));
+        double tilt = variant % 3 == 2 ? (seed[1] - 127.5) * .012 : -4 + seed[1] * .028;
+        dc.PushTransform(new RotateTransform(tilt, width / 2, 60));
         if (variant % 3 == 0) dc.DrawEllipse(null, new Pen(red, stroke), new Point(60, 60), 58, 58);
         if (variant % 2 == 0)
             dc.DrawGeometry(red, null, Geometry.Combine(plate, face, GeometryCombineMode.Exclude, null));
@@ -451,34 +442,26 @@ internal static partial class SignatureArt
         bool vertical = carved && chars.Length == 2 && variant % 2 == 0;
         double width = 120, height = vertical ? 202 : 120;
         var face = new GeometryGroup { FillRule = FillRule.Nonzero };
-        void Inset(Geometry glyph, double x, double y, double w, double h) => face.Children.Add(Fit(glyph, x, y, w, h));
         if (carved)
         {
-            for (int i = 0; i < chars.Length; i++)
-            {
-                var glyph = Lettering(chars[i].ToString(), "KaiTi, Microsoft YaHei", pressure + .4);
-                if (vertical) Inset(glyph, 14, 12 + i * 92, 92, 85);
-                else if (chars.Length == 1) Inset(glyph, 12, 12, 96, 96);
-                else if (chars.Length == 2) Inset(glyph, 63 - i * 52, 13, 46, 94);
-                else if (chars.Length == 3 && i == 0) Inset(glyph, 63, 11, 46, 98);
-                else Inset(glyph, 63 - (i + 4 - chars.Length) / 2 * 52, 11 + (i + 4 - chars.Length) % 2 * 52, 46, 46);
-            }
+            CarveCharacters(face, chars, vertical, height, pressure);
         }
         else
         {
             var glyphs = Lettering(name, "Georgia, KaiTi, Microsoft YaHei", pressure + .28);
             width = Math.Clamp(glyphs.Bounds.Width / glyphs.Bounds.Height * 85 + 34, 120, 1400);
-            Inset(glyphs, 16, 16, width - 32, 88);
+            face.Children.Add(Fit(glyphs, 16, 16, width - 32, 88));
         }
-        double radius = 3 + seed[0] * .026;
+        double radius = carved ? 4 + seed[0] * .009 : 3 + seed[0] * .026;
         var basePlate = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
         var red = new SolidColorBrush(Color.FromRgb(167, 49, 37));
-        dc.PushTransform(new RotateTransform(-3 + seed[1] * .022, width / 2, 60));
+        double tilt = carved ? (seed[1] - 127.5) * .012 : -3 + seed[1] * .022;
+        dc.PushTransform(new RotateTransform(tilt, width / 2, height / 2));
         if (variant % 2 == 0)
             dc.DrawGeometry(red, null, Geometry.Combine(basePlate, face, GeometryCombineMode.Exclude, null));
         else
         {
-            dc.DrawGeometry(null, new Pen(red, 4 * pressure), basePlate);
+            dc.DrawGeometry(null, new Pen(red, carved ? 2.8 + 2 * pressure : 4 * pressure), basePlate);
             dc.DrawGeometry(red, null, face);
         }
         dc.Pop();

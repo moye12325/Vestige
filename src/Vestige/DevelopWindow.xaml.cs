@@ -208,6 +208,11 @@ public partial class DevelopWindow : Window
             session.EndGesture();
         }
         if (slider?.IsMouseCaptured == true) slider.ReleaseMouseCapture();
+        else if (slider != null && Mouse.Captured is Thumb thumb && slider.IsAncestorOf(thumb))
+        {
+            if (thumb.IsDragging) thumb.CancelDrag();
+            if (thumb.IsMouseCaptured) thumb.ReleaseMouseCapture();
+        }
     }
 
     internal void ApplyRecipe(DevelopSettings settings)
@@ -314,6 +319,15 @@ public partial class DevelopWindow : Window
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (LayerPicker.IsDropDownOpen || CropRatio.IsDropDownOpen)
+        {
+            if (e.Key == Key.Escape)
+            {
+                (LayerPicker.IsDropDownOpen ? LayerPicker : CropRatio).IsDropDownOpen = false;
+                e.Handled = true;
+            }
+            return;
+        }
         if (saving != null && e.Key == Key.Escape) { saving.Cancel(); e.Handled = true; return; }
         if (original == null || saving != null) return;
         if (e.Key == Key.Escape && (drawing != DrawingTool.None || ShowMask.IsChecked == true)) OnFinishMask(sender, e);

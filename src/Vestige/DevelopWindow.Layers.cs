@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,6 +8,10 @@ namespace Vestige;
 
 public partial class DevelopWindow
 {
+    // A slot keeps its identity through edits, even for two identical brushes.
+    // Do not retain snapshots once they have fallen out of the session history.
+    private readonly ConditionalWeakTable<DevelopLayers, object[]> layerIds = new();
+    private object[] pickerIds = [];
     private int selectedLayer = -1;
     private CancellationTokenSource? overlayRequest;
     internal DevelopSettings CurrentEdit => session.Current;
@@ -21,7 +26,18 @@ public partial class DevelopWindow
 
     private void SyncLayerPicker()
     {
-        if (SelectedLayer == null) selectedLayer = -1;
+        // CommitMask selects the newly appended slot before syncing the picker.
+        // ApplyRecipe clears the selection. Undo/redo revisit a known snapshot.
+        if (!layerIds.TryGetValue(Layers, out var ids))
+        {
+            ids = selectedLayer == pickerIds.Length && Layers.Count == pickerIds.Length + 1
+                ? [.. pickerIds, new object()]
+                : Layers.Select(_ => new object()).ToArray();
+            layerIds.Add(Layers, ids);
+        }
+        else if (selectedLayer >= 0 && !ReferenceEquals(ids, pickerIds))
+            selectedLayer = Array.IndexOf(ids, pickerIds[selectedLayer]);
+        pickerIds = ids;
         string[] labels = ["全局调整", .. Layers.Select((l, i) => $"{i + 1:00}   {LayerName(l.Mask)}{(l.Visible ? "" : "   · 已停用")}")];
         if (!LayerPicker.Items.Cast<string>().SequenceEqual(labels)) LayerPicker.ItemsSource = labels;
         LayerPicker.SelectedIndex = selectedLayer + 1;
@@ -50,12 +66,15 @@ public partial class DevelopWindow
     {
         if (SelectedLayer == null || saving != null) return;
         var remaining = Layers.RemoveAt(selectedLayer);
+        layerIds.Add(remaining, [.. pickerIds[..selectedLayer], .. pickerIds[(selectedLayer + 1)..]]);
         ApplyRecipe(session.Current with { Layers = remaining });
     }
 
     private void ReplaceLayer(DevelopLocalLayer layer)
     {
-        session.Set(session.Current with { Layers = Layers.Replace(selectedLayer, layer) });
+        var next = Layers.Replace(selectedLayer, layer);
+        layerIds.Add(next, pickerIds);
+        session.Set(session.Current with { Layers = next });
     }
 
     private void OnLayerSwitch(object sender, RoutedEventArgs e)
@@ -119,13 +138,16 @@ public partial class DevelopWindow
     {
         overlayRequest?.Cancel();
         MaskOverlay.Source = null;
-        if (closed || ShowMask.IsChecked != true || SelectedLayer is not { } layer || MaskView() is not { } view) return;
+        if (closed || ShowMask.IsChecked != true || SelectedLayer is not { } layer) return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         overlayRequest = request;
         var token = request.Token;
         try
         {
             await Task.Delay(20, token);
+            // Display requests a fresh overlay when the new proof arrives. Until then
+            // the current crop may already differ from the image still on screen.
+            if (render != null || MaskView() is not { } view) return;
             var pixels = await Task.Run(() => view.Overlay(layer.Mask, layer.Inverted, token), token);
             if (token.IsCancellationRequested) return;
             MaskOverlay.Margin = new Thickness(view.Image.X, view.Image.Y, 0, 0);

@@ -83,6 +83,7 @@ public partial class MainWindow
             pageRequest?.Cancel();
             ShowEmpty("当前筛选下没有图片", false);
             page = 0;
+            startIndex = 0;
             UpdateReviewControls();
             ScheduleReviewPosition();
             return;
@@ -90,7 +91,10 @@ public partial class MainWindow
 
         int index = anchor is null ? -1 : Array.FindIndex(photos, file =>
             string.Equals(file.RelativePath, anchor, StringComparison.OrdinalIgnoreCase));
-        ShowPage(index >= 0 ? index / PageSize : fallbackPage, index >= 0 ? index : null, opening);
+        if (index >= 0)
+            ShowStartIndex(index / Columns * Columns, index, opening);
+        else
+            ShowPage(fallbackPage, null, opening);
     }
 
     private static Decision DecisionForFilter(ReviewFilter value) => value switch
@@ -114,7 +118,7 @@ public partial class MainWindow
             return;
         if (sender is CheckBox { DataContext: PhotoTile tile } checkBox)
         {
-            tile.SetChecked(checkBox.IsChecked == true);
+            SetTileChecked(tile, checkBox.IsChecked == true);
             UpdateReviewControls();
         }
     }
@@ -145,9 +149,9 @@ public partial class MainWindow
             (Path.GetExtension(file.FullPath).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
              Path.GetExtension(file.FullPath).Equals(".jpeg", StringComparison.OrdinalIgnoreCase)) &&
             GetDecision(file) == Decision.Rejected);
-        PreviousButton.IsEnabled = available && page > 0;
-        NextButton.IsEnabled = available && page + 1 < PageCount;
-        int checkedCount = tiles.Count(tile => tile.IsChecked);
+        PreviousButton.IsEnabled = available && startIndex > 0;
+        NextButton.IsEnabled = available && startIndex < MaximumGridStart;
+        int checkedCount = checkedPhotos.Count;
         CheckedCount.Text = checkedCount > 0 ? $"已勾选 {checkedCount} 张" : "操作当前图片";
         CompareButton.IsEnabled = available && checkedCount == 2;
         ClearChecksButton.Visibility = checkedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -160,6 +164,7 @@ public partial class MainWindow
     {
         if (recycling)
             return;
+        checkedPhotos.Clear();
         foreach (var tile in tiles)
             tile.SetChecked(false);
         UpdateReviewControls();
@@ -177,7 +182,10 @@ public partial class MainWindow
     {
         if (recycling || scanRequest is not null)
             return;
-        PhotoTile[] targets = single is null ? tiles.Where(tile => tile.IsChecked).ToArray() : [single];
+        PhotoTile[] targets = single is null
+            ? allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file)))
+                .Select(file => new PhotoTile(file, GetDecision(file))).ToArray()
+            : [single];
         if (targets.Length == 0 && CurrentTile is { } current)
             targets = [current];
 
@@ -276,7 +284,7 @@ public partial class MainWindow
         switch (e.Key)
         {
             case Key.Space when PhotoGrid.IsKeyboardFocusWithin && CurrentTile is { } tile:
-                tile.SetChecked(!tile.IsChecked);
+                SetTileChecked(tile, !tile.IsChecked);
                 UpdateReviewControls();
                 break;
             case Key.Left or Key.Right or Key.Up or Key.Down when PhotoGrid.IsKeyboardFocusWithin:
@@ -325,7 +333,7 @@ public partial class MainWindow
             return;
         try
         {
-            reviewStore.SavePosition(path, new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath, includeRaw));
+            reviewStore.SavePosition(path, new(Rows, Columns, filter, startIndex / PageSize, CurrentTile?.File.RelativePath, includeRaw));
         }
         catch (Exception error) when (IsReviewStoreError(error))
         {

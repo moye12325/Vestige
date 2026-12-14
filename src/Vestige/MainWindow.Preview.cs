@@ -63,7 +63,7 @@ public partial class MainWindow
             return;
         if (openPreview)
         {
-            tile.SetChecked(checkedBeforeClick);
+            SetTileChecked(tile, checkedBeforeClick);
             lastPhotoClick = null;
             OpenPreview(tile);
         }
@@ -71,7 +71,7 @@ public partial class MainWindow
         {
             checkedBeforeClick = tile.IsChecked;
             lastPhotoClick = tile;
-            tile.SetChecked(!tile.IsChecked);
+            SetTileChecked(tile, !tile.IsChecked);
         }
         UpdateReviewControls();
     }
@@ -103,7 +103,8 @@ public partial class MainWindow
 
     private void OpenComparison()
     {
-        PhotoTile[] selected = tiles.Where(tile => tile.IsChecked).ToArray();
+        PhotoTile[] selected = allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file)))
+            .Select(file => new PhotoTile(file, GetDecision(file))).ToArray();
         if (selected.Length == 2)
             OpenPreview(selected[0], selected[1]);
     }
@@ -169,11 +170,7 @@ public partial class MainWindow
         if (photos.SequenceEqual(updated))
             return;
 
-        var checks = tiles.Where(tile => tile.IsChecked).Select(tile => tile.File).ToHashSet();
         ShowFiltered(anchor, page);
-        foreach (var tile in tiles)
-            if (checks.Contains(tile.File))
-                tile.SetChecked(true);
         UpdateReviewControls();
     }
 

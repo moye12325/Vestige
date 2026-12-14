@@ -112,7 +112,7 @@ public sealed class ReviewUiTests
                     Assert.HasCount(2, Field<PhotoFile[]>(window, "allPhotos"));
                     var visible = Field<Array>(window, "tiles");
                     foreach (object tile in visible)
-                        tile.GetType().GetMethod("SetChecked")!.Invoke(tile, [true]);
+                        Invoke(window, "SetTileChecked", tile, true);
                     Assert.IsFalse(window.DevelopButton.IsEnabled);
                     Assert.IsFalse(((Button)window.FindName("DevelopToolbarButton")).IsEnabled);
                     Invoke(window, "OpenComparison");
@@ -121,6 +121,7 @@ public sealed class ReviewUiTests
                     var send = (Button)window.FindName("PreviewPhotoshopButton");
                     Assert.IsNotNull(send);
                     var develop = (Button)window.FindName("PreviewDevelopButton");
+                    Assert.AreEqual("1:1 原尺寸", ((Button)window.FindName("ActualPreviewButton")).Content);
                     bool leftJpeg = Field<PhotoFile[]>(window, "allPhotos")[0].FullPath == jpg;
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
                     Assert.IsTrue(develop.IsEnabled);
@@ -191,6 +192,75 @@ public sealed class ReviewUiTests
                     Assert.IsFalse(File.Exists(raw));
                     Assert.IsTrue(File.Exists(Path.Combine(rawOnly, "alone.dng")), "Unconfirmed RAW-only file must remain.");
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
+
+                    string scrollFolder = Path.Combine(workspace.Root, "scrolling-seven");
+                    Directory.CreateDirectory(scrollFolder);
+                    for (int i = 1; i <= 7; i++)
+                    {
+                        string path = Path.Combine(scrollFolder, $"scene-{i:00}.png");
+                        var wheelEncoder = new PngBitmapEncoder();
+                        wheelEncoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(8, 8, 96, 96,
+                            PixelFormats.Gray8, null, Enumerable.Repeat((byte)i, 64).ToArray(), 8)));
+                        using var output = File.Create(path);
+                        wheelEncoder.Save(output);
+                    }
+                    await Open(window, scrollFolder);
+                    await Until(() => Field<object?>(window, "pageRequest") is null);
+                    var initialTiles = Field<Array>(window, "tiles");
+                    Assert.HasCount(6, initialTiles);
+                    var firstTile = initialTiles.GetValue(0)!;
+                    Assert.AreEqual("scene-01.png", ((PhotoFile)firstTile.GetType().GetProperty("File")!
+                        .GetValue(firstTile)!).Name);
+                    Invoke(window, "OnReviewCheckChanged",
+                        new System.Windows.Controls.CheckBox { DataContext = firstTile, IsChecked = true },
+                        new RoutedEventArgs());
+                    var grid = (System.Windows.Controls.ListBox)window.FindName("PhotoGrid");
+                    var partialWheel = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                        Environment.TickCount, -60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
+                    grid.RaiseEvent(partialWheel);
+                    Assert.IsFalse(partialWheel.Handled, "A partial high-resolution wheel delta must be accumulated.");
+                    Assert.AreEqual("scene-01.png", ((PhotoFile)firstTile.GetType().GetProperty("File")!
+                        .GetValue(firstTile)!).Name);
+                    var wheel = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                        Environment.TickCount, -60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
+                    grid.RaiseEvent(wheel);
+                    Assert.IsTrue(wheel.Handled, "One accumulated downward wheel notch should scroll one row.");
+                    await Until(() => Field<object?>(window, "pageRequest") is null);
+                    var scrolledTiles = Field<Array>(window, "tiles");
+                    Assert.HasCount(4, scrolledTiles, "The final row should remain visible with the previous row.");
+                    Assert.AreEqual("2 / 2", ((TextBlock)window.FindName("PageNumber")).Text);
+                    var names = scrolledTiles.Cast<object>().Select(tile =>
+                        ((PhotoFile)tile.GetType().GetProperty("File")!.GetValue(tile)!).Name).ToArray();
+                    CollectionAssert.AreEqual(new[] { "scene-04.png", "scene-05.png", "scene-06.png", "scene-07.png" }, names);
+                    Invoke(window, "OnReviewCheckChanged",
+                        new System.Windows.Controls.CheckBox { DataContext = scrolledTiles.GetValue(3), IsChecked = true },
+                        new RoutedEventArgs());
+                    Assert.IsTrue(((Button)window.FindName("CompareButton")).IsEnabled,
+                        "A selection made before scrolling can be compared with the seventh frame.");
+                    Invoke(window, "OpenComparison");
+                    Assert.AreEqual("scene-01.png", ((PhotoFile)Field<object>(window, "previewTile")
+                        .GetType().GetProperty("File")!.GetValue(Field<object>(window, "previewTile"))!).Name);
+                    Assert.AreEqual("scene-07.png", ((PhotoFile)Field<object>(window, "rightPreviewTile")
+                        .GetType().GetProperty("File")!.GetValue(Field<object>(window, "rightPreviewTile"))!).Name);
+                    Invoke(window, "ClosePreview", true);
+                    var partialReverse = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                        Environment.TickCount, 60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
+                    grid.RaiseEvent(partialReverse);
+                    Assert.IsFalse(partialReverse.Handled);
+                    var reverseWheel = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                        Environment.TickCount, 60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
+                    grid.RaiseEvent(reverseWheel);
+                    Assert.IsTrue(reverseWheel.Handled);
+                    await Until(() => Field<object?>(window, "pageRequest") is null);
+                    Assert.HasCount(6, Field<Array>(window, "tiles"));
+                    var atTop = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                        Environment.TickCount, 120) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
+                    grid.RaiseEvent(atTop);
+                    Assert.IsFalse(atTop.Handled, "Scrolling above the first row should not trigger another page load.");
+                    Assert.IsTrue(((Button)window.FindName("CompareButton")).IsEnabled,
+                        "Selection should remain available after scrolling back.");
+                    Invoke(window, "OnClearChecks", window, new RoutedEventArgs());
+                    Assert.IsFalse(((Button)window.FindName("CompareButton")).IsEnabled);
                 }
                 catch (Exception error) { failure = error; }
                 finally
@@ -215,7 +285,7 @@ public sealed class ReviewUiTests
         inputs.CreateFile("春日.NEF");
         await Open(main, inputs.Root);
         foreach (var tile in Field<Array>(main, "tiles"))
-            tile.GetType().GetMethod("SetChecked")!.Invoke(tile, [true]);
+            Invoke(main, "SetTileChecked", tile, true);
         var selected = (PhotoFile[])Invoke(main, "FramingSelection")!;
         Assert.HasCount(2, selected);
         var frame = new FrameWindow(selected, presetPath: Path.Combine(inputs.Root, "presets.json")) { ShowActivated = false, WindowState = WindowState.Minimized };

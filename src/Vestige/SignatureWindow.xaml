@@ -16,6 +16,9 @@
                         Foreground="{DynamicResource Accent}" BorderBrush="{DynamicResource Accent}"
                         Content="草签一览" Click="OnToggleOverview" AutomationProperties.AcceleratorKey="Ctrl+G"
                         ToolTip="比较十四组草签 (Ctrl+G)" />
+                <Button x:Name="SealButton" DockPanel.Dock="Right" Margin="0,0,8,0" Style="{DynamicResource ToolButton}"
+                        Content="印章一览" Click="OnToggleSeals" AutomationProperties.AcceleratorKey="Ctrl+I"
+                        ToolTip="比较印章 (Ctrl+I)" />
                 <Button x:Name="ProofButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,8,0"
                         Style="{DynamicResource ToolButton}" Content="照片试签" Click="OnToggleProof"
                         ToolTip="切换笔迹与照片试签 (Ctrl+P)" AutomationProperties.AcceleratorKey="Ctrl+P" />
@@ -193,6 +196,12 @@
                     </Setter>
                 </Style>
             </UniformGrid.Resources>
+            <Border x:Name="LightReferenceCard" Visibility="Collapsed" CornerRadius="6" Margin="5" Background="#F3EFE5">
+                <DockPanel Margin="11,12,11,11">
+                    <TextBlock DockPanel.Dock="Bottom" Foreground="#6D685C" TextAlignment="Center" FontSize="13" Text="当前 · 浅纸" />
+                    <Image x:Name="LightReference" Margin="0,0,0,10" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                </DockPanel>
+            </Border>
             <Border CornerRadius="6" Margin="5" Background="#242927">
                 <DockPanel Margin="11,12,11,11">
                     <TextBlock x:Name="ReferenceLabel" DockPanel.Dock="Bottom" Foreground="#F2F4F2" TextAlignment="Center" FontSize="13" TextWrapping="Wrap" />

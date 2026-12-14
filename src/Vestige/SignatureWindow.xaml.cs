@@ -62,11 +62,11 @@ public partial class SignatureWindow : Window
         int current = ++revision;
         ResetProof();
         var recipe = Recipe;
-        int? firstGroup = overview ? overviewPage * GesturesPerPage : null;
+        var sheet = CurrentSheet(recipe.Name);
         PreviousGroup.IsEnabled = SaveButton.IsEnabled = ApplyButton.IsEnabled = NextGroup.IsEnabled = false;
         Choices.IsEnabled = false;
         Note.Text = "";
-        if (firstGroup.HasValue) ResetOverview(firstGroup.Value);
+        if (sheet != null) ResetOverview(sheet);
         if (recipe.Name.Length == 0)
         {
             ClearPreview("在上方输入名字");
@@ -76,11 +76,11 @@ public partial class SignatureWindow : Window
         {
             if (!immediate) await Task.Delay(140);
             if (current != revision) return;
-            var previews = await Task.Run(() => GenerateChoices(recipe, firstGroup));
+            var previews = await Task.Run(() => GenerateChoices(recipe, sheet));
             if (current != revision) return;
-            if (firstGroup is int start)
+            if (sheet != null)
             {
-                ShowOverview(recipe, previews, start);
+                ShowOverview(recipe, previews, sheet);
                 return;
             }
             ShowChoices(recipe, previews);
@@ -117,7 +117,7 @@ public partial class SignatureWindow : Window
 
     private static string GestureName(int group) => SignatureArt.GestureName(group);
 
-    private Choice[] GenerateChoices(SignatureRecipe recipe, int? firstGroup)
+    private Choice[] GenerateChoices(SignatureRecipe recipe, Sheet? sheet)
     {
         var choices = new List<Choice>();
         Exception? failure = null;
@@ -134,11 +134,11 @@ public partial class SignatureWindow : Window
                 failure = error;
             }
         }
-        if (firstGroup is int start)
+        if (sheet != null)
         {
-            int end = start + GesturesPerPage;
-            for (int group = start; group < end; group++) Render(SignatureKind.Gesture, group);
-            if (recipe.Kind != SignatureKind.Gesture || recipe.Variant < start || recipe.Variant >= end)
+            int start = sheet.Start, end = start + sheet.Labels.Length;
+            for (int group = start; group < end; group++) Render(sheet.Kind, group);
+            if (recipe.Kind != sheet.Kind || recipe.Variant < start || recipe.Variant >= end)
                 Render(recipe.Kind, recipe.Variant);
         }
         else

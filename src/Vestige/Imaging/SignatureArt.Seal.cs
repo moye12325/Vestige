@@ -6,6 +6,16 @@ namespace Vestige.Imaging;
 
 internal static partial class SignatureArt
 {
+    internal static string[] SealStyles(string name)
+    {
+        // A text edit can temporarily split a surrogate pair. Classify valid runes only.
+        name = name.Trim();
+        if (IsLatinName(name)) return ["圆印阴", "长印阳", "方印阴", "圆印阳", "长印阴", "方印阳"];
+        var chars = name.EnumerateRunes().Where(ch => !Rune.IsWhiteSpace(ch)).ToArray();
+        if (!MoonCut(chars, 2)) return ["长印阴", "长印阳"];
+        return [chars.Length == 2 ? "竖印阴" : "方印阴", "方印阳", "月印"];
+    }
+
     internal static string SealLabel(string name, int variant) =>
         MoonCut(name.Normalize().EnumerateRunes().Where(ch => !Rune.IsWhiteSpace(ch)).ToArray(), variant)
             ? "印章 · 月印" : "印章";

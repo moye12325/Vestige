@@ -62,11 +62,11 @@ public partial class SignatureWindow : Window
         int current = ++revision;
         ResetProof();
         var recipe = Recipe;
-        int? firstGroup = overview ? overviewPage * GesturesPerPage : null;
+        var sheet = CurrentSheet(recipe.Name);
         PreviousGroup.IsEnabled = SaveButton.IsEnabled = ApplyButton.IsEnabled = NextGroup.IsEnabled = false;
         Choices.IsEnabled = false;
         Note.Text = "";
-        if (firstGroup.HasValue) ResetOverview(firstGroup.Value);
+        if (sheet != null) ResetOverview(sheet);
         if (recipe.Name.Length == 0)
         {
             ClearPreview("在上方输入名字");
@@ -76,11 +76,11 @@ public partial class SignatureWindow : Window
         {
             if (!immediate) await Task.Delay(140);
             if (current != revision) return;
-            var previews = await Task.Run(() => GenerateChoices(recipe, firstGroup));
+            var previews = await Task.Run(() => GenerateChoices(recipe, sheet));
             if (current != revision) return;
-            if (firstGroup is int start)
+            if (sheet != null)
             {
-                ShowOverview(recipe, previews, start);
+                ShowOverview(recipe, previews, sheet);
                 return;
             }
             ShowChoices(recipe, previews);
@@ -117,7 +117,7 @@ public partial class SignatureWindow : Window
 
     private static string GestureName(int group) => SignatureArt.GestureName(group);
 
-    private Choice[] GenerateChoices(SignatureRecipe recipe, int? firstGroup)
+    private Choice[] GenerateChoices(SignatureRecipe recipe, Sheet? sheet)
     {
         var choices = new List<Choice>();
         Exception? failure = null;
@@ -126,7 +126,7 @@ public partial class SignatureWindow : Window
             try
             {
                 var preview = renderPreview(recipe.Name, kind, group, recipe.Weight, 720);
-                string label = kind switch { SignatureKind.Gesture => $"草签 · {GestureName(group)}", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => "印章" };
+                string label = kind switch { SignatureKind.Gesture => $"草签 · {GestureName(group)}", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => SignatureArt.SealLabel(recipe.Name, group) };
                 choices.Add(new(kind, group, label, preview));
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or FileFormatException)
@@ -134,11 +134,11 @@ public partial class SignatureWindow : Window
                 failure = error;
             }
         }
-        if (firstGroup is int start)
+        if (sheet != null)
         {
-            int end = start + GesturesPerPage;
-            for (int group = start; group < end; group++) Render(SignatureKind.Gesture, group);
-            if (recipe.Kind != SignatureKind.Gesture || recipe.Variant < start || recipe.Variant >= end)
+            int start = sheet.Start, end = start + sheet.Labels.Length;
+            for (int group = start; group < end; group++) Render(sheet.Kind, group);
+            if (recipe.Kind != sheet.Kind || recipe.Variant < start || recipe.Variant >= end)
                 Render(recipe.Kind, recipe.Variant);
         }
         else
@@ -167,11 +167,11 @@ public partial class SignatureWindow : Window
 
     private static ImageSource OnCharcoal(Choice item)
     {
-        if (item.Kind == SignatureKind.Seal) return item.Preview;
+        var ink = item.Kind == SignatureKind.Seal ? new SolidColorBrush(FrameRenderer.Vermilion(true)) : Brushes.WhiteSmoke;
         var mask = new ImageBrush(item.Preview);
         var geometry = new RectangleGeometry(new Rect(0, 0, item.Preview.PixelWidth, item.Preview.PixelHeight));
-        var white = new GeometryDrawing(Brushes.WhiteSmoke, null, geometry);
-        return new DrawingImage(new DrawingGroup { OpacityMask = mask, Children = { white } });
+        var sample = new GeometryDrawing(ink, null, geometry);
+        return new DrawingImage(new DrawingGroup { OpacityMask = mask, Children = { sample } });
     }
 
     internal BitmapSource SelectedMark() => SignatureArt.Create(NameInput.Text, selection, variant, (int)WeightSlider.Value);
@@ -186,17 +186,27 @@ public partial class SignatureWindow : Window
         catch (Exception ex) { Note.Text = ex.Message; }
     }
 
-    private void OnSave(object sender, RoutedEventArgs e)
+    private async void OnSave(object sender, RoutedEventArgs e)
     {
         var picker = new SaveFileDialog
         {
-            Filter = "透明 PNG|*.png|矢量 SVG|*.svg", FileName = "摄影签名", AddToRecent = false,
+            Filter = "透明 PNG|*.png|矢量 SVG|*.svg|三色签名包（PNG 与 SVG）|*.zip", FileName = "摄影签名", AddToRecent = false,
             OverwritePrompt = false, DefaultExt = ".png", AddExtension = true
         };
         if (picker.ShowDialog(this) != true) return;
         try
         {
-            if (picker.FilterIndex == 2)
+            if (picker.FilterIndex == 3)
+            {
+                var recipe = Recipe;
+                var path = picker.FileName;
+                Note.Text = "正在生成三色签名包…";
+                IsEnabled = false;
+                try { await Task.Run(() => SignatureArt.SaveBundle(path, recipe)); }
+                finally { IsEnabled = true; }
+                Note.Text = "已保存三色签名包，共 6 份。";
+            }
+            else if (picker.FilterIndex == 2)
             {
                 SignatureArt.SaveVector(picker.FileName, Recipe);
                 Note.Text = "已保存矢量 SVG。";

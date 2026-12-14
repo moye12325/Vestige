@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Vestige.Imaging;
@@ -12,6 +13,74 @@ namespace Vestige.Tests;
 [TestClass, DoNotParallelize]
 public sealed class SignatureOverviewTests
 {
+    [TestMethod]
+    public void SealSheetChoosesMoonByKeyboardAndKeepsCurrentComparison() => InStudio(async studio =>
+    {
+        var original = new SignatureRecipe("星河", SignatureKind.Script, 7, 115);
+        studio.Restore(original);
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Click(studio.SealButton);
+        var cards = Cards(studio);
+        await Until(() => cards[2].IsEnabled);
+        studio.UpdateLayout();
+        Assert.AreEqual(3, cards.Count(c => c.IsVisible));
+        Assert.IsFalse(studio.PageNavigation.IsVisible);
+        Assert.IsNotNull(studio.ReferenceInk.Source);
+        Assert.Contains("月印", AutomationProperties.GetName(cards[2]));
+        Assert.IsFalse(KeyDown(studio, Key.D4));
+        Assert.IsFalse(KeyDown(studio, Key.PageDown));
+        Assert.IsTrue(KeyDown(studio, Key.Escape));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.AreEqual(original, studio.Recipe);
+        Click(studio.SealButton);
+        await Until(() => cards[2].IsEnabled);
+        Assert.IsTrue(KeyDown(cards[0], Key.NumPad3));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.AreEqual(original with { Variant = 2, Kind = SignatureKind.Seal }, studio.Recipe);
+        Assert.AreEqual(FrameInk.Original, studio.Ink);
+    });
+
+    [TestMethod]
+    public void ChangingSealAlphabetRefreshesSlotsAndSwitchingSheetsCannotApplyStaleInk() => InStudio(async studio =>
+    {
+        studio.NameInput.Text = "Cedar";
+        Click(studio.SealButton);
+        var cards = Cards(studio);
+        await Until(() => cards[5].IsEnabled);
+        Assert.Contains("方印", AutomationProperties.GetName(cards[5]));
+        Assert.IsTrue(studio.LightReference.IsVisible);
+        Assert.IsNotNull(studio.LightReference.Source);
+        studio.NameInput.Text = "天 T";
+        Assert.IsTrue(cards.All(c => !c.IsEnabled));
+        await Until(() => cards[0].IsEnabled);
+        Assert.AreEqual(2, cards.Count(c => c.IsEnabled));
+        Assert.IsNull(studio.LightReference.Source);
+        Assert.IsFalse(studio.LightReference.IsVisible);
+        Click(studio.OverviewButton);
+        await Until(() => cards[6].IsEnabled);
+        Assert.Contains("草签", AutomationProperties.GetName(cards[0]));
+        Click(studio.SealButton);
+        await Until(() => cards[1].IsEnabled);
+        Click(cards[1]);
+        await Until(() => studio.ApplyButton.IsEnabled);
+        Assert.AreEqual(new SignatureRecipe("天 T", SignatureKind.Seal, 1, 100), studio.Recipe);
+    });
+
+    [TestMethod]
+    public void SmallStudioShowsLargerSealAndBrightCharcoalSampleWithoutChangingInk() => InStudio(async studio =>
+    {
+        studio.Restore(new("秋水", SignatureKind.Seal, 2, 110));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        studio.UpdateLayout();
+        Assert.IsGreaterThanOrEqualTo(75d, studio.LargePreview.ActualHeight);
+        Assert.AreSame(studio.LargePreview.Source, studio.LightInk.Source);
+        var sample = (DrawingGroup)((DrawingImage)studio.DarkInk.Source).Drawing;
+        Assert.AreSame(studio.LightInk.Source, ((ImageBrush)sample.OpacityMask).ImageSource);
+        var fill = (SolidColorBrush)((GeometryDrawing)sample.Children.Single()).Brush;
+        Assert.AreEqual(Color.FromRgb(237, 111, 83), fill.Color);
+        Assert.AreEqual(FrameInk.Original, studio.Ink);
+    });
+
     [TestMethod]
     public void SevenNamedButtonsCompareWithoutChangingRestoredMarkAndSelectInOneClick() => InStudio(async studio =>
     {

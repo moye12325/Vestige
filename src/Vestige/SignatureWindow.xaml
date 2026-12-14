@@ -16,6 +16,9 @@
                         Foreground="{DynamicResource Accent}" BorderBrush="{DynamicResource Accent}"
                         Content="草签一览" Click="OnToggleOverview" AutomationProperties.AcceleratorKey="Ctrl+G"
                         ToolTip="比较十四组草签 (Ctrl+G)" />
+                <Button x:Name="SealButton" DockPanel.Dock="Right" Margin="0,0,8,0" Style="{DynamicResource ToolButton}"
+                        Content="印章一览" Click="OnToggleSeals" AutomationProperties.AcceleratorKey="Ctrl+I"
+                        ToolTip="比较印章 (Ctrl+I)" />
                 <Button x:Name="ProofButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,8,0"
                         Style="{DynamicResource ToolButton}" Content="照片试签" Click="OnToggleProof"
                         ToolTip="切换笔迹与照片试签 (Ctrl+P)" AutomationProperties.AcceleratorKey="Ctrl+P" />
@@ -52,7 +55,7 @@
             <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="48" /><RowDefinition Height="100" /></Grid.RowDefinitions>
             <Border x:Name="InkPanel" Background="#FAF8F2" CornerRadius="3">
                 <Grid>
-                    <Image x:Name="LargePreview" Margin="34,24" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image x:Name="LargePreview" Margin="20,10" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock x:Name="Prompt" Text="在上方输入名字" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>
@@ -96,7 +99,7 @@
                 <Border Background="#242424">
                     <Grid>
                         <TextBlock Text="炭黑" VerticalAlignment="Center" Margin="12,0" Foreground="#BCBCBC" FontSize="12" />
-                        <Image x:Name="DarkInk" Width="78" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image x:Name="DarkInk" ToolTip="炭黑纸小样使用亮朱砂印章或白色笔迹。照片上的墨色请在试签中查看。" Width="78" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Grid>
                 </Border>
             </UniformGrid>
@@ -193,6 +196,12 @@
                     </Setter>
                 </Style>
             </UniformGrid.Resources>
+            <Border x:Name="LightReferenceCard" Visibility="Collapsed" CornerRadius="6" Margin="5" Background="#F3EFE5">
+                <DockPanel Margin="11,12,11,11">
+                    <TextBlock DockPanel.Dock="Bottom" Foreground="#6D685C" TextAlignment="Center" FontSize="13" Text="当前 · 浅纸" />
+                    <Image x:Name="LightReference" Margin="0,0,0,10" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                </DockPanel>
+            </Border>
             <Border CornerRadius="6" Margin="5" Background="#242927">
                 <DockPanel Margin="11,12,11,11">
                     <TextBlock x:Name="ReferenceLabel" DockPanel.Dock="Bottom" Foreground="#F2F4F2" TextAlignment="Center" FontSize="13" TextWrapping="Wrap" />
@@ -211,7 +220,7 @@
                         ToolTip="下一页 (PageDown)" AutomationProperties.AcceleratorKey="PageDown" />
             </StackPanel>
             <StackPanel x:Name="Actions" Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG 或矢量 SVG" IsEnabled="False" Click="OnSave" />
+                <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG、矢量 SVG 或三色签名包（ZIP）" IsEnabled="False" Click="OnSave" />
                 <Button Style="{DynamicResource ToolButton}" Content="取消" IsCancel="True" Margin="8,0" />
                 <Button Style="{DynamicResource ToolButton}" x:Name="ApplyButton" Content="用作落款" Click="OnApply" IsDefault="True" IsEnabled="False"
                         Foreground="White" Background="{DynamicResource Accent}" />

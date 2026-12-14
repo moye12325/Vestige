@@ -24,8 +24,17 @@ internal sealed class CameraPlate
         // A panorama is viewed fit to width. Limit the growth against the short side
         // and retain the original vertical padding so the print still leads.
         double wideEm = Math.Min(photo.Width * .68, unit * 3.4);
-        if (style.Template == FrameTemplate.Camera && wideEm > baseEm &&
-            Arrange(photo, style, border, ink, muted, baseEm, wideEm) is { } panorama) return panorama;
+        // Both plates share the same viewing width. Step down before falling all the
+        // way back to short-side type when a long model just misses the first row.
+        if (wideEm > baseEm)
+        {
+            const int steps = 4;
+            for (int i = 0; i < steps; i++)
+            {
+                double em = wideEm - (wideEm - baseEm) * i / steps;
+                if (Arrange(photo, style, border, ink, muted, baseEm, em) is { } panorama) return panorama;
+            }
+        }
         return Arrange(photo, style, border, ink, muted, baseEm, baseEm);
     }
 
@@ -76,7 +85,7 @@ internal sealed class CameraPlate
         if (optics is not null && settings is not null && Span(camera) <= besideSettings &&
             Span(optics) > besideSettings && Span(optics) * compactLensSize <= besideSettings * lensSize)
             optics.SetFontSize(Math.Max(1, compactLensSize * em));
-        // Enlargement is optional. Retry at the old scale before adding rows,
+        // Enlargement is optional. Retry smaller before adding rows,
         // moving the badge or rejecting metadata that previously fitted.
         bool wrapLens = Span(optics) > width - graphic;
         if (em > baseEm && (wrapLens || Span(camera) > width - graphic ||
@@ -98,7 +107,7 @@ internal sealed class CameraPlate
         double free = width - graphic - labelWidth - Span(settings);
         // Let a single long lens run under the exposure when the model leaves
         // enough room beside it. Keep wrapped lenses and crowded models stacked.
-        bool besideModel = !glass && !wrapLens && camera is not null && optics is not null && settings is not null &&
+        bool besideModel = !wrapLens && camera is not null && optics is not null && settings is not null &&
             free < gap * 2 && Span(camera) <= besideSettings;
         bool stackSettings = settings is not null && !besideModel && (stackLogo || free < gap * 2);
         double headHeight = stackLogo ? iconHeight + gap + labelHeight : Math.Max(iconHeight, labelHeight);

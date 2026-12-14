@@ -44,7 +44,7 @@ public partial class DevelopWindow
     private void OnCropMode(object sender, RoutedEventArgs e)
     {
         bool active = CropMode.IsChecked == true;
-        if (active) { EndDrawing(); ShowMask.IsChecked = false; }
+        if (active) { EndDrawing(); ShowMask.IsChecked = false; UpdateClipping(); }
         Viewport.Cursor = active ? Cursors.Cross : null;
         if (!active) ClearSelection();
         Status.Text = active ? "在照片上拖动框选，松开应用，Esc 取消。" : $"另存尺寸 {Dimensions(session.Current.Crop)}。";

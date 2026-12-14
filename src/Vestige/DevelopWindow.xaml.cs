@@ -40,7 +40,7 @@ public partial class DevelopWindow : Window
             closed = true;
             lifetime.Cancel();
             lifetime.Dispose();
-            MaskOverlay.Source = Preview.Source = null;
+            ClipOverlay.Source = MaskOverlay.Source = Preview.Source = null;
             original = edited = null;
             rawInput = null;
         };
@@ -89,6 +89,7 @@ public partial class DevelopWindow : Window
 
     private void UpdateButtons()
     {
+        UpdateClipping();
         bool enabled = original != null && saving == null;
         bool changed = gestureStart != null && gestureStart != session.Current;
         UndoButton.IsEnabled = enabled && (session.CanUndo || changed);
@@ -294,16 +295,32 @@ public partial class DevelopWindow : Window
     }
 
     private void OnCompare(object sender, RoutedEventArgs e) { ClearTools(); Display(); UpdateButtons(); }
+    private void OnClipping(object sender, RoutedEventArgs e) => UpdateClipping();
+
+    private void UpdateClipping()
+    {
+        bool available = drawing == DrawingTool.None && ShowMask.IsChecked != true && CropMode.IsChecked != true;
+        ShowClipping.IsEnabled = available;
+        var proof = Compare.IsChecked == true ? original : edited;
+        ClipOverlay.Source = available && ShowClipping.IsChecked == true ? proof?.Histogram.Clipping : null;
+    }
+
     private void Display()
     {
         bool comparing = Compare.IsChecked == true;
         OriginalLabel.Visibility = comparing ? Visibility.Visible : Visibility.Collapsed;
         var proof = comparing ? original : edited;
         Preview.Source = proof?.Image;
+        UpdateClipping();
+        BlackPixels.Text = WhitePixels.Text = string.Empty;
         UpdateOverlay();
         if (proof == null) return;
         PhotoLabel.Text = $"{file.Name}    ·    {Dimensions(comparing ? new() : session.Current.Crop)}";
         var hist = proof.Histogram;
+        double total = (double)proof.Image.PixelWidth * proof.Image.PixelHeight;
+        string Percent(int count) => count == 0 ? "0%" : count / total < .0001 ? "<0.01%" : $"{100 * count / total:0.##}%";
+        BlackPixels.Text = $"纯黑 {Percent(hist.BlackCount)}";
+        WhitePixels.Text = $"纯白 {Percent(hist.WhiteCount)}";
         double peak = Math.Max(1, Math.Max(hist.Red.Max(), Math.Max(hist.Green.Max(), hist.Blue.Max())));
         PointCollection Curve(int[] channel)
         {
@@ -332,6 +349,10 @@ public partial class DevelopWindow : Window
         if (original == null || saving != null) return;
         if (e.Key == Key.Escape && (drawing != DrawingTool.None || ShowMask.IsChecked == true)) OnFinishMask(sender, e);
         else if (e.Key == Key.Escape && CropMode.IsChecked == true) ExitCrop();
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.J && ShowClipping.IsEnabled)
+        {
+            if (!e.IsRepeat) ShowClipping.IsChecked = ShowClipping.IsChecked != true;
+        }
         else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.O && SelectedLayer != null && ShowMask.IsEnabled)
         {
             if (!e.IsRepeat) { ExitCrop(); ShowMask.IsChecked = ShowMask.IsChecked != true; }

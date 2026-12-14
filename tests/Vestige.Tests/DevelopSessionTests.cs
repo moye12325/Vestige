@@ -50,6 +50,25 @@ public sealed class DevelopSessionTests
     }
 
     [TestMethod]
+    public void ClippingTracksOnlyNeutralEndpointsAcrossScanBlocks()
+    {
+        var rgb = Enumerable.Repeat((byte)127, 33 * 4 * 3).ToArray();
+        new byte[] { 0, 0, 0, 255, 0, 255, 255, 255, 254, 0, 0, 1 }.CopyTo(rgb, 0);
+        Array.Fill(rgb, (byte)255, rgb.Length - 3, 3);
+        var source = BitmapSource.Create(4, 33, 72, 72, PixelFormats.Rgb24, null, rgb, 12);
+        var hist = DevelopHistogram.Measure(source);
+        Assert.AreEqual(1, hist.BlackCount);
+        Assert.AreEqual(1, hist.WhiteCount);
+        Assert.IsTrue(hist.Clipping.IsFrozen);
+        var map = new byte[33 * 4];
+        hist.Clipping.CopyPixels(map, 4, 0);
+        Assert.AreEqual(1, map[0]);
+        Assert.AreEqual(2, map[^1]);
+        Assert.AreEqual(3, map.Sum(v => v));
+        Assert.AreEqual(0, hist.Clipping.Palette.Colors[0].A);
+    }
+
+    [TestMethod]
     public void HistogramUsesRgbOrderAndCountsEveryPixelOnce()
     {
         var source = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgr24, null, new byte[] { 0, 75, 255, 1, 75, 128 }, 6);

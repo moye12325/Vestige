@@ -203,7 +203,7 @@ public sealed class DevelopMaskTests
         }
     }
 
-    [TestMethod]
+    [TestMethod, DoNotParallelize]
     public void LongStrokeSamplerIsSafeToShareAndDoesNotAllocatePerPixel()
     {
         var mask = new DevelopBrushMask(Wave(50_001), .025, .8);

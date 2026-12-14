@@ -47,13 +47,17 @@ internal sealed class DevelopSession
     }
 }
 
-internal sealed record DevelopHistogram(int[] Red, int[] Green, int[] Blue)
+internal sealed record DevelopHistogram(int[] Red, int[] Green, int[] Blue,
+    int BlackCount, int WhiteCount, BitmapSource Clipping)
 {
     public static DevelopHistogram Measure(BitmapSource image, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var source = image.Format == PixelFormats.Bgr24 ? image : new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0);
         int[] red = new int[256], green = new int[256], blue = new int[256];
+        // A single byte per proof pixel keeps the warning out of the photo and the export pipeline.
+        var map = new byte[checked(source.PixelWidth * source.PixelHeight)];
+        int black = 0, white = 0, offset = 0;
         const int block = 32;
         int stride = checked(source.PixelWidth * 3);
         var pixels = ArrayPool<byte>.Shared.Rent(checked(stride * block));
@@ -69,9 +73,18 @@ internal sealed record DevelopHistogram(int[] Red, int[] Green, int[] Blue)
                     blue[pixels[i]]++;
                     green[pixels[i + 1]]++;
                     red[pixels[i + 2]]++;
+                    int sum = pixels[i] + pixels[i + 1] + pixels[i + 2];
+                    if (sum == 0) { map[offset] = 1; black++; }
+                    else if (sum == 3 * 255) { map[offset] = 2; white++; }
+                    offset++;
                 }
             }
-            return new(red, green, blue);
+            token.ThrowIfCancellationRequested();
+            var palette = new BitmapPalette([Colors.Transparent, Color.FromRgb(36, 107, 255), Color.FromRgb(255, 52, 67)]);
+            var overlay = BitmapSource.Create(source.PixelWidth, source.PixelHeight, source.DpiX, source.DpiY,
+                PixelFormats.Indexed8, palette, map, source.PixelWidth);
+            overlay.Freeze();
+            return new(red, green, blue, black, white, overlay);
         }
         finally { ArrayPool<byte>.Shared.Return(pixels, clearArray: true); }
     }

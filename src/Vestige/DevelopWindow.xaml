@@ -188,6 +188,14 @@
                             </Grid>
                         </Viewbox>
                     </Border>
+                    <DockPanel Margin="0,8,0,0" ToolTip="只统计当前预览中 RGB 同为 0 或同为 255 的像素。绘制、显示蒙版和裁切时暂停叠色，导出不含提示。">
+                        <CheckBox x:Name="ShowClipping" Content="溢出  J" Checked="OnClipping" Unchecked="OnClipping"
+                                  Foreground="#EEEEEE" VerticalContentAlignment="Center" />
+                        <UniformGrid Columns="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="BlackPixels" Foreground="#89B8FF" FontSize="12" TextAlignment="Right" />
+                            <TextBlock x:Name="WhitePixels" Foreground="#FF929B" FontSize="12" TextAlignment="Right" />
+                        </UniformGrid>
+                    </DockPanel>
                     <DockPanel Margin="0,14,0,8">
                         <Button DockPanel.Dock="Right" x:Name="RemoveLayer" Content="移除" Padding="9,2" Margin="6,0,0,0"
                                 Click="OnRemoveLayer" Visibility="Collapsed" ToolTip="移除当前局部调整，可撤销" />
@@ -288,6 +296,7 @@
                   MouseLeftButtonDown="OnPhotoDown" MouseMove="OnPhotoMove" MouseLeftButtonUp="OnPhotoUp"
                   MouseLeave="OnPhotoLeave" LostMouseCapture="OnPhotoLostCapture">
                 <Image x:Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Image x:Name="ClipOverlay" IsHitTestVisible="False" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                 <Image x:Name="MaskOverlay" IsHitTestVisible="False" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top" />
                 <Canvas x:Name="MaskGuide" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
                     <Polyline x:Name="BrushStroke" Stroke="#70FF3A5B" StrokeLineJoin="Round"

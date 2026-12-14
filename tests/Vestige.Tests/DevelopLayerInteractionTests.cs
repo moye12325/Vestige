@@ -14,6 +14,42 @@ namespace Vestige.Tests;
 [DoNotParallelize]
 public sealed class DevelopLayerInteractionTests
 {
+    [TestMethod]
+    public void ClippingFollowsDisplayedImageWithoutChangingHistoryOrMask() => WithWindow(async (w, _, _) =>
+    {
+        Assert.IsNull(w.ClipOverlay.Source);
+        Press(w, Key.J);
+        var original = w.ClipOverlay.Source;
+        Assert.IsNotNull(original);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+        Assert.IsTrue(w.ExportButton.IsEnabled);
+        w.ApplyRecipe(Pair());
+        await Ready(w);
+        Click(w.RotateButton);
+        await Ready(w);
+        var rotated = w.ClipOverlay.Source;
+        Assert.IsNotNull(rotated);
+        Assert.AreNotSame(original, rotated);
+        Assert.AreEqual(((BitmapSource)w.Preview.Source).PixelWidth, ((BitmapSource)rotated).PixelWidth);
+        Press(w, Key.Oem5);
+        Assert.AreSame(original, w.ClipOverlay.Source);
+        Press(w, Key.Oem5);
+        Assert.AreSame(rotated, w.ClipOverlay.Source);
+        w.LayerPicker.SelectedIndex = 1;
+        Press(w, Key.O);
+        Assert.IsNull(w.ClipOverlay.Source);
+        Press(w, Key.Escape);
+        Assert.AreSame(rotated, w.ClipOverlay.Source);
+        Press(w, Key.R);
+        Assert.IsNull(w.ClipOverlay.Source);
+        Press(w, Key.Escape);
+        Assert.AreSame(rotated, w.ClipOverlay.Source);
+        Press(w, Key.J);
+        Assert.IsNull(w.ClipOverlay.Source);
+        Click(w.UndoButton);
+        Assert.AreEqual(Pair(), w.CurrentEdit);
+    });
+
     private static DevelopSettings Pair() => new(Exposure: 7)
     {
         Layers = new([

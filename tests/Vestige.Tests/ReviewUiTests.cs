@@ -52,6 +52,9 @@ public sealed class ReviewUiTests
                     }
                     var header = (FrameworkElement)window.FindName("HeaderBar");
                     var brand = (FrameworkElement)window.FindName("Brand");
+                    var logo = (Image)((StackPanel)brand).Children[0];
+                    Assert.IsGreaterThanOrEqualTo(2 * (int)logo.Width, ((BitmapSource)logo.Source).PixelWidth,
+                        "The toolbar logo needs sufficient pixels for 200% DPI.");
                     var actions = (FrameworkElement)window.FindName("HeaderActions");
                     foreach (double width in new[] { 700d, 960d, 1260d })
                     {

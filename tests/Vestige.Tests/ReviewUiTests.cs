@@ -206,8 +206,9 @@ public sealed class ReviewUiTests
                     {
                         string path = Path.Combine(scrollFolder, $"scene-{i:00}.png");
                         var wheelEncoder = new PngBitmapEncoder();
-                        wheelEncoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(8, 8, 96, 96,
-                            PixelFormats.Gray8, null, Enumerable.Repeat((byte)i, 64).ToArray(), 8)));
+                        int edge = i is 1 or 7 ? 2048 : 8;
+                        wheelEncoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(edge, edge, 96, 96,
+                            PixelFormats.Gray8, null, new byte[edge * edge], edge)));
                         using var output = File.Create(path);
                         wheelEncoder.Save(output);
                     }
@@ -249,6 +250,23 @@ public sealed class ReviewUiTests
                         .GetType().GetProperty("File")!.GetValue(Field<object>(window, "previewTile"))!).Name);
                     Assert.AreEqual("scene-07.png", ((PhotoFile)Field<object>(window, "rightPreviewTile")
                         .GetType().GetProperty("File")!.GetValue(Field<object>(window, "rightPreviewTile"))!).Name);
+                    static void DoubleClick(UIElement element)
+                    {
+                        var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                            Environment.TickCount, System.Windows.Input.MouseButton.Left)
+                            { RoutedEvent = UIElement.MouseLeftButtonDownEvent };
+                        click.GetType().GetProperty("ClickCount")!.SetValue(click, 2);
+                        element.RaiseEvent(click);
+                    }
+                    DoubleClick((UIElement)left.FindName("Viewport"));
+                    Assert.IsTrue(left.IsActualSize && right.IsActualSize, "Double click must respect comparison sync.");
+                    await Until(() => Sources("ActualImage").All(image => image is BitmapSource { PixelWidth: 2048 }));
+                    Assert.IsTrue(((Button)window.FindName("FitPreviewButton")).IsEnabled);
+                    DoubleClick((UIElement)left.FindName("ActualImage"));
+                    Assert.IsFalse(left.IsActualSize || right.IsActualSize);
+                    ((CheckBox)window.FindName("SyncPreview")).IsChecked = false;
+                    DoubleClick((UIElement)right.FindName("Viewport"));
+                    Assert.IsTrue(right.IsActualSize && !left.IsActualSize);
                     Invoke(window, "ClosePreview", true);
                     var partialReverse = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
                         Environment.TickCount, 60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };

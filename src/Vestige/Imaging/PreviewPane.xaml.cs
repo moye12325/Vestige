@@ -29,6 +29,7 @@ public partial class PreviewPane : UserControl
     internal bool IsActualSize { get; private set; }
     internal Point Center => center;
     internal event Action<PreviewPane>? CenterChanged;
+    internal event Action<PreviewPane>? ToggleZoomRequested;
     internal event Action<PreviewPane, Decision>? DecisionRequested;
 
     public PreviewPane()
@@ -191,8 +192,7 @@ public partial class PreviewPane : UserControl
     {
         if (e.ClickCount != 2)
             return;
-        SetZoom(!IsActualSize);
-        FocusImage();
+        ToggleZoomRequested?.Invoke(this);
         e.Handled = true;
     }
 
@@ -263,6 +263,11 @@ public partial class PreviewPane : UserControl
 
     private void OnPanStart(object sender, MouseButtonEventArgs e)
     {
+        if (e.ClickCount == 2)
+        {
+            OnViewportMouseLeftButtonDown(sender, e);
+            return;
+        }
         FocusImage();
         if (!ActualImage.CaptureMouse())
             return;

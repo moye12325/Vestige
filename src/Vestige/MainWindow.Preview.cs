@@ -93,6 +93,8 @@ public partial class MainWindow
 
     private void InitializePreview()
     {
+        LeftPreview.ToggleZoomRequested += TogglePreviewZoom;
+        RightPreview.ToggleZoomRequested += TogglePreviewZoom;
         LeftPreview.CenterChanged += SynchronizePreviewCenter;
         RightPreview.CenterChanged += SynchronizePreviewCenter;
         LeftPreview.DecisionRequested += MarkInPreview;
@@ -212,6 +214,12 @@ public partial class MainWindow
 
     private void OnFitPreview(object sender, RoutedEventArgs e) => SetPreviewZoom(false);
     private void OnActualPreview(object sender, RoutedEventArgs e) => SetPreviewZoom(true);
+
+    private void TogglePreviewZoom(PreviewPane pane)
+    {
+        SetActivePreview(pane);
+        SetPreviewZoom(!pane.IsActualSize);
+    }
 
     private void SetPreviewZoom(bool actual)
     {

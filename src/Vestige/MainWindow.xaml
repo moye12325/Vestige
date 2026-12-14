@@ -48,6 +48,17 @@
                                       ToolTip="核对当前 JPG 或明确选择对应 RAW，再交给 Photoshop" />
                         </MenuItem>
                     </Menu>
+                    <Button x:Name="DevelopToolbarButton" Style="{StaticResource ToolButton}" Margin="0,0,8,0"
+                            Background="{StaticResource Accent}" Foreground="White" Click="OnDevelop"
+                            ToolTip="打开当前选中 JPEG 的调色工作区，无需先双击进入大图">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="15" Height="15" Margin="0,0,6,0">
+                                <Path Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                      Data="M 2,20 L 2,4 M 2,20 L 22,20 M 4,16 C 7,16 7,8 11,8 C 15,8 14,14 18,14 C 20,14 20,10 22,8" />
+                            </Viewbox>
+                            <TextBlock Text="调色" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="FrameButton" Style="{StaticResource ToolButton}" Margin="0,0,8,0"
                             Content="装裱" Click="OnFrame" ToolTip="装裱勾选的 JPEG 或当前照片，另存分享副本" />
                     <Button x:Name="OpenImageButton" Style="{StaticResource ToolButton}" Margin="0,0,8,0"

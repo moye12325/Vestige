@@ -19,7 +19,7 @@ public sealed class DevelopCompositionTests
         string path = Path.Combine(ws.Root, "compose.vestige-edit");
         DevelopRecipe.SaveNew(path, session.Current);
         var root = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
-        Assert.AreEqual(2, (int)root["Schema"]!);
+        Assert.AreEqual(4, (int)root["Schema"]!);
         Assert.AreEqual(5, root["Crop"]!.AsObject().Count);
         Assert.AreEqual(composed, DevelopRecipe.Read(path));
         session.Undo();
@@ -35,7 +35,7 @@ public sealed class DevelopCompositionTests
     [DataRow("\"Bottom\": 1", "\"Bottom\": 0")]
     [DataRow("\"Right\": 1", "\"Right\": 1e999")]
     [DataRow("\"QuarterTurns\": 2", "\"QuarterTurns\": 4")]
-    [DataRow("\"Schema\": 2", "\"Schema\": 1")]
+    [DataRow("\"Schema\": 4", "\"Schema\": 1")]
     [DataRow("\"Top\": 0,", "")]
     [DataRow("\"Top\": 0,", "\"Top\": 1, \"Top\": 0,")]
     [DataRow("\"Crop\":", "\"Private\": 1, \"Crop\":")]

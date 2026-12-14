@@ -10,7 +10,7 @@ public sealed class DevelopLocalRecipeTests
     private static DevelopSettings Sample => new DevelopSettings(29, -33, 78, 3, -4, -29, 11)
     {
         Layers = new([
-            new(new DevelopLinearMask(new(.5, .2), new(.3, .8)), new(13, 30, 12, 8, -9, -10, 100), .66, false),
+            new(new DevelopLinearMask(new(.5, .2), new(.3, .8)), new(13, 30, 12, 8, -9, -10, 100, Blacks: 26, Whites: -37), .66, false),
             new(new DevelopRadialMask(new(.5, .5), .24, .37, .1, -33), new(Contrast: -30), inverted: true),
             new(DevelopBrushMask.FromStrokes([[new(.1, .7)], [new(.9, .1), new(.9, .9)]], .035, .9), new(-50))
         ])
@@ -19,7 +19,7 @@ public sealed class DevelopLocalRecipeTests
     [TestMethod]
     [DataRow(0)]
     [DataRow(3)]
-    public void SchemaThreeRoundTripsAllLayersAndOnlyEditParameters(int turns)
+    public void SchemaFourRoundTripsAllLayersAndOnlyEditParameters(int turns)
     {
         using var ws = new TestWorkspace();
         string path = Path.Combine(ws.Root, "private.vestige-edit");
@@ -27,13 +27,39 @@ public sealed class DevelopLocalRecipeTests
         DevelopRecipe.SaveNew(path, edit);
         string body = File.ReadAllText(path);
         var json = JsonNode.Parse(body)!.AsObject();
-        Assert.AreEqual(3, (int)json["Schema"]!);
+        Assert.AreEqual(4, (int)json["Schema"]!);
+        Assert.AreEqual(26, (int)json["Layers"]![0]!["Color"]!["Blacks"]!);
+        Assert.AreEqual(-37, (int)json["Layers"]![0]!["Color"]!["Whites"]!);
         Assert.IsFalse(body.Contains("private", StringComparison.OrdinalIgnoreCase));
         Assert.IsFalse(body.Contains("Path", StringComparison.OrdinalIgnoreCase));
         Assert.IsFalse(body.Contains("Image", StringComparison.OrdinalIgnoreCase));
         var reload = DevelopRecipe.Read(path);
         Assert.AreEqual(edit, reload);
         Assert.AreEqual(0d, reload.Layers[2].Prepare(500, 500).Weight(.5, .4));
+    }
+
+    [TestMethod]
+    public void SchemaThreeLocalRecipeDefaultsNewToneRegionsToZero()
+    {
+        using var ws = new TestWorkspace();
+        string path = Path.Combine(ws.Root, "legacy-local.vestige-edit");
+        DevelopRecipe.SaveNew(path, Sample);
+        var json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        json["Schema"] = 3;
+        json["Blacks"]!.Parent!.AsObject().Remove("Blacks");
+        json["Whites"]!.Parent!.AsObject().Remove("Whites");
+        foreach (var layer in json["Layers"]!.AsArray())
+        {
+            var color = layer!["Color"]!.AsObject();
+            color.Remove("Blacks");
+            color.Remove("Whites");
+        }
+        File.WriteAllText(path, json.ToJsonString());
+        var legacy = DevelopRecipe.Read(path);
+        Assert.AreEqual(0, legacy.Blacks);
+        Assert.AreEqual(0, legacy.Whites);
+        Assert.AreEqual(0, legacy.Layers[0].Settings.Blacks);
+        Assert.AreEqual(0, legacy.Layers[0].Settings.Whites);
     }
 
     [TestMethod]

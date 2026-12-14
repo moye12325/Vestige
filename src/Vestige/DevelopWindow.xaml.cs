@@ -29,6 +29,10 @@ public partial class DevelopWindow : Window
     private Track? dragTrack;
     private double? clickX;
     private DevelopSettings? gestureStart;
+    private DevelopToneRegion histogramRegion = DevelopToneRegion.Exposure;
+    private bool histogramDragging;
+    private double histogramPressY;
+    private int histogramPressValue;
 
     internal DevelopWindow(PhotoFile file)
     {
@@ -114,6 +118,8 @@ public partial class DevelopWindow : Window
         ContrastValue.Text = Number(edit.Contrast);
         HighlightsValue.Text = Number(edit.Highlights);
         ShadowsValue.Text = Number(edit.Shadows);
+        BlacksValue.Text = Number(edit.Blacks);
+        WhitesValue.Text = Number(edit.Whites);
         TemperatureValue.Text = Number(edit.Temperature);
         TintValue.Text = Number(edit.Tint);
         SaturationValue.Text = Number(edit.Saturation);
@@ -128,9 +134,120 @@ public partial class DevelopWindow : Window
         {
             Exposure = (int)Exposure.Value, Contrast = (int)Contrast.Value,
             Highlights = (int)Highlights.Value, Shadows = (int)Shadows.Value,
+            Blacks = (int)Blacks.Value, Whites = (int)Whites.Value,
             Temperature = (int)Temperature.Value, Tint = (int)Tint.Value, Saturation = (int)Saturation.Value
         });
         RequestPreview();
+    }
+
+    private Slider HistogramSlider => histogramRegion switch
+    {
+        DevelopToneRegion.Blacks => Blacks,
+        DevelopToneRegion.Shadows => Shadows,
+        DevelopToneRegion.Exposure => Exposure,
+        DevelopToneRegion.Highlights => Highlights,
+        DevelopToneRegion.Whites => Whites,
+        _ => throw new ArgumentOutOfRangeException(nameof(histogramRegion))
+    };
+
+    private void UpdateHistogramSelection()
+    {
+        Border[] zones = [BlacksZone, ShadowsZone, ExposureZone, HighlightsZone, WhitesZone];
+        int selected = (int)histogramRegion;
+        for (int i = 0; i < zones.Length; i++)
+        {
+            zones[i].Background = i == selected ? new SolidColorBrush(Color.FromArgb(40, 166, 213, 198)) : Brushes.Transparent;
+            zones[i].BorderBrush = i == selected ? new SolidColorBrush(Color.FromArgb(150, 166, 213, 198)) : new SolidColorBrush(Color.FromRgb(51, 51, 51));
+        }
+    }
+
+    private void OnHistogramDown(object sender, MouseButtonEventArgs e)
+    {
+        if (original == null || saving != null || !Adjustments.IsEnabled) return;
+        FinishGesture();
+        ClearTools();
+        HistogramPlot.Focus();
+        var point = e.GetPosition(HistogramPlot);
+        histogramRegion = DevelopHistogramInteraction.RegionAt(point.X, HistogramPlot.ActualWidth);
+        UpdateHistogramSelection();
+        histogramPressY = point.Y;
+        histogramPressValue = (int)HistogramSlider.Value;
+        gestureStart = session.Current;
+        session.BeginGesture();
+        if (e.ClickCount >= 2)
+        {
+            HistogramSlider.Value = 0;
+            session.EndGesture();
+            gestureStart = null;
+            UpdateButtons();
+        }
+        else
+        {
+            histogramDragging = true;
+            HistogramPlot.CaptureMouse();
+        }
+        e.Handled = true;
+    }
+
+    private void OnHistogramMove(object sender, MouseEventArgs e)
+    {
+        if (original == null) return;
+        var point = e.GetPosition(HistogramPlot);
+        if (!histogramDragging)
+        {
+            if (new Rect(HistogramPlot.RenderSize).Contains(point))
+            {
+                histogramRegion = DevelopHistogramInteraction.RegionAt(point.X, HistogramPlot.ActualWidth);
+                UpdateHistogramSelection();
+            }
+            return;
+        }
+        HistogramSlider.Value = DevelopHistogramInteraction.DragValue(histogramRegion, histogramPressValue,
+            histogramPressY, point.Y, HistogramPlot.ActualHeight);
+        e.Handled = true;
+    }
+
+    private void OnHistogramUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!histogramDragging) return;
+        FinishHistogramGesture();
+        e.Handled = true;
+    }
+
+    private void OnHistogramLostCapture(object sender, MouseEventArgs e) => FinishHistogramGesture();
+
+    private void FinishHistogramGesture()
+    {
+        if (!histogramDragging) return;
+        histogramDragging = false;
+        if (HistogramPlot.IsMouseCaptured) HistogramPlot.ReleaseMouseCapture();
+        session.EndGesture();
+        gestureStart = null;
+        if (!closed) UpdateButtons();
+    }
+
+    private void OnHistogramKeyDown(object sender, KeyEventArgs e)
+    {
+        if (original == null || saving != null || !Adjustments.IsEnabled) return;
+        Slider slider = HistogramSlider;
+        double step = slider == Exposure ? slider.SmallChange : 1;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) step *= 5;
+        double value = e.Key switch
+        {
+            Key.Home => 0,
+            Key.Right or Key.Up => Math.Round(slider.Value) + step,
+            Key.Left or Key.Down => Math.Round(slider.Value) - step,
+            _ => double.NaN
+        };
+        if (double.IsNaN(value)) return;
+        FinishGesture();
+        gestureStart = session.Current;
+        session.BeginGesture();
+        slider.Value = value;
+        session.EndGesture();
+        gestureStart = null;
+        UpdateButtons();
+        e.Handled = true;
     }
 
     private void OnDragStart(object sender, MouseButtonEventArgs e)
@@ -198,6 +315,7 @@ public partial class DevelopWindow : Window
 
     private void FinishGesture(bool keepClick = false)
     {
+        FinishHistogramGesture();
         // Let WPF identify a double click. A single click is committed on the next independent edit.
         var slider = dragging;
         pendingClick = keepClick ? slider : null;
@@ -241,6 +359,8 @@ public partial class DevelopWindow : Window
         Contrast.Value = edit.Contrast;
         Highlights.Value = edit.Highlights;
         Shadows.Value = edit.Shadows;
+        Blacks.Value = edit.Blacks;
+        Whites.Value = edit.Whites;
         Temperature.Value = edit.Temperature;
         Tint.Value = edit.Tint;
         Saturation.Value = edit.Saturation;

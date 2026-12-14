@@ -53,6 +53,19 @@ public sealed class DevelopTests
     }
 
     [TestMethod]
+    public void BlackAndWhiteControlsMoveTheirOwnTonalEnds()
+    {
+        var dark = Pixel(48, 48, 48);
+        var light = Pixel(205, 205, 205);
+        Assert.IsGreaterThan(48, (int)Render(dark, new(Blacks: 100))[0]);
+        Assert.IsLessThan(48, (int)Render(dark, new(Blacks: -100))[0]);
+        Assert.IsGreaterThan(205, (int)Render(light, new(Whites: 100))[0]);
+        Assert.IsLessThan(205, (int)Render(light, new(Whites: -100))[0]);
+        Assert.AreEqual(205, (int)Render(light, new(Blacks: 100))[0]);
+        Assert.AreEqual(48, (int)Render(dark, new(Whites: 100))[0]);
+    }
+
+    [TestMethod]
     public void ExtremeToneCombinationsPreserveOrderOfNeutralRamp()
     {
         byte[] ramp = Enumerable.Range(0, 256).SelectMany(i => Enumerable.Repeat((byte)i, 3)).ToArray();
@@ -61,8 +74,11 @@ public sealed class DevelopTests
         foreach (int contrast in new[] { -100, 0, 100 })
         foreach (int highlights in new[] { -100, 100 })
         foreach (int shadows in new[] { -100, 100 })
+        foreach (int blacks in new[] { -100, 100 })
+        foreach (int whites in new[] { -100, 100 })
         {
-            var result = DevelopRenderer.Render(source, new(Contrast: contrast, Highlights: highlights, Shadows: shadows));
+            var result = DevelopRenderer.Render(source, new(Contrast: contrast, Highlights: highlights, Shadows: shadows,
+                Blacks: blacks, Whites: whites));
             byte[] pixels = new byte[768];
             new FormatConvertedBitmap(result, PixelFormats.Rgb24, null, 0).CopyPixels(pixels, 768, 0);
             CollectionAssert.AreEqual(pixels.Order().ToArray(), pixels);
@@ -75,7 +91,7 @@ public sealed class DevelopTests
         var input = Pixel(120, 80, 44);
         Assert.Throws<OperationCanceledException>(() => DevelopRenderer.Render(input, new(), new(true)));
         foreach (var bad in new DevelopSettings[] { new(-301), new(301), new(Temperature: -101), new(Contrast: 101),
-                     new(Highlights: 101), new(Shadows: int.MinValue), new(Tint: 150), new(Saturation: 101) })
+                     new(Highlights: 101), new(Shadows: int.MinValue), new(Blacks: 101), new(Whites: -101), new(Tint: 150), new(Saturation: 101) })
             Assert.Throws<ArgumentOutOfRangeException>(() => DevelopRenderer.Render(input, bad));
     }
 }

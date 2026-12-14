@@ -12,9 +12,9 @@ internal static class DevelopRecipe
     // Keep the on-disk fields explicit so future DevelopSettings properties stay private by default.
     private sealed record Composition(int QuarterTurns, double Left, double Top, double Right, double Bottom);
     private sealed record Recipe(int Schema, int Exposure, int Contrast, int Highlights, int Shadows,
-        int Temperature, int Tint, int Saturation, Composition? Crop = null, Layer[]? Layers = null);
+        int Temperature, int Tint, int Saturation, int Blacks = 0, int Whites = 0, Composition? Crop = null, Layer[]? Layers = null);
     private sealed record Color(int Exposure, int Contrast, int Highlights, int Shadows,
-        int Temperature, int Tint, int Saturation);
+        int Temperature, int Tint, int Saturation, int Blacks = 0, int Whites = 0);
     private sealed record Layer(Shape Mask, Color Color, double Opacity, bool Visible, bool Inverted);
     private readonly record struct XY([property: JsonRequired] double X, [property: JsonRequired] double Y)
     {
@@ -41,7 +41,7 @@ internal static class DevelopRecipe
             DevelopBrushMask m => new Brush(m.Strokes.Select(path => path.Select(XY.From).ToArray()).ToArray(), m.Radius, m.Feather),
             _ => throw new InvalidDataException("不支持的蒙版类型。")
         };
-        return new(shape, new(s.Exposure, s.Contrast, s.Highlights, s.Shadows, s.Temperature, s.Tint, s.Saturation),
+        return new(shape, new(s.Exposure, s.Contrast, s.Highlights, s.Shadows, s.Temperature, s.Tint, s.Saturation, s.Blacks, s.Whites),
             layer.Opacity, layer.Visible, layer.Inverted);
     }
 
@@ -57,7 +57,7 @@ internal static class DevelopRecipe
                 => DevelopBrushMask.FromStrokes(m.Strokes.Select(path => path.Select(p => p.ToPoint())), m.Radius, m.Feather),
             _ => throw new InvalidDataException("蒙版参数无效。")
         };
-        return new(mask, new(c.Exposure, c.Contrast, c.Highlights, c.Shadows, c.Temperature, c.Tint, c.Saturation),
+        return new(mask, new(c.Exposure, c.Contrast, c.Highlights, c.Shadows, c.Temperature, c.Tint, c.Saturation, c.Blacks, c.Whites),
             layer.Opacity, layer.Visible, layer.Inverted);
     }
 
@@ -81,8 +81,9 @@ internal static class DevelopRecipe
         Composition? composition = crop == new DevelopCrop() ? null :
             new(crop.QuarterTurns, crop.Left, crop.Top, crop.Right, crop.Bottom);
         var layers = settings.Layers.Count == 0 ? null : settings.Layers.Select(Store).ToArray();
-        var recipe = new Recipe(layers != null ? 3 : composition is null ? 1 : 2, settings.Exposure, settings.Contrast,
-            settings.Highlights, settings.Shadows, settings.Temperature, settings.Tint, settings.Saturation, composition, layers);
+        var recipe = new Recipe(4, settings.Exposure, settings.Contrast,
+            settings.Highlights, settings.Shadows, settings.Temperature, settings.Tint, settings.Saturation,
+            settings.Blacks, settings.Whites, composition, layers);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(recipe, layers == null ? Options : Compact);
         if (bytes.Length > MaxBytes) throw new InvalidDataException("调色配方超过 2 MiB。");
         FrameMark.WriteNew(RecipePath(path), bytes);
@@ -102,14 +103,15 @@ internal static class DevelopRecipe
             var recipe = document.Deserialize<Recipe>(Options)
                 ?? throw new InvalidDataException("调色配方内容为空。");
             bool hasCrop = root.TryGetProperty("Crop", out _), hasLayers = root.TryGetProperty("Layers", out _);
-            if (recipe.Schema is < 1 or > 3 || hasCrop != (recipe.Crop != null) ||
+            if (recipe.Schema is < 1 or > 4 || hasCrop != (recipe.Crop != null) ||
                 recipe.Schema < 3 && (input.Length > LegacyLimit || hasLayers || hasCrop != (recipe.Schema == 2)) ||
-                recipe.Schema == 3 && recipe.Layers is not { Length: > 0 and <= DevelopLayers.MaxCount })
+                recipe.Schema == 3 && recipe.Layers is not { Length: > 0 and <= DevelopLayers.MaxCount } ||
+                recipe.Schema == 4 && (hasLayers != (recipe.Layers != null) || recipe.Layers is { Length: 0 or > DevelopLayers.MaxCount }))
                 throw new InvalidDataException("调色配方版本、大小或构图参数无效。");
             var crop = recipe.Crop is { } c ? new DevelopCrop(c.QuarterTurns, c.Left, c.Top, c.Right, c.Bottom) : new();
             var layers = recipe.Layers == null ? DevelopLayers.Empty : new DevelopLayers(recipe.Layers.Select(Restore));
             var settings = new DevelopSettings(recipe.Exposure, recipe.Contrast, recipe.Highlights, recipe.Shadows,
-                recipe.Temperature, recipe.Tint, recipe.Saturation) { Crop = crop, Layers = layers };
+                recipe.Temperature, recipe.Tint, recipe.Saturation, recipe.Blacks, recipe.Whites) { Crop = crop, Layers = layers };
             settings.Validate();
             return settings;
         }

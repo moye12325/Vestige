@@ -67,6 +67,10 @@ public sealed class ReviewUiTests
                     Assert.IsNotNull(photoshop);
                     Assert.IsTrue(photoshop.IsEnabled);
                     Assert.IsTrue(((MenuItem)window.FindName("DevelopButton")).IsEnabled);
+                    var toolbarDevelop = (Button)window.FindName("DevelopToolbarButton");
+                    Assert.IsNotNull(toolbarDevelop, "调色入口应在主审片工具栏可见，无需双击进入预览。");
+                    Assert.AreEqual(Visibility.Visible, toolbarDevelop.Visibility);
+                    Assert.IsTrue(toolbarDevelop.IsEnabled);
                     var transfer = (MenuItem)window.FindName("KeptRawButton");
                     Assert.IsFalse(transfer.IsEnabled);
                     Invoke(window, "Mark", Decision.Kept, null);
@@ -110,6 +114,7 @@ public sealed class ReviewUiTests
                     foreach (object tile in visible)
                         tile.GetType().GetMethod("SetChecked")!.Invoke(tile, [true]);
                     Assert.IsFalse(window.DevelopButton.IsEnabled);
+                    Assert.IsFalse(((Button)window.FindName("DevelopToolbarButton")).IsEnabled);
                     Invoke(window, "OpenComparison");
                     var left = (PreviewPane)window.FindName("LeftPreview");
                     var right = (PreviewPane)window.FindName("RightPreview");

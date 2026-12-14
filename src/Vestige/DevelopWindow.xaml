@@ -179,12 +179,33 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="20,0,20,4">
                     <Border Background="#191919" CornerRadius="4" Padding="5,3">
-                        <Viewbox Height="82" Stretch="Fill" AutomationProperties.Name="预览 RGB 直方图">
-                            <Grid Width="256" Height="80" ClipToBounds="True">
-                                <Path Stroke="#474747" StrokeThickness="0.5" Data="M64,0 V80 M128,0 V80 M192,0 V80" />
-                                <Polygon Name="Red" Fill="#70F58180" />
-                                <Polygon Name="Green" Fill="#7081D69D" />
-                                <Polygon Name="Blue" Fill="#7081AEF4" />
+                        <Viewbox Height="102" Stretch="Fill">
+                            <Grid x:Name="HistogramPlot" Width="256" Height="100" Background="Transparent" Focusable="True"
+                                  AutomationProperties.Name="交互式 RGB 直方图；拖动色调区调整，方向键微调，双击归零"
+                                  MouseLeftButtonDown="OnHistogramDown" MouseMove="OnHistogramMove"
+                                  MouseLeftButtonUp="OnHistogramUp" LostMouseCapture="OnHistogramLostCapture"
+                                  KeyDown="OnHistogramKeyDown">
+                                <Grid.RowDefinitions><RowDefinition Height="80" /><RowDefinition Height="20" /></Grid.RowDefinitions>
+                                <Grid Grid.Row="0" ClipToBounds="True">
+                                    <UniformGrid Columns="5" IsHitTestVisible="False">
+                                        <Border x:Name="BlacksZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="ShadowsZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="ExposureZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="HighlightsZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="WhitesZone" />
+                                    </UniformGrid>
+                                    <Path Stroke="#474747" StrokeThickness="0.5" Data="M64,0 V80 M128,0 V80 M192,0 V80" IsHitTestVisible="False" />
+                                    <Polygon x:Name="Red" Fill="#70F58180" IsHitTestVisible="False" />
+                                    <Polygon x:Name="Green" Fill="#7081D69D" IsHitTestVisible="False" />
+                                    <Polygon x:Name="Blue" Fill="#7081AEF4" IsHitTestVisible="False" />
+                                </Grid>
+                                <UniformGrid Grid.Row="1" Columns="5" IsHitTestVisible="False" TextElement.FontSize="10" TextElement.Foreground="#B9B9B9">
+                                    <TextBlock Text="黑位" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="阴影" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="曝光" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="高光" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="白位" TextAlignment="Center" VerticalAlignment="Center" />
+                                </UniformGrid>
                             </Grid>
                         </Viewbox>
                     </Border>
@@ -253,6 +274,16 @@
                         <TextBlock x:Name="ShadowsValue" HorizontalAlignment="Right" Foreground="#BCDACC" FontFamily="Consolas" />
                     </Grid>
                     <Slider x:Name="Shadows" AutomationProperties.Name="阴影" />
+                    <Grid>
+                        <TextBlock Text="黑位" />
+                        <TextBlock x:Name="BlacksValue" HorizontalAlignment="Right" Foreground="#BCDACC" FontFamily="Consolas" />
+                    </Grid>
+                    <Slider x:Name="Blacks" AutomationProperties.Name="黑位" />
+                    <Grid>
+                        <TextBlock Text="白位" />
+                        <TextBlock x:Name="WhitesValue" HorizontalAlignment="Right" Foreground="#BCDACC" FontFamily="Consolas" />
+                    </Grid>
+                    <Slider x:Name="Whites" AutomationProperties.Name="白位" />
                     <Border BorderThickness="0,1,0,0" BorderBrush="#494949" Margin="0,6,0,12" Padding="0,12,0,0">
                         <TextBlock Text="色彩" FontWeight="SemiBold" FontSize="16" />
                     </Border>

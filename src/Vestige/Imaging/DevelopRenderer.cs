@@ -6,13 +6,13 @@ namespace Vestige.Imaging;
 
 // Exposure is stored in hundredths of a stop. Temperature and tint are relative shifts of a rendered image.
 internal sealed record DevelopSettings(int Exposure = 0, int Contrast = 0, int Highlights = 0, int Shadows = 0,
-    int Temperature = 0, int Tint = 0, int Saturation = 0)
+    int Temperature = 0, int Tint = 0, int Saturation = 0, int Blacks = 0, int Whites = 0)
 {
     public DevelopCrop Crop { get; init; } = new();
 
     public DevelopLayers Layers { get; init; } = DevelopLayers.Empty;
     public bool HasColorEdits => Exposure != 0 || Contrast != 0 || Highlights != 0 || Shadows != 0 ||
-        Temperature != 0 || Tint != 0 || Saturation != 0;
+        Temperature != 0 || Tint != 0 || Saturation != 0 || Blacks != 0 || Whites != 0;
 
     public void Validate()
     {
@@ -26,6 +26,8 @@ internal sealed record DevelopSettings(int Exposure = 0, int Contrast = 0, int H
         Check(Contrast, 100, nameof(Contrast));
         Check(Highlights, 100, nameof(Highlights));
         Check(Shadows, 100, nameof(Shadows));
+        Check(Blacks, 100, nameof(Blacks));
+        Check(Whites, 100, nameof(Whites));
         Check(Temperature, 100, nameof(Temperature));
         Check(Tint, 100, nameof(Tint));
         Check(Saturation, 100, nameof(Saturation));
@@ -45,11 +47,11 @@ internal static class DevelopRenderer
     private static double Encode(double x) => x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055;
     private static byte Channel(float value) => Srgb[(int)(Math.Clamp(value, 0, 1) * Resolution + .5f)];
 
-    // Compose three monotonic curves in display space. A single gain for all channels preserves
+    // Compose five monotonic curves in display space. A single gain for all channels preserves
     // chromaticity through the tone controls, up to the final clamp at the sRGB gamut boundary.
     private static float[] ToneGain(DevelopSettings edit)
     {
-        if (edit.Contrast == 0 && edit.Highlights == 0 && edit.Shadows == 0) return [];
+        if (edit.Contrast == 0 && edit.Highlights == 0 && edit.Shadows == 0 && edit.Blacks == 0 && edit.Whites == 0) return [];
         var table = new float[Resolution + 1];
         for (int i = 1; i <= Resolution; i++)
         {
@@ -58,6 +60,9 @@ internal static class DevelopRenderer
             if (x < .72) x += edit.Shadows * .009 * x * (1 - x / .72);
             if (x > .28) x += edit.Highlights * .009 * (x - .28) * (1 - x) / .72;
             x += edit.Contrast * .009 * x * (1 - x) * (2 * x - 1);
+            x += edit.Blacks * .001 * Math.Pow(1 - x, 5);
+            x += edit.Whites * .001 * Math.Pow(x, 5);
+            x = Math.Clamp(x, 0, 1);
             table[i] = (float)(Decode(x) / linear);
         }
         table[0] = table[1];
@@ -101,10 +106,10 @@ internal static class DevelopRenderer
         token.ThrowIfCancellationRequested();
         // Curves depend only on these three controls. Share the table within this render,
         // keeping the order, exposure, color balance and saturation of each adjustment.
-        Dictionary<(int, int, int), float[]>? curves = null;
+        Dictionary<(int, int, int, int, int), float[]>? curves = null;
         Adjustment PrepareColor(DevelopSettings color)
         {
-            var key = (color.Contrast, color.Highlights, color.Shadows);
+            var key = (color.Contrast, color.Highlights, color.Shadows, color.Blacks, color.Whites);
             if (key == default) return new(color, []);
             curves ??= new();
             if (!curves.TryGetValue(key, out var tone)) curves.Add(key, tone = ToneGain(color));

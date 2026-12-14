@@ -9,15 +9,18 @@ public sealed class DevelopRecipeTests
     private const string Sample = """
         {"Schema":1,"Exposure":-287,"Contrast":14,"Highlights":-43,"Shadows":67,"Temperature":88,"Tint":-3,"Saturation":100}
         """;
+    private const string CurrentSample = """
+        {"Schema":4,"Exposure":-287,"Contrast":14,"Highlights":-43,"Shadows":67,"Temperature":88,"Tint":-3,"Saturation":100,"Blacks":0,"Whites":0}
+        """;
 
     [TestMethod]
-    public void StoresOnlySchemaAndSevenIntegerAdjustments()
+    public void StoresSchemaFourAndNineIntegerAdjustments()
     {
         using var workspace = new TestWorkspace();
         string path = Path.Combine(workspace.Root, "合成样本.VESTIGE-EDIT");
         var settings = new DevelopSettings(-287, 14, -43, 67, 88, -3, 100);
         DevelopRecipe.SaveNew(path, settings);
-        Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse(Sample), JsonNode.Parse(File.ReadAllBytes(path))));
+        Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse(CurrentSample), JsonNode.Parse(File.ReadAllBytes(path))));
         Assert.AreEqual(settings, DevelopRecipe.Read(path));
     }
 
@@ -33,6 +36,25 @@ public sealed class DevelopRecipeTests
             DevelopRecipe.SaveNew(path, settings);
             Assert.AreEqual(settings, DevelopRecipe.Read(path));
         }
+    }
+
+    [TestMethod]
+    public void SchemaFourPersistsBlackAndWhiteControlsAndLegacyRecipesDefaultThem()
+    {
+        using var workspace = new TestWorkspace();
+        string path = Path.Combine(workspace.Root, "tone.vestige-edit");
+        var settings = new DevelopSettings(Blacks: -64, Whites: 72);
+        DevelopRecipe.SaveNew(path, settings);
+        var json = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
+        Assert.AreEqual(4, (int)json["Schema"]!);
+        Assert.AreEqual(-64, (int)json["Blacks"]!);
+        Assert.AreEqual(72, (int)json["Whites"]!);
+        Assert.AreEqual(settings, DevelopRecipe.Read(path));
+
+        File.WriteAllText(path, Sample);
+        var legacy = DevelopRecipe.Read(path);
+        Assert.AreEqual(0, legacy.Blacks);
+        Assert.AreEqual(0, legacy.Whites);
     }
 
     [TestMethod]

@@ -47,6 +47,50 @@ public sealed class DevelopGestureTests
     });
 
     [TestMethod]
+    public void HistogramDragAdjustsTheHoveredToneRegionAndCommitsOneUndoStep() => WithWindow((w, mouse) =>
+    {
+        var histogram = (FrameworkElement)w.FindName("HistogramPlot");
+        Assert.IsTrue(histogram.IsEnabled);
+        mouse.Histogram(.5, .65, "Button1Press");
+        mouse.Histogram(.5, .1, "AbsoluteMove");
+        mouse.Histogram(.5, .1, "Button1Release");
+        Assert.IsGreaterThan(0d, w.Exposure.Value);
+        Assert.AreEqual(0d, ((Slider)w.FindName("Blacks")).Value,
+            "Moving the exposure zone must not accidentally change another tone range.");
+        Assert.IsTrue(w.UndoButton.IsEnabled);
+        Undo(w);
+        Assert.AreEqual(0d, w.Exposure.Value);
+        Assert.AreEqual(0d, ((Slider)w.FindName("Blacks")).Value);
+    });
+
+    [TestMethod]
+    public void HistogramDragChangesTheToneZoneUnderThePointer() => WithWindow((w, mouse) =>
+    {
+        var blacks = (Slider)w.FindName("Blacks");
+        mouse.Histogram(.1, .65, "Button1Press");
+        mouse.Histogram(.1, .1, "AbsoluteMove");
+        mouse.Histogram(.1, .1, "Button1Release");
+        Assert.IsGreaterThan(0d, blacks.Value);
+        Assert.AreEqual(0d, w.Exposure.Value);
+        Undo(w);
+        Assert.AreEqual(0d, blacks.Value);
+    });
+
+    [TestMethod]
+    public void HistogramKeyboardAdjustsTheHoveredToneZone() => WithWindow((w, mouse) =>
+    {
+        var histogram = (FrameworkElement)w.FindName("HistogramPlot");
+        mouse.Histogram(.1, .5, "AbsoluteMove");
+        histogram.Focus();
+        histogram.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(w)!,
+            Environment.TickCount, Key.Up) { RoutedEvent = Keyboard.KeyDownEvent });
+        Assert.AreEqual(1d, ((Slider)w.FindName("Blacks")).Value);
+        Assert.AreEqual(0d, w.Exposure.Value);
+        Undo(w);
+        Assert.AreEqual(0d, ((Slider)w.FindName("Blacks")).Value);
+    });
+
+    [TestMethod]
     public void CompletedDragIsSeparateFromQuickClickAtOriginalPosition() => WithWindow((w, mouse) =>
     {
         mouse.Down(.1);
@@ -370,6 +414,13 @@ public sealed class DevelopGestureTests
             window.UpdateLayout();
             var image = window.Preview;
             Send(image.TranslatePoint(new Point(image.ActualWidth * x, image.ActualHeight * y),
+                (UIElement)window.Content), action);
+        }
+        public void Histogram(double x, double y, string action)
+        {
+            window.UpdateLayout();
+            var histogram = (FrameworkElement)window.FindName("HistogramPlot");
+            Send(histogram.TranslatePoint(new Point(histogram.ActualWidth * x, histogram.ActualHeight * y),
                 (UIElement)window.Content), action);
         }
         private void Send(Point point, string action)

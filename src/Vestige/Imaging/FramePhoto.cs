@@ -26,7 +26,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         return showMake ? (brand + "  " + Camera).TrimEnd() : Camera;
     }
 
-    public string FormatParameters(FrameStyle style) => !style.ShowParameters ? "" : string.Join("   ",
+    public string FormatParameters(FrameStyle style, string separator = "   ") => !style.ShowParameters ? "" : string.Join(separator,
         new[] { style.ShowFocalLength ? FocalLength : "", style.ShowAperture ? Aperture : "",
             style.ShowShutter ? Shutter : "", style.ShowIso ? Iso : "" }.Where(value => value.Length > 0));
 

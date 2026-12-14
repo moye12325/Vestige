@@ -91,7 +91,10 @@ internal static class FrameRenderer
         CameraPlate? strip = null;
         if (style.Mark is { } mark && !frost && !plate && !print)
         {
-            double factor = Math.Min(unit * .20 / mark.PixelWidth, unit * .065 / mark.PixelHeight) * style.MarkScale / 100d;
+            double maxWidth = pairMark ? .17 : .20;
+            double maxHeight = pairMark ? .056 : .065;
+            double factor = Math.Min(unit * maxWidth / mark.PixelWidth, unit * maxHeight / mark.PixelHeight)
+                * style.MarkScale / 100d;
             double mw = mark.PixelWidth * factor, mh = mark.PixelHeight * factor;
             markBounds = new Rect(border + (width - mw) / 2, y, mw, mh);
             if (!pairMark) y += mh + unit * .012;
@@ -186,12 +189,12 @@ internal static class FrameRenderer
         // Balance a left-aligned caption block with the signature, keeping its natural aspect ratio.
         if (pairMark && !markBounds.IsEmpty)
         {
+            markBounds.X = border + width - markBounds.Width;
             if (lines.Count == 0) y = markBounds.Bottom;
             else
             {
                 double captionHeight = y - captionTop - rowGap;
                 double textWidth = lines.Max(line => line.Text.Width + Math.Max(0, line.Text.OverhangTrailing));
-                markBounds.X = border + width - markBounds.Width;
                 if (textWidth + unit * .045 + markBounds.Width <= width)
                 {
                     double shift = (markBounds.Height - captionHeight) / 2;
@@ -216,7 +219,7 @@ internal static class FrameRenderer
         if (strip is not null) layoutHeight = (int)Math.Ceiling(top + height + strip.Height);
         if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
         // Center an uncaptioned autograph within the native mat, before aspect-ratio padding.
-        if (style.Template == FrameTemplate.Signature && !print && lines.Count == 0 && !markBounds.IsEmpty)
+        if ((pairMark || style.Template == FrameTemplate.Signature) && !print && lines.Count == 0 && !markBounds.IsEmpty)
             markBounds.Y = (top + height + layoutHeight - markBounds.Height) / 2;
         var (canvasWidth, canvasHeight) = Expand(layoutWidth, layoutHeight, style.Ratio);
         int dx = (canvasWidth - layoutWidth) / 2, dy = (canvasHeight - layoutHeight) / 2;
@@ -237,14 +240,14 @@ internal static class FrameRenderer
             var image = new Rect(border + dx, top + dy, width, height);
             if (frost && (radius > 0 || canvasWidth > width || canvasHeight > height))
             {
-                FrameEffects.Frost(dc, photo.Image, canvas, image, paper, style.Blur);
-                if (strip is not null) FrameEffects.ShadeFooter(dc, canvas, image.Bottom + inset, strip.Height);
+                FrameEffects.Frost(dc, photo.Image, canvas, image, paper, style.Blur,
+                    image.Bottom + inset, strip?.Height ?? 0);
             }
             if (frost || style.Template == FrameTemplate.Float)
                 FrameEffects.Shadow(dc, image, radius, style.Lift, frost);
             if (style.Template == FrameTemplate.Linen) FrameEffects.PaperTexture(dc, canvas, unit, .065);
-            if ((museum || adaptive || print) && border > 0) FrameEffects.PaperTexture(dc, canvas, unit, .026);
-            if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, paper.Color, radius);
+            if ((museum || adaptive || print) && border > 0) FrameEffects.PaperTexture(dc, canvas, unit, museum ? .052 : .026);
+            if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, radius);
             if (radius > 0) dc.PushClip(new RectangleGeometry(image, radius, radius));
             dc.DrawImage(photo.Image, image);
             if (radius > 0) dc.Pop();
@@ -252,7 +255,7 @@ internal static class FrameRenderer
             strip?.Draw(dc);
             if (!markBounds.IsEmpty && style.Mark is { } source)
             {
-                DrawMark(dc, source, markBounds, scale, style.MarkInk, dark, ink);
+                DrawMark(dc, source, markBounds, scale, style.MarkInk, dark, ink, !plate);
             }
             foreach (var accent in accents) dc.DrawRectangle(accent.Brush, null, accent.Bounds);
             foreach (var line in lines) dc.DrawText(line.Text, line.Origin);
@@ -269,10 +272,24 @@ internal static class FrameRenderer
         dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);
 
     private static void DrawMark(DrawingContext dc, BitmapSource source, Rect markBounds, double scale,
-        FrameInk markInk, bool dark, Brush ink)
+        FrameInk markInk, bool dark, Brush ink, bool signature = true)
     {
         int edge = (int)Math.Ceiling(Math.Max(markBounds.Width, markBounds.Height) * scale);
         var stamp = FrameEffects.Reduce(source, edge);
+        // Restore a little coverage to downsampled hairlines. Keep solid ink and empty pixels exact.
+        if (signature && !ReferenceEquals(stamp, source))
+        {
+            double strength = .22 * Math.Clamp(1 - (double)edge / Math.Max(source.PixelWidth, source.PixelHeight), 0, 1);
+            int w = stamp.PixelWidth, h = stamp.PixelHeight;
+            var pixels = new byte[w * h * 4];
+            new FormatConvertedBitmap(stamp, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, w * 4, 0);
+            for (int i = 3; i < pixels.Length; i += 4)
+            {
+                byte a = pixels[i];
+                pixels[i] = (byte)Math.Round(a + strength * a * (1 - a / 255d));
+            }
+            stamp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
+        }
         if (markInk == FrameInk.Original) dc.DrawImage(stamp, markBounds);
         else
         {

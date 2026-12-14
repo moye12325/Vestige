@@ -44,7 +44,7 @@ internal sealed class CameraPlate
         bool glass = style.Template == FrameTemplate.Frost;
         string model = style.ShowCamera ? photo.CameraLabel(style.ShowMake) : "";
         string lens = style.ShowLens ? photo.Lens : "";
-        string exposure = photo.FormatParameters(style);
+        string exposure = photo.FormatParameters(style, "\u2003");
         if (model.Length + exposure.Length + lens.Length == 0 && style.Mark is null) return null;
 
         var plate = new CameraPlate { badge = style.Badge, ink = ink };
@@ -67,12 +67,23 @@ internal sealed class CameraPlate
         var camera = Text(model, .032, ink, .030, bold: true);
         const double lensSize = .0215, compactLensSize = .0205;
         var optics = Text(lens, lensSize, muted);
-        var settings = Text(exposure, .026, ink, .0235);
+        // Lighten the units and separate readings by an em. Fall back to the compact setting on narrow plates.
+        var settings = Text(exposure, .026, ink);
+        if (settings is not null)
+        {
+            foreach (string unit in new[] { " mm", " s", "ISO" })
+            {
+                int start = exposure.IndexOf(unit, StringComparison.Ordinal);
+                if (start >= 0) settings.SetFontSize(Math.Max(1, .022 * em), start, unit.Length);
+            }
+            if (Span(settings) > width) settings = Text(photo.FormatParameters(style), .026, ink, .0235);
+        }
         double gap = .019 * em;
         double iconWidth = 0, iconHeight = 0;
         if (style.Mark is { } mark)
         {
-            double scale = Math.Min(.119 * em / mark.PixelWidth, .043 * em / mark.PixelHeight) * style.MarkScale / 100d;
+            double maxWidth = Math.Clamp(width * .14, em * .119, em * .145);
+            double scale = Math.Min(maxWidth / mark.PixelWidth, .043 * em / mark.PixelHeight) * style.MarkScale / 100d;
             iconWidth = mark.PixelWidth * scale;
             iconHeight = mark.PixelHeight * scale;
         }
@@ -135,7 +146,8 @@ internal sealed class CameraPlate
             if (besideModel) sy = y + camera!.Baseline - settings.Baseline;
             plate.lines.Add((settings, new Point(sx, sy)));
             if (!stackSettings && !single && !besideModel)
-                plate.rule = new Rect(sx - Math.Min(1.65 * gap, free / 2), center - em * .015, Math.Max(1, em * .001), em * .030);
+                plate.rule = new Rect(sx - Math.Min(1.45 * gap, free / 2), center - em * .013,
+                    Math.Max(1, em * .00085), em * .026);
         }
         return plate;
     }
@@ -144,7 +156,7 @@ internal sealed class CameraPlate
     {
         if (!rule.IsEmpty)
         {
-            dc.PushOpacity(.29);
+            dc.PushOpacity(.36);
             dc.DrawRectangle(ink, null, rule);
             dc.Pop();
         }

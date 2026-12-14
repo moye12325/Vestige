@@ -272,7 +272,7 @@
                                                    Text="{Binding ElementName=MarkScaleSlider, Path=Value, StringFormat={}{0:0}%}" />
                                         <TextBlock Text="PNG 大小" Style="{StaticResource LabelText}" />
                                     </DockPanel>
-                                    <Slider x:Name="MarkScaleSlider" Minimum="50" Maximum="150" Value="100" TickFrequency="5"
+                                    <Slider x:Name="MarkScaleSlider" Minimum="50" Maximum="175" Value="100" TickFrequency="5"
                                             IsSnapToTickEnabled="True" AutomationProperties.Name="PNG 大小百分比" />
                                 </StackPanel>
                                 <TextBlock Text="请仅使用获授权的标识。换色时只保留 PNG 的透明度，请使用透明背景。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />

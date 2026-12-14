@@ -125,6 +125,12 @@ public partial class SignatureWindow
 
     private void OnStudioKey(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control && SwapProof.IsVisible)
+        {
+            if (!e.IsRepeat) OnSwapProof(sender, e);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control && ProofButton.IsVisible)
         {
             if (!e.IsRepeat) ToggleProof();

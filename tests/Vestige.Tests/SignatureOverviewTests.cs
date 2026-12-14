@@ -304,6 +304,80 @@ public sealed class SignatureOverviewTests
     });
 
     [TestMethod]
+    public void ProofSwapsBothPrintsAndEditableSettingsWithoutRenderingAgain() => InStudio(async studio =>
+    {
+        using var ws = new TestWorkspace();
+        var input = FramingTests.Sample(ws);
+        studio.SetProof(FramePhoto.Load(input, 500), new FrameStyle(FrameTemplate.Signature, MarkScale: 165));
+        File.Delete(input.FullPath);
+        var first = new SignatureRecipe("松风", SignatureKind.Seal, 4, 115);
+        var second = new SignatureRecipe("Cloud", SignatureKind.Gesture, 11, 75);
+        studio.Restore(first);
+        Click(studio.ProofButton);
+        Assert.IsFalse(studio.PinProof.IsEnabled || studio.SwapProof.IsEnabled);
+        await Until(() => studio.PrintProof.Source != null);
+        var print = studio.PrintProof.Source;
+        var detail = studio.InkDetail.Source;
+        Click(studio.PinProof);
+        Assert.IsFalse(studio.SwapProof.IsEnabled);
+        studio.Restore(second);
+        studio.ProofSize.Value = 90;
+        studio.ProofInk.SelectedIndex = (int)FrameInk.Vermilion;
+        await Until(() => studio.SwapProof.IsEnabled);
+        var other = studio.PrintProof.Source;
+        Click(studio.SwapProof);
+        Assert.AreSame(print, studio.PrintProof.Source);
+        Assert.AreSame(detail, studio.InkDetail.Source);
+        Assert.AreEqual(first, studio.Recipe);
+        Assert.AreEqual(165, studio.ProofScale);
+        Assert.AreEqual(FrameInk.Original, studio.Ink);
+        Assert.AreEqual(3, studio.Choices.SelectedIndex);
+        Assert.IsTrue(studio.ApplyButton.IsEnabled && studio.SaveButton.IsEnabled);
+        Click(studio.SwapProof);
+        Assert.AreEqual(second, studio.Recipe);
+        Assert.AreEqual(90, studio.ProofScale);
+        Assert.AreEqual(FrameInk.Vermilion, studio.Ink);
+        Assert.AreSame(other, studio.PrintProof.Source);
+        await Task.Delay(250);
+        Assert.AreSame(other, studio.PrintProof.Source);
+        Click(studio.SwapProof);
+        studio.Choices.SelectedIndex = 0;
+        Assert.AreEqual(FrameInk.Auto, studio.Ink);
+        Assert.IsEmpty(Directory.GetFiles(ws.Root));
+    });
+
+    [TestMethod]
+    public void ProofCanReplacePinnedChoiceAndSurvivesOverviewWithoutStaleSwaps() => InStudio(async studio =>
+    {
+        using var ws = new TestWorkspace();
+        studio.SetProof(FramePhoto.Load(FramingTests.Sample(ws), 480), new FrameStyle(FrameTemplate.Signature));
+        studio.NameInput.Text = "Echo";
+        Click(studio.ProofButton);
+        await Until(() => studio.PinProof.IsEnabled);
+        Click(studio.PinProof);
+        studio.ProofSize.Value = 130;
+        Assert.IsFalse(studio.PinProof.IsEnabled || studio.SwapProof.IsEnabled);
+        await Until(() => studio.SwapProof.IsEnabled);
+        Click(studio.PinProof);
+        var replacement = studio.PrintProof.Source;
+        studio.NameInput.Text = "";
+        Assert.IsFalse(studio.PinProof.IsEnabled || studio.SwapProof.IsEnabled);
+        studio.NameInput.Text = "Tide";
+        Click(studio.OverviewButton);
+        Assert.IsFalse(studio.SwapProof.IsVisible);
+        await Until(() => Cards(studio)[2].IsEnabled);
+        Click(Cards(studio)[2]);
+        await Until(() => studio.SwapProof.IsEnabled);
+        Click(studio.SwapProof);
+        Assert.AreSame(replacement, studio.PrintProof.Source);
+        Assert.AreEqual("Echo", studio.Recipe.Name);
+        Assert.AreEqual(130, studio.ProofScale);
+        Click(studio.ProofButton);
+        Assert.IsFalse(studio.SwapProof.IsVisible);
+        Assert.IsFalse(studio.SwapProof.IsEnabled);
+    });
+
+    [TestMethod]
     public void ProofKeepsCustomInkAndNeverPrintsAStaleName() => InStudio(async studio =>
     {
         using var ws = new TestWorkspace();

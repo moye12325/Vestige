@@ -357,6 +357,7 @@ public sealed class ReviewUiTests
             ratio.SelectedIndex = (int)FrameRatio.Square;
             font.SelectedIndex = 1;
             var scale = (Slider)frame.FindName("MarkScaleSlider");
+            Assert.AreEqual(175d, scale.Maximum);
             var ink = (ComboBox)frame.FindName("MarkInkPicker");
             Invoke(frame, "SetMark", BitmapSource.Create(1, 1, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, new byte[3], 3));
             scale.Value = 85;

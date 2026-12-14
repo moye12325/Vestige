@@ -29,10 +29,10 @@ public partial class SignatureWindow : Window
         this.renderPreview = renderPreview;
         InitializeComponent();
         InitializeOverview();
-        NameInput.TextChanged += (_, _) => { variant = 0; Refresh(); };
-        WeightSlider.ValueChanged += (_, _) => Refresh();
+        NameInput.TextChanged += (_, _) => { if (!swappingProof) { variant = 0; Refresh(); } };
+        WeightSlider.ValueChanged += (_, _) => { if (!swappingProof) Refresh(); };
         Loaded += (_, _) => NameInput.Focus();
-        Closed += (_, _) => { revision++; ResetProof(); };
+        Closed += (_, _) => { revision++; pinnedProof = null; ResetProof(); };
     }
 
     internal void Restore(SignatureRecipe recipe)
@@ -83,16 +83,8 @@ public partial class SignatureWindow : Window
                 ShowOverview(recipe, previews, start);
                 return;
             }
-            Choices.ItemsSource = previews;
-            Choices.SelectedItem = previews.FirstOrDefault(item => item.Kind == recipe.Kind) ?? previews[0];
-            Choices.IsEnabled = true;
+            ShowChoices(recipe, previews);
             RefreshProof();
-            Prompt.Text = "";
-            string status = previews.Length == Enum.GetValues<SignatureKind>().Length ? "透明底，长边 2048 像素" : "部分笔迹暂不可用";
-            Note.Text = $"第 {recipe.Variant + 1L} 组  ·  {status}";
-            PreviousGroup.IsEnabled = recipe.Variant > 0;
-            NextGroup.IsEnabled = recipe.Variant < int.MaxValue;
-            SaveButton.IsEnabled = ApplyButton.IsEnabled = true;
         }
         catch (Exception ex)
         {
@@ -100,6 +92,20 @@ public partial class SignatureWindow : Window
             ClearPreview("请调整名字后重试");
             Note.Text = ex.Message;
         }
+    }
+
+    private void ShowChoices(SignatureRecipe recipe, Choice[] previews)
+    {
+        Choices.IsEnabled = false;
+        Choices.ItemsSource = previews;
+        Choices.SelectedItem = previews.FirstOrDefault(item => item.Kind == recipe.Kind) ?? previews[0];
+        Choices.IsEnabled = true;
+        Prompt.Text = "";
+        string status = previews.Length == Enum.GetValues<SignatureKind>().Length ? "透明底，长边 2048 像素" : "部分笔迹暂不可用";
+        Note.Text = $"第 {recipe.Variant + 1L} 组  ·  {status}";
+        PreviousGroup.IsEnabled = recipe.Variant > 0;
+        NextGroup.IsEnabled = recipe.Variant < int.MaxValue;
+        SaveButton.IsEnabled = ApplyButton.IsEnabled = true;
     }
 
     private void ClearPreview(string message)

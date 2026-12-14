@@ -23,6 +23,16 @@
             </DockPanel>
             <TextBlock x:Name="Hint" Margin="0,6,0,16" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
                        Text="输入名字或缩写，选择一款笔迹。生成过程在本机完成。" />
+            <DockPanel x:Name="ProofComparison" Margin="0,4,0,5" Visibility="Collapsed">
+                <Button x:Name="SwapProof" DockPanel.Dock="Right" Content="切换对照" Click="OnSwapProof" IsEnabled="False"
+                        Style="{DynamicResource ToolButton}" AutomationProperties.AcceleratorKey="Ctrl+D"
+                        ToolTip="交换当前款与暂存款，包含笔重、大小和墨色 (Ctrl+D)" />
+                <Button x:Name="PinProof" DockPanel.Dock="Right" Content="暂存这款" Click="OnPinProof" IsEnabled="False"
+                        Style="{DynamicResource ToolButton}" Margin="0,0,6,0" ToolTip="仅在本次工坊窗口内保留一款签名" />
+                <TextBlock x:Name="ComparisonHint" Text="暂存一款，再调整笔迹或墨色。" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Muted}" Margin="0,0,8,0" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
             <DockPanel>
                 <StackPanel x:Name="GroupNavigation" DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Style="{DynamicResource ToolButton}" x:Name="PreviousGroup" Content="上一组" Margin="12,0,0,0" Click="OnPrevious" IsEnabled="False" TabIndex="3" />
@@ -59,7 +69,7 @@
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <TextBlock Text="大小" VerticalAlignment="Center" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=ProofSize, Path=Value, StringFormat={}{0:0}%}" Width="40" TextAlignment="Right" VerticalAlignment="Center" />
-                        <Slider x:Name="ProofSize" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                        <Slider x:Name="ProofSize" Minimum="50" Maximum="175" Value="100" TickFrequency="5" IsSnapToTickEnabled="True"
                                 Margin="5,0" AutomationProperties.Name="照片上的落款大小" />
                     </DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">

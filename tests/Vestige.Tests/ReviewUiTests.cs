@@ -293,6 +293,28 @@ public sealed class ReviewUiTests
                 return count;
             }
             await Until(() => CountImages(picker) == 12);
+            Assert.IsNotNull(frame.FindName("SlotExample"));
+            ((Button)frame.FindName("SlotExample")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var custom = (FrameStyle)Invoke(frame, "StyleOptions")!;
+            Assert.AreEqual(FrameSlotContent.Title, custom.BottomLeft);
+            Assert.AreEqual(FrameSlotContent.Parameters, custom.BottomCenter);
+            Assert.AreEqual(FrameSlotContent.Signature, custom.BottomRight);
+            Assert.AreEqual(FrameSlotContent.Mark, ((FrameStyle)Invoke(frame, "SignatureLayout")!).BottomRight);
+            ((TextBox)frame.FindName("TitleInput")).Text = "Study";
+            ((TextBox)frame.FindName("SignatureInput")).Text = "Kane";
+            await Until(() => ((Button)frame.FindName("SaveOne")).IsEnabled && preview.Source is BitmapSource { PixelHeight: > 632 });
+            using (var proof = new TestWorkspace())
+            {
+                var output = await FrameExport.SaveAsync(first, (FrameStyle)Invoke(frame, "StyleOptions")!, proof.Root, default);
+                using var stream = File.OpenRead(output);
+                var full = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                Assert.AreEqual(((BitmapSource)preview.Source).PixelHeight, full.PixelHeight);
+                Assert.AreEqual(((BitmapSource)preview.Source).PixelWidth, full.PixelWidth);
+            }
+            ((TextBox)frame.FindName("TitleInput")).Clear();
+            ((TextBox)frame.FindName("SignatureInput")).Clear();
+            ((Button)frame.FindName("ResetSlots")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.IsFalse(((FrameStyle)Invoke(frame, "StyleOptions")!).HasSlotLayout);
             picker.SelectedIndex = (int)FrameTemplate.Frost;
             await Until(() => preview.Source is BitmapSource { PixelWidth: 480, PixelHeight: 680 });
             var blur = (Slider)frame.FindName("BlurSlider");

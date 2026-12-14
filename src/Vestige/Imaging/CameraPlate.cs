@@ -161,7 +161,11 @@ internal sealed class CameraPlate
             dc.Pop();
         }
         foreach (var (text, origin) in lines) dc.DrawText(text, origin);
-        if (icon.IsEmpty) return;
+        if (!icon.IsEmpty) DrawBadge(dc, icon, badge, ink);
+    }
+
+    internal static void DrawBadge(DrawingContext dc, Rect icon, FrameBadge badge, Brush ink)
+    {
         dc.PushTransform(new MatrixTransform(icon.Width / 48, 0, 0, icon.Height / 48, icon.X, icon.Y));
         var pen = new Pen(ink, 2.8) { LineJoin = PenLineJoin.Round };
         if (badge == FrameBadge.Aperture)

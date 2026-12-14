@@ -142,7 +142,7 @@ internal static class FrameEffects
         ShadeFooter(dc, canvas, footerTop, footerHeight, (byte)Math.Clamp(peak + 20, 60, 170));
     }
 
-    private static void ShadeFooter(DrawingContext dc, Rect canvas, double bottom, double height, byte density)
+    internal static void ShadeFooter(DrawingContext dc, Rect canvas, double bottom, double height, byte density)
     {
         // Keep a dark band under the glyphs even on snow. Release the tint on extended mats.
         double end = Math.Max(height, canvas.Bottom - bottom);

@@ -37,6 +37,7 @@ public partial class FrameWindow : Window
     private BitmapSource? mark;
     private SignatureRecipe? recipe;
     private bool usingPlate;
+    private readonly ComboBox[] slots;
     private (BitmapSource? Mark, double Scale, int Ink) inactiveMark = (null, 100, 0);
     private bool applyingPreset;
     private FramePhoto? photo;
@@ -51,6 +52,14 @@ public partial class FrameWindow : Window
         files = inputs;
         this.skipped = skipped;
         InitializeComponent();
+        slots = [TopLeftSlot, TopCenterSlot, TopRightSlot, BottomLeftSlot, BottomCenterSlot, BottomRightSlot];
+        string[] labels = ["留空", "自定标题", "相机机身", "拍摄参数", "镜头", "文字签名", "PNG 签名", "相机图标", "序号", "机身+参数"];
+        foreach (var slot in slots)
+        {
+            slot.ItemsSource = labels;
+            slot.SelectedIndex = 0;
+            slot.SelectionChanged += OnStyleChanged;
+        }
         presets = new(presetPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Vestige", "frame-presets.json"));
         FontPicker.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order().Prepend("版式默认字体").ToArray();
@@ -159,7 +168,31 @@ public partial class FrameWindow : Window
         MarkScale: (int)MarkScaleSlider.Value, MarkInk: (FrameInk)MarkInkPicker.SelectedIndex,
         Corner: (int)CornerSlider.Value, Lift: (int)LiftSlider.Value, FrostInfo: FrostInfoCheck.IsChecked == true,
         Badge: (FrameBadge)BadgePicker.SelectedIndex, ShowMake: MakeCheck.IsChecked == true,
-        CollectorsPrint: CollectorsCheck.IsChecked == true);
+        CollectorsPrint: CollectorsCheck.IsChecked == true,
+        TopLeft: (FrameSlotContent)TopLeftSlot.SelectedIndex, TopCenter: (FrameSlotContent)TopCenterSlot.SelectedIndex,
+        TopRight: (FrameSlotContent)TopRightSlot.SelectedIndex, BottomLeft: (FrameSlotContent)BottomLeftSlot.SelectedIndex,
+        BottomCenter: (FrameSlotContent)BottomCenterSlot.SelectedIndex, BottomRight: (FrameSlotContent)BottomRightSlot.SelectedIndex);
+
+    private void SetSlots(FrameStyle style)
+    {
+        FrameSlotContent[] values = [style.TopLeft, style.TopCenter, style.TopRight,
+            style.BottomLeft, style.BottomCenter, style.BottomRight];
+        for (int i = 0; i < slots.Length; ++i) slots[i].SelectedIndex = (int)values[i];
+    }
+
+    private void OnSlotLayout(object sender, RoutedEventArgs e)
+    {
+        switchingTemplate = true;
+        try
+        {
+            SetSlots(sender == ResetSlots ? new() : new(BottomLeft: FrameSlotContent.Title,
+                BottomCenter: FrameSlotContent.Parameters,
+                BottomRight: mark is null ? FrameSlotContent.Signature : FrameSlotContent.Mark));
+        }
+        finally { switchingTemplate = false; }
+        OnStyleChanged(sender, e);
+        if (sender == SlotExample) TitleInput.Focus();
+    }
 
     private void UpdateFields()
     {
@@ -204,7 +237,10 @@ public partial class FrameWindow : Window
         PaperLabel.Text = frost ? "玻璃底色" : "纸色";
         BlurArea.Visibility = frost ? Visibility.Visible : Visibility.Collapsed;
         LiftArea.Visibility = frost || template == FrameTemplate.Float ? Visibility.Visible : Visibility.Collapsed;
-        bool showInfo = template == FrameTemplate.Camera || (frost && FrostInfoCheck.IsChecked == true);
+        bool custom = slots.Any(slot => slot.SelectedIndex > 0);
+        FrostInfoCheck.Visibility = CameraCheck.Visibility = LensCheck.Visibility = custom ? Visibility.Collapsed : Visibility.Visible;
+        SlotArea.Header = custom ? "自由排版 · 已启用" : "自由排版 · 顶部与底部";
+        bool showInfo = !custom && (template == FrameTemplate.Camera || (frost && FrostInfoCheck.IsChecked == true));
         if (usingPlate != showInfo)
         {
             switchingTemplate = true;
@@ -219,23 +255,23 @@ public partial class FrameWindow : Window
             }
             finally { switchingTemplate = false; }
         }
-        MarkArea.Visibility = frost && !showInfo ? Visibility.Collapsed : Visibility.Visible;
+        MarkArea.Visibility = frost && !showInfo && !custom ? Visibility.Collapsed : Visibility.Visible;
         MarkArea.Header = showInfo ? "字体与 PNG 标识" : "字体与 PNG 签名 / 标识";
-        BadgePicker.IsEnabled = mark is null;
-        BadgeNote.Text = mark is not null ? "当前使用自选 PNG。移除后可按品牌匹配。" :
+        BadgePicker.IsEnabled = custom || mark is null;
+        BadgeNote.Text = custom ? "相机图标和 PNG 签名可以分别放置。" : mark is not null ? "当前使用自选 PNG。移除后可按品牌匹配。" :
             BadgePicker.SelectedIndex != (int)FrameBadge.Brand ? "可用下方的 PNG 标识替换图标。" :
             CameraCheck.IsChecked != true || MakeCheck.IsChecked != true ? "勾选机身与品牌后可显示品牌标识。" :
             photo is not null && BrandLogos.Resolve(photo.Make, photo.Camera) is { } brand ?
                 $"识别到 {brand}。未安装标识时显示文字。" : "未识别到支持的品牌，将保留已有文字。";
-        MakeCheck.IsEnabled = CameraCheck.IsChecked == true;
+        MakeCheck.IsEnabled = custom || CameraCheck.IsChecked == true;
         PaperArea.Visibility = template is FrameTemplate.Film or FrameTemplate.Adaptive or FrameTemplate.Cinema ? Visibility.Collapsed : Visibility.Visible;
-        TitleArea.Visibility = template is FrameTemplate.Editorial or FrameTemplate.Museum ? Visibility.Visible : Visibility.Collapsed;
-        SignatureArea.Visibility = template is FrameTemplate.Camera or FrameTemplate.Frost ? Visibility.Collapsed : Visibility.Visible;
-        CollectorsCheck.Visibility = template == FrameTemplate.Signature ? Visibility.Visible : Visibility.Collapsed;
+        TitleArea.Visibility = custom || template is FrameTemplate.Editorial or FrameTemplate.Museum ? Visibility.Visible : Visibility.Collapsed;
+        SignatureArea.Visibility = !custom && template is (FrameTemplate.Camera or FrameTemplate.Frost) ? Visibility.Collapsed : Visibility.Visible;
+        CollectorsCheck.Visibility = !custom && template == FrameTemplate.Signature ? Visibility.Visible : Visibility.Collapsed;
         CollectorsCheck.IsEnabled = mark is not null;
-        SignatureLabel.Text = template == FrameTemplate.Signature && mark is not null && CollectorsCheck.IsChecked == true
+        SignatureLabel.Text = !custom && template == FrameTemplate.Signature && mark is not null && CollectorsCheck.IsChecked == true
             ? "左侧题注或版号 · 可选" : "署名或题注 · 可选";
-        ExifArea.Visibility = showInfo ? Visibility.Visible : Visibility.Collapsed;
+        ExifArea.Visibility = custom || showInfo ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnStyleChanged(object sender, RoutedEventArgs e)
@@ -300,14 +336,40 @@ public partial class FrameWindow : Window
         OnStyleChanged(sender, e);
     }
 
+    private FrameStyle SignatureLayout()
+    {
+        var style = StyleOptions();
+        if (!style.HasSlotLayout || slots.Any(slot => slot.SelectedIndex == (int)FrameSlotContent.Mark)) return style;
+        int index = Array.FindIndex(slots, slot => slot.SelectedIndex == (int)FrameSlotContent.Signature);
+        if (index < 0) index = Array.FindLastIndex(slots, slot => slot.SelectedIndex == 0);
+        return index switch
+        {
+            0 => style with { TopLeft = FrameSlotContent.Mark },
+            1 => style with { TopCenter = FrameSlotContent.Mark },
+            2 => style with { TopRight = FrameSlotContent.Mark },
+            3 => style with { BottomLeft = FrameSlotContent.Mark },
+            4 => style with { BottomCenter = FrameSlotContent.Mark },
+            5 => style with { BottomRight = FrameSlotContent.Mark },
+            _ => style
+        };
+    }
+
     private void OnGenerateSignature(object sender, RoutedEventArgs e)
     {
+        var layout = SignatureLayout();
+        if (layout.HasSlotLayout && slots.All(slot => (FrameSlotContent)slot.SelectedIndex is not
+                (FrameSlotContent.Mark or FrameSlotContent.Signature or FrameSlotContent.None)))
+        {
+            SettingsNote.Text = "请先选择一个 PNG 签名位置，或留出一个空位。";
+            return;
+        }
         var studio = new SignatureWindow { Owner = this };
-        if (photo != null) studio.SetProof(photo, StyleOptions());
+        if (photo != null) studio.SetProof(photo, layout);
         if (recipe is not null) studio.Restore(recipe);
         if (studio.ShowDialog() != true) return;
         SetMark(studio.Mark);
         recipe = studio.Recipe;
+        SetSlots(layout);
         if (studio.ProofScale is int size) MarkScaleSlider.Value = size;
         MarkInkPicker.SelectedIndex = (int)studio.Ink;
         MarkArea.IsExpanded = true;
@@ -354,6 +416,8 @@ public partial class FrameWindow : Window
         {
             var style = presets.Get(PresetName.Text.Trim());
             applyingPreset = true;
+            SetSlots(style);
+            SlotArea.IsExpanded = style.HasSlotLayout;
             TemplatePicker.SelectedIndex = (int)style.Template;
             UpdateFields();
             BorderSlider.Value = style.Border;

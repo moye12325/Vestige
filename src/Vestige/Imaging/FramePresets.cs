@@ -87,6 +87,8 @@ internal sealed class FramePresets(string path)
     {
         var entry = Read()[name];
         if (entry?.Style is not { } style || !Enum.IsDefined(style.Template) || !Enum.IsDefined(style.Paper)
+            || !Enum.IsDefined(style.TopLeft) || !Enum.IsDefined(style.TopCenter) || !Enum.IsDefined(style.TopRight)
+            || !Enum.IsDefined(style.BottomLeft) || !Enum.IsDefined(style.BottomCenter) || !Enum.IsDefined(style.BottomRight)
             || !Enum.IsDefined(style.Badge) || style.Corner is < 0 or > 12 || style.Lift is < 0 or > 10
             || !Enum.IsDefined(style.MarkInk) || style.MarkScale is < 50 or > 175
             || !Enum.IsDefined(style.Ratio) || style.Border is < 0 or > 15 || style.Blur is < 1 or > 10

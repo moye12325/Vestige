@@ -1,4 +1,4 @@
-<Window x:Class="Vestige.SignatureWindow"
+<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.SignatureWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="签名工坊 · Vestige" Width="780" Height="610" MinWidth="620" MinHeight="520"

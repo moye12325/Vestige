@@ -43,6 +43,24 @@ public sealed class ReviewUiTests
                     }).ToArray();
                     window = new MainWindow(null, store, MoveSamples) { ShowActivated = false, WindowState = WindowState.Minimized };
                     window.Show();
+                    Assert.IsNotNull(window.Icon);
+                    var icon = Application.GetResourceStream(new Uri("/Vestige;component/Assets/Vestige.ico", UriKind.Relative));
+                    using (var stream = icon.Stream)
+                    {
+                        var frames = new IconBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames;
+                        CollectionAssert.IsSubsetOf(new[] { 16, 32, 48, 256 }, frames.Select(f => f.PixelWidth).ToArray());
+                    }
+                    var header = (FrameworkElement)window.FindName("HeaderBar");
+                    var brand = (FrameworkElement)window.FindName("Brand");
+                    var actions = (FrameworkElement)window.FindName("HeaderActions");
+                    foreach (double width in new[] { 700d, 960d, 1260d })
+                    {
+                        header.Measure(new Size(width, 100));
+                        header.Arrange(new Rect(0, 0, width, 100));
+                        Assert.IsGreaterThan(0d, actions.ActualWidth);
+                        Assert.IsGreaterThanOrEqualTo(brand.TranslatePoint(new Point(brand.ActualWidth, 0), header).X,
+                            actions.TranslatePoint(new Point(0, 0), header).X);
+                    }
                     var card = (MenuItem)window.FindName("CardImportButton");
                     Assert.IsNotNull(card);
                     Assert.IsTrue(card.IsEnabled);
@@ -281,6 +299,7 @@ public sealed class ReviewUiTests
         frame.Show();
         try
         {
+            Assert.IsNotNull(frame.Icon);
             var preview = (Image)frame.FindName("PhotoPreview");
             var picker = (ListBox)frame.FindName("TemplatePicker");
             await Until(() => preview.Source is BitmapSource { PixelWidth: 432, PixelHeight: 632 });

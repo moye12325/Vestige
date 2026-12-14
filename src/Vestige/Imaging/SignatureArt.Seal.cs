@@ -6,6 +6,35 @@ namespace Vestige.Imaging;
 
 internal static partial class SignatureArt
 {
+    internal static string SealLabel(string name, int variant) =>
+        MoonCut(name.Normalize().EnumerateRunes().Where(ch => !Rune.IsWhiteSpace(ch)).ToArray(), variant)
+            ? "印章 · 月印" : "印章";
+
+    private static bool MoonCut(Rune[] chars, int variant) =>
+        variant % 6 == 2 && chars.Length is >= 1 and <= 4 && chars.All(IsCjk);
+
+    private static void MoonSeal(DrawingContext dc, Rune[] chars, byte[] seed, double pressure)
+    {
+        var red = new SolidColorBrush(Color.FromRgb(167, 49, 37));
+        var face = new GeometryGroup { FillRule = FillRule.Nonzero };
+        CarveCharacters(face, chars, false, 120, pressure);
+        var bounds = face.Bounds;
+        double scale = Math.Min(1.12, 91 / Math.Max(bounds.Width, bounds.Height));
+        dc.PushTransform(new RotateTransform((seed[1] - 127.5) * .024 - 2, 80, 80));
+        dc.DrawGeometry(red, null, Fit(face, 80 - bounds.Width * scale / 2, 80 - bounds.Height * scale / 2,
+            bounds.Width * scale, bounds.Height * scale));
+        // Rotate the open rim independently of the lettering.
+        dc.PushTransform(new RotateTransform((seed[0] - 127.5) * .12, 80, 80));
+        double strength = .72 + pressure * .28;
+        Stroke(dc, red, strength, new(117, 16, 0), new(81, -7, 8), new(9, 13, 10), new(7, 78, 9),
+            new(5, 122, 10), new(43, 153, 9), new(80, 153, 8),
+            new(124, 153, 7), new(153, 116, 5), new(153, 80, 5),
+            new(153, 55, 6), new(141, 32, 4), new(121, 19, 0));
+        Stroke(dc, red, strength, new(117, 151, 0), new(144, 140, 5), new(164, 106, 3), new(157, 76, 0));
+        dc.Pop();
+        dc.Pop();
+    }
+
     private static void SquareInitials(GeometryGroup face, string initial, string? second, double pressure)
     {
         var first = Lettering(initial, "Georgia", pressure + .6);

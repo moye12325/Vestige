@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Vestige.Imaging;
@@ -12,6 +13,21 @@ namespace Vestige.Tests;
 [TestClass, DoNotParallelize]
 public sealed class SignatureOverviewTests
 {
+    [TestMethod]
+    public void SmallStudioShowsLargerSealAndBrightCharcoalSampleWithoutChangingInk() => InStudio(async studio =>
+    {
+        studio.Restore(new("秋水", SignatureKind.Seal, 2, 110));
+        await Until(() => studio.ApplyButton.IsEnabled);
+        studio.UpdateLayout();
+        Assert.IsGreaterThanOrEqualTo(75d, studio.LargePreview.ActualHeight);
+        Assert.AreSame(studio.LargePreview.Source, studio.LightInk.Source);
+        var sample = (DrawingGroup)((DrawingImage)studio.DarkInk.Source).Drawing;
+        Assert.AreSame(studio.LightInk.Source, ((ImageBrush)sample.OpacityMask).ImageSource);
+        var fill = (SolidColorBrush)((GeometryDrawing)sample.Children.Single()).Brush;
+        Assert.AreEqual(Color.FromRgb(237, 111, 83), fill.Color);
+        Assert.AreEqual(FrameInk.Original, studio.Ink);
+    });
+
     [TestMethod]
     public void SevenNamedButtonsCompareWithoutChangingRestoredMarkAndSelectInOneClick() => InStudio(async studio =>
     {

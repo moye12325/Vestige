@@ -52,7 +52,7 @@
             <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="48" /><RowDefinition Height="100" /></Grid.RowDefinitions>
             <Border x:Name="InkPanel" Background="#FAF8F2" CornerRadius="3">
                 <Grid>
-                    <Image x:Name="LargePreview" Margin="34,24" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image x:Name="LargePreview" Margin="20,10" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock x:Name="Prompt" Text="在上方输入名字" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>
@@ -96,7 +96,7 @@
                 <Border Background="#242424">
                     <Grid>
                         <TextBlock Text="炭黑" VerticalAlignment="Center" Margin="12,0" Foreground="#BCBCBC" FontSize="12" />
-                        <Image x:Name="DarkInk" Width="78" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image x:Name="DarkInk" ToolTip="炭黑纸小样使用亮朱砂印章或白色笔迹。照片上的墨色请在试签中查看。" Width="78" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Grid>
                 </Border>
             </UniformGrid>

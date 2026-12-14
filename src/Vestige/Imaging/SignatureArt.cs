@@ -438,6 +438,11 @@ internal static partial class SignatureArt
             return;
         }
         var chars = name.EnumerateRunes().Where(ch => !Rune.IsWhiteSpace(ch)).ToArray();
+        if (MoonCut(chars, variant))
+        {
+            MoonSeal(dc, chars, seed, pressure);
+            return;
+        }
         bool carved = chars.Length <= 4 && chars.All(IsCjk);
         bool vertical = carved && chars.Length == 2 && variant % 2 == 0;
         double width = 120, height = vertical ? 202 : 120;

@@ -22,6 +22,41 @@ public sealed class SignatureSealTests
     }
 
     [TestMethod]
+    [DataRow("山", 60)]
+    [DataRow("秋水", 100)]
+    [DataRow("听雨轩", 160)]
+    [DataRow("春江花月", 160)]
+    public void OpenCircleLeavesAirAroundEveryCarvedCharacter(string name, int weight)
+    {
+        var a = Alpha(name, 3, weight);
+        Assert.IsInRange(190, 200, a.GetLength(0));
+        Assert.IsInRange(190, 200, a.GetLength(1));
+        int center = 0, outside = 0;
+        double cx = (a.GetLength(0) - 1) * .5, cy = (a.GetLength(1) - 1) * .5;
+        for (int y = 0; y < a.GetLength(1); y++)
+        for (int x = 0; x < a.GetLength(0); x++)
+        {
+            if (a[x, y] < 100) continue;
+            double r = Math.Sqrt(Math.Pow(x - cx, 2) + Math.Pow(y - cy, 2));
+            Assert.IsLessThan(101d, r);
+            if (r < 75) center++;
+            if (r > 83) outside++;
+        }
+        Assert.IsInRange(250, 9600, center);
+        Assert.IsGreaterThan(1100, outside);
+    }
+
+    [TestMethod]
+    [DataRow("云", 2, "印章 · 月印")]
+    [DataRow("一一", 8, "印章 · 月印")]
+    [DataRow("山 川", 2, "印章 · 月印")]
+    [DataRow("Sun", 2, "印章")]
+    [DataRow("山 Y", 2, "印章")]
+    [DataRow("明月松间照", 2, "印章")]
+    public void OnlyShortChineseNamesUseTheMoonCut(string name, int variant, string expected) =>
+        Assert.AreEqual(expected, SignatureArt.SealLabel(name, variant));
+
+    [TestMethod]
     [DataRow(1)]
     [DataRow(2)]
     public void HorizontalStrokeStaysHorizontalInBothCuts(int group)

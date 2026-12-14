@@ -126,7 +126,7 @@ public partial class SignatureWindow : Window
             try
             {
                 var preview = renderPreview(recipe.Name, kind, group, recipe.Weight, 720);
-                string label = kind switch { SignatureKind.Gesture => $"草签 · {GestureName(group)}", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => "印章" };
+                string label = kind switch { SignatureKind.Gesture => $"草签 · {GestureName(group)}", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => SignatureArt.SealLabel(recipe.Name, group) };
                 choices.Add(new(kind, group, label, preview));
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or FileFormatException)
@@ -167,11 +167,11 @@ public partial class SignatureWindow : Window
 
     private static ImageSource OnCharcoal(Choice item)
     {
-        if (item.Kind == SignatureKind.Seal) return item.Preview;
+        var ink = item.Kind == SignatureKind.Seal ? new SolidColorBrush(FrameRenderer.Vermilion(true)) : Brushes.WhiteSmoke;
         var mask = new ImageBrush(item.Preview);
         var geometry = new RectangleGeometry(new Rect(0, 0, item.Preview.PixelWidth, item.Preview.PixelHeight));
-        var white = new GeometryDrawing(Brushes.WhiteSmoke, null, geometry);
-        return new DrawingImage(new DrawingGroup { OpacityMask = mask, Children = { white } });
+        var sample = new GeometryDrawing(ink, null, geometry);
+        return new DrawingImage(new DrawingGroup { OpacityMask = mask, Children = { sample } });
     }
 
     internal BitmapSource SelectedMark() => SignatureArt.Create(NameInput.Text, selection, variant, (int)WeightSlider.Value);

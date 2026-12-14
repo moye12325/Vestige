@@ -265,6 +265,9 @@ internal static class FrameRenderer
         return result;
     }
 
+    internal static Color Vermilion(bool dark) =>
+        dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);
+
     private static void DrawMark(DrawingContext dc, BitmapSource source, Rect markBounds, double scale,
         FrameInk markInk, bool dark, Brush ink)
     {
@@ -274,8 +277,7 @@ internal static class FrameRenderer
         else
         {
             dc.PushOpacityMask(new ImageBrush(stamp));
-            var vermilion = dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);
-            dc.DrawRectangle(markInk == FrameInk.Auto ? ink : new SolidColorBrush(vermilion), null, markBounds);
+            dc.DrawRectangle(markInk == FrameInk.Auto ? ink : new SolidColorBrush(Vermilion(dark)), null, markBounds);
             dc.Pop();
         }
     }

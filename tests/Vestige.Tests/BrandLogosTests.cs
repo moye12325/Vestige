@@ -66,14 +66,32 @@ public sealed class BrandLogosTests
         Assert.IsEmpty(hosts);
     }
 
-    private static byte[] Png(int width)
+    private static byte[] Png(int width, byte alpha = 255)
     {
-        var bitmap = BitmapSource.Create(width, 1, 96, 96, PixelFormats.Bgra32, null, new byte[width * 4], width * 4);
+        var pixels = new byte[width * 4];
+        pixels[^1] = alpha;
+        var bitmap = BitmapSource.Create(width, 1, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var stream = new MemoryStream();
         encoder.Save(stream);
         return stream.ToArray();
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(31)]
+    public void InvisibleImportsNeverDisplaceAnExistingMark(int alpha)
+    {
+        using var ws = new TestWorkspace();
+        var cache = new BrandLogoCache(Path.Combine(ws.Root, "logos"));
+        cache.Import("Canon", ws.CreateFile("visible.png", Png(6, 32)));
+        string empty = ws.CreateFile("empty.png", Png(8, (byte)alpha));
+        var error = Assert.Throws<InvalidDataException>(() => cache.Import("Canon", empty));
+        Assert.Contains("透明", error.Message);
+        Assert.AreEqual(6, cache.Load("Canon")?.PixelWidth);
+        File.Copy(empty, Path.Combine(cache.DirectoryPath, "Sony.png"));
+        Assert.IsNull(cache.Load("Sony"));
     }
 
     [TestMethod]

@@ -188,7 +188,17 @@ internal sealed class BrandLogoCache(string directoryPath)
             var pixels = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
             var image = new WriteableBitmap(pixels);
             image.Freeze();
-            return image;
+            // Check in strips so a transparent import cannot replace a working mark.
+            int rows = Math.Min(height, 32);
+            var strip = new byte[width * rows * 4];
+            for (int y = 0; y < height; y += rows)
+            {
+                int count = Math.Min(height - y, rows);
+                image.CopyPixels(new Int32Rect(0, y, width, count), strip, width * 4, 0);
+                for (int i = 3; i < width * count * 4; i += 4)
+                    if (strip[i] >= BrandPlate.MinimumAlpha) return image;
+            }
+            throw new InvalidDataException("标识全部透明或过淡，请选择可见的 PNG 图案。");
         }
         catch (Exception ex) when (ex is FileFormatException or NotSupportedException or ArgumentException
                                    or InvalidOperationException or COMException)

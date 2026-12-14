@@ -26,11 +26,11 @@ internal static class FrameRenderer
     // Lay out in oriented source pixels even when drawing a reduced preview.
     public static BitmapSource Render(FramePhoto photo, FrameStyle style) => RenderPrint(photo, style, out _);
 
-    internal readonly record struct PaperSample(Color Paper, Color Ink, bool Dark);
+    internal readonly record struct PaperSample(Color Paper, Color Ink, bool Dark, string? BrandNote);
 
     internal static BitmapSource RenderPrint(FramePhoto photo, FrameStyle style, out PaperSample sample)
     {
-        style = BrandPlate.Apply(photo, style, BrandLogos.Load);
+        style = BrandPlate.Apply(photo, style, BrandLogos.Load, out var brandNote);
         int width = photo.Width, height = photo.Height;
         int unit = Math.Min(width, height);
         int border = (int)Math.Round(unit * style.Border / 100d);
@@ -52,7 +52,7 @@ internal static class FrameRenderer
             _ => Brushes.White
         };
         var ink = dark ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromRgb(39, 39, 37));
-        sample = new(paper.Color, ink.Color, dark);
+        sample = new(paper.Color, ink.Color, dark, brandNote);
         Brush muted = new SolidColorBrush(frost && plate ? Color.FromRgb(224, 224, 220) :
             dark ? Color.FromRgb(198, 198, 194) : Color.FromRgb(95, 95, 90));
         // Keep small captions legible when a landscape photograph is fitted to a narrow view.

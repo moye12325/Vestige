@@ -11,6 +11,23 @@ internal enum FrameRatio { Auto, Square, Portrait, Wide, Story, Print, VerticalP
 internal enum FramePaper { White, Warm, Charcoal }
 internal enum FrameBadge { Camera, Rangefinder, Aperture, None, Brand }
 internal enum FrameInk { Original, Auto, Vermilion }
+
+// One content item per position. Positions are independent, so a title, camera
+// parameters and a signature can be composed across the six visible slots.
+internal enum FrameSlotContent
+{
+    None,
+    Title,
+    Camera,
+    Parameters,
+    Lens,
+    Signature,
+    Mark,
+    Badge,
+    Number,
+    CameraAndParameters
+}
+
 internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery, int Border = 4,
     FramePaper Paper = FramePaper.White, string Title = "", string Signature = "",
     bool ShowCamera = true, bool ShowParameters = true, bool ShowLens = false,
@@ -19,7 +36,19 @@ internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery
     [property: System.Text.Json.Serialization.JsonIgnore] BitmapSource? Mark = null,
     int MarkScale = 100, FrameInk MarkInk = FrameInk.Original,
     int Corner = 0, int Lift = 6, bool FrostInfo = false, FrameBadge Badge = FrameBadge.Camera,
-    bool ShowMake = true, bool CollectorsPrint = false);
+    bool ShowMake = true, bool CollectorsPrint = false,
+    FrameSlotContent TopLeft = FrameSlotContent.None,
+    FrameSlotContent TopCenter = FrameSlotContent.None,
+    FrameSlotContent TopRight = FrameSlotContent.None,
+    FrameSlotContent BottomLeft = FrameSlotContent.None,
+    FrameSlotContent BottomCenter = FrameSlotContent.None,
+    FrameSlotContent BottomRight = FrameSlotContent.None)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasSlotLayout => TopLeft != FrameSlotContent.None || TopCenter != FrameSlotContent.None ||
+        TopRight != FrameSlotContent.None || BottomLeft != FrameSlotContent.None ||
+        BottomCenter != FrameSlotContent.None || BottomRight != FrameSlotContent.None;
+}
 
 internal static class FrameRenderer
 {
@@ -30,11 +59,13 @@ internal static class FrameRenderer
 
     internal static BitmapSource RenderPrint(FramePhoto photo, FrameStyle style, out PaperSample sample)
     {
-        style = BrandPlate.Apply(photo, style, BrandLogos.Load, out var brandNote);
+        string? brandNote = null;
+        bool custom = style.HasSlotLayout;
+        if (!custom) style = BrandPlate.Apply(photo, style, BrandLogos.Load, out brandNote);
         int width = photo.Width, height = photo.Height;
         int unit = Math.Min(width, height);
         int border = (int)Math.Round(unit * style.Border / 100d);
-        bool print = style.Template == FrameTemplate.Signature && style.CollectorsPrint && style.Mark is not null;
+        bool print = !custom && style.Template == FrameTemplate.Signature && style.CollectorsPrint && style.Mark is not null;
         bool film = style.Template == FrameTemplate.Film;
         bool adaptive = style.Template == FrameTemplate.Adaptive;
         bool museum = style.Template == FrameTemplate.Museum;
@@ -42,7 +73,7 @@ internal static class FrameRenderer
         bool frost = style.Template == FrameTemplate.Frost;
         bool plate = style.Template == FrameTemplate.Camera || (frost && style.FrostInfo);
         double radius = unit * style.Corner / 100d;
-        bool dark = (frost && plate) || film || cinema || (!adaptive && style.Paper == FramePaper.Charcoal);
+        bool dark = (frost && (plate || custom)) || film || cinema || (!adaptive && style.Paper == FramePaper.Charcoal);
         SolidColorBrush paper = style.Paper switch
         {
             _ when adaptive => new SolidColorBrush(FrameEffects.AdaptivePaper(photo.Image)),
@@ -52,7 +83,8 @@ internal static class FrameRenderer
             _ => Brushes.White
         };
         var ink = dark ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromRgb(39, 39, 37));
-        sample = new(paper.Color, ink.Color, dark, brandNote);
+        var slots = custom ? new FrameSlots(photo, style, ink, dark) : null;
+        sample = new(paper.Color, ink.Color, dark, slots?.BrandNote ?? brandNote);
         Brush muted = new SolidColorBrush(frost && plate ? Color.FromRgb(224, 224, 220) :
             dark ? Color.FromRgb(198, 198, 194) : Color.FromRgb(95, 95, 90));
         // Keep small captions legible when a landscape photograph is fitted to a narrow view.
@@ -89,7 +121,7 @@ internal static class FrameRenderer
         bool pairMark = style.Template is FrameTemplate.Gallery or FrameTemplate.Adaptive or FrameTemplate.Museum
             or FrameTemplate.Editorial or FrameTemplate.Float or FrameTemplate.Linen;
         CameraPlate? strip = null;
-        if (style.Mark is { } mark && !frost && !plate && !print)
+        if (!custom && style.Mark is { } mark && !frost && !plate && !print)
         {
             double maxWidth = pairMark ? .17 : .20;
             double maxHeight = pairMark ? .056 : .065;
@@ -99,7 +131,13 @@ internal static class FrameRenderer
             markBounds = new Rect(border + (width - mw) / 2, y, mw, mh);
             if (!pairMark) y += mh + unit * .012;
         }
-        if (print && style.Mark is { } signatureMark)
+        int bottom = top;
+        if (slots is not null)
+        {
+            top = slots.Top.Space(top, unit);
+            bottom = slots.Bottom.Space(bottom, unit);
+        }
+        else if (print && style.Mark is { } signatureMark)
         {
             double factor = Math.Min(width * .15 / signatureMark.PixelWidth, unit * .066 / signatureMark.PixelHeight)
                 * style.MarkScale / 100d;
@@ -217,6 +255,7 @@ internal static class FrameRenderer
         int layoutHeight = empty ? height + 2 * top : (int)Math.Ceiling(y + Math.Max(unit * .02, top * .7));
         if (print) layoutHeight = (int)Math.Ceiling(y);
         if (strip is not null) layoutHeight = (int)Math.Ceiling(top + height + strip.Height);
+        if (custom) layoutHeight = top + height + bottom;
         if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
         // Center an uncaptioned autograph within the native mat, before aspect-ratio padding.
         if ((pairMark || style.Template == FrameTemplate.Signature) && !print && lines.Count == 0 && !markBounds.IsEmpty)
@@ -241,7 +280,13 @@ internal static class FrameRenderer
             if (frost && (radius > 0 || canvasWidth > width || canvasHeight > height))
             {
                 FrameEffects.Frost(dc, photo.Image, canvas, image, paper, style.Blur,
-                    image.Bottom + inset, strip?.Height ?? 0);
+                    image.Bottom + inset, strip?.Height ?? (slots?.Bottom.Height > 0 ? bottom : 0));
+                if (slots?.Top.Height > 0)
+                {
+                    dc.PushTransform(new MatrixTransform(1, 0, 0, -1, 0, canvas.Height));
+                    FrameEffects.ShadeFooter(dc, canvas, canvas.Height - image.Top, top, 170);
+                    dc.Pop();
+                }
             }
             if (frost || style.Template == FrameTemplate.Float)
                 FrameEffects.Shadow(dc, image, radius, style.Lift, frost);
@@ -251,6 +296,11 @@ internal static class FrameRenderer
             if (radius > 0) dc.PushClip(new RectangleGeometry(image, radius, radius));
             dc.DrawImage(photo.Image, image);
             if (radius > 0) dc.Pop();
+            if (slots is not null)
+            {
+                slots.Top.Draw(dc, image, image.Top - top / 2d, scale, ink, dark, style);
+                slots.Bottom.Draw(dc, image, image.Bottom + bottom / 2d, scale, ink, dark, style);
+            }
             dc.PushTransform(new TranslateTransform(dx, dy + inset));
             strip?.Draw(dc);
             if (!markBounds.IsEmpty && style.Mark is { } source)
@@ -271,7 +321,7 @@ internal static class FrameRenderer
     internal static Color Vermilion(bool dark) =>
         dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);
 
-    private static void DrawMark(DrawingContext dc, BitmapSource source, Rect markBounds, double scale,
+    internal static void DrawMark(DrawingContext dc, BitmapSource source, Rect markBounds, double scale,
         FrameInk markInk, bool dark, Brush ink, bool signature = true)
     {
         int edge = (int)Math.Ceiling(Math.Max(markBounds.Width, markBounds.Height) * scale);

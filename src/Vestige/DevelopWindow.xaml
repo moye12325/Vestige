@@ -1,4 +1,4 @@
-<Window x:Class="Vestige.DevelopWindow"
+<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.DevelopWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="调色实验 · Vestige" Width="1140" Height="782" MinWidth="760" MinHeight="530"

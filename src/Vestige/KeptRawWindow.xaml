@@ -1,4 +1,4 @@
-<Window x:Class="Vestige.KeptRawWindow"
+<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.KeptRawWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="保留原片交接" Width="890" Height="660" MinWidth="660" MinHeight="470"

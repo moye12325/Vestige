@@ -11,7 +11,7 @@ public partial class MainWindow
 
     private bool CanOpenEditor => !showingPhotoshop && !recycling && scanRequest == null;
     private PhotoFile? EditorTarget => !CanOpenEditor ? null :
-        PhotoSelection.Single(CurrentTile?.File, tiles.Where(t => t.IsChecked).Select(t => t.File),
+        PhotoSelection.Single(CurrentTile?.File, allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))),
             previewTile?.File, rightPreviewTile?.File,
             activePreview == null ? null : ReferenceEquals(activePreview, RightPreview));
 

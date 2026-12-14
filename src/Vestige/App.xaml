@@ -3,12 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <SolidColorBrush x:Key="Paper" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="Surface" Color="#F4F6F5" />
-        <SolidColorBrush x:Key="Ink" Color="#182321" />
+        <SolidColorBrush x:Key="Surface" Color="#F1F4F3" />
+        <SolidColorBrush x:Key="Ink" Color="#152C2B" />
         <SolidColorBrush x:Key="Muted" Color="#52605D" />
         <SolidColorBrush x:Key="Line" Color="#D9DFDD" />
-        <SolidColorBrush x:Key="Accent" Color="#245C50" />
+        <SolidColorBrush x:Key="Accent" Color="#12665B" />
 
+        <SolidColorBrush x:Key="SelectedPaper" Color="#DAF0E8" />
+        <SolidColorBrush x:Key="StudioInk" Color="#153D3B" />
         <Style x:Key="ToolButton" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource Paper}" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
@@ -20,18 +22,23 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Chrome" CornerRadius="5"
+                        <Grid>
+                        <Border x:Name="Chrome" CornerRadius="7"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
+                        <Border x:Name="FocusRing" CornerRadius="9" BorderThickness="2" BorderBrush="#B77827"
+                                Visibility="Collapsed" Margin="-3" IsHitTestVisible="False" />
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Accent}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Accent}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">

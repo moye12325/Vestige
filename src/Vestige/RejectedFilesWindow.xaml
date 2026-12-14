@@ -1,4 +1,4 @@
-<Window x:Class="Vestige.RejectedFilesWindow"
+<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.RejectedFilesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="复查淘汰项" Width="850" Height="620" MinWidth="640" MinHeight="440"

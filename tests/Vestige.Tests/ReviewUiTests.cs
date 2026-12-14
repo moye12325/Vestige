@@ -43,6 +43,24 @@ public sealed class ReviewUiTests
                     }).ToArray();
                     window = new MainWindow(null, store, MoveSamples) { ShowActivated = false, WindowState = WindowState.Minimized };
                     window.Show();
+                    Assert.IsNotNull(window.Icon);
+                    var icon = Application.GetResourceStream(new Uri("/Vestige;component/Assets/Vestige.ico", UriKind.Relative));
+                    using (var stream = icon.Stream)
+                    {
+                        var frames = new IconBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames;
+                        CollectionAssert.IsSubsetOf(new[] { 16, 32, 48, 256 }, frames.Select(f => f.PixelWidth).ToArray());
+                    }
+                    var header = (FrameworkElement)window.FindName("HeaderBar");
+                    var brand = (FrameworkElement)window.FindName("Brand");
+                    var actions = (FrameworkElement)window.FindName("HeaderActions");
+                    foreach (double width in new[] { 700d, 960d, 1260d })
+                    {
+                        header.Measure(new Size(width, 100));
+                        header.Arrange(new Rect(0, 0, width, 100));
+                        Assert.IsGreaterThan(0d, actions.ActualWidth);
+                        Assert.IsGreaterThanOrEqualTo(brand.TranslatePoint(new Point(brand.ActualWidth, 0), header).X,
+                            actions.TranslatePoint(new Point(0, 0), header).X);
+                    }
                     var card = (MenuItem)window.FindName("CardImportButton");
                     Assert.IsNotNull(card);
                     Assert.IsTrue(card.IsEnabled);
@@ -197,10 +215,11 @@ public sealed class ReviewUiTests
                     Directory.CreateDirectory(scrollFolder);
                     for (int i = 1; i <= 7; i++)
                     {
-                        string path = Path.Combine(scrollFolder, $"scene-{i:00}.png");
-                        var wheelEncoder = new PngBitmapEncoder();
-                        wheelEncoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(8, 8, 96, 96,
-                            PixelFormats.Gray8, null, Enumerable.Repeat((byte)i, 64).ToArray(), 8)));
+                        string path = Path.Combine(scrollFolder, $"scene-{i:00}.jpg");
+                        var wheelEncoder = new JpegBitmapEncoder();
+                        int edge = i is 1 or 7 ? 2048 : 8;
+                        wheelEncoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(edge, edge, 96, 96,
+                            PixelFormats.Gray8, null, new byte[edge * edge], edge)));
                         using var output = File.Create(path);
                         wheelEncoder.Save(output);
                     }
@@ -209,7 +228,7 @@ public sealed class ReviewUiTests
                     var initialTiles = Field<Array>(window, "tiles");
                     Assert.HasCount(6, initialTiles);
                     var firstTile = initialTiles.GetValue(0)!;
-                    Assert.AreEqual("scene-01.png", ((PhotoFile)firstTile.GetType().GetProperty("File")!
+                    Assert.AreEqual("scene-01.jpg", ((PhotoFile)firstTile.GetType().GetProperty("File")!
                         .GetValue(firstTile)!).Name);
                     Invoke(window, "OnReviewCheckChanged",
                         new System.Windows.Controls.CheckBox { DataContext = firstTile, IsChecked = true },
@@ -219,7 +238,7 @@ public sealed class ReviewUiTests
                         Environment.TickCount, -60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
                     grid.RaiseEvent(partialWheel);
                     Assert.IsFalse(partialWheel.Handled, "A partial high-resolution wheel delta must be accumulated.");
-                    Assert.AreEqual("scene-01.png", ((PhotoFile)firstTile.GetType().GetProperty("File")!
+                    Assert.AreEqual("scene-01.jpg", ((PhotoFile)firstTile.GetType().GetProperty("File")!
                         .GetValue(firstTile)!).Name);
                     var wheel = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
                         Environment.TickCount, -60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
@@ -231,17 +250,39 @@ public sealed class ReviewUiTests
                     Assert.AreEqual("2 / 2", ((TextBlock)window.FindName("PageNumber")).Text);
                     var names = scrolledTiles.Cast<object>().Select(tile =>
                         ((PhotoFile)tile.GetType().GetProperty("File")!.GetValue(tile)!).Name).ToArray();
-                    CollectionAssert.AreEqual(new[] { "scene-04.png", "scene-05.png", "scene-06.png", "scene-07.png" }, names);
+                    CollectionAssert.AreEqual(new[] { "scene-04.jpg", "scene-05.jpg", "scene-06.jpg", "scene-07.jpg" }, names);
+                    Assert.IsTrue(toolbarDevelop.IsEnabled);
+                    var target = (PhotoFile?)typeof(MainWindow).GetProperty("EditorTarget", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .GetValue(window);
+                    Assert.AreEqual("scene-01.jpg", target?.Name, "Develop must target the checked JPEG even after it scrolls out of view.");
                     Invoke(window, "OnReviewCheckChanged",
                         new System.Windows.Controls.CheckBox { DataContext = scrolledTiles.GetValue(3), IsChecked = true },
                         new RoutedEventArgs());
                     Assert.IsTrue(((Button)window.FindName("CompareButton")).IsEnabled,
                         "A selection made before scrolling can be compared with the seventh frame.");
+                    Assert.IsFalse(toolbarDevelop.IsEnabled, "With two checked images, the grid must not guess which one to edit.");
                     Invoke(window, "OpenComparison");
-                    Assert.AreEqual("scene-01.png", ((PhotoFile)Field<object>(window, "previewTile")
+                    Assert.AreEqual("scene-01.jpg", ((PhotoFile)Field<object>(window, "previewTile")
                         .GetType().GetProperty("File")!.GetValue(Field<object>(window, "previewTile"))!).Name);
-                    Assert.AreEqual("scene-07.png", ((PhotoFile)Field<object>(window, "rightPreviewTile")
+                    Assert.AreEqual("scene-07.jpg", ((PhotoFile)Field<object>(window, "rightPreviewTile")
                         .GetType().GetProperty("File")!.GetValue(Field<object>(window, "rightPreviewTile"))!).Name);
+                    static void DoubleClick(UIElement element)
+                    {
+                        var click = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                            Environment.TickCount, System.Windows.Input.MouseButton.Left)
+                            { RoutedEvent = UIElement.MouseLeftButtonDownEvent };
+                        click.GetType().GetProperty("ClickCount")!.SetValue(click, 2);
+                        element.RaiseEvent(click);
+                    }
+                    DoubleClick((UIElement)left.FindName("Viewport"));
+                    Assert.IsTrue(left.IsActualSize && right.IsActualSize, "Double click must respect comparison sync.");
+                    await Until(() => Sources("ActualImage").All(image => image is BitmapSource { PixelWidth: 2048 }));
+                    Assert.IsTrue(((Button)window.FindName("FitPreviewButton")).IsEnabled);
+                    DoubleClick((UIElement)left.FindName("ActualImage"));
+                    Assert.IsFalse(left.IsActualSize || right.IsActualSize);
+                    ((CheckBox)window.FindName("SyncPreview")).IsChecked = false;
+                    DoubleClick((UIElement)right.FindName("Viewport"));
+                    Assert.IsTrue(right.IsActualSize && !left.IsActualSize);
                     Invoke(window, "ClosePreview", true);
                     var partialReverse = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
                         Environment.TickCount, 60) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid };
@@ -292,6 +333,7 @@ public sealed class ReviewUiTests
         frame.Show();
         try
         {
+            Assert.IsNotNull(frame.Icon);
             var preview = (Image)frame.FindName("PhotoPreview");
             var picker = (ListBox)frame.FindName("TemplatePicker");
             await Until(() => preview.Source is BitmapSource { PixelWidth: 432, PixelHeight: 632 });
@@ -304,6 +346,28 @@ public sealed class ReviewUiTests
                 return count;
             }
             await Until(() => CountImages(picker) == 12);
+            Assert.IsNotNull(frame.FindName("SlotExample"));
+            ((Button)frame.FindName("SlotExample")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var custom = (FrameStyle)Invoke(frame, "StyleOptions")!;
+            Assert.AreEqual(FrameSlotContent.Title, custom.BottomLeft);
+            Assert.AreEqual(FrameSlotContent.Parameters, custom.BottomCenter);
+            Assert.AreEqual(FrameSlotContent.Signature, custom.BottomRight);
+            Assert.AreEqual(FrameSlotContent.Mark, ((FrameStyle)Invoke(frame, "SignatureLayout")!).BottomRight);
+            ((TextBox)frame.FindName("TitleInput")).Text = "Study";
+            ((TextBox)frame.FindName("SignatureInput")).Text = "Kane";
+            await Until(() => ((Button)frame.FindName("SaveOne")).IsEnabled && preview.Source is BitmapSource { PixelHeight: > 632 });
+            using (var proof = new TestWorkspace())
+            {
+                var output = await FrameExport.SaveAsync(first, (FrameStyle)Invoke(frame, "StyleOptions")!, proof.Root, default);
+                using var stream = File.OpenRead(output);
+                var full = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                Assert.AreEqual(((BitmapSource)preview.Source).PixelHeight, full.PixelHeight);
+                Assert.AreEqual(((BitmapSource)preview.Source).PixelWidth, full.PixelWidth);
+            }
+            ((TextBox)frame.FindName("TitleInput")).Clear();
+            ((TextBox)frame.FindName("SignatureInput")).Clear();
+            ((Button)frame.FindName("ResetSlots")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.IsFalse(((FrameStyle)Invoke(frame, "StyleOptions")!).HasSlotLayout);
             picker.SelectedIndex = (int)FrameTemplate.Frost;
             await Until(() => preview.Source is BitmapSource { PixelWidth: 480, PixelHeight: 680 });
             var blur = (Slider)frame.FindName("BlurSlider");

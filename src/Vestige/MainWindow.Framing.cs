@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     private PhotoFile[] FramingSelection()
     {
-        var selected = tiles.Where(tile => tile.IsChecked).Select(tile => tile.File).ToArray();
+        var selected = allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))).ToArray();
         return selected.Length == 0 && CurrentTile is { } current ? [current.File] : selected;
     }
 

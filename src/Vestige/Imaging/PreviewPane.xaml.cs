@@ -187,6 +187,15 @@ public partial class PreviewPane : UserControl
         resizeTimer.Start();
     }
 
+    private void OnViewportMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2)
+            return;
+        SetZoom(!IsActualSize);
+        FocusImage();
+        e.Handled = true;
+    }
+
     private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e) => RefreshSize();
 
     private void SizeActualImage()

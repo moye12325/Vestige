@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -25,6 +26,9 @@ public partial class MainWindow : Window
     private bool includeRaw;
     private bool recycling;
     private int page;
+    private int startIndex;
+    private int wheelDeltaRemainder;
+    private readonly HashSet<PhotoIdentity> checkedPhotos = [];
     private (int Width, int Height) thumbnailSize;
 
     public static readonly DependencyProperty RowsProperty =
@@ -46,7 +50,8 @@ public partial class MainWindow : Window
     }
 
     private int PageSize => Rows * Columns;
-    private int PageCount => (photos.Length + PageSize - 1) / PageSize;
+    private int MaximumGridStart => Math.Max(0, ((photos.Length + Columns - 1) / Columns - Rows) * Columns);
+    private int PageCount => (MaximumGridStart + PageSize - 1) / PageSize + 1;
 
     public MainWindow(string? startupPath) : this(startupPath, new ReviewStore()) { }
 
@@ -127,9 +132,8 @@ public partial class MainWindow : Window
         if (recycling)
             return;
 
-        var checkedPhotos = preserveSelection
-            ? tiles.Where(tile => tile.IsChecked).Select(tile => PhotoIdentity.From(tile.File)).ToHashSet()
-            : [];
+        if (!preserveSelection)
+            checkedPhotos.Clear();
         ReviewSnapshot? previous = preserveSelection && activeReviewFolder is not null
             ? new(new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath, includeRaw),
                 new(decisions))
@@ -146,6 +150,8 @@ public partial class MainWindow : Window
         undo.Clear();
         photos = [];
         page = 0;
+        startIndex = 0;
+        wheelDeltaRemainder = 0;
         filter = ReviewFilter.All;
         ReviewBar.Visibility = Visibility.Collapsed;
         SetReviewMessage("");
@@ -188,9 +194,6 @@ public partial class MainWindow : Window
             FolderDetails.Text = $"{result.Length:N0} 张图片  ·  {folder}";
             FolderDetails.ToolTip = requestedFolder;
             StartReview(requestedFolder, result, snapshot, selectedImage, duration);
-            foreach (var tile in tiles)
-                if (checkedPhotos.Contains(PhotoIdentity.From(tile.File)))
-                    tile.SetChecked(true);
             UpdateReviewControls();
             if (result.Length == 0)
                 EmptyMessage.Text = includeRaw ? "此文件夹没有找到支持的图片" :
@@ -233,28 +236,65 @@ public partial class MainWindow : Window
         NextButton.IsEnabled = false;
     }
 
-    private void ShowPage(int requestedPage, int? anchor = null, Stopwatch? opening = null)
+    private void ShowPage(int requestedPage, int? anchor = null, Stopwatch? opening = null) =>
+        ShowStartIndex(Math.Clamp(requestedPage, 0, Math.Max(0, PageCount - 1)) * PageSize, anchor, opening);
+
+    private void ShowStartIndex(int requestedStart, int? anchor = null, Stopwatch? opening = null)
     {
         lastPhotoClick = null;
         pageRequest?.Cancel();
         resizeTimer.Stop();
-        page = Math.Clamp(requestedPage, 0, PageCount - 1);
-        int start = page * PageSize;
-        tiles = photos.Skip(start).Take(PageSize).Select(file => new PhotoTile(file, GetDecision(file))).ToArray();
+        startIndex = Math.Clamp(requestedStart, 0, MaximumGridStart);
+        page = (startIndex + PageSize - 1) / PageSize;
+        tiles = photos.Skip(startIndex).Take(PageSize).Select(file => new PhotoTile(file, GetDecision(file))).ToArray();
+        foreach (PhotoTile tile in tiles)
+            if (checkedPhotos.Contains(PhotoIdentity.From(tile.File)))
+                tile.SetChecked(true);
         EmptyPanel.Visibility = Visibility.Collapsed;
         PhotoGrid.Visibility = Visibility.Visible;
         PhotoGrid.ItemsSource = tiles;
-        PhotoGrid.SelectedIndex = Math.Clamp((anchor ?? start) - start, 0, tiles.Length - 1);
-        PageStatus.Text = $"显示 {start + 1:N0}–{start + tiles.Length:N0} 张 · 当前筛选共 {photos.Length:N0} 张";
+        int selected = anchor.HasValue && anchor.Value >= startIndex && anchor.Value < startIndex + tiles.Length
+            ? anchor.Value - startIndex : 0;
+        PhotoGrid.SelectedIndex = Math.Clamp(selected, 0, tiles.Length - 1);
+        PageStatus.Text = $"显示 {startIndex + 1:N0}–{startIndex + tiles.Length:N0} 张 · 当前筛选共 {photos.Length:N0} 张";
         PageStatus.ToolTip = null;
         PageNumber.Text = $"{page + 1} / {PageCount}";
-        PreviousButton.IsEnabled = page > 0;
-        NextButton.IsEnabled = page + 1 < PageCount;
+        PreviousButton.IsEnabled = startIndex > 0;
+        NextButton.IsEnabled = startIndex < MaximumGridStart;
         UpdateReviewControls();
         ScheduleReviewPosition();
         PhotoGrid.UpdateLayout();
         thumbnailSize = GetThumbnailSize();
-        _ = LoadPageAsync(tiles, (page + 1) * PageSize, thumbnailSize, start + 1, opening);
+        _ = LoadPageAsync(tiles, startIndex + tiles.Length, thumbnailSize, startIndex + 1, opening);
+    }
+
+    private void SetTileChecked(PhotoTile tile, bool value)
+    {
+        tile.SetChecked(value);
+        PhotoIdentity identity = PhotoIdentity.From(tile.File);
+        if (value) checkedPhotos.Add(identity);
+        else checkedPhotos.Remove(identity);
+    }
+
+    private void OnGridPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (recycling || scanRequest is not null || photos.Length == 0)
+            return;
+        wheelDeltaRemainder += e.Delta;
+        int notches = wheelDeltaRemainder / 120;
+        wheelDeltaRemainder %= 120;
+        if (notches == 0)
+            return;
+        int nextStart = Math.Clamp(startIndex - notches * Columns, 0, MaximumGridStart);
+        if (nextStart == startIndex)
+            return;
+        int selectedPhoto = startIndex + Math.Max(0, PhotoGrid.SelectedIndex);
+        bool keepSelection = selectedPhoto >= nextStart && selectedPhoto < nextStart + PageSize;
+        bool restoreFocus = PhotoGrid.IsKeyboardFocusWithin;
+        ShowStartIndex(nextStart, keepSelection ? selectedPhoto : null);
+        if (restoreFocus && PhotoGrid.ItemContainerGenerator.ContainerFromIndex(PhotoGrid.SelectedIndex) is ListBoxItem item)
+            item.Focus();
+        e.Handled = true;
     }
 
     private async Task LoadPageAsync(PhotoTile[] visible, int nextPageStart, (int Width, int Height) size,
@@ -340,7 +380,7 @@ public partial class MainWindow : Window
         if (size == thumbnailSize)
             return;
         thumbnailSize = size;
-        _ = LoadPageAsync(tiles, (page + 1) * PageSize, size, page * PageSize + 1);
+        _ = LoadPageAsync(tiles, startIndex + tiles.Length, size, startIndex + 1);
     }
 
     private void OnDensityChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -348,11 +388,11 @@ public partial class MainWindow : Window
         if (recycling || settingReviewControls || RowPicker?.SelectedItem is not int rows ||
             ColumnPicker?.SelectedItem is not int columns)
             return;
-        int anchor = page * PageSize + Math.Max(0, PhotoGrid.SelectedIndex);
+        int anchor = startIndex + Math.Max(0, PhotoGrid.SelectedIndex);
         Rows = rows;
         Columns = columns;
         if (photos.Length > 0)
-            ShowPage(anchor / PageSize, anchor);
+            ShowStartIndex(anchor / Columns * Columns, anchor);
         else
             ScheduleReviewPosition();
     }
@@ -361,15 +401,14 @@ public partial class MainWindow : Window
     {
         if (recycling || scanRequest is not null)
             return;
-        int target = page + delta;
-        if (target >= 0 && target < PageCount)
-        {
-            bool restoreFocus = PhotoGrid.IsKeyboardFocusWithin;
-            ShowPage(target);
-            if (restoreFocus &&
-                PhotoGrid.ItemContainerGenerator.ContainerFromIndex(PhotoGrid.SelectedIndex) is System.Windows.Controls.ListBoxItem item)
-                item.Focus();
-        }
+        if (delta < 0 && startIndex == 0 || delta > 0 && startIndex >= MaximumGridStart)
+            return;
+        int target = Math.Clamp(page + delta, 0, Math.Max(0, PageCount - 1));
+        bool restoreFocus = PhotoGrid.IsKeyboardFocusWithin;
+        ShowPage(target);
+        if (restoreFocus &&
+            PhotoGrid.ItemContainerGenerator.ContainerFromIndex(PhotoGrid.SelectedIndex) is System.Windows.Controls.ListBoxItem item)
+            item.Focus();
     }
 
     private void OnPrevious(object sender, RoutedEventArgs e) => ChangePage(-1);

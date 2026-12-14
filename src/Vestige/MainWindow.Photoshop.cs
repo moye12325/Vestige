@@ -8,7 +8,7 @@ public partial class MainWindow
     private bool showingPhotoshop;
 
     private PhotoFile? PhotoshopTarget => showingPhotoshop || recycling || scanRequest != null ? null :
-        PhotoshopHandoff.Select(CurrentTile?.File, tiles.Where(t => t.IsChecked).Select(t => t.File),
+        PhotoshopHandoff.Select(CurrentTile?.File, allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))),
             previewTile?.File, rightPreviewTile?.File,
             activePreview == null ? null : ReferenceEquals(activePreview, RightPreview));
 

@@ -23,7 +23,8 @@
             <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="12,8" Foreground="#CCD9D6"
                        FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <Grid x:Name="Viewport" Background="#181D1D" ClipToBounds="True" Focusable="True"
-                  KeyboardNavigation.TabNavigation="None" SizeChanged="OnViewportSizeChanged">
+                  KeyboardNavigation.TabNavigation="None" SizeChanged="OnViewportSizeChanged"
+                  MouseLeftButtonDown="OnViewportMouseLeftButtonDown">
                 <Image x:Name="FitImage" Margin="8" Stretch="Uniform" StretchDirection="DownOnly"
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <ScrollViewer x:Name="ActualScroll" Visibility="Collapsed" HorizontalScrollBarVisibility="Auto"

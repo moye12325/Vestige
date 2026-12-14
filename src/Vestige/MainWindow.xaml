@@ -150,7 +150,7 @@
                      AutomationProperties.Name="本页照片"
                      SelectionMode="Single" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                     KeyboardNavigation.DirectionalNavigation="Contained" SizeChanged="OnGridSizeChanged"
+                     KeyboardNavigation.DirectionalNavigation="Contained" PreviewMouseWheel="OnGridPreviewMouseWheel" SizeChanged="OnGridSizeChanged"
                      SelectionChanged="OnCurrentTileChanged">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -279,8 +279,8 @@
                             IsEnabled="False" Style="{StaticResource ToolButton}" ToolTip="用 Photoshop 打开当前侧的 JPG 或对应 RAW" />
                     <Button x:Name="FitPreviewButton" Content="适应窗口" Margin="0,0,8,0" Click="OnFitPreview"
                             Style="{StaticResource ToolButton}" ToolTip="适应窗口 (F)" />
-                    <Button x:Name="ActualPreviewButton" Content="100%" Click="OnActualPreview"
-                            Style="{StaticResource ToolButton}" ToolTip="一个图片像素对应一个屏幕像素 (1)" />
+                    <Button x:Name="ActualPreviewButton" Content="1:1 原尺寸" Click="OnActualPreview"
+                            Style="{StaticResource ToolButton}" ToolTip="一个图片像素对应一个屏幕像素；也可双击图片切换 (1)" />
                     <CheckBox x:Name="SyncPreview" Content="同步缩放与平移" Foreground="White" Margin="14,0,0,0"
                               VerticalAlignment="Center" IsChecked="True" Checked="OnSyncPreview" ToolTip="切换同步 (S)"
                               Visibility="Collapsed" />

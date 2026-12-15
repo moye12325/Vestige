@@ -25,7 +25,11 @@ internal enum FrameSlotContent
     Mark,
     Badge,
     Number,
-    CameraAndParameters
+    CameraAndParameters,
+    CameraAndLens,
+    CaptureDate,
+    BadgeAndParameters,
+    TitleAndYear
 }
 
 internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery, int Border = 4,
@@ -42,8 +46,36 @@ internal sealed record FrameStyle(FrameTemplate Template = FrameTemplate.Gallery
     FrameSlotContent TopRight = FrameSlotContent.None,
     FrameSlotContent BottomLeft = FrameSlotContent.None,
     FrameSlotContent BottomCenter = FrameSlotContent.None,
-    FrameSlotContent BottomRight = FrameSlotContent.None)
+    FrameSlotContent BottomRight = FrameSlotContent.None,
+    int? BottomBorder = null, bool LockBorders = false, bool Deboss = false,
+    bool ShowMetadata = true, FrameOverrides? Overrides = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public FrameSlotContent[] Positions => [TopLeft, TopCenter, TopRight, BottomLeft, BottomCenter, BottomRight];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasMarkSlot => Positions.Contains(FrameSlotContent.Mark);
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasCustomBadge => Mark != null && Template is FrameTemplate.Camera or FrameTemplate.Frost &&
+        !HasMarkSlot && !Positions.Contains(FrameSlotContent.Signature);
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool UsesMetadata => ShowMetadata && VisiblePositions().Any(x => FrameMetadata.IsCameraField(x) ||
+        x == FrameSlotContent.TitleAndYear && Title.Length > 0);
+
+    // Share the printed positions between layout and sample-value warnings. Keep the saved choices intact.
+    internal FrameSlotContent[] VisiblePositions()
+    {
+        var positions = Positions;
+        if (BottomBorder is int bottom)
+        {
+            if (Border == 0) Array.Clear(positions, 0, 3);
+            if ((LockBorders ? Border : bottom) == 0) Array.Clear(positions, 3, 3);
+        }
+        if (!ShowMetadata)
+            for (int i = 0; i < positions.Length; i++)
+                if (FrameMetadata.IsCameraField(positions[i])) positions[i] = FrameSlotContent.None;
+        return positions;
+    }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasSlotLayout => TopLeft != FrameSlotContent.None || TopCenter != FrameSlotContent.None ||
         TopRight != FrameSlotContent.None || BottomLeft != FrameSlotContent.None ||
@@ -60,11 +92,14 @@ internal static class FrameRenderer
     internal static BitmapSource RenderPrint(FramePhoto photo, FrameStyle style, out PaperSample sample)
     {
         string? brandNote = null;
-        bool custom = style.HasSlotLayout;
+        // A null bottom margin identifies legacy styles with automatic caption space.
+        bool fixedMat = style.BottomBorder.HasValue;
+        bool custom = fixedMat || style.HasSlotLayout;
         if (!custom) style = BrandPlate.Apply(photo, style, BrandLogos.Load, out brandNote);
         int width = photo.Width, height = photo.Height;
         int unit = Math.Min(width, height);
-        int border = (int)Math.Round(unit * style.Border / 100d);
+        var mat = FrameMat.Measure(style, unit);
+        int border = mat.Side;
         bool print = !custom && style.Template == FrameTemplate.Signature && style.CollectorsPrint && style.Mark is not null;
         bool film = style.Template == FrameTemplate.Film;
         bool adaptive = style.Template == FrameTemplate.Adaptive;
@@ -91,7 +126,7 @@ internal static class FrameRenderer
         double typeScale = Math.Clamp((double)width / height, 1, 1.35);
         var lines = new List<(FormattedText Text, Point Origin)>();
         double rowGap = unit * .006;
-        int top = cinema ? border * 2 : border;
+        int top = mat.Top;
         double y = top + height + unit * (museum ? .038 : .026);
         FormattedText Text(string value, double size, Brush brush, string font = "Segoe UI, Microsoft YaHei UI",
             double previousSize = 0)
@@ -131,11 +166,60 @@ internal static class FrameRenderer
             markBounds = new Rect(border + (width - mw) / 2, y, mw, mh);
             if (!pairMark) y += mh + unit * .012;
         }
-        int bottom = top;
-        if (slots is not null)
+        double band = .04 * unit * typeScale;
+        double AddAccents(double center)
         {
+            double left = border;
+            if (film)
+            {
+                var amber = Amber;
+                if (slots?.HasNumber != true)
+                {
+                    var number = Text($"{style.Number:00}", .03, amber, "Consolas");
+                    lines.Add((number, new Point(left, center - number.Height / 2)));
+                    left += number.Width + band * .28;
+                }
+                foreach (double fraction in new[] { .12, .06, .06 })
+                {
+                    accents.Add((amber, new Rect(left, center - band * .25, band * fraction, band * .5)));
+                    left += band * (fraction + .08);
+                }
+            }
+            else
+            {
+                foreach (var color in FrameEffects.Palette(photo.Image))
+                {
+                    accents.Add((new SolidColorBrush(color), new Rect(left, center - band * .34, band * 1.08, band * .68)));
+                    left += band * 1.18;
+                }
+            }
+            return left;
+        }
+
+        double bottom = top, accentHeight = 0;
+        if (fixedMat)
+        {
+            bottom = mat.Bottom;
+            if (style.Template == FrameTemplate.Palette && bottom >= unit * .065)
+            {
+                band = Math.Min(band, bottom * .27);
+                accentHeight = band * 1.35;
+                AddAccents(top + height + accentHeight * .65);
+                bottom -= accentHeight;
+            }
+        }
+        else if (slots is not null)
+        {
+            bottom = slots.Bottom.Space(top, unit);
             top = slots.Top.Space(top, unit);
-            bottom = slots.Bottom.Space(bottom, unit);
+            // Film and Palette keep their native strip between the print and any bottom slots.
+            if (film || style.Template == FrameTemplate.Palette)
+            {
+                double padding = unit * .026;
+                AddAccents(top + height + padding + band / 2);
+                accentHeight = padding + band;
+                if (slots.Bottom.Height == 0) bottom = Math.Max(unit * .02, border * .7);
+            }
         }
         else if (print && style.Mark is { } signatureMark)
         {
@@ -164,29 +248,8 @@ internal static class FrameRenderer
         }
         else if (film || style.Template == FrameTemplate.Palette)
         {
-            double band = .04 * unit * typeScale;
-            double left = border;
             double center = y + band / 2;
-            if (film)
-            {
-                var amber = new SolidColorBrush(Color.FromRgb(237, 171, 93));
-                var number = Text($"{style.Number:00}", .03, amber, "Consolas");
-                lines.Add((number, new Point(left, center - number.Height / 2)));
-                left += number.Width + band * .28;
-                foreach (double fraction in new[] { .12, .06, .06 })
-                {
-                    accents.Add((amber, new Rect(left, center - band * .25, band * fraction, band * .5)));
-                    left += band * (fraction + .08);
-                }
-            }
-            else
-            {
-                foreach (var color in FrameEffects.Palette(photo.Image))
-                {
-                    accents.Add((new SolidColorBrush(color), new Rect(left, center - band * .34, band * 1.08, band * .68)));
-                    left += band * 1.18;
-                }
-            }
+            double left = AddAccents(center);
             var caption = Text(style.Signature, .022, muted, film ? "Consolas, Microsoft YaHei UI" : "Segoe UI, Microsoft YaHei UI");
             y += band;
             if (caption.Width > 0)
@@ -255,8 +318,9 @@ internal static class FrameRenderer
         int layoutHeight = empty ? height + 2 * top : (int)Math.Ceiling(y + Math.Max(unit * .02, top * .7));
         if (print) layoutHeight = (int)Math.Ceiling(y);
         if (strip is not null) layoutHeight = (int)Math.Ceiling(top + height + strip.Height);
-        if (custom) layoutHeight = top + height + bottom;
-        if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
+        if (custom) layoutHeight = (int)Math.Ceiling(top + height + accentHeight + bottom);
+        if (fixedMat) layoutHeight = top + height + mat.Bottom;
+        else if (museum) layoutHeight += (int)Math.Ceiling(border * .27);
         // Center an uncaptioned autograph within the native mat, before aspect-ratio padding.
         if ((pairMark || style.Template == FrameTemplate.Signature) && !print && lines.Count == 0 && !markBounds.IsEmpty)
             markBounds.Y = (top + height + layoutHeight - markBounds.Height) / 2;
@@ -271,8 +335,10 @@ internal static class FrameRenderer
         double scale = (double)Math.Max(photo.Image.PixelWidth, photo.Image.PixelHeight) / Math.Max(width, height);
         var visual = new DrawingVisual();
         int targetWidth = (int)Math.Ceiling(canvasWidth * scale), targetHeight = (int)Math.Ceiling(canvasHeight * scale);
+        double dpi = fixedMat && scale == 1 ? FrameMat.PrintDpi : 96;
         using (var dc = visual.RenderOpen())
         {
+            dc.PushTransform(new ScaleTransform(96 / dpi, 96 / dpi));
             dc.DrawRectangle(paper, null, new Rect(0, 0, targetWidth, targetHeight));
             dc.PushTransform(new ScaleTransform(scale, scale));
             var canvas = new Rect(0, 0, targetWidth / scale, targetHeight / scale);
@@ -293,13 +359,15 @@ internal static class FrameRenderer
             if (style.Template == FrameTemplate.Linen) FrameEffects.PaperTexture(dc, canvas, unit, .065);
             if ((museum || adaptive || print) && border > 0) FrameEffects.PaperTexture(dc, canvas, unit, museum ? .052 : .026);
             if (museum && border > 0) FrameEffects.MuseumMat(dc, image, unit, radius);
+            if (fixedMat && film) FrameMat.DrawPerforations(dc, image, border, unit);
+            if (fixedMat && style.Deboss) FrameMat.DrawDeboss(dc, image, radius, Math.Min(border, Math.Min(top, mat.Bottom)), scale);
             if (radius > 0) dc.PushClip(new RectangleGeometry(image, radius, radius));
             dc.DrawImage(photo.Image, image);
             if (radius > 0) dc.Pop();
             if (slots is not null)
             {
-                slots.Top.Draw(dc, image, image.Top - top / 2d, scale, ink, dark, style);
-                slots.Bottom.Draw(dc, image, image.Bottom + bottom / 2d, scale, ink, dark, style);
+                slots.Top.Draw(dc, image, image.Top - top / 2d, scale, ink, dark, style, top);
+                slots.Bottom.Draw(dc, image, image.Bottom + accentHeight + bottom / 2d, scale, ink, dark, style, bottom);
             }
             dc.PushTransform(new TranslateTransform(dx, dy + inset));
             strip?.Draw(dc);
@@ -311,12 +379,15 @@ internal static class FrameRenderer
             foreach (var line in lines) dc.DrawText(line.Text, line.Origin);
             dc.Pop();
             dc.Pop();
+            dc.Pop();
         }
-        var result = new RenderTargetBitmap(targetWidth, targetHeight, 96, 96, PixelFormats.Pbgra32);
+        var result = new RenderTargetBitmap(targetWidth, targetHeight, dpi, dpi, PixelFormats.Pbgra32);
         result.Render(visual);
         result.Freeze();
         return result;
     }
+
+    internal static SolidColorBrush Amber => new(Color.FromRgb(237, 171, 93));
 
     internal static Color Vermilion(bool dark) =>
         dark ? Color.FromRgb(237, 111, 83) : Color.FromRgb(173, 57, 42);

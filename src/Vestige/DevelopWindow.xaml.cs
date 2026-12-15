@@ -14,8 +14,8 @@ namespace Vestige;
 
 public partial class DevelopWindow : Window
 {
-    private readonly PhotoFile file;
-    private readonly DevelopSession session = new();
+    private PhotoFile file;
+    private DevelopSession session => currentPhoto.Edits;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? render, saving;
     private bool syncing, closed, closeAfterExport;
@@ -34,31 +34,51 @@ public partial class DevelopWindow : Window
     private double histogramPressY;
     private int histogramPressValue;
 
-    internal DevelopWindow(PhotoFile file)
+    internal DevelopWindow(PhotoFile file, IEnumerable<PhotoFile>? candidates = null, DevelopArchive? archive = null)
     {
         this.file = file;
+        this.archive = archive;
+        archiveDelay.Tick += SaveAfterIdle;
         InitializeComponent();
+        InitializeFilmstrip(candidates);
+        InitializeWheels();
+        BandPicker.SelectedIndex = 0;
+        CurveChannels.SelectedIndex = 1;
+        SizeChanged += (_, e) =>
+        {
+            UpdatePanelLayout();
+            if (e.HeightChanged && (e.PreviousSize.Height < 670) != (e.NewSize.Height < 670))
+                HistogramPanel.IsExpanded = e.NewSize.Height >= 670;
+            else if (e.PreviousSize.Height == 0 && e.NewSize.Height < 670) HistogramPanel.IsExpanded = false;
+        };
+        DpiChanged += (_, _) => PositionDetail();
         PhotoLabel.Text = file.Name;
         Closed += (_, _) =>
         {
             closed = true;
+            archiveDelay.Stop();
+            FitDetail();
             lifetime.Cancel();
             lifetime.Dispose();
-            ClipOverlay.Source = MaskOverlay.Source = Preview.Source = null;
+            BeforeImage.Source = ClipOverlay.Source = MaskOverlay.Source = Preview.Source = null;
             original = edited = null;
             rawInput = null;
         };
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e) => await LoadPhotoAsync();
+
+    private async Task LoadPhotoAsync()
     {
+        loadingPhoto = true;
+        UpdateButtons();
         var token = lifetime.Token;
         try
         {
             if (RawFormats.Supports(Path.GetExtension(file.FullPath)))
             {
                 Status.Text = "正在解码单张 RAW，关闭窗口可取消…";
-                raw = await RawDevelopDecoder.SelectAsync(file, token);
+                raw = currentPhoto.Raw ??= await RawDevelopDecoder.SelectAsync(file, token);
                 var frame = await raw.DecodeAsync(1600, bitsPerChannel: 16, token: token);
                 (sourceWidth, sourceHeight) = (frame.SourceWidth, frame.SourceHeight);
                 var proof = await Task.Run(() =>
@@ -78,23 +98,37 @@ public partial class DevelopWindow : Window
                     return (photo, new Proof(photo.Image, DevelopHistogram.Measure(photo.Image, token)));
                 }, token);
                 if (closed) return;
-                sourceDigest = photo.SourceDigest;
+                CameraInfo.Text = string.Join("   ", new[] { photo.CameraLabel(false), photo.Parameters }.Where(x => x.Length > 0));
+                if (currentPhoto.Digest != null && currentPhoto.Digest != photo.SourceDigest)
+                    throw new IOException("源照片内容已改变，无法继续套用上次的调整。");
+                sourceDigest = currentPhoto.Digest = photo.SourceDigest;
                 (sourceWidth, sourceHeight) = (photo.Width, photo.Height);
                 original = edited = proof;
             }
+            await RestoreEditsAsync(raw?.SourceDigest ?? sourceDigest!);
+            if (closed) return;
             Adjustments.IsEnabled = Compare.IsEnabled = true;
             SyncControls(renderPreview: false);
+            if (session.Current != new DevelopSettings()) { RequestPreview(); return; }
             Display();
             UpdateButtons();
-            Status.Text = raw == null ? "调整只保存在当前窗口。另存配方可继续编辑。" : "RAW · 相机白平衡 · 16 位 sRGB 输入。另存 8 位 JPEG，保留原片。";
+            Status.Text = raw == null ? "另存配方可将调整应用到其他照片。" : "RAW · 相机白平衡 · 16 位 sRGB 输入。另存 8 位 JPEG，保留原片。";
         }
         catch (Exception ex) { if (!closed) Status.Text = ex.Message; }
+        finally
+        {
+            loadingPhoto = false;
+            if (!closed) UpdateButtons();
+        }
     }
 
     private void UpdateButtons()
     {
+        UpdateFilmControls();
         UpdateClipping();
-        bool enabled = original != null && saving == null;
+        UpdateDetailControls();
+        bool enabled = original != null && saving == null && !loadingPhoto;
+        if (gestureStart == null && enabled) RefreshHistory();
         bool changed = gestureStart != null && gestureStart != session.Current;
         UndoButton.IsEnabled = enabled && (session.CanUndo || changed);
         RedoButton.IsEnabled = enabled && !changed && session.CanRedo;
@@ -103,6 +137,7 @@ public partial class DevelopWindow : Window
         ClearCrop.IsEnabled = session.Current.Crop != new DevelopCrop(session.Current.Crop.QuarterTurns);
         MaskTools.IsEnabled = CropTools.IsEnabled && Layers.Count < DevelopLayers.MaxCount;
         ContinueBrush.IsEnabled = CropTools.IsEnabled;
+        BalanceTools.IsEnabled = CropTools.IsEnabled && SelectedLayer == null;
         ShowMask.IsEnabled = enabled && Compare.IsChecked != true;
         ExportButton.IsEnabled = CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
     }
@@ -123,6 +158,7 @@ public partial class DevelopWindow : Window
         TemperatureValue.Text = Number(edit.Temperature);
         TintValue.Text = Number(edit.Tint);
         SaturationValue.Text = Number(edit.Saturation);
+        RefreshColorLabels(edit);
     }
 
     private void OnAdjust(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -135,7 +171,19 @@ public partial class DevelopWindow : Window
             Exposure = (int)Exposure.Value, Contrast = (int)Contrast.Value,
             Highlights = (int)Highlights.Value, Shadows = (int)Shadows.Value,
             Blacks = (int)Blacks.Value, Whites = (int)Whites.Value,
-            Temperature = (int)Temperature.Value, Tint = (int)Tint.Value, Saturation = (int)Saturation.Value
+            Temperature = (int)Temperature.Value, Tint = (int)Tint.Value, Saturation = (int)Saturation.Value,
+            Vibrance = (int)Vibrance.Value,
+            Finish = SelectedLayer == null ? new((int)Sharpen.Value, (int)Denoise.Value, (int)Vignette.Value, (int)Grain.Value)
+            {
+                Lens = Distortion.Value == 0 && RedShift.Value == 0 && BlueShift.Value == 0 ? null :
+                    new((int)Distortion.Value, (int)RedShift.Value, (int)BlueShift.Value),
+                Points = session.Current.Finish.Points,
+                Grade = ReadGrade(),
+                Presence = Texture.Value == 0 && Clarity.Value == 0 && Dehaze.Value == 0 ? null :
+                    new((int)Texture.Value, (int)Clarity.Value, (int)Dehaze.Value)
+            } : DevelopFinish.Neutral,
+            Curve = new((int)CurveShadows.Value, (int)CurveDarks.Value, (int)CurveLights.Value, (int)CurveHighlights.Value),
+            Mixer = ActiveColor.Mixer.With(BandPicker.SelectedIndex, new((int)BandHue.Value, (int)BandSaturation.Value, (int)BandLuminance.Value))
         });
         RequestPreview();
     }
@@ -316,6 +364,8 @@ public partial class DevelopWindow : Window
     private void FinishGesture(bool keepClick = false)
     {
         FinishHistogramGesture();
+        FinishCurveGesture();
+        FinishWheelGesture();
         // Let WPF identify a double click. A single click is committed on the next independent edit.
         var slider = dragging;
         pendingClick = keepClick ? slider : null;
@@ -325,6 +375,7 @@ public partial class DevelopWindow : Window
         {
             gestureStart = null;
             session.EndGesture();
+            if (!closed && original != null) RefreshHistory();
         }
         if (slider?.IsMouseCaptured == true) slider.ReleaseMouseCapture();
         else if (slider != null && Mouse.Captured is Thumb thumb && slider.IsAncestorOf(thumb))
@@ -345,6 +396,7 @@ public partial class DevelopWindow : Window
 
     private void ClearTools()
     {
+        StopPicking();
         EndDrawing();
         ExitCrop();
         ShowMask.IsChecked = false;
@@ -354,6 +406,8 @@ public partial class DevelopWindow : Window
     {
         syncing = true;
         SyncLayerPicker();
+        CurveChannels.IsEnabled = SelectedLayer == null;
+        if (SelectedLayer != null) CurveChannels.SelectedIndex = 0;
         var edit = ActiveColor;
         Exposure.Value = edit.Exposure;
         Contrast.Value = edit.Contrast;
@@ -364,6 +418,31 @@ public partial class DevelopWindow : Window
         Temperature.Value = edit.Temperature;
         Tint.Value = edit.Tint;
         Saturation.Value = edit.Saturation;
+        Vibrance.Value = edit.Vibrance;
+        Monochrome.IsChecked = edit.Monochrome;
+        CurveShadows.Value = edit.Curve.Shadows;
+        CurveDarks.Value = edit.Curve.Darks;
+        CurveLights.Value = edit.Curve.Lights;
+        CurveHighlights.Value = edit.Curve.Highlights;
+        SyncBand(edit);
+        FinishTools.IsEnabled = SelectedLayer == null;
+        FinishTools.Opacity = SelectedLayer == null ? 1 : .5;
+        FinishTools.ToolTip = SelectedLayer == null ? null : "切换至全局调整后可用";
+        var finish = session.Current.Finish;
+        PresenceTools.IsEnabled = FinishTools.IsEnabled;
+        PresenceTools.Opacity = FinishTools.Opacity;
+        PresenceTools.ToolTip = FinishTools.ToolTip;
+        Distortion.Value = finish.Lens?.Distortion ?? 0;
+        RedShift.Value = finish.Lens?.RedShift ?? 0;
+        BlueShift.Value = finish.Lens?.BlueShift ?? 0;
+        Texture.Value = finish.Presence?.Texture ?? 0;
+        Clarity.Value = finish.Presence?.Clarity ?? 0;
+        Dehaze.Value = finish.Presence?.Dehaze ?? 0;
+        SyncGrade(finish.Grade ?? DevelopGrade.Neutral);
+        Sharpen.Value = finish.Sharpen;
+        Denoise.Value = finish.Denoise;
+        Vignette.Value = finish.Vignette;
+        Grain.Value = finish.Grain;
         syncing = false;
         if (renderPreview) RequestPreview();
         else { RefreshLabels(); UpdateButtons(); }
@@ -376,7 +455,9 @@ public partial class DevelopWindow : Window
     private async void RequestPreview()
     {
         if (original is not { } source || closed) return;
+        StopPicking();
         ExitCrop();
+        InvalidateDetail();
         render?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         render = request;
@@ -399,11 +480,13 @@ public partial class DevelopWindow : Window
             edited = proof;
             Display();
             PreviewStatus();
+            RefreshDetail();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             if (token.IsCancellationRequested) return;
+            FitDetail();
             edited = null;
             Display();
             Status.Text = ex.Message;
@@ -414,8 +497,25 @@ public partial class DevelopWindow : Window
         }
     }
 
-    private void OnCompare(object sender, RoutedEventArgs e) { ClearTools(); Display(); UpdateButtons(); }
-    private void OnClipping(object sender, RoutedEventArgs e) => UpdateClipping();
+    private void OnCompare(object sender, RoutedEventArgs e)
+    {
+        if (Compare.IsChecked == true) FitDetail();
+        if (sender == Compare && Compare.IsChecked == true) SideBySide.IsChecked = false;
+        if (sender == SideBySide && SideBySide.IsChecked == true) Compare.IsChecked = false;
+        if (SideBySide.IsChecked == true || Compare.IsChecked == true) ClearTools();
+        Display();
+        UpdateButtons();
+    }
+    private void OnClipping(object sender, RoutedEventArgs e)
+    {
+        if (ShowClipping.IsChecked == true)
+        {
+            if (pickingBalance) { StopPicking(); PreviewStatus(); }
+            FitDetail();
+        }
+        UpdateDetailControls();
+        UpdateClipping();
+    }
 
     private void UpdateClipping()
     {
@@ -427,6 +527,9 @@ public partial class DevelopWindow : Window
 
     private void Display()
     {
+        bool split = SideBySide.IsChecked == true;
+        ArrangeComparison(split);
+        BeforeImage.Source = split && original != null ? session.Current.Crop.Apply(original.Image) : null;
         bool comparing = Compare.IsChecked == true;
         OriginalLabel.Visibility = comparing ? Visibility.Visible : Visibility.Collapsed;
         var proof = comparing ? original : edited;
@@ -465,10 +568,17 @@ public partial class DevelopWindow : Window
             }
             return;
         }
+        if (HandleFilmKey(e)) { e.Handled = true; return; }
         if (saving != null && e.Key == Key.Escape) { saving.Cancel(); e.Handled = true; return; }
-        if (original == null || saving != null) return;
+        if (original == null || saving != null || loadingPhoto) return;
+        if (HandleWorkspaceKey(e)) { e.Handled = true; return; }
         if (e.Key == Key.Escape && (drawing != DrawingTool.None || ShowMask.IsChecked == true)) OnFinishMask(sender, e);
         else if (e.Key == Key.Escape && CropMode.IsChecked == true) ExitCrop();
+        else if (e.Key == Key.Escape && detailZoom > 0) FitDetail();
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Z)
+        {
+            if (!e.IsRepeat) SetDetailZoom(detailZoom > 0 ? 0 : 1);
+        }
         else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.J && ShowClipping.IsEnabled)
         {
             if (!e.IsRepeat) ShowClipping.IsChecked = ShowClipping.IsChecked != true;
@@ -483,6 +593,16 @@ public partial class DevelopWindow : Window
         }
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z && UndoButton.IsEnabled) OnUndo(sender, e);
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y && RedoButton.IsEnabled) OnRedo(sender, e);
+        else if ((e.Key == Key.System ? e.SystemKey : e.Key) == Key.Y &&
+                 Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift or ModifierKeys.Alt)
+        {
+            if (!e.IsRepeat) ChooseComparison(Keyboard.Modifiers switch
+            {
+                ModifierKeys.Shift => ComparisonLayout.Wipe,
+                ModifierKeys.Alt => ComparisonLayout.Stacked,
+                _ => ComparisonLayout.Paired
+            });
+        }
         else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Oem5)
         {
             if (!e.IsRepeat) Compare.IsChecked = Compare.IsChecked != true;
@@ -520,7 +640,9 @@ public partial class DevelopWindow : Window
     internal async Task ExportAsync(string path)
     {
         if (!ExportButton.IsEnabled) return;
+        StopPicking();
         ExitCrop();
+        FitDetail();
         using var request = new CancellationTokenSource();
         saving = request;
         Adjustments.IsEnabled = Compare.IsEnabled = false;
@@ -548,7 +670,14 @@ public partial class DevelopWindow : Window
     private void OnCancel(object sender, RoutedEventArgs e) => saving?.Cancel();
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (saving == null) return;
+        if (saving == null)
+        {
+            FinishGesture();
+            if (!FlushArchive())
+                e.Cancel = MessageBox.Show(this, ArchiveStatus.ToolTip + "\n关闭会丢失未保存的修改。仍要关闭吗？",
+                    "未能保存调色历史", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
+            return;
+        }
         e.Cancel = closeAfterExport = true;
         saving.Cancel();
     }

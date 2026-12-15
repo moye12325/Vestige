@@ -126,7 +126,8 @@ internal static partial class Program
     private static async Task VerifyRawDevelop(PhotoFile file, (int Width, int Height) size, string target)
     {
         stage = "rawdevelop";
-        var window = new DevelopWindow(file)
+        var archive = new DevelopArchive(Path.Combine(Path.GetDirectoryName(target)!, "..", "develop.db"));
+        var window = new DevelopWindow(file, archive: archive)
         {
             ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
             Left = -12000, Top = -12000
@@ -145,6 +146,13 @@ internal static partial class Program
             };
             window.ApplyRecipe(edit);
             await WaitFor(() => window.ExportButton.IsEnabled);
+            window.SideBySide.IsChecked = true;
+            window.ActualZoom.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            await WaitFor(() => window.DetailImage.Source != null);
+            var crop = edit.Crop.PixelBounds(size.Width, size.Height);
+            Check(window.BeforeDetail.Source is BitmapSource before && window.DetailImage.Source is BitmapSource after &&
+                before.PixelWidth == crop.Width && before.PixelHeight == crop.Height &&
+                after.PixelWidth == crop.Width && after.PixelHeight == crop.Height && !ReferenceEquals(before, after));
             stage = "rawsave";
             await window.ExportAsync(target);
             Check(File.Exists(target));
@@ -156,6 +164,15 @@ internal static partial class Program
             var meta = frame.Metadata as BitmapMetadata;
             Check(frame.Thumbnail == null && meta?.CameraModel == null && meta?.GetQuery("/app1/ifd/gps/{ushort=1}") == null);
             Check(window.ExportButton.IsEnabled);
+            window.Close();
+            window = new DevelopWindow(file, archive: archive)
+            {
+                ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -12000, Top = -12000
+            };
+            window.Show();
+            await WaitFor(() => window.ExportButton.IsEnabled);
+            Check(window.CurrentEdit == edit && window.UndoButton.IsEnabled);
         }
         finally { window.Close(); }
     }

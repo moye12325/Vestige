@@ -21,6 +21,7 @@ public sealed class FramingTests
             metadata.SetQuery("/app1/ifd/exif/{ushort=33434}", (250UL << 32) | 1UL);
             metadata.SetQuery("/app1/ifd/exif/{ushort=33437}", (10UL << 32) | 28UL);
             metadata.SetQuery("/app1/ifd/exif/{ushort=37386}", (1UL << 32) | 35UL);
+            metadata.SetQuery("/app1/ifd/exif/{ushort=36867}", "2023:06:17 12:34:56");
             metadata.SetQuery("/app1/ifd/exif/{ushort=42036}", "Lens 35mm");
             metadata.SetQuery("/app1/ifd/exif/{ushort=42033}", "PRIVATE-SERIAL");
             metadata.SetQuery("/app1/ifd/gps/{ushort=1}", "N");

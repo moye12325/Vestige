@@ -10,8 +10,21 @@ internal sealed class DevelopSession
     private readonly List<DevelopSettings> undo = new(), redo = new();
     private DevelopSettings? before;
     public DevelopSettings Current { get; private set; } = new();
+    internal IReadOnlyList<DevelopSettings> History => undo;
     public bool CanUndo => undo.Count > 0;
     public bool CanRedo => redo.Count > 0;
+    internal sealed record State(DevelopSettings Current, DevelopSettings[] Undo, DevelopSettings[] Redo, DevelopSettings[] Snapshots);
+    internal State Capture(IEnumerable<DevelopSettings> snapshots) => new(Current, [.. undo], [.. redo], [.. snapshots]);
+
+    internal void Restore(State state)
+    {
+        before = null;
+        Current = state.Current;
+        undo.Clear(); redo.Clear();
+        undo.AddRange(state.Undo);
+        redo.AddRange(state.Redo);
+    }
+
     public void BeginGesture() => before ??= Current;
 
     public void EndGesture()

@@ -44,7 +44,8 @@ public partial class DevelopWindow
     private void OnCropMode(object sender, RoutedEventArgs e)
     {
         bool active = CropMode.IsChecked == true;
-        if (active) { EndDrawing(); ShowMask.IsChecked = false; UpdateClipping(); }
+        if (active) { StopPicking(); ExitWipe(); FitDetail(); EndDrawing(); ShowMask.IsChecked = false; UpdateClipping(); }
+        UpdateDetailControls();
         Viewport.Cursor = active ? Cursors.Cross : null;
         if (!active) ClearSelection();
         Status.Text = active ? "在照片上拖动框选，松开应用，Esc 取消。" : $"另存尺寸 {Dimensions(session.Current.Crop)}。";
@@ -68,17 +69,23 @@ public partial class DevelopWindow
         if (cropStart != null) ExitCrop();
         if (drawingView != null) EndDrawing();
         MaskGuide.Visibility = Visibility.Collapsed;
+        PositionDivider();
+        PositionDetail();
         if (original != null) UpdateOverlay();
     }
 
     private void OnPhotoLostCapture(object sender, MouseEventArgs e)
     {
+        panStart = null;
         if (cropStart != null) ExitCrop();
         if (drawingView != null) EndDrawing();
     }
 
     private void OnPhotoDown(object sender, MouseButtonEventArgs e)
     {
+        Viewport.Focus();
+        if (pickingBalance) { SampleBalance(e.GetPosition(Viewport)); e.Handled = true; return; }
+        if (HandleDetailPress(e)) return;
         if (drawing != DrawingTool.None) { StartMask(e.GetPosition(Viewport)); e.Handled = true; return; }
         if (CropMode.IsChecked != true || !CropTools.IsEnabled || edited == null) return;
         var point = e.GetPosition(Viewport);
@@ -96,6 +103,7 @@ public partial class DevelopWindow
 
     private void OnPhotoMove(object sender, MouseEventArgs e)
     {
+        if (PanDetail(e)) return;
         if (drawingView != null) { MoveMask(e.GetPosition(Viewport)); return; }
         if (drawing is DrawingTool.Brush or DrawingTool.Append) { HoverBrush(e.GetPosition(Viewport)); return; }
         if (cropStart == null) return;
@@ -118,6 +126,7 @@ public partial class DevelopWindow
 
     private void OnPhotoUp(object sender, MouseButtonEventArgs e)
     {
+        if (panStart != null) { Viewport.ReleaseMouseCapture(); e.Handled = true; return; }
         if (drawingView != null) { CommitMask(e.GetPosition(Viewport)); e.Handled = true; return; }
         if (cropStart == null) return;
         var selection = SelectionAt(e.GetPosition(Viewport));

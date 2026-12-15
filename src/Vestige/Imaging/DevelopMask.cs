@@ -52,7 +52,7 @@ internal sealed record DevelopLocalLayer
         {
             ArgumentNullException.ThrowIfNull(value);
             value.Validate();
-            if (value.Crop != new DevelopCrop() || value.Layers.Count != 0)
+            if (value.Crop != new DevelopCrop() || value.Layers.Count != 0 || value.Finish != DevelopFinish.Neutral)
                 throw new ArgumentException("局部调整只能包含光线和色彩参数。", nameof(Settings));
             field = value;
         }

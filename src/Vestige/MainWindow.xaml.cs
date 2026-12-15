@@ -84,6 +84,29 @@ public partial class MainWindow : Window
 
     private async void OnOpenImage(object sender, RoutedEventArgs e) => await ChooseImageAsync();
 
+    private string? DroppedPath(DragEventArgs e)
+    {
+        if (recycling || previewTile != null || (e.AllowedEffects & DragDropEffects.Copy) == 0 ||
+            e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } paths) return null;
+        string path = paths[0];
+        return Directory.Exists(path) || ImageFormats.Supports(Path.GetExtension(path)) && File.Exists(path) ? path : null;
+    }
+
+    private void OnPhotoDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = DroppedPath(e) == null ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private async void OnPhotoDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (DroppedPath(e) is not { } path) { e.Effects = DragDropEffects.None; return; }
+        e.Effects = DragDropEffects.Copy;
+        if (Directory.Exists(path)) await OpenFolderAsync(path);
+        else if (Path.GetDirectoryName(path) is { } parent) await OpenFolderAsync(parent, path);
+    }
+
     private async Task ChooseFolderAsync()
     {
         if (recycling)

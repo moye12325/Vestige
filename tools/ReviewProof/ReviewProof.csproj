@@ -12,6 +12,5 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Vestige/Vestige.csproj" />
     <Using Include="System.IO" />
-    <EmbeddedResource Include="../../src/Vestige/App.xaml" LogicalName="Theme.xml" />
   </ItemGroup>
 </Project>

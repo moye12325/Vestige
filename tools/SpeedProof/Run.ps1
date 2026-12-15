@@ -39,6 +39,10 @@ try {
         Get-ChildItem -LiteralPath "$repo/$subdir" -File | Where-Object Extension -In '.cs','.xaml','.csproj','.manifest' |
             Where-Object Name -NotLike '*_wpftmp.csproj' | Copy-Item -Destination $target.FullName
     }
+    $assets = [IO.Directory]::CreateDirectory("$work/src/Vestige/Assets")
+    foreach ($name in 'Vestige.ico','Vestige.png') {
+        Copy-Item -LiteralPath "$repo/src/Vestige/Assets/$name" -Destination $assets.FullName
+    }
     Copy-Item -LiteralPath "$repo/THIRD-PARTY-NOTICES.md" -Destination $work
     '<configuration><packageSources><clear /></packageSources></configuration>' | Set-Content -LiteralPath "$work/NuGet.Config"
     $project = "$work/tools/SpeedProof/SpeedProof.csproj"

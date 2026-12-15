@@ -26,7 +26,7 @@ public partial class MainWindow
 
     private void OnDevelop(object sender, RoutedEventArgs e)
     {
-        if (EditorTarget is { } photo && PhotoSelection.CanDevelop(photo)) new DevelopWindow(photo) { Owner = this }.ShowDialog();
+        if (EditorTarget is { } photo && PhotoSelection.CanDevelop(photo)) new DevelopWindow(photo, photos, DevelopArchive.Local) { Owner = this }.ShowDialog();
     }
 
     private void OnOpenRawDevelop(object sender, RoutedEventArgs e)
@@ -40,7 +40,7 @@ public partial class MainWindow
             var info = new FileInfo(dialog.FileName);
             if (!RawFormats.Supports(info.Extension)) throw new InvalidDataException("请选择一张 RAW 文件。");
             var photo = new PhotoFile(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
-            new DevelopWindow(photo) { Owner = this }.ShowDialog();
+            new DevelopWindow(photo, archive: DevelopArchive.Local) { Owner = this }.ShowDialog();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

@@ -83,9 +83,15 @@ internal static partial class Program
         var frame = new JpegBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
         Check(frame.ColorContexts?.Count == 1 && frame.Thumbnail == null);
         int border = Border(style, preview);
-        int top = style.Template == FrameTemplate.Cinema ? border * 2 : border;
+        int top = border;
+        if (style.Template == FrameTemplate.Cinema && !style.LockBorders) border = 0;
         int w = preview.Width, h = preview.Height;
         Check(frame.PixelWidth == w + 2 * border && frame.PixelHeight >= h + top);
+        if (style.BottomBorder is int bottom)
+        {
+            int depth = style.LockBorders ? top : (int)Math.Round(Math.Min(w, h) * bottom / 100d);
+            Check(frame.PixelHeight == h + top + depth && Math.Abs(frame.DpiX - 300) <= 1 && Math.Abs(frame.DpiY - 300) <= 1);
+        }
         double scale = Math.Max(preview.Image.PixelWidth, preview.Image.PixelHeight) / (double)Math.Max(w, h);
         Check(render.PixelWidth == Math.Ceiling(frame.PixelWidth * scale) && render.PixelHeight == Math.Ceiling(frame.PixelHeight * scale));
         stage = "pixels";

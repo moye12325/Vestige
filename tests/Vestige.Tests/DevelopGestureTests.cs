@@ -12,6 +12,156 @@ namespace Vestige.Tests;
 [DoNotParallelize]
 public sealed class DevelopGestureTests
 {
+    private static void Press(DevelopWindow w, Key key)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(w)!,
+            Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        w.Viewport.RaiseEvent(args);
+        Assert.IsTrue(args.Handled, key.ToString());
+    }
+
+    [TestMethod]
+    public void ChangingShiftMidDragScalesJustTheNextDelta()
+    {
+        var delta = DevelopWindow.CurveMotion(new(15, 17), new(45, 7), true);
+        Assert.AreEqual(new Vector(6, -2), delta);
+        delta += DevelopWindow.CurveMotion(new(45, 7), new(43, 7), false);
+        Assert.AreEqual(new Vector(4, -2), delta);
+    }
+
+    [TestMethod]
+    public void PointCurveIsSquareAndHasRealHitAreaWithoutSnapping() => WithWindow((w, mouse) =>
+    {
+        w.CurveChannels.SelectedIndex = 1;
+        w.ApplyRecipe(new() { Finish = new() { Points = new() { Master = new([new(0, 0), new(127, 127), new(255, 255)]) } } });
+        mouse.ShowCurve();
+        var graph = w.CurvePlot;
+        Assert.AreEqual(graph.ActualWidth, graph.ActualHeight, .01);
+        Assert.IsGreaterThanOrEqualTo(220d, graph.ActualHeight);
+        Assert.AreEqual(6d, ((FrameworkElement)w.KnotMarkers.Children[1]).Width);
+        double x = graph.ActualWidth * 127 / 255 + 12, y = graph.ActualHeight * 128 / 255;
+        mouse.Curve(x, y, "AbsoluteMove");
+        Assert.AreSame(Cursors.Hand, graph.Cursor);
+        mouse.Curve(x, y, "Button1Press");
+        mouse.Curve(x, y - 8, "AbsoluteMove");
+        mouse.Curve(x, y - 8, "Button1Release");
+        var knots = w.CurrentEdit.Finish.Points!.Master.Knots;
+        Assert.HasCount(3, knots);
+        Assert.AreEqual(127, (int)knots[1].X);
+        Assert.AreEqual(135, (int)knots[1].Y, 1);
+        StringAssert.Contains(w.PointValues.Text, knots[1].Y.ToString());
+        void KeyPress(Key key) => graph.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(w)!,
+            Environment.TickCount, key) { RoutedEvent = Keyboard.KeyDownEvent });
+        KeyPress(Key.Right);
+        KeyPress(Key.Down);
+        Assert.AreEqual(new CurveKnot(128, (byte)(knots[1].Y - 1)), w.CurrentEdit.Finish.Points!.Master.Knots[1]);
+        Undo(w); Undo(w); Undo(w);
+        Assert.AreEqual(new CurveKnot(127, 127), w.CurrentEdit.Finish.Points!.Master.Knots[1]);
+    });
+
+    [TestMethod]
+    public void FocusingCurveRevealsReadoutAndResetRestoresOnlyCurrentChannel() => WithWindow((w, mouse) =>
+    {
+        w.Filmstrip.Visibility = Visibility.Visible;
+        w.UpdateLayout();
+        var master = new DevelopPointCurve([new(0, 9), new(120, 133), new(255, 251)]);
+        var red = new DevelopPointCurve([new(0, 0), new(105, 130), new(255, 255)]);
+        w.ApplyRecipe(new() { Finish = new() { Points = new() { Master = master, Red = red } } });
+        w.CurveChannels.SelectedIndex = 2;
+        mouse.ShowCurve();
+        var scroll = w.AdjustmentsScroll;
+        foreach (FrameworkElement item in new FrameworkElement[] { w.CurveSection, w.CurveChannels, w.CurvePlot, w.PointValues, w.ResetCurve })
+        {
+            var rect = item.TransformToAncestor(scroll).TransformBounds(new Rect(item.RenderSize));
+            Assert.IsTrue(Rect.Inflate(new Rect(scroll.RenderSize), .01, .01).Contains(rect), $"{item.Name} at {rect} in {scroll.RenderSize}");
+        }
+        w.ResetCurve.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.AreEqual(master, w.CurrentEdit.Finish.Points!.Master);
+        Assert.AreEqual(DevelopPointCurve.Linear, w.CurrentEdit.Finish.Points.Red);
+        Undo(w);
+        Assert.AreEqual(red, w.CurrentEdit.Finish.Points!.Red);
+        Assert.AreEqual(master, w.CurrentEdit.Finish.Points.Master);
+    });
+
+    [TestMethod]
+    public void DoubleClickAndDragOutsideRemoveOnlyInteriorKnotsWithSingleUndo() => WithWindow((w, mouse) =>
+    {
+        w.CurveChannels.SelectedIndex = 2;
+        var curve = new DevelopPointCurve([new(0, 10), new(127, 127), new(255, 245)]);
+        w.ApplyRecipe(new() { Finish = new() { Points = new() { Red = curve } } });
+        mouse.ShowCurve();
+        double x = w.CurvePlot.ActualWidth / 2, y = w.CurvePlot.ActualHeight / 2;
+        mouse.Curve(x, y, "AbsoluteMove");
+        for (int i = 0; i < 2; i++)
+        {
+            mouse.Curve(x, y, "Button1Press");
+            mouse.Curve(x, y, "Button1Release");
+        }
+        Assert.HasCount(2, w.CurrentEdit.Finish.Points!.Red.Knots);
+        Undo(w);
+        Assert.AreEqual(curve, w.CurrentEdit.Finish.Points!.Red);
+        mouse.Pause();
+        mouse.Curve(x, y, "AbsoluteMove");
+        mouse.Curve(x, y, "Button1Press");
+        Assert.IsTrue(w.CurvePlot.IsMouseCaptured, w.PointValues.Text);
+        mouse.Curve(x, y + 13, "AbsoluteMove");
+        mouse.Curve(x, -20, "AbsoluteMove");
+        Assert.AreEqual("松开删除控制点", w.CurveReadout.Text);
+        mouse.Curve(x, -20, "Button1Release");
+        Assert.HasCount(2, w.CurrentEdit.Finish.Points!.Red.Knots);
+        Undo(w);
+        Assert.AreEqual(curve, w.CurrentEdit.Finish.Points!.Red);
+        mouse.Curve(2, y * 2 - 9, "AbsoluteMove");
+        mouse.Curve(2, y * 2 - 9, "Button1Press");
+        mouse.Curve(-25, y, "AbsoluteMove");
+        mouse.Curve(-25, y, "Button1Release");
+        Assert.HasCount(3, w.CurrentEdit.Finish.Points!.Red.Knots);
+    });
+
+    [TestMethod]
+    public void NarrowStudioLetsPhotographerChooseEitherPanel() => WithWindow((w, _) =>
+    {
+        w.Width = 850;
+        w.UpdateLayout();
+        Assert.IsFalse(w.LibraryPanel.IsVisible);
+        Press(w, Key.F7);
+        Assert.IsTrue(w.LibraryPanel.IsVisible);
+        Assert.IsFalse(w.Adjustments.IsVisible);
+        Press(w, Key.F8);
+        Assert.IsFalse(w.LibraryPanel.IsVisible);
+        Assert.IsTrue(w.Adjustments.IsVisible);
+        w.Width = 1280;
+        w.UpdateLayout();
+        Assert.IsTrue(w.LibraryPanel.IsVisible && w.Adjustments.IsVisible);
+        Assert.IsTrue(w.Viewport.Focusable);
+        Press(w, Key.Tab);
+        Assert.IsFalse(w.LibraryPanel.IsVisible || w.Adjustments.IsVisible);
+        Press(w, Key.Tab);
+        Assert.IsTrue(w.LibraryPanel.IsVisible && w.Adjustments.IsVisible);
+    });
+
+    [TestMethod]
+    public void WhiteBalancePickerNeverSamplesThroughClippingOrDrawingOverlay() => WithWindow((w, _) =>
+    {
+        Press(w, Key.W);
+        Assert.IsFalse(w.ActualZoom.IsEnabled);
+        w.SampleBalance(new Point(-10, -10));
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+        Press(w, Key.J);
+        Assert.IsTrue(w.ShowClipping.IsChecked);
+        Assert.IsNull(w.Viewport.Cursor);
+        Press(w, Key.W);
+        Assert.IsFalse(w.ShowClipping.IsChecked);
+        Press(w, Key.K);
+        Assert.IsTrue(w.FinishMask.IsVisible);
+        Press(w, Key.Escape);
+        Assert.IsTrue(w.ActualZoom.IsEnabled);
+        Press(w, Key.W);
+        Press(w, Key.Escape);
+        Assert.IsTrue(w.ActualZoom.IsEnabled);
+        Assert.IsFalse(w.UndoButton.IsEnabled);
+    });
+
     [TestMethod]
     public void TrackClickFocusesExposureAndCommitsBeforeKeyboardAdjustment() => WithWindow((w, mouse) =>
     {
@@ -415,6 +565,18 @@ public sealed class DevelopGestureTests
             var image = window.Preview;
             Send(image.TranslatePoint(new Point(image.ActualWidth * x, image.ActualHeight * y),
                 (UIElement)window.Content), action);
+        }
+        public void Pause() => stamp += 2000;
+        public void ShowCurve()
+        {
+            window.UpdateLayout();
+            window.CurvePlot.BringIntoView();
+            window.UpdateLayout();
+        }
+        public void Curve(double x, double y, string action)
+        {
+            window.UpdateLayout();
+            Send(window.CurvePlot.TranslatePoint(new Point(x, y), (UIElement)window.Content), action);
         }
         public void Histogram(double x, double y, string action)
         {

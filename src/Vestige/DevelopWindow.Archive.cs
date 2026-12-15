@@ -1,0 +1,105 @@
+using System.Windows.Threading;
+using Vestige.Imaging;
+using Vestige.Library;
+
+namespace Vestige;
+
+public partial class DevelopWindow
+{
+    private readonly DevelopArchive? archive;
+    private readonly DispatcherTimer archiveDelay = new() { Interval = TimeSpan.FromMilliseconds(900) };
+    private Task? pendingWrite;
+    private DevelopSession.State? writing;
+
+    private async Task RestoreEditsAsync(string digest)
+    {
+        if (archive == null) return;
+        if (currentPhoto.ArchiveKey == null)
+        {
+            string key = DevelopArchive.Key(file.FullPath, digest);
+            try
+            {
+                var entry = await Task.Run(() => archive.Load(key));
+                if (closed) return;
+                if (entry != null)
+                {
+                    session.Restore(entry.State);
+                    currentPhoto.Revision = entry.Revision;
+                    currentPhoto.Snapshots.AddRange(entry.State.Snapshots);
+                    foreach (var snapshot in entry.State.Snapshots) AddSnapshotButton(snapshot);
+                }
+            }
+            catch (Exception ex) { currentPhoto.ArchiveError = $"无法读取调色历史，已暂停自动保存。{ex.Message}"; }
+            currentPhoto.ArchiveKey = key;
+            currentPhoto.LastSaved = session.Capture(currentPhoto.Snapshots);
+        }
+        ShowArchiveStatus();
+    }
+
+    private void ShowArchiveStatus(string? error = null)
+    {
+        error ??= currentPhoto.ArchiveError;
+        ArchiveStatus.Text = error != null ? "未保存 · 另存配方" : currentPhoto.Revision > 0 ? "已保存到本机" : "本机自动保存";
+        ArchiveStatus.ToolTip = error ?? "在本机保存调整、撤销记录和快照。移动或替换照片后不自动套用。";
+    }
+
+    private bool NeedsWrite() => currentPhoto.LastSaved is { } saved &&
+        (!ReferenceEquals(saved.Current, session.Current) || saved.Undo.Length != session.History.Count ||
+         saved.Snapshots.Length != currentPhoto.Snapshots.Count || session.CanRedo != (saved.Redo.Length > 0));
+
+    private void ScheduleArchive()
+    {
+        if (archive == null || closed || currentPhoto.ArchiveKey == null || loadingPhoto) return;
+        archiveDelay.Stop();
+        if (pendingWrite == null && !NeedsWrite()) { ShowArchiveStatus(); return; }
+        if (currentPhoto.ArchiveError != null) { ShowArchiveStatus(); return; }
+        ArchiveStatus.Text = "正在保存…";
+        archiveDelay.Start();
+    }
+
+    private void BeginWrite()
+    {
+        if (archive == null || currentPhoto.ArchiveKey is not { } key || currentPhoto.ArchiveError != null || !NeedsWrite()) return;
+        var state = writing = session.Capture(currentPhoto.Snapshots);
+        long revision = currentPhoto.Revision;
+        pendingWrite = Task.Run(() => archive.Save(key, revision, state));
+    }
+
+    private bool FinishWrite(Task task)
+    {
+        if (task != pendingWrite) return true;
+        pendingWrite = null;
+        try
+        {
+            task.GetAwaiter().GetResult();
+            currentPhoto.LastSaved = writing;
+            currentPhoto.Revision++;
+            ShowArchiveStatus();
+            return true;
+        }
+        catch (Exception ex) { ShowArchiveStatus(ex.Message); return false; }
+        finally { writing = null; }
+    }
+
+    private async void SaveAfterIdle(object? sender, EventArgs e)
+    {
+        if (gestureStart != null || pendingWrite != null) return;
+        archiveDelay.Stop();
+        BeginWrite();
+        if (pendingWrite is not { } task) return;
+        await Task.WhenAny(task);
+        if (task == pendingWrite && FinishWrite(task) && NeedsWrite()) ScheduleArchive();
+    }
+
+    // A pending task only touches immutable settings and SQLite, never the dispatcher.
+    // Drain it before changing photo identities or closing the window.
+    private bool FlushArchive()
+    {
+        archiveDelay.Stop();
+        if (pendingWrite != null && !FinishWrite(pendingWrite)) return false;
+        if (!NeedsWrite()) return true;
+        if (currentPhoto.ArchiveError != null) { ShowArchiveStatus(); return false; }
+        BeginWrite();
+        return pendingWrite == null || FinishWrite(pendingWrite);
+    }
+}

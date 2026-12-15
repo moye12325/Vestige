@@ -1,10 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Xml.Linq;
 using Vestige;
 using Vestige.Imaging;
 using Vestige.Library;
@@ -15,13 +13,8 @@ internal static partial class Program
 {
     static void LoadTheme()
     {
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream("Theme.xml")!;
-        var theme = XDocument.Load(stream).Root!;
-        theme.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"))!.Remove();
-        theme.Name = theme.Name.Namespace + "ResourceDictionary";
-        theme.ReplaceNodes(theme.Elements().Single().Elements().ToArray());
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources = (ResourceDictionary)XamlReader.Parse(theme.ToString());
+        app.Resources = new ResourceDictionary { Source = new Uri("/Vestige;component/DefaultTheme.xaml", UriKind.Relative) };
     }
 
     static async Task Pages(PhotoFile[] files, string library, string work)

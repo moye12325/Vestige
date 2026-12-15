@@ -18,6 +18,7 @@ internal sealed class RawDevelopDecoder
     private readonly KeptRawFiles.Source source;
     private readonly KeptRawFiles.FileId parent;
     private readonly byte[] digest;
+    internal string SourceDigest => Convert.ToHexString(digest);
 
     private RawDevelopDecoder(KeptRawFiles.Source source, KeptRawFiles.FileId parent, byte[] digest) =>
         (this.source, this.parent, this.digest) = (source, parent, digest);

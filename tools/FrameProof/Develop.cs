@@ -20,9 +20,9 @@ internal static partial class Program
         var bytes = File.ReadAllBytes(path);
         using var json = JsonDocument.Parse(bytes);
         var fields = json.RootElement.EnumerateObject().ToArray();
-        string[] allowed = ["Schema", "Exposure", "Contrast", "Highlights", "Shadows", "Temperature", "Tint", "Saturation"];
+        string[] allowed = ["Schema", "Exposure", "Contrast", "Highlights", "Shadows", "Temperature", "Tint", "Saturation", "Blacks", "Whites"];
         Check(fields.Length == allowed.Length && fields.All(p => p.Value.TryGetInt32(out _)) &&
-              fields.Select(p => p.Name).ToHashSet().SetEquals(allowed) && json.RootElement.GetProperty("Schema").GetInt32() == 1);
+              fields.Select(p => p.Name).ToHashSet().SetEquals(allowed) && json.RootElement.GetProperty("Schema").GetInt32() == 4);
         var loaded = DevelopRecipe.Read(path);
         Check(loaded == Edit);
         try { DevelopRecipe.SaveNew(path, new()); throw new InvalidOperationException(); }
@@ -32,7 +32,7 @@ internal static partial class Program
         for (int i = 0; i < 2; i++)
         {
             string invalid = Path.Combine(folder, $"{i + 2}.vestige-edit");
-            values["Schema"] = i == 0 ? 2 : 1;
+            values["Schema"] = i == 0 ? 2 : 4;
             if (i == 1) values["Exposure"] = 301;
             File.WriteAllBytes(invalid, JsonSerializer.SerializeToUtf8Bytes(values));
             try { DevelopRecipe.Read(invalid); throw new InvalidOperationException(); }

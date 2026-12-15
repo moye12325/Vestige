@@ -1,10 +1,8 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Windows;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Xml.Linq;
 using Vestige;
 using Vestige.Imaging;
 
@@ -61,17 +59,9 @@ internal static partial class Program
             var unique = new HashSet<string>();
             foreach (var template in templates)
             {
-                int border = template switch
-                {
-                    FrameTemplate.Camera => 0,
-                    FrameTemplate.Frost => 10,
-                    FrameTemplate.Museum => 9,
-                    FrameTemplate.Adaptive or FrameTemplate.Signature or FrameTemplate.Cinema => 6,
-                    FrameTemplate.Float or FrameTemplate.Linen => 8,
-                    _ => 4
-                };
-                var style = new FrameStyle(template, border, Title: "Study", Signature: template == FrameTemplate.Signature ? "" : "01",
-                    ShowLens: true, Mark: template == FrameTemplate.Signature ? script : null, FrostInfo: true);
+                var style = FrameExamples.For(template);
+                if (template == FrameTemplate.Signature)
+                    style = style with { Mark = script, BottomCenter = FrameSlotContent.Mark };
                 stage = "preview";
                 var render = FrameRenderer.Render(photo, style);
                 Check(render.IsFrozen);
@@ -109,29 +99,25 @@ internal static partial class Program
     static async Task Batch(Sample[] pair)
     {
         stage = "window";
-        using var xml = typeof(Program).Assembly.GetManifestResourceStream("Theme.xml")!;
-        var theme = XDocument.Load(xml).Root!;
-        theme.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"))!.Remove();
-        theme.Name = theme.Name.Namespace + "ResourceDictionary";
-        theme.ReplaceNodes(theme.Elements().Single().Elements().ToArray());
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources = (ResourceDictionary)XamlReader.Parse(theme.ToString());
+        app.Resources = new ResourceDictionary { Source = new Uri("/Vestige;component/DefaultTheme.xaml", UriKind.Relative) };
         var files = pair.Select(p => p.File).ToArray();
         var window = new FrameWindow(files, presetPath: Path.Combine(work, "batch.json"));
         object Invoke(string name, params object[] args) => typeof(FrameWindow)
             .GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, args)!;
         try
         {
-            Check(!window.IsVisible && window.TemplatePicker.Items.Count == 12);
+            Check(!window.IsVisible && window.TemplatePicker.Items.Count == 12 && window.Examples.Children.Count == 6);
             Invoke("LoadPhoto");
             var timer = System.Diagnostics.Stopwatch.StartNew();
-            while (!window.SaveOne.IsEnabled || window.TemplatePicker.Items.Cast<System.Windows.Controls.ListBoxItem>()
-                       .Any(item => item.Tag is not BitmapSource))
+            while (!window.SaveOne.IsEnabled || window.Examples.Children.Cast<System.Windows.Controls.Button>()
+                       .Any(card => ((System.Windows.Controls.StackPanel)card.Content).Children[0] is not System.Windows.Controls.Image { Source: BitmapSource }))
             {
                 Check(timer.Elapsed < TimeSpan.FromSeconds(30));
                 await Task.Delay(40);
             }
             var style = (FrameStyle)Invoke("StyleOptions");
+            Check(style == FrameExamples.For(FrameTemplate.Gallery));
             var preview = FramePhoto.Load(files[0], 1800);
             Check(window.PhotoPreview.Source is BitmapSource displayed &&
                 Fingerprint(displayed) == Fingerprint(FrameRenderer.Render(preview, style)));

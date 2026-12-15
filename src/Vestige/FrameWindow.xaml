@@ -2,100 +2,113 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="装裱 · Vestige" Width="1160" Height="790" MinWidth="760" MinHeight="520"
-        WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Background="{StaticResource Paper}"
-        Foreground="{StaticResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
+        WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Background="{DynamicResource Paper}"
+        Foreground="{DynamicResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
         Loaded="OnLoaded" Closing="OnClosing">
     <Window.Resources>
-        <Style TargetType="Button" BasedOn="{StaticResource ToolButton}" />
-        <Style TargetType="CheckBox">
-            <Setter Property="Margin" Value="0,5,14,5" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="LabelText" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,16,0,8" />
-        </Style>
-        <Style x:Key="Choices" TargetType="ListBox">
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="ItemsPanel">
-                <Setter.Value><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></Setter.Value>
-            </Setter>
-            <Setter Property="ItemContainerStyle">
-                <Setter.Value>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="Cursor" Value="Hand" />
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Card" BorderThickness="1" BorderBrush="{StaticResource Line}"
-                                            CornerRadius="6" Margin="3" Padding="5,7" Background="{StaticResource Surface}">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}" />
-                                        </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}" />
-                                            <Setter TargetName="Card" Property="Background" Value="#E3EFEB" />
-                                            <Setter Property="Foreground" Value="{StaticResource Accent}" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                        </Trigger>
-                                        <Trigger Property="IsKeyboardFocused" Value="True">
-                                            <Setter TargetName="Card" Property="BorderThickness" Value="2" />
-                                            <Setter TargetName="Card" Property="Padding" Value="4,6" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="Rail" TargetType="RepeatButton">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RepeatButton">
-                        <Grid Background="Transparent"><Border Background="{TemplateBinding Background}" Height="3" /></Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="Slider">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Track x:Name="PART_Track" Height="22">
-                            <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="Slider.DecreaseLarge" Background="{StaticResource Accent}" Style="{StaticResource Rail}" />
-                            </Track.DecreaseRepeatButton>
-                            <Track.Thumb>
-                                <Thumb Width="16" Height="16" Cursor="Hand">
-                                    <Thumb.Template>
-                                        <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Fill="White" Stroke="{StaticResource Accent}" StrokeThickness="2" />
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                            <Track.IncreaseRepeatButton>
-                                <RepeatButton Command="Slider.IncreaseLarge" Background="{StaticResource Line}" Style="{StaticResource Rail}" />
-                            </Track.IncreaseRepeatButton>
-                        </Track>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="8,6" />
-            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="Expander">
+                <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            </Style>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+            <Style TargetType="CheckBox" BasedOn="{StaticResource StudioCheck}">
+                <Setter Property="Foreground" Value="{StaticResource Ink}" />
+                <Setter Property="Margin" Value="0,5,14,5" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="LabelText" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,16,0,8" />
+            </Style>
+            <Style x:Key="Choices" TargetType="ListBox">
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ItemsPanel">
+                    <Setter.Value><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></Setter.Value>
+                </Setter>
+                <Setter Property="ItemContainerStyle">
+                    <Setter.Value>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Card" BorderThickness="1" BorderBrush="{DynamicResource Line}"
+                                                CornerRadius="6" Margin="3" Padding="5,7" Background="{DynamicResource Surface}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                                <Setter TargetName="Card" Property="Background" Value="{StaticResource SelectedPaper}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                                                <Setter TargetName="Card" Property="Padding" Value="4,6" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Rail" TargetType="RepeatButton">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RepeatButton">
+                            <Grid Background="Transparent"><Border Background="{TemplateBinding Background}" Height="3" /></Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="Slider">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Slider">
+                            <Track x:Name="PART_Track" Height="22">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Background="{DynamicResource Accent}" Style="{StaticResource Rail}" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="16" Height="16" Cursor="Hand">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Fill="White" Stroke="{DynamicResource Accent}" StrokeThickness="2" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Background="{DynamicResource Line}" Style="{StaticResource Rail}" />
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="TextBox">
+                <Setter Property="Background" Value="#26292E" />
+                <Setter Property="Foreground" Value="{StaticResource Ink}" />
+                <Setter Property="CaretBrush" Value="{StaticResource Ink}" />
+                <Setter Property="Padding" Value="8,6" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
-    <Grid Background="{StaticResource Paper}">
+    <Grid Background="{DynamicResource Paper}">
         <Grid x:Name="Editor">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -105,96 +118,166 @@
             <DockPanel Margin="22,14">
                 <Image Source="/Vestige;component/Assets/Vestige.png" Width="30" Height="30" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock FontSize="20" FontWeight="SemiBold" Text="装裱" VerticalAlignment="Center" />
-                <Button DockPanel.Dock="Right" Content="另选照片…" Click="OnChoose" />
-                <TextBlock x:Name="FileLabel" Foreground="{StaticResource Muted}" Margin="20,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button Style="{DynamicResource WorkspaceButton}" DockPanel.Dock="Right" Content="另选照片…" Click="OnChoose" />
+                <TextBlock x:Name="FileLabel" Foreground="{DynamicResource Muted}" Margin="20,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
-                    <ColumnDefinition Width="344" />
+                    <ColumnDefinition Width="398" />
                 </Grid.ColumnDefinitions>
-                <Grid Background="#D6DDDB">
-                    <Image x:Name="PhotoPreview" Margin="40" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                <Grid Background="#101113">
+                    <Image x:Name="PhotoPreview" Margin="24" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
                         <Image.Effect>
                             <DropShadowEffect BlurRadius="24" ShadowDepth="5" Direction="270" Opacity="0.21" />
                         </Image.Effect>
                     </Image>
+                    <Border x:Name="PreviewNotice" VerticalAlignment="Bottom" HorizontalAlignment="Center" Background="#E228292C"
+                            CornerRadius="4" Padding="8,3" Margin="4" Visibility="Collapsed">
+                        <TextBlock x:Name="ExampleNotice" FontSize="12" TextWrapping="Wrap" Foreground="#FFDF9D" />
+                    </Border>
                     <TextBlock x:Name="PreviewMessage" VerticalAlignment="Center" HorizontalAlignment="Center"
-                               Margin="30" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                               Margin="30" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 </Grid>
-                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="19,0,19,20" x:Name="Settings">
+                <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="OnSettingsWheel">
+                    <StackPanel Margin="16,0,16,22" x:Name="Settings">
+                        <DockPanel Margin="0,6,0,8">
+                            <TextBlock Text="装裱示例预设" FontWeight="SemiBold" FontSize="15" />
+                            <TextBlock Text="一键应用整套设置" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <UniformGrid x:Name="Examples" Columns="3" Margin="-3,0">
+                            <UniformGrid.Resources>
+                                <Style TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+                                    <Setter Property="Margin" Value="3" />
+                                    <Setter Property="Padding" Value="4,7" />
+                                    <Setter Property="FontSize" Value="12" />
+                                    <Setter Property="ToolTip" Value="应用示例版式、留白、纸色、排版和示例文字。重新读取此照片的拍摄信息。" />
+                                </Style>
+                            </UniformGrid.Resources>
+                            <Button Tag="Gallery" AutomationProperties.Name="经典画廊" Click="OnExample">
+                                <StackPanel>
+                                    <Image Height="54" Width="88" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="经典画廊" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Tag="Camera" AutomationProperties.Name="相机铭牌" Click="OnExample">
+                                <StackPanel>
+                                    <Image Height="54" Width="88" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="相机铭牌" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Tag="Museum" AutomationProperties.Name="美术馆典藏" Click="OnExample">
+                                <StackPanel>
+                                    <Image Height="54" Width="88" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="美术馆典藏" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Tag="Cinema" AutomationProperties.Name="电影宽银幕" Click="OnExample">
+                                <StackPanel>
+                                    <Image Height="54" Width="88" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="电影宽银幕" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Tag="Film" AutomationProperties.Name="120 胶片边孔" Click="OnExample">
+                                <StackPanel>
+                                    <Image Height="54" Width="88" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="120 胶片边孔" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Tag="Float" AutomationProperties.Name="极简悬浮" Click="OnExample">
+                                <StackPanel>
+                                    <Image Height="54" Width="88" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <TextBlock Text="极简悬浮" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
                         <TextBlock Text="版式" Style="{StaticResource LabelText}" />
                         <ListBox x:Name="TemplatePicker" Style="{StaticResource Choices}" SelectedIndex="0"
                                  AutomationProperties.Name="版式" Margin="-3,0" FontSize="13">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
-                            <ListBox.Resources>
-                                <DataTemplate x:Key="Sample">
-                                    <StackPanel>
-                                        <Image Height="46" Width="54" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                                               Source="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
-                                        <TextBlock Text="{Binding}" HorizontalAlignment="Center" Margin="0,5,0,0" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.Resources>
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="画廊" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="相机铭牌" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="摄影画册" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="毛玻璃" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="取色卡" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="胶片" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="自适应" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="美术馆" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="落款" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="悬浮" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="宽银幕" />
-                            <ListBoxItem ContentTemplate="{StaticResource Sample}" Content="纸纹" />
+                            <ListBoxItem Content="画廊" />
+                            <ListBoxItem Content="相机铭牌" />
+                            <ListBoxItem Content="摄影画册" />
+                            <ListBoxItem Content="毛玻璃" />
+                            <ListBoxItem Content="取色卡" />
+                            <ListBoxItem Content="胶片" />
+                            <ListBoxItem Content="自适应" />
+                            <ListBoxItem Content="美术馆" />
+                            <ListBoxItem Content="落款" />
+                            <ListBoxItem Content="悬浮" />
+                            <ListBoxItem Content="宽银幕" />
+                            <ListBoxItem Content="纸纹" />
                         </ListBox>
-                        <TextBlock x:Name="TemplateNote" TextWrapping="Wrap" FontSize="13" Margin="0,7,0,0" Foreground="{StaticResource Muted}" />
-                        <Expander Background="{StaticResource Surface}" Padding="9" Foreground="{StaticResource StudioInk}" x:Name="SlotArea" Header="自由排版 · 顶部与底部" Margin="0,16,0,0" FontWeight="SemiBold">
-                            <StackPanel TextElement.FontWeight="Normal" Margin="0,10,0,0">
-                                <WrapPanel>
-                                    <Button x:Name="SlotExample" Content="标题 · 参数 · 签名" Click="OnSlotLayout" />
-                                    <Button x:Name="ResetSlots" Content="恢复版式" Margin="6,0,0,0" Click="OnSlotLayout" />
+                        <TextBlock x:Name="TemplateNote" TextWrapping="Wrap" FontSize="13" Margin="0,7,0,0" Foreground="{DynamicResource Muted}" />
+                        <Border x:Name="SlotArea" Background="{DynamicResource Surface}" CornerRadius="8"
+                                Padding="10" Margin="0,12,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button Style="{DynamicResource WorkspaceButton}" x:Name="ResetSlots" DockPanel.Dock="Right" Content="清空排版" Padding="8,0"
+                                            MinHeight="26" FontSize="12" Click="OnSlotLayout" />
+                                    <Button Style="{DynamicResource WorkspaceButton}" x:Name="RestoreSlots" DockPanel.Dock="Right" Content="恢复推荐" Padding="8,0" Margin="0,0,6,0"
+                                            MinHeight="26" FontSize="12" Click="OnSlotLayout" />
+                                    <TextBlock Text="自由排版" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <WrapPanel Margin="0,6,0,0">
+                                    <CheckBox x:Name="ShowMetadataCheck" Content="显示相机元信息" IsChecked="True" FontSize="13" />
+                                    <CheckBox x:Name="KeepLayout" Content="切换版式保留排版" FontSize="13" Margin="0,5" />
                                 </WrapPanel>
                                 <UniformGrid Columns="3" Margin="-2,8,-2,0">
                                     <UniformGrid.Resources>
-                                        <Style TargetType="ComboBox">
+                                        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
                                             <Setter Property="Padding" Value="4,5" />
                                             <Setter Property="FontSize" Value="12" />
                                             <Setter Property="Margin" Value="2,4" />
                                         </Style>
                                     </UniformGrid.Resources>
                                     <StackPanel>
-                                        <TextBlock Text="上 · 左" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="顶部 · 左" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
                                         <ComboBox x:Name="TopLeftSlot" AutomationProperties.Name="上左内容" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="上 · 中" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="顶部 · 中" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
                                         <ComboBox x:Name="TopCenterSlot" AutomationProperties.Name="上中内容" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="上 · 右" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="顶部 · 右" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
                                         <ComboBox x:Name="TopRightSlot" AutomationProperties.Name="上右内容" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="下 · 左" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="底部 · 左" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
                                         <ComboBox x:Name="BottomLeftSlot" AutomationProperties.Name="下左内容" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="下 · 中" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="底部 · 中" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
                                         <ComboBox x:Name="BottomCenterSlot" AutomationProperties.Name="下中内容" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="下 · 右" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="底部 · 右" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
                                         <ComboBox x:Name="BottomRightSlot" AutomationProperties.Name="下右内容" />
                                     </StackPanel>
                                 </UniformGrid>
-                                <TextBlock Text="选择位置后替代版式自带的文字与装饰。缺失的信息将留空。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
+                                <Button Style="{DynamicResource WorkspaceButton}" x:Name="SlotExample" Content="套用底部示例  ·  标题　拍摄参数　签名" Click="OnSlotLayout"
+                                        Foreground="{DynamicResource Accent}" Margin="0,4,0,0" FontSize="13" MinHeight="30"
+                                        ToolTip="左下放标题，底部居中显示拍摄参数，右下放签名。保留顶部设置。" />
+                                <TextBlock x:Name="SlotNote" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                                           FontSize="12" Margin="0,6,0,0" />
                             </StackPanel>
-                        </Expander>
+                        </Border>
+                        <StackPanel x:Name="TitleArea">
+                            <TextBlock Text="作品标题 · 留空则隐藏" Style="{StaticResource LabelText}" />
+                            <TextBox x:Name="TitleInput" AutomationProperties.Name="作品标题" />
+                        </StackPanel>
+                        <StackPanel x:Name="SignatureArea">
+                            <TextBlock Text="作者签名" Style="{StaticResource LabelText}" />
+                            <TextBox x:Name="SignatureInput" AutomationProperties.Name="作者签名" />
+                        </StackPanel>
+                        <DockPanel Margin="0,14,0,0">
+                            <Button Style="{DynamicResource WorkspaceButton}" Content="生成签名…" Click="OnGenerateSignature" DockPanel.Dock="Left" Margin="0,0,12,0" />
+                            <CheckBox x:Name="CollectorsCheck" Content="收藏版 · 右下落款" Margin="0" />
+                        </DockPanel>
                         <DockPanel Margin="0,14,0,0">
                             <TextBlock Text="输出画幅" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0" />
                             <ComboBox x:Name="RatioPicker" SelectedIndex="0" Padding="8,5" AutomationProperties.Name="输出画幅 · 只扩展画布">
@@ -228,14 +311,30 @@
                             </ListBox>
                         </StackPanel>
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{DynamicResource Accent}"
                                        Text="{Binding ElementName=BorderSlider, Path=Value, StringFormat={}{0:0}%}" />
-                            <TextBlock Text="边宽 · 按照片短边" Style="{StaticResource LabelText}" />
+                            <TextBlock Text="基础边宽 · 按照片短边" Style="{StaticResource LabelText}" />
                         </DockPanel>
-                        <Slider x:Name="BorderSlider" Minimum="0" Maximum="15" Value="4" TickFrequency="1"
-                                IsSnapToTickEnabled="True" AutomationProperties.Name="边宽百分比" />
+                        <Slider x:Name="BorderSlider" Minimum="0" Maximum="25" Value="8" TickFrequency="1"
+                                IsSnapToTickEnabled="True" AutomationProperties.Name="基础边宽百分比" />
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{DynamicResource Accent}"
+                                       Text="{Binding ElementName=BottomBorderSlider, Path=Value, StringFormat={}{0:0}%}" />
+                            <TextBlock Text="底部留白 · 下巴" Style="{StaticResource LabelText}" />
+                        </DockPanel>
+                        <Slider x:Name="BottomBorderSlider" Minimum="0" Maximum="35" Value="14" TickFrequency="1"
+                                IsSnapToTickEnabled="True" AutomationProperties.Name="底部留白百分比" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <CheckBox x:Name="LockBordersCheck" AutomationProperties.Name="锁定四边等宽">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72E;" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                    <TextBlock Text="锁定四边等宽" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="DebossCheck" Content="内框压痕细线" ToolTip="按 300 dpi 在照片外约 2 mm 绘制。留白不足时自动贴近照片。" />
+                        </WrapPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{DynamicResource Accent}"
                                        Text="{Binding ElementName=CornerSlider, Path=Value, StringFormat={}{0:0}%}" />
                             <TextBlock Text="圆角 · 0% 为方角" Style="{StaticResource LabelText}" />
                         </DockPanel>
@@ -243,7 +342,7 @@
                                 AutomationProperties.Name="照片圆角半径占短边的百分比" ToolTip="圆角会遮住照片四角，设为 0 可显示完整照片。" />
                         <StackPanel x:Name="LiftArea">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{DynamicResource Accent}"
                                            Text="{Binding ElementName=LiftSlider, Path=Value, StringFormat={}{0:0} / 10}" />
                                 <TextBlock Text="悬浮投影" Style="{StaticResource LabelText}" />
                             </DockPanel>
@@ -252,56 +351,62 @@
                         </StackPanel>
                         <StackPanel x:Name="BlurArea">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{DynamicResource Accent}"
                                            Text="{Binding ElementName=BlurSlider, Path=Value, StringFormat={}{0:0} / 10}" />
                                 <TextBlock Text="玻璃雾度" Style="{StaticResource LabelText}" />
                             </DockPanel>
                             <Slider x:Name="BlurSlider" Minimum="1" Maximum="10" Value="6" TickFrequency="1"
                                     IsSnapToTickEnabled="True" AutomationProperties.Name="玻璃雾度" />
-                            <CheckBox x:Name="FrostInfoCheck" Content="底部显示拍摄信息" Margin="0,14,0,0" />
-                        </StackPanel>
-                        <StackPanel x:Name="TitleArea">
-                            <TextBlock Text="作品标题 · 留空则隐藏" Style="{StaticResource LabelText}" />
-                            <TextBox x:Name="TitleInput" AutomationProperties.Name="作品标题" />
-                        </StackPanel>
-                        <StackPanel x:Name="SignatureArea">
-                            <DockPanel Margin="0,14,0,0">
-                                <Button Content="生成签名…" Click="OnGenerateSignature" DockPanel.Dock="Left" Margin="0,0,12,0" />
-                                <CheckBox x:Name="CollectorsCheck" Content="收藏版 · 右下落款" IsChecked="True" Margin="0" />
-                            </DockPanel>
-                            <TextBlock x:Name="SignatureLabel" Text="署名或题注 · 可选" Style="{StaticResource LabelText}" />
-                            <TextBox x:Name="SignatureInput" AutomationProperties.Name="署名或题注" />
                         </StackPanel>
                         <StackPanel x:Name="ExifArea">
-                            <TextBlock Text="拍摄信息" Style="{StaticResource LabelText}" />
-                            <ComboBox x:Name="BadgePicker" AutomationProperties.Name="铭牌图标" SelectedIndex="4" Padding="8,5" Margin="0,0,0,6">
+                            <DockPanel Margin="0,17,0,8">
+                                <Button Style="{DynamicResource WorkspaceButton}" x:Name="ResetExif" DockPanel.Dock="Right" Content="恢复自动读取" FontSize="12" MinHeight="26" Click="OnResetExif" />
+                                <TextBlock Text="拍摄信息" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock x:Name="ExifNote" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource Muted}" FontSize="12" />
+                            <DockPanel Margin="0,3">
+                                <TextBlock Text="品牌" VerticalAlignment="Center" Width="42" />
+                                <TextBox x:Name="BrandInput" AutomationProperties.Name="品牌" FontSize="13" MaxLength="180" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                                <TextBlock Text="机身" VerticalAlignment="Center" Width="42" />
+                                <TextBox x:Name="CameraInput" AutomationProperties.Name="机身" FontSize="13" MaxLength="180" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                                <TextBlock Text="镜头" VerticalAlignment="Center" Width="42" />
+                                <TextBox x:Name="LensInput" AutomationProperties.Name="镜头" FontSize="13" MaxLength="180" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                                <TextBlock Text="参数" VerticalAlignment="Center" Width="42" />
+                                <TextBox x:Name="ParametersInput" AutomationProperties.Name="参数" FontSize="13" MaxLength="180" />
+                            </DockPanel>
+                            <DockPanel Margin="0,3">
+                                <TextBlock Text="日期" VerticalAlignment="Center" Width="42" />
+                                <TextBox x:Name="DateInput" AutomationProperties.Name="日期" FontSize="13" MaxLength="180" />
+                            </DockPanel>
+                            <ComboBox x:Name="BadgePicker" AutomationProperties.Name="铭牌图标" SelectedIndex="4" Padding="8,5" Margin="0,10,0,6">
                                 <ComboBoxItem Content="相机图标 · 单反" />
                                 <ComboBoxItem Content="相机图标 · 旁轴" />
                                 <ComboBoxItem Content="光圈图标" />
                                 <ComboBoxItem Content="无图标" />
                                 <ComboBoxItem Content="品牌标识 · 按照片匹配" />
                             </ComboBox>
-                            <Button x:Name="ManageBrands" Content="管理品牌标识…" HorizontalAlignment="Left" Margin="0,2,0,8" Click="OnManageBrands" />
-                            <TextBlock x:Name="BadgeNote" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
-                            <WrapPanel>
-                                <CheckBox x:Name="CameraCheck" Content="机身" IsChecked="True" />
-                                <CheckBox x:Name="MakeCheck" Content="品牌" IsChecked="True" />
-                                <CheckBox x:Name="LensCheck" Content="镜头" />
-                            </WrapPanel>
-                            <WrapPanel>
+                            <Button Style="{DynamicResource WorkspaceButton}" x:Name="ManageBrands" Content="管理品牌标识…" HorizontalAlignment="Left" Margin="0,2,0,8" Click="OnManageBrands" />
+                            <TextBlock x:Name="BadgeNote" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                            <CheckBox x:Name="MakeCheck" Content="机身名称包含品牌" IsChecked="True" />
+                            <WrapPanel x:Name="ParameterFields">
                                 <CheckBox x:Name="FocalCheck" Content="焦距" IsChecked="True" />
                                 <CheckBox x:Name="ApertureCheck" Content="光圈" IsChecked="True" />
                                 <CheckBox x:Name="ShutterCheck" Content="快门" IsChecked="True" />
                                 <CheckBox x:Name="IsoCheck" Content="ISO" IsChecked="True" />
                             </WrapPanel>
-                            <TextBlock x:Name="ExifNote" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Muted}" />
                         </StackPanel>
                         <Expander x:Name="MarkArea" Header="字体与 PNG 签名 / 标识" Margin="0,16,0,0">
                             <StackPanel>
                                 <ComboBox x:Name="FontPicker" Padding="8,5" Margin="0,10,0,0" AutomationProperties.Name="已安装的字体" />
                                 <WrapPanel Margin="0,10,0,6">
-                                    <Button Content="选择 PNG…" Click="OnMark" />
-                                    <Button Content="移除" x:Name="ClearMark" Click="OnClearMark" IsEnabled="False" Margin="8,0" />
+                                    <Button Style="{DynamicResource WorkspaceButton}" Content="选择 PNG…" Click="OnMark" />
+                                    <Button Style="{DynamicResource WorkspaceButton}" Content="移除" x:Name="ClearMark" Click="OnClearMark" IsEnabled="False" Margin="8,0" />
                                     <Image x:Name="MarkPreview" Stretch="Uniform" Width="70" Height="32" />
                                 </WrapPanel>
                                 <StackPanel x:Name="MarkOptions" Visibility="Collapsed" Margin="0,6,0,8">
@@ -311,56 +416,56 @@
                                         <ComboBoxItem Content="朱砂" />
                                     </ComboBox>
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{StaticResource Accent}"
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource LabelText}" Foreground="{DynamicResource Accent}"
                                                    Text="{Binding ElementName=MarkScaleSlider, Path=Value, StringFormat={}{0:0}%}" />
                                         <TextBlock Text="PNG 大小" Style="{StaticResource LabelText}" />
                                     </DockPanel>
                                     <Slider x:Name="MarkScaleSlider" Minimum="50" Maximum="175" Value="100" TickFrequency="5"
                                             IsSnapToTickEnabled="True" AutomationProperties.Name="PNG 大小百分比" />
                                 </StackPanel>
-                                <TextBlock Text="请仅使用获授权的标识。换色时只保留 PNG 的透明度，请使用透明背景。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                                <TextBlock Text="请仅使用获授权的标识。换色时只保留 PNG 的透明度，请使用透明背景。" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                         </Expander>
                         <Expander Header="个人预设" Margin="0,16,0,0" x:Name="PresetArea">
                             <StackPanel>
                                 <ComboBox x:Name="PresetName" IsEditable="True" Padding="8,5" Margin="0,10,0,0" AutomationProperties.Name="选择或输入预设名称" />
                                 <WrapPanel Margin="0,10,0,6">
-                                    <Button Content="应用" Click="OnApplyPreset" />
-                                    <Button Content="保存预设" Click="OnSavePreset" Margin="8,0" />
-                                    <Button Content="删除预设" Click="OnDeletePreset" />
+                                    <Button Style="{DynamicResource WorkspaceButton}" x:Name="ApplyPreset" Content="应用" Click="OnApplyPreset" />
+                                    <Button Style="{DynamicResource WorkspaceButton}" Content="保存预设" Click="OnSavePreset" Margin="8,0" />
+                                    <Button Style="{DynamicResource WorkspaceButton}" Content="删除预设" Click="OnDeletePreset" />
                                 </WrapPanel>
-                                <TextBlock Text="输入名称后保存到本机，包含文字和 PNG 标识。" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                                <TextBlock Text="输入名称后保存到本机，包含文字和 PNG 标识。" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                         </Expander>
-                        <TextBlock x:Name="SettingsNote" TextWrapping="Wrap" Foreground="{StaticResource Accent}" />
-                        <Separator Margin="0,24,0,16" Background="{StaticResource Line}" />
+                        <TextBlock x:Name="SettingsNote" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" />
+                        <Separator Margin="0,24,0,16" Background="{DynamicResource Line}" />
                         <TextBlock Text="JPEG  ·  全尺寸副本" FontWeight="SemiBold" />
                         <TextBlock Text="画幅只向外扩展，另存为「原名-装裱.jpg」。不复制原片 EXIF，也不覆盖已有文件。"
-                                   Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}" />
+                                   Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
             <DockPanel Grid.Row="2" Margin="20,15">
-                <Button x:Name="SaveAll" DockPanel.Dock="Right" Click="OnExport" Margin="8,0,0,0" />
-                <Button x:Name="SaveOne" DockPanel.Dock="Right" Content="另存当前…" Click="OnExport"
-                        Background="{StaticResource Accent}" Foreground="White" IsEnabled="False" />
-                <Button x:Name="PreviousPhoto" Content="上一张" Click="OnNavigate" />
+                <Button Style="{DynamicResource WorkspaceButton}" x:Name="SaveAll" DockPanel.Dock="Right" Click="OnExport" Margin="8,0,0,0" />
+                <Button Style="{DynamicResource WorkspaceButton}" x:Name="SaveOne" DockPanel.Dock="Right" Content="另存当前…" Click="OnExport"
+                        Background="#315FA1" Foreground="White" IsEnabled="False" />
+                <Button Style="{DynamicResource WorkspaceButton}" x:Name="PreviousPhoto" Content="上一张" Click="OnNavigate" />
                 <TextBlock x:Name="PositionLabel" Margin="12,0" VerticalAlignment="Center" />
-                <Button x:Name="NextPhoto" Content="下一张" Click="OnNavigate" />
+                <Button Style="{DynamicResource WorkspaceButton}" x:Name="NextPhoto" Content="下一张" Click="OnNavigate" />
                 <CheckBox x:Name="OriginalToggle" VerticalAlignment="Center" Margin="20,0,0,0" Content="对照原图" ToolTip="取消对照后可另存装裱副本" />
             </DockPanel>
         </Grid>
-        <Grid x:Name="ExportPanel" Visibility="Collapsed" Background="{StaticResource Paper}">
+        <Grid x:Name="ExportPanel" Visibility="Collapsed" Background="{DynamicResource Paper}">
             <DockPanel Margin="32">
                 <TextBlock DockPanel.Dock="Top" Text="另存装裱副本" FontSize="22" FontWeight="SemiBold" />
                 <TextBlock DockPanel.Dock="Top" x:Name="FolderLabel" Margin="0,12,0,6" TextWrapping="Wrap" />
-                <TextBlock DockPanel.Dock="Top" x:Name="ProgressLabel" Foreground="{StaticResource Accent}" Margin="0,4,0,14" />
+                <TextBlock DockPanel.Dock="Top" x:Name="ProgressLabel" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,4,0,14" />
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-                    <Button x:Name="BackButton" Content="返回装裱" Click="OnBack" />
-                    <Button x:Name="StartButton" Content="开始另存" Background="{StaticResource Accent}" Foreground="White"
+                    <Button Style="{DynamicResource WorkspaceButton}" x:Name="BackButton" Content="返回装裱" Click="OnBack" />
+                    <Button Style="{DynamicResource WorkspaceButton}" x:Name="StartButton" Content="开始另存" Background="#315FA1" Foreground="White"
                             Margin="10,0,0,0" Click="OnStart" />
                 </StackPanel>
-                <ListBox x:Name="ExportList" Background="{StaticResource Surface}" BorderThickness="0" Padding="10" />
+                <ListBox x:Name="ExportList" Foreground="{StaticResource Ink}" Background="{DynamicResource Surface}" BorderThickness="0" Padding="10" />
             </DockPanel>
         </Grid>
     </Grid>

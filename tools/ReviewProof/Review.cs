@@ -2,9 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Markup;
 using System.Windows.Media.Imaging;
-using System.Xml.Linq;
 using Vestige.Imaging;
 using Vestige.Library;
 
@@ -30,13 +28,8 @@ internal static partial class Program
     private static void LoadTheme()
     {
         // Load only the application's styles. App.OnStartup would show a normal window and use the user's store.
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream("Theme.xml")!;
-        var theme = XDocument.Load(stream).Root!;
-        theme.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"))!.Remove();
-        theme.Name = theme.Name.Namespace + "ResourceDictionary";
-        theme.ReplaceNodes(theme.Elements().Single().Elements().ToArray());
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.Resources = (ResourceDictionary)XamlReader.Parse(theme.ToString());
+        app.Resources = new ResourceDictionary { Source = new Uri("/Vestige;component/DefaultTheme.xaml", UriKind.Relative) };
     }
 
     private static async Task Review(string library, string database, PhotoFile[] photos, PhotoFile[] combined)
@@ -124,7 +117,11 @@ internal static partial class Program
         stage = "reopen";
         var position = Reload().Position;
         Check(position?.Filter == ReviewFilter.Kept && position.Image == first.Path && position.IncludeRaw == includeRaw);
-        int anchor = Math.Min(7, photos.Length - 1);
+        // A partially filled final page overlaps the previous row. Track the photo
+        // in the active catalog (which can include RAW), not its old page offset.
+        int anchor = Math.Min(7, combined.Length - 1);
+        int lastStart = Math.Max(0, ((combined.Length - 1) / 3 - 1) * 3);
+        int expectedStart = Math.Min(anchor / 3 * 3, lastStart);
         window = CreateWindow();
         try
         {
@@ -142,17 +139,19 @@ internal static partial class Program
                 Invoke(window, "ChangePage", 1);
                 await WaitFor(() => Field<object?>(window, "pageRequest") == null);
             }
-            window.PhotoGrid.SelectedIndex = anchor % 6;
+            Check(Field<int>(window, "startIndex") == Math.Min(anchor / 6 * 6, lastStart));
+            window.PhotoGrid.SelectedIndex = anchor - Field<int>(window, "startIndex");
         }
         finally { window.Close(); }
         position = Reload().Position;
-        Check(position?.Page == anchor / 6 && position.Image == photos[anchor].RelativePath);
+        Check(position?.Page == Math.Min(anchor / 6 * 6, lastStart) / 6 && position.Image == combined[anchor].RelativePath);
         window = CreateWindow();
         try
         {
             await Open();
-            Check(Visible().SequenceEqual(combined) && Field<int>(window, "page") == anchor / 6 &&
-                  window.PhotoGrid.SelectedIndex == anchor % 6);
+            Check(Visible().SequenceEqual(combined) && Field<int>(window, "startIndex") == expectedStart &&
+                  Field<int>(window, "page") == (expectedStart + 5) / 6 &&
+                  window.PhotoGrid.SelectedIndex == anchor - expectedStart);
         }
         finally { window.Close(); }
         Console.WriteLine("PASS position");

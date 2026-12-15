@@ -3,15 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:library="clr-namespace:Vestige.Library"
              Focusable="False">
-    <Border x:Name="Outline" BorderBrush="#475352" BorderThickness="1" CornerRadius="5" Background="#202726">
+    <Border x:Name="Outline" BorderBrush="#303338" BorderThickness="1" CornerRadius="5" Background="#1A1C20">
         <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="12,8">
+            <DockPanel x:Name="PhotoHeader" DockPanel.Dock="Top" Margin="12,8">
                 <StackPanel x:Name="DecisionButtons" DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="保留" Style="{StaticResource ToolButton}" ToolTip="保留 (P)"
+                    <Button Content="保留" Style="{DynamicResource WorkspaceButton}" ToolTip="保留 (P)"
                             Tag="{x:Static library:Decision.Kept}" Click="OnDecision" />
-                    <Button Content="淘汰" Style="{StaticResource ToolButton}" ToolTip="淘汰 (X)" Margin="6,0"
+                    <Button Content="淘汰" Style="{DynamicResource WorkspaceButton}" ToolTip="淘汰 (X)" Margin="6,0"
                             Tag="{x:Static library:Decision.Rejected}" Click="OnDecision" />
-                    <Button Content="待定" Style="{StaticResource ToolButton}" ToolTip="改回待定 (U)"
+                    <Button Content="待定" Style="{DynamicResource WorkspaceButton}" ToolTip="改回待定 (U)"
                             Tag="{x:Static library:Decision.Pending}" Click="OnDecision" />
                 </StackPanel>
                 <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
@@ -20,21 +20,42 @@
                     <TextBlock x:Name="DecisionText" Foreground="#CCD9D6" FontSize="12" />
                 </StackPanel>
             </DockPanel>
-            <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="12,8" Foreground="#CCD9D6"
-                       FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <Grid x:Name="Viewport" Background="#181D1D" ClipToBounds="True" Focusable="True"
+            <DockPanel x:Name="PhotoFooter" DockPanel.Dock="Bottom" Margin="10,6">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <StackPanel x:Name="Navigation" Orientation="Horizontal" Visibility="Collapsed">
+                        <Button x:Name="PreviousPhoto" Content="←" Style="{DynamicResource WorkspaceButton}"
+                                ToolTip="上一张 (← / Page Up)" Click="OnPrevious" />
+                        <Button x:Name="NextPhoto" Content="→" Style="{DynamicResource WorkspaceButton}" Margin="4,0,12,0"
+                                ToolTip="下一张 (→ / Page Down)" Click="OnNext" />
+                    </StackPanel>
+                    <Button Content="−" Style="{DynamicResource WorkspaceButton}" Click="OnZoomOut" ToolTip="缩小 (− / Ctrl+滚轮)" />
+                    <TextBlock x:Name="ScaleLabel" Width="62" TextAlignment="Center" VerticalAlignment="Center"
+                               Foreground="White" ToolTip="适应窗口 (F / 0) · 原尺寸 (1)" />
+                    <Button Content="+" Style="{DynamicResource WorkspaceButton}" Click="OnZoomIn" ToolTip="放大 (+ / Ctrl+滚轮)" />
+                    <Button x:Name="FullScreenButton" Content="全屏" Margin="8,0,0,0" Style="{DynamicResource WorkspaceButton}"
+                            Click="OnFullScreen" ToolTip="全屏 (F11) · 移至顶部显示工具栏，H 切换工具栏，Esc 退出" />
+                </StackPanel>
+                <TextBlock x:Name="Status" Margin="0,0,8,0" Foreground="#CCD9D6" VerticalAlignment="Center"
+                           FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                           AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+            <Grid x:Name="Viewport" Background="#101113" ClipToBounds="True" Focusable="True"
                   KeyboardNavigation.TabNavigation="None" SizeChanged="OnViewportSizeChanged"
-                  MouseLeftButtonDown="OnViewportMouseLeftButtonDown">
-                <Image x:Name="FitImage" Margin="8" Stretch="Uniform" StretchDirection="DownOnly"
+                  PreviewMouseWheel="OnViewportWheel" MouseLeftButtonDown="OnViewportMouseLeftButtonDown">
+                <Image x:Name="FitImage" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"
                        RenderOptions.BitmapScalingMode="HighQuality" />
-                <ScrollViewer x:Name="ActualScroll" Visibility="Collapsed" HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Auto" Background="Transparent"
-                              ScrollChanged="OnScrollChanged">
-                    <Image x:Name="ActualImage" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Cursor="SizeAll" RenderOptions.BitmapScalingMode="NearestNeighbor"
-                           MouseLeftButtonDown="OnPanStart" MouseMove="OnPanMove"
-                           MouseLeftButtonUp="OnPanEnd" LostMouseCapture="OnPanLost" />
-                </ScrollViewer>
+                <!-- Overlay scroll bars keep the image viewport stable as zoom crosses a scroll threshold. -->
+                <Grid x:Name="ActualScroll" Visibility="Collapsed">
+                    <Canvas ClipToBounds="True">
+                        <Image x:Name="ActualImage" Stretch="Fill" SnapsToDevicePixels="True" Cursor="SizeAll"
+                               MouseLeftButtonDown="OnPanStart" MouseMove="OnPanMove"
+                               MouseLeftButtonUp="OnPanEnd" LostMouseCapture="OnPanLost" />
+                    </Canvas>
+                    <ScrollBar x:Name="HorizontalBar" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,14,0"
+                               Height="14" Scroll="OnScroll" />
+                    <ScrollBar x:Name="VerticalBar" VerticalAlignment="Stretch" HorizontalAlignment="Right" Margin="0,0,0,14"
+                               Width="14" Scroll="OnScroll" />
+                </Grid>
             </Grid>
         </DockPanel>
     </Border>

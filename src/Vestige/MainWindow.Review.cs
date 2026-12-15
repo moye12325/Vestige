@@ -68,6 +68,9 @@ public partial class MainWindow
                 case Decision.Rejected: rejected++; break;
             }
         }
+        ReviewProgress.Maximum = Math.Max(1, allPhotos.Length);
+        ReviewProgress.Value = kept + rejected;
+        ProgressLabel.Text = $"已审 {kept + rejected:N0} / {allPhotos.Length:N0}";
         AllFilter.Content = $"全部 · {allPhotos.Length:N0}";
         PendingFilter.Content = $"待定 · {allPhotos.Length - kept - rejected:N0}";
         KeptFilter.Content = $"保留 · {kept:N0}";

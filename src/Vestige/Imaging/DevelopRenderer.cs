@@ -9,15 +9,25 @@ internal sealed record DevelopSettings(int Exposure = 0, int Contrast = 0, int H
     int Temperature = 0, int Tint = 0, int Saturation = 0, int Blacks = 0, int Whites = 0)
 {
     public DevelopCrop Crop { get; init; } = new();
-
     public DevelopLayers Layers { get; init; } = DevelopLayers.Empty;
+    public DevelopFinish Finish { get; init; } = DevelopFinish.Neutral;
+    public int Vibrance { get; init; }
+    public DevelopCurve Curve { get; init; } = new();
+    public DevelopMixer Mixer { get; init; } = new();
+    public bool Monochrome { get; init; }
+
+    internal bool HasColorTools => Vibrance != 0 || Monochrome || Curve != DevelopCurve.Neutral || Mixer != DevelopMixer.Neutral;
     public bool HasColorEdits => Exposure != 0 || Contrast != 0 || Highlights != 0 || Shadows != 0 ||
-        Temperature != 0 || Tint != 0 || Saturation != 0 || Blacks != 0 || Whites != 0;
+        Temperature != 0 || Tint != 0 || Saturation != 0 || Blacks != 0 || Whites != 0 || HasColorTools;
 
     public void Validate()
     {
         ArgumentNullException.ThrowIfNull(Crop);
         ArgumentNullException.ThrowIfNull(Layers);
+        ArgumentNullException.ThrowIfNull(Curve);
+        ArgumentNullException.ThrowIfNull(Mixer);
+        ArgumentNullException.ThrowIfNull(Finish);
+        Finish.Validate();
         static void Check(int value, int limit, string name)
         {
             if (value < -limit || value > limit) throw new ArgumentOutOfRangeException(name);
@@ -31,10 +41,23 @@ internal sealed record DevelopSettings(int Exposure = 0, int Contrast = 0, int H
         Check(Temperature, 100, nameof(Temperature));
         Check(Tint, 100, nameof(Tint));
         Check(Saturation, 100, nameof(Saturation));
+        Check(Vibrance, 100, nameof(Vibrance));
+        Check(Curve.Shadows, 100, nameof(Curve.Shadows));
+        Check(Curve.Darks, 100, nameof(Curve.Darks));
+        Check(Curve.Lights, 100, nameof(Curve.Lights));
+        Check(Curve.Highlights, 100, nameof(Curve.Highlights));
+        for (int i = 0; i < DevelopMixer.Count; i++)
+        {
+            var band = Mixer.Get(i);
+            ArgumentNullException.ThrowIfNull(band);
+            Check(band.Hue, 100, nameof(band.Hue));
+            Check(band.Saturation, 100, nameof(band.Saturation));
+            Check(band.Luminance, 100, nameof(band.Luminance));
+        }
     }
 }
 
-internal static class DevelopRenderer
+internal static partial class DevelopRenderer
 {
     private const int Resolution = 32768;
     private static readonly float[] Linear = Enumerable.Range(0, 256).Select(i => (float)Decode(i / 255d)).ToArray();
@@ -47,11 +70,10 @@ internal static class DevelopRenderer
     private static double Encode(double x) => x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055;
     private static byte Channel(float value) => Srgb[(int)(Math.Clamp(value, 0, 1) * Resolution + .5f)];
 
-    // Compose five monotonic curves in display space. A single gain for all channels preserves
+    // Compose the tone controls in display space. A single gain for all channels preserves
     // chromaticity through the tone controls, up to the final clamp at the sRGB gamut boundary.
     private static float[] ToneGain(DevelopSettings edit)
     {
-        if (edit.Contrast == 0 && edit.Highlights == 0 && edit.Shadows == 0 && edit.Blacks == 0 && edit.Whites == 0) return [];
         var table = new float[Resolution + 1];
         for (int i = 1; i <= Resolution; i++)
         {
@@ -62,7 +84,7 @@ internal static class DevelopRenderer
             x += edit.Contrast * .009 * x * (1 - x) * (2 * x - 1);
             x += edit.Blacks * .001 * Math.Pow(1 - x, 5);
             x += edit.Whites * .001 * Math.Pow(x, 5);
-            x = Math.Clamp(x, 0, 1);
+            x = edit.Curve.Map(x);
             table[i] = (float)(Decode(x) / linear);
         }
         table[0] = table[1];
@@ -74,17 +96,32 @@ internal static class DevelopRenderer
         private readonly float red = MathF.Pow(2, edit.Exposure / 100f + edit.Temperature * .005f + edit.Tint * .002f);
         private readonly float green = MathF.Pow(2, edit.Exposure / 100f - edit.Tint * .003f);
         private readonly float blue = MathF.Pow(2, edit.Exposure / 100f - edit.Temperature * .005f + edit.Tint * .002f);
-        private readonly float saturation = 1 + edit.Saturation / 100f;
+        private readonly float saturation = edit.Monochrome ? 0 : 1 + edit.Saturation / 100f;
+        private readonly float vibrance = edit.Vibrance / 100f;
+        private readonly DevelopMixer? mixer = edit.Mixer == DevelopMixer.Neutral ? null : edit.Mixer;
 
         public void Apply(ref float r, ref float g, ref float b, float weight)
         {
             float nr = r * red, ng = g * green, nb = b * blue;
+            float chroma = saturation;
+            if (vibrance != 0)
+            {
+                // Protect saturated colors from further boosts. Negative vibrance can
+                // still soften them, but acts most strongly on muted colors.
+                float peak = Math.Max(nr, Math.Max(ng, nb));
+                if (peak > 0)
+                {
+                    float muted = Math.Min(nr, Math.Min(ng, nb)) / peak;
+                    chroma *= 1 + vibrance * (vibrance > 0 ? muted : .35f + .65f * muted);
+                }
+            }
+            if (mixer != null) ColorMixer.Apply(mixer, ref nr, ref ng, ref nb, ref chroma);
             float y = .2126f * nr + .7152f * ng + .0722f * nb;
             float gain = tone.Length == 0 || y >= 1 ? 1 : tone[(int)(y * Resolution + .5f)];
             // Retain values above display white until final encoding. A later exposure can recover them.
             float Blend(float input, float shifted)
             {
-                float adjusted = Math.Max(0, (y + (shifted - y) * saturation) * gain);
+                float adjusted = Math.Max(0, (y + (shifted - y) * chroma) * gain);
                 return weight == 1 ? adjusted : input + (adjusted - input) * weight;
             }
             r = Blend(r, nr);
@@ -102,15 +139,14 @@ internal static class DevelopRenderer
         int fullWidth = source.PixelWidth, fullHeight = source.PixelHeight;
         var bounds = edit.Crop.PixelBounds(fullWidth, fullHeight);
         bool highDepth = source.Format == PixelFormats.Rgb48;
-        if (!highDepth) source = edit.Crop.Apply(source);
+        if (!highDepth && edit.Finish.Lens == null) source = edit.Crop.Apply(source);
         token.ThrowIfCancellationRequested();
-        // Curves depend only on these three controls. Share the table within this render,
-        // keeping the order, exposure, color balance and saturation of each adjustment.
-        Dictionary<(int, int, int, int, int), float[]>? curves = null;
+        // Share tables only between adjustments with identical tone controls.
+        Dictionary<(int, int, int, int, int, DevelopCurve), float[]>? curves = null;
         Adjustment PrepareColor(DevelopSettings color)
         {
-            var key = (color.Contrast, color.Highlights, color.Shadows, color.Blacks, color.Whites);
-            if (key == default) return new(color, []);
+            var key = (color.Contrast, color.Highlights, color.Shadows, color.Blacks, color.Whites, color.Curve);
+            if (key == (0, 0, 0, 0, 0, DevelopCurve.Neutral)) return new(color, []);
             curves ??= new();
             if (!curves.TryGetValue(key, out var tone)) curves.Add(key, tone = ToneGain(color));
             return new(color, tone);
@@ -126,7 +162,7 @@ internal static class DevelopRenderer
             }).ToArray();
         token.ThrowIfCancellationRequested();
         bool neutral = global == null && layers.Length == 0;
-        if (!highDepth && neutral) return source;
+        if (!highDepth && neutral && edit.Finish == DevelopFinish.Neutral) return source;
         int width = bounds.Width, height = bounds.Height, stride = width * 3;
         var pixels = new byte[stride * height];
         var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 8 };
@@ -157,7 +193,21 @@ internal static class DevelopRenderer
             pixels[i + 2] = Channel(r);
         }
 
-        if (highDepth)
+        if (edit.Finish.Lens is { } lens)
+        {
+            var sampler = new LensSampler(source, lens, token);
+            Parallel.For(0, height, options, row =>
+            {
+                for (int column = 0; column < width; column++)
+                {
+                    if ((column & 63) == 0) token.ThrowIfCancellationRequested();
+                    var (u, v) = Original(column, row);
+                    var (r, g, b) = sampler.Sample(u, v);
+                    Adjust(row * stride + column * 3, u, v, r, g, b);
+                }
+            });
+        }
+        else if (highDepth)
         {
             // WPF transforms can silently convert Rgb48 to 8 bits. Read upright source blocks
             // directly and rotate while writing the final BGR pixels. Bound temporary storage.
@@ -210,7 +260,7 @@ internal static class DevelopRenderer
             var bitmap = source.Format == PixelFormats.Bgr24 ? source : new FormatConvertedBitmap(source, PixelFormats.Bgr24, null, 0);
             bitmap.CopyPixels(pixels, stride, 0);
             token.ThrowIfCancellationRequested();
-            Parallel.For(0, height, options, row =>
+            if (!neutral) Parallel.For(0, height, options, row =>
             {
                 int i = row * stride;
                 for (int column = 0; column < width; column++, i += 3)
@@ -222,6 +272,7 @@ internal static class DevelopRenderer
             });
         }
         token.ThrowIfCancellationRequested();
+        edit.Finish.Apply(pixels, width, height, options);
         var result = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null, pixels, stride);
         result.Freeze();
         token.ThrowIfCancellationRequested();

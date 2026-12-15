@@ -90,4 +90,93 @@ public sealed class FrameSlotLayoutTests
         Assert.Throws<InvalidDataException>(() => FrameRenderer.Render(photo, style with
         { TopLeft = FrameSlotContent.Title, Title = new string('W', 300) }));
     }
+
+    [TestMethod]
+    public void EmptyTitlePreservesNativeMatAndAccents()
+    {
+        var photo = Photo();
+        foreach (var template in Enum.GetValues<FrameTemplate>())
+        {
+            // The default camera plate has its own automatic metadata caption.
+            if (template == FrameTemplate.Camera) continue;
+            var style = new FrameStyle(template, Border: 8);
+            var native = FrameRenderer.Render(photo, style);
+            var empty = FrameRenderer.Render(photo, style with { BottomLeft = FrameSlotContent.Title });
+            Assert.AreEqual(native.PixelHeight, empty.PixelHeight, template.ToString());
+            CollectionAssert.AreEqual(Pixels(native), Pixels(empty), template.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void ExplicitSlotsIgnoreLegacyPlateSwitchesButRespectSelectedExposureFields()
+    {
+        var photo = Photo();
+        var style = new FrameStyle(FrameTemplate.Frost, ShowCamera: false, ShowParameters: false,
+            ShowLens: false, ShowAperture: false, TopLeft: FrameSlotContent.Camera,
+            TopCenter: FrameSlotContent.Lens, TopRight: FrameSlotContent.Parameters,
+            BottomCenter: FrameSlotContent.CameraAndParameters);
+        var result = FrameRenderer.Render(photo, style);
+        var expected = FrameRenderer.Render(photo, style with { ShowCamera = true, ShowLens = true, ShowParameters = true });
+        CollectionAssert.AreEqual(Pixels(expected), Pixels(result));
+        CollectionAssert.AreEqual(Pixels(result), Pixels(FrameRenderer.Render(photo with { Aperture = "" }, style)));
+    }
+
+    private static byte[] Pixels(BitmapSource image)
+    {
+        var bytes = new byte[image.PixelWidth * image.PixelHeight * 4];
+        image.CopyPixels(bytes, image.PixelWidth * 4, 0);
+        return bytes;
+    }
+
+    [TestMethod]
+    [DataRow((int)FrameTemplate.Film)]
+    [DataRow((int)FrameTemplate.Palette)]
+    public void CustomCaptionsKeepNativeAccentsOutsideThePhotograph(int template)
+    {
+        var photo = Photo();
+        var style = new FrameStyle((FrameTemplate)template, Border: 0, Title: "Study", Signature: "Kane",
+            BottomLeft: FrameSlotContent.Title, BottomCenter: FrameSlotContent.Parameters,
+            BottomRight: FrameSlotContent.Signature);
+        var result = FrameRenderer.Render(photo, style);
+        var native = FrameRenderer.Render(photo, new((FrameTemplate)template, Border: 0));
+        Assert.IsGreaterThan(native.PixelHeight, result.PixelHeight);
+        int start = photo.Width * photo.Height * 4;
+        var expected = Pixels(native)[start..];
+        CollectionAssert.AreEqual(expected, Pixels(result)[start..(start + expected.Length)]);
+    }
+
+    [TestMethod]
+    public async Task AllTemplatesRenderSixPositionsInReducedPreviewAndExport()
+    {
+        using var workspace = new TestWorkspace();
+        var file = FramingTests.Sample(workspace);
+        var preview = FramePhoto.Load(file, 300);
+        foreach (var template in Enum.GetValues<FrameTemplate>())
+        {
+            var style = new FrameStyle(template, Border: 0, Title: "Study", Signature: "Kane",
+                TopLeft: FrameSlotContent.Camera, TopCenter: FrameSlotContent.Lens, TopRight: FrameSlotContent.Number,
+                BottomLeft: FrameSlotContent.Title, BottomCenter: FrameSlotContent.Parameters,
+                BottomRight: FrameSlotContent.Signature);
+            var small = FrameRenderer.RenderPrint(preview, style, out _);
+            var directory = Directory.CreateDirectory(Path.Combine(workspace.Root, template.ToString()));
+            var path = await FrameExport.SaveAsync(file, style, directory.FullName, default, preview.SourceDigest);
+            using var stream = File.OpenRead(path);
+            var jpeg = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            Assert.AreEqual((jpeg.PixelHeight + 1) / 2, small.PixelHeight, template.ToString());
+            Assert.AreEqual((jpeg.PixelWidth + 1) / 2, small.PixelWidth, template.ToString());
+            foreach (var image in new[] { small, new FormatConvertedBitmap(jpeg, PixelFormats.Bgra32, null, 0) })
+            {
+                var pixels = Pixels(image);
+                int width = image.PixelWidth, band = width / 13;
+                foreach (int start in new[] { 0, image.PixelHeight - band })
+                for (int column = 0; column < 3; column++)
+                {
+                    var values = (from y in Enumerable.Range(start, band)
+                                  from x in Enumerable.Range(column * width / 3, width / 3)
+                                  select pixels[(y * width + x) * 4 + 1]).ToArray();
+                    Assert.IsGreaterThan(35, values.Max() - values.Min(), $"{template} width={width} y={start} column={column}");
+                }
+            }
+        }
+    }
 }

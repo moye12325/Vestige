@@ -7,7 +7,7 @@ using Vestige.Library;
 namespace Vestige.Imaging;
 
 internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, string Camera, string Lens,
-    string FocalLength, string Aperture, string Shutter, string Iso, string Make = "")
+    string FocalLength, string Aperture, string Shutter, string Iso, string Make = "", string CaptureDate = "")
 {
     internal string? SourceDigest { get; private init; }
 
@@ -73,6 +73,12 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
             ? "1/" + Number(1 / n) + " s" : n.ToString("0.######", CultureInfo.InvariantCulture) + " s");
         string iso = Tag(34855) is ushort sensitivity && sensitivity > 0 ? $"ISO {sensitivity}" : "";
 
+        string stamp = Clean(Tag(36867) as string);
+        if (stamp.Length == 0) stamp = Clean(Tag(36868) as string);
+        if (stamp.Length == 0) stamp = Clean(metadata?.GetQuery("/app1/ifd/{ushort=306}") as string);
+        string date = stamp.Length >= 10 && DateTime.TryParseExact(stamp[..10], "yyyy:MM:dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var taken) ? taken.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture) : "";
+
         // BitmapImage applies the embedded profile during decoding. Leave color management enabled.
         stream.Position = 0;
         var bitmap = new BitmapImage();
@@ -88,7 +94,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         bitmap.Freeze();
         if (orientation is >= 5 and <= 8) (width, height) = (height, width);
         return new(ImageThumbnails.Orient(bitmap, orientation), width, height, camera, lens, focal, aperture, shutter, iso,
-            Clean(metadata?.CameraManufacturer)) { SourceDigest = digest };
+            Clean(metadata?.CameraManufacturer), date) { SourceDigest = digest };
     }
 
     internal static void Verify(PhotoFile file)

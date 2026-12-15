@@ -44,6 +44,13 @@ public sealed class ReviewUiTests
                     window = new MainWindow(null, store, MoveSamples) { ShowActivated = false, WindowState = WindowState.Minimized };
                     window.Show();
                     Assert.IsNotNull(window.Icon);
+                    Assert.IsTrue(window.AllowDrop);
+                    var tileTemplate = (FrameworkElement)window.PhotoGrid.ItemTemplate.LoadContent();
+                    var fileLabel = (TextBlock)tileTemplate.FindName("FileLabel");
+                    Assert.IsNotNull(fileLabel);
+                    Assert.IsGreaterThan((byte)180, ((SolidColorBrush)fileLabel.Foreground).Color.R);
+                    var progress = (ProgressBar)window.FindName("ReviewProgress");
+                    Assert.IsNotNull(progress);
                     var icon = Application.GetResourceStream(new Uri("/Vestige;component/Assets/Vestige.ico", UriKind.Relative));
                     using (var stream = icon.Stream)
                     {
@@ -96,6 +103,9 @@ public sealed class ReviewUiTests
                     Assert.IsFalse(transfer.IsEnabled);
                     Invoke(window, "Mark", Decision.Kept, null);
                     Assert.IsTrue(transfer.IsEnabled);
+                    Assert.AreEqual(1d, progress.Value);
+                    Assert.AreEqual(1d, progress.Maximum);
+                    Assert.IsInstanceOfType<ListBox>(window.FindName("FilterPicker"));
                     Invoke(window, "UndoMark");
                     Assert.IsFalse(transfer.IsEnabled);
                     Invoke(window, "Mark", Decision.Rejected, null);
@@ -337,9 +347,18 @@ public sealed class ReviewUiTests
         try
         {
             Assert.IsNotNull(frame.Icon);
+            Assert.AreEqual(((SolidColorBrush)main.FindResource("Paper")).Color, ((SolidColorBrush)frame.Background).Color);
+            Assert.IsGreaterThan((byte)180, ((SolidColorBrush)frame.TitleInput.Foreground).Color.R);
+            Assert.IsLessThan((byte)80, ((SolidColorBrush)frame.TitleInput.Background).Color.R);
+            frame.PresetName.ApplyTemplate();
+            Assert.IsInstanceOfType<TextBox>(frame.PresetName.Template.FindName("PART_EditableTextBox", frame.PresetName));
             var preview = (Image)frame.FindName("PhotoPreview");
             var picker = (ListBox)frame.FindName("TemplatePicker");
-            await Until(() => preview.Source is BitmapSource { PixelWidth: 432, PixelHeight: 632 });
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 464, PixelHeight: 688 });
+            Assert.AreEqual("35 mm  f/2.8  1/250 s  ISO 200", frame.ParametersInput.Text);
+            Assert.AreEqual("2023.06.17", frame.DateInput.Text);
+            Assert.IsFalse(frame.ResetExif.IsEnabled);
+            Assert.AreEqual(Visibility.Collapsed, frame.PreviewNotice.Visibility);
             Assert.HasCount(12, picker.Items);
             static int CountImages(DependencyObject parent)
             {
@@ -348,7 +367,7 @@ public sealed class ReviewUiTests
                     count += CountImages(VisualTreeHelper.GetChild(parent, i));
                 return count;
             }
-            await Until(() => CountImages(picker) == 12);
+            await Until(() => CountImages(frame.Examples) == 6);
             Assert.IsNotNull(frame.FindName("SlotExample"));
             ((Button)frame.FindName("SlotExample")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var custom = (FrameStyle)Invoke(frame, "StyleOptions")!;
@@ -372,13 +391,15 @@ public sealed class ReviewUiTests
             ((Button)frame.FindName("ResetSlots")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.IsFalse(((FrameStyle)Invoke(frame, "StyleOptions")!).HasSlotLayout);
             picker.SelectedIndex = (int)FrameTemplate.Frost;
-            await Until(() => preview.Source is BitmapSource { PixelWidth: 480, PixelHeight: 680 });
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 480, PixelHeight: 692 });
             var blur = (Slider)frame.FindName("BlurSlider");
             Assert.IsTrue(blur.IsVisible);
-            var info = (CheckBox)frame.FindName("FrostInfoCheck");
+            var info = (CheckBox)frame.FindName("ShowMetadataCheck");
             var badge = (ComboBox)frame.FindName("BadgePicker");
             var corner = (Slider)frame.FindName("CornerSlider");
             var lift = (Slider)frame.FindName("LiftSlider");
+            Assert.IsTrue(badge.IsVisible);
+            info.IsChecked = false;
             Assert.IsFalse(badge.IsVisible);
             Assert.AreEqual((int)FrameBadge.Brand, badge.SelectedIndex);
             var brands = new BrandLogoWindow("Nikon", new BrandLogoCache(Path.Combine(inputs.Root,"brands")))
@@ -444,18 +465,29 @@ public sealed class ReviewUiTests
             await Until(() => preview.Source is BitmapSource { PixelWidth: 400 });
             original.IsChecked = false;
             ((Button)frame.FindName("NextPhoto")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await Until(() => preview.Source is BitmapSource { PixelWidth: 600, PixelHeight: 400 });
+            await Until(() => preview.Source is BitmapSource { PixelWidth: 648, PixelHeight: 496 });
+            Assert.AreEqual("50 mm  f/1.8  1/500 s  ISO 100", frame.ParametersInput.Text);
+            Assert.AreEqual(Visibility.Visible, frame.PreviewNotice.Visibility);
+            Assert.IsFalse(frame.ResetExif.IsEnabled);
+            frame.ParametersInput.Text = "35 mm  f/4";
+            Assert.IsTrue(frame.ResetExif.IsEnabled);
+            frame.ShowMetadataCheck.IsChecked = false;
+            Assert.AreEqual(Visibility.Collapsed, frame.PreviewNotice.Visibility);
+            frame.ShowMetadataCheck.IsChecked = true;
+            Assert.AreEqual("35 mm  f/4", frame.ParametersInput.Text);
+            frame.ResetExif.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.AreEqual("50 mm  f/1.8  1/500 s  ISO 100", frame.ParametersInput.Text);
             var border = (Slider)frame.FindName("BorderSlider");
             var save = (Button)frame.FindName("SaveOne");
             picker.SelectedIndex = (int)FrameTemplate.Adaptive;
             Assert.AreEqual(6d, border.Value);
             Assert.IsFalse(paper.IsVisible);
-            await Until(() => save.IsEnabled && preview.Source is BitmapSource { PixelWidth: 648, PixelHeight: 448 });
+            await Until(() => save.IsEnabled && preview.Source is BitmapSource { PixelWidth: 648, PixelHeight: 464 });
             border.Value = 7;
             picker.SelectedIndex = (int)FrameTemplate.Museum;
             ((TextBox)frame.FindName("TitleInput")).Text = "展览题名";
             ((TextBox)frame.FindName("SignatureInput")).Text = "STUDY / 01";
-            await Until(() => save.IsEnabled && preview.Source is BitmapSource { PixelWidth: 672, PixelHeight: > 482 });
+            await Until(() => save.IsEnabled && preview.Source is BitmapSource { PixelWidth: 712, PixelHeight: 544 });
             Assert.IsTrue(((StackPanel)frame.FindName("TitleArea")).IsVisible);
             Assert.IsTrue(paper.IsVisible);
             picker.SelectedIndex = (int)FrameTemplate.Adaptive;
@@ -536,7 +568,7 @@ public sealed class ReviewUiTests
             Assert.IsNotNull(((FrameStyle)Invoke(frame, "StyleOptions")!).Mark);
             Assert.AreEqual((int)FrameRatio.Square, ratio.SelectedIndex);
             Assert.AreEqual("STUDY / 01", ((TextBox)frame.FindName("SignatureInput")).Text);
-            Assert.AreEqual("", ((TextBox)frame.FindName("TitleInput")).Text);
+            Assert.AreEqual("展览题名", ((TextBox)frame.FindName("TitleInput")).Text);
             await Until(() => save.IsEnabled && preview.Source is BitmapSource bmp && bmp.PixelWidth == bmp.PixelHeight);
             var stored = new FramePresets(Path.Combine(inputs.Root, "presets.json"));
             stored.Save("落款方图", stored.Get("落款方图") with { Font = "Vestige_Missing_Font_9A83" });
@@ -545,7 +577,7 @@ public sealed class ReviewUiTests
             StringAssert.Contains(((TextBlock)frame.FindName("SettingsNote")).Text, "未安装");
             ratio.SelectedIndex = 0;
             picker.SelectedIndex = (int)FrameTemplate.Film;
-            await Until(() => save.IsEnabled && preview.Source is BitmapSource { PixelWidth: 632, PixelHeight: > 432 });
+            await Until(() => save.IsEnabled && preview.Source is BitmapSource { PixelWidth: 656, PixelHeight: 464 });
             Assert.AreEqual(2, ((FrameStyle)Invoke(frame, "StyleOptions")!).Number);
             using var single = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", new[] { second }, single.Root)!;

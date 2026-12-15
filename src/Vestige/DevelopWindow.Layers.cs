@@ -58,6 +58,7 @@ public partial class DevelopWindow
         FinishGesture();
         EndDrawing();
         ShowMask.IsChecked = false;
+        StopPicking();
         selectedLayer = LayerPicker.SelectedIndex - 1;
         SyncControls(renderPreview: false);
     }
@@ -122,7 +123,7 @@ public partial class DevelopWindow
     private void OnShowMask(object sender, RoutedEventArgs e)
     {
         if (syncing) return;
-        if (ShowMask.IsChecked == true) ExitCrop();
+        if (ShowMask.IsChecked == true) { ExitWipe(); FitDetail(); ExitCrop(); }
         UpdateOverlay();
         UpdateButtons();
         if (render == null && saving == null) PreviewStatus();
@@ -131,7 +132,7 @@ public partial class DevelopWindow
     private void PreviewStatus()
     {
         Status.Text = drawing != DrawingTool.None ? DrawingHint : ShowMask.IsChecked == true
-            ? "红色为蒙版范围。按 O 隐藏后可导出。" : $"预览按窗口缩放，另存尺寸 {Dimensions(session.Current.Crop)}。";
+            ? "红色为蒙版范围。按 O 隐藏后可导出。" : $"另存尺寸 {Dimensions(session.Current.Crop)}。";
     }
 
     private async void UpdateOverlay()

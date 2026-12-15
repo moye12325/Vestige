@@ -27,6 +27,41 @@ public sealed class RejectedReviewOperationTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ConfirmationDistinguishesContentEvenWhenAllMetadataMatches(bool changeRaw)
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.cr3"));
+        var snapshot = Snapshot(jpg);
+        RejectedReviewGroup ReadGroup() => RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot).Groups.Single();
+        var before = ReadGroup();
+        ChangeWithoutResizing(changeRaw ? raw : jpg, false);
+        // Simulate a filesystem reporting the very same file ID and change time for both writes.
+        var after = ReadGroup() with { JpegSource = before.JpegSource, RawSource = before.RawSource };
+        Assert.AreNotEqual(before, after);
+    }
+
+    [TestMethod]
+    public void AnUnreadableRawCannotBeApprovedOrRecycledByMetadataAlone()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = w.CreateFile("photo.cr3");
+        var snapshot = Snapshot(jpg);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        Assert.HasCount(1, plan.Groups);
+        using var writer = File.Open(raw, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        var result = plan.Execute(() => snapshot, _ => throw new AssertFailedException("Unexpected recycle"));
+        Assert.HasCount(2, result);
+        Assert.IsTrue(result.All(r => !r.Succeeded));
+        var locked = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        Assert.IsEmpty(locked.Groups);
+        Assert.HasCount(1, locked.Diagnostics);
+    }
+
+    [TestMethod]
     public void ReplacingJpegWhileRawIsProcessedPreservesNewFile()
     {
         using var w = new TestWorkspace();

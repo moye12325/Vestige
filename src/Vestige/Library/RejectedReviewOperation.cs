@@ -1,8 +1,10 @@
 using System.IO;
+using System.Security.Cryptography;
 
 namespace Vestige.Library;
 
-internal sealed record RejectedReviewGroup(KeptRawFiles.Source JpegSource, KeptRawFiles.Source? RawSource)
+internal sealed record RejectedReviewGroup(KeptRawFiles.Source JpegSource, KeptRawFiles.Source? RawSource,
+    string JpegDigest, string? RawDigest)
 {
     public PhotoFile Image => JpegSource.Photo;
     public PhotoFile? Raw => RawSource?.Photo;
@@ -51,7 +53,7 @@ internal sealed class RejectedReviewOperation
                     if (snapshot.Decisions.GetValueOrDefault(PhotoIdentity.From(raw!.Photo)) == Decision.Kept)
                     { diagnostics.Add($"{image.RelativePath}：对应 RAW 已标记保留，整组跳过；请先复查 RAW 决定。"); continue; }
                 }
-                groups.Add(new(current, raw));
+                groups.Add(new(current, raw, Digest(folder, current), raw is null ? null : Digest(folder, raw)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             { diagnostics.Add($"{image.RelativePath}：无法安全核对文件，跳过（{e.Message}）。"); }
@@ -90,7 +92,8 @@ internal sealed class RejectedReviewOperation
                 }
                 var file = group.Files[i];
                 var expected = i == 0 && group.RawSource is not null ? group.RawSource : group.JpegSource;
-                if (!SafeIdentity(file.FullPath, folder, out var current) || current != expected)
+                if (!SafeIdentity(file.FullPath, folder, out var current) || current != expected ||
+                    (i > 0 && !StillMatches(folder, group.JpegSource, group.JpegDigest)))
                 {
                     outcomes.AddRange(group.Files.Skip(i).Select(f => new RecycleFileResult(f.FullPath, false, "执行前文件已变化，跳过。")));
                     break;
@@ -107,6 +110,23 @@ internal sealed class RejectedReviewOperation
         return outcomes.AsReadOnly();
     }
 
+    // An in-place write can leave file ID, size and both timestamps unchanged within one clock tick.
+    // Stream bytes only for explicit recycle review, without decoding either image.
+    private static string Digest(string root, KeptRawFiles.Source source)
+    {
+        using var pins = new KeptRawFiles();
+        pins.PinDirectory(Path.GetDirectoryName(source.Photo.FullPath)!);
+        using var input = KeptRawFiles.OpenVerified(root, source);
+        return Convert.ToHexString(SHA256.HashData(input));
+    }
+
+    // Recheck the remaining JPEG after an intervening call to the Windows recycle bin.
+    private static bool StillMatches(string root, KeptRawFiles.Source source, string digest)
+    {
+        try { return Digest(root, source) == digest; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     private static bool IsJpeg(string path) => Path.GetExtension(path).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
         Path.GetExtension(path).Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
 
@@ -118,7 +138,7 @@ internal sealed class RejectedReviewOperation
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar)) return false;
         try
         {
-            // Capture identity and change time without opening image data, including for RAW.
+            // Exclude unsafe paths and protected pairs before reading any file contents.
             using var pins = new KeptRawFiles();
             pins.PinDirectory(Path.GetDirectoryName(fullPath)!);
             photo = KeptRawFiles.Snapshot(root, fullPath);

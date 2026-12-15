@@ -60,6 +60,24 @@ public sealed class DevelopGestureTests
     });
 
     [TestMethod]
+    public void OpeningFilmstripOnShortDisplayMakesRoomForFullPointCurve() => WithWindow((w, mouse) =>
+    {
+        w.Adjustments.Height = 660;
+        w.UpdateLayout();
+        Assert.IsTrue(w.HistogramPanel.IsExpanded);
+        w.Filmstrip.Visibility = Visibility.Visible;
+        w.Adjustments.Height -= w.Filmstrip.Height;
+        w.UpdateLayout();
+        mouse.ShowCurve();
+        Assert.IsFalse(w.HistogramPanel.IsExpanded);
+        Assert.IsGreaterThanOrEqualTo(w.CurveSection.ActualHeight, w.AdjustmentsScroll.ViewportHeight);
+        Assert.AreEqual(248, w.CurvePlot.ActualHeight);
+        w.Adjustments.Height = 700;
+        w.UpdateLayout();
+        Assert.IsTrue(w.HistogramPanel.IsExpanded);
+    });
+
+    [TestMethod]
     public void FocusingCurveRevealsReadoutAndResetRestoresOnlyCurrentChannel() => WithWindow((w, mouse) =>
     {
         w.Filmstrip.Visibility = Visibility.Visible;
@@ -580,6 +598,7 @@ public sealed class DevelopGestureTests
         }
         public void Histogram(double x, double y, string action)
         {
+            window.HistogramPanel.IsExpanded = true;
             window.UpdateLayout();
             var histogram = (FrameworkElement)window.FindName("HistogramPlot");
             Send(histogram.TranslatePoint(new Point(histogram.ActualWidth * x, histogram.ActualHeight * y),

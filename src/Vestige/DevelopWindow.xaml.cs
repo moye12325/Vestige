@@ -44,12 +44,14 @@ public partial class DevelopWindow : Window
         InitializeWheels();
         BandPicker.SelectedIndex = 0;
         CurveChannels.SelectedIndex = 1;
-        SizeChanged += (_, e) =>
+        SizeChanged += (_, _) => UpdatePanelLayout();
+        Adjustments.SizeChanged += (_, e) =>
         {
-            UpdatePanelLayout();
-            if (e.HeightChanged && (e.PreviousSize.Height < 670) != (e.NewSize.Height < 670))
-                HistogramPanel.IsExpanded = e.NewSize.Height >= 670;
-            else if (e.PreviousSize.Height == 0 && e.NewSize.Height < 670) HistogramPanel.IsExpanded = false;
+            // The filmstrip and wrapping toolbars can shrink the sidebar without resizing the window.
+            const double fullPanelHeight = 640;
+            if (e.HeightChanged && (e.PreviousSize.Height == 0 ||
+                (e.PreviousSize.Height < fullPanelHeight) != (e.NewSize.Height < fullPanelHeight)))
+                HistogramPanel.IsExpanded = e.NewSize.Height >= fullPanelHeight;
         };
         DpiChanged += (_, _) => PositionDetail();
         PhotoLabel.Text = file.Name;

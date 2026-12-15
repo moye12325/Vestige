@@ -32,6 +32,11 @@ function Assert-WorkflowReport($result) {
         !($signature.transparent -is [bool] -and $signature.transparent)) {
         throw 'Transparent signature PNG verification failed.'
     }
+    $develop = $result.develop
+    if ($develop.bitsPerChannel -ne 16 -or !$develop.matchedRaw -or !$develop.pixelMatch -or !$develop.framedPixelMatch -or
+        $develop.width -le 0 -or $develop.height -le 0) {
+        throw 'Paired RAW, automatic adjustments or framed 16-bit PNG read-back failed.'
+    }
     $frame = $result.frame
     if ($frame.sourceWidth -ne 600 -or $frame.sourceHeight -ne 400 -or $frame.width -ne 680 -or $frame.height -ne 680 -or
         !($frame.signatureVisible -is [bool] -and $frame.signatureVisible)) {
@@ -90,4 +95,4 @@ try {
     if (!$application.HasExited) { Stop-Process -Id $application.Id }
 }
 Get-Content -LiteralPath $report
-Write-Output 'Package verification passed: local runtimes, RAW, SQLite, card import, signature, framed JPEG read-back, cleanup, missing-CRT rejection, and application startup.'
+Write-Output 'Package verification passed: local runtimes, RAW, SQLite, card import, auto-adjusted and framed 16-bit RAW PNG, signature, framed JPEG read-back, cleanup, missing-CRT rejection, and application startup.'

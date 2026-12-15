@@ -186,6 +186,8 @@
                         Click="OnCompareLayout" ToolTip="切换左右 (Y)、上下 (Alt+Y)、分屏 (Shift+Y)" />
                 <CheckBox x:Name="Compare" Content="查看原图" IsEnabled="False" Foreground="White" VerticalAlignment="Center"
                           Margin="8,0,20,0" Checked="OnCompare" Unchecked="OnCompare" ToolTip="切换原图与调整效果 (\)" />
+                <Button x:Name="AutoTone" Content="自动调色" Margin="0,0,8,0" Background="#305481" Click="OnAutoTone"
+                        ToolTip="根据原图调整全局明暗与色彩，保留白平衡和局部蒙版 (Ctrl+U)" IsEnabled="False" />
                 <Button x:Name="UndoButton" Content="撤销" ToolTip="Ctrl+Z" Click="OnUndo" IsEnabled="False" />
                 <Button x:Name="RedoButton" Content="重做" ToolTip="Ctrl+Y" Click="OnRedo" Margin="6,0" IsEnabled="False" />
                 <Button x:Name="ResetButton" Content="重置" Click="OnReset" IsEnabled="False" />
@@ -200,12 +202,17 @@
         </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="16,9">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button x:Name="CancelButton" Margin="0,0,8,0" Click="OnCancel" Content="取消导出" Visibility="Collapsed" />
-                <Button x:Name="ExportButton" Content="另存 JPEG…" Foreground="#F5F8FF" Background="#315FA1" FontWeight="SemiBold"
+                <Button x:Name="CancelButton" Margin="0,0,8,0" Content="取消保存" Visibility="Collapsed" />
+                <Button x:Name="RevealFolder" Margin="0,0,8,0" Content="打开目录" Visibility="Collapsed" />
+                <CheckBox x:Name="JpegOutput" Content="JPEG（有损）" VerticalAlignment="Center" ToolTip="默认 PNG 无损编码。勾选后使用 8 位 JPEG，质量 95。" />
+                <Button x:Name="ChooseFolder" Margin="4,0,8,0" Content="目录…" />
+                <Button x:Name="ExportButton" Content="保存副本" ToolTip="全尺寸保存到所选目录 (Ctrl+S)，默认 PNG" Foreground="#F5F8FF" Background="#315FA1" FontWeight="SemiBold"
                         Click="OnExport" IsEnabled="False" />
             </StackPanel>
-            <TextBlock x:Name="Status" Text="正在准备预览…" Foreground="#D2D2D2" VerticalAlignment="Center"
-                       TextWrapping="Wrap" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock x:Name="Status" Text="正在准备预览…" Foreground="#D2D2D2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="SaveStatus" Visibility="Collapsed" Foreground="#B4D2FF" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
         </DockPanel>
         <DockPanel x:Name="Filmstrip" DockPanel.Dock="Bottom" Height="84" Background="#1A1B1D" Visibility="Collapsed" LastChildFill="True">
             <StackPanel DockPanel.Dock="Left" Width="134" VerticalAlignment="Center" Margin="6,0,8,0">
@@ -220,7 +227,7 @@
                 <Button x:Name="PasteDevelop" Content="粘贴调整" Click="OnPasteDevelop" Margin="0,4,0,0" ToolTip="应用到当前照片，保留本图的构图和蒙版 (Ctrl+Shift+V)" />
             </StackPanel>
             <Button DockPanel.Dock="Right" x:Name="BatchDevelop" Click="OnBatchDevelop" Margin="4,0,0,0" VerticalAlignment="Center"
-                    Content="批量处理…" ToolTip="选择多张照片，同步指定调整或导出 JPEG" />
+                    Content="批量处理…" ToolTip="选择多张照片，同步指定调整或导出 PNG / JPEG" />
             <StackPanel x:Name="FilmItems" Orientation="Horizontal" SizeChanged="OnFilmSizeChanged" ClipToBounds="True" />
         </DockPanel>
         <ScrollViewer x:Name="LibraryPanel" DockPanel.Dock="Left" Width="216" Background="#27282A"
@@ -370,7 +377,7 @@
                     <StackPanel>
                         <DockPanel Margin="0,3,0,7">
                             <CheckBox x:Name="Monochrome" Foreground="White" Content="黑白" Click="OnMonochrome" />
-                            <Button Content="自动色调" HorizontalAlignment="Right" Click="OnAutoTone" MinHeight="23" Padding="10,2" />
+                            <Button Content="自动调色" ToolTip="调整全图 (Ctrl+U)" HorizontalAlignment="Right" Click="OnAutoTone" MinHeight="23" Padding="10,2" />
                         </DockPanel>
                         <UniformGrid Columns="3" x:Name="BalanceTools" Margin="0,0,0,4">
                             <Button x:Name="PickBalance" Content="吸管  W" Style="{StaticResource Preset}" Click="OnBalance" ToolTip="在画面中点选中性灰，Esc 退出" />

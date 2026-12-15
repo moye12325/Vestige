@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json.Serialization;
 
 namespace Vestige.Imaging;
@@ -77,10 +78,11 @@ internal sealed record DevelopPointCurves
         if (Master == null || Red == null || Green == null || Blue == null) throw new ArgumentException(nameof(DevelopPointCurves));
     }
 
-    public void Apply(byte[] pixels, int width, int height, ParallelOptions options)
+    public void Apply<T>(T[] pixels, int width, int height, ParallelOptions options) where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
     {
-        byte[] Build(DevelopPointCurve curve) => Enumerable.Range(0, 256)
-            .Select(i => (byte)Math.Clamp(Math.Round(curve.Map(Master.Map(i))), 0, 255)).ToArray();
+        int scale = int.CreateChecked(T.MaxValue) / 255;
+        T[] Build(DevelopPointCurve curve) => Enumerable.Range(0, 255 * scale + 1)
+            .Select(i => T.CreateSaturating(Math.Round(curve.Map(Master.Map(i / (double)scale)) * scale))).ToArray();
         var r = Build(Red);
         var g = Build(Green);
         var b = Build(Blue);
@@ -88,9 +90,9 @@ internal sealed record DevelopPointCurves
         {
             for (int i = y * width * 3; i < (y + 1) * width * 3; i += 3)
             {
-                pixels[i] = b[pixels[i]];
-                pixels[i + 1] = g[pixels[i + 1]];
-                pixels[i + 2] = r[pixels[i + 2]];
+                pixels[i] = b[int.CreateChecked(pixels[i])];
+                pixels[i + 1] = g[int.CreateChecked(pixels[i + 1])];
+                pixels[i + 2] = r[int.CreateChecked(pixels[i + 2])];
             }
         });
     }

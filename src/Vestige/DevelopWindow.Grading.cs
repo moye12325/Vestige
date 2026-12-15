@@ -79,7 +79,7 @@ public partial class DevelopWindow
 
     private void OnWheelPress(object sender, MouseButtonEventArgs e)
     {
-        if (original == null || saving != null || SelectedLayer != null) return;
+        if (original == null || SelectedLayer != null) return;
         FinishGesture();
         ClearTools();
         var wheel = (Canvas)sender;
@@ -98,7 +98,7 @@ public partial class DevelopWindow
 
     private void OnWheelKey(object sender, KeyEventArgs e)
     {
-        if (original == null || saving != null || SelectedLayer != null ||
+        if (original == null || SelectedLayer != null ||
             e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down or Key.Home)) return;
         FinishGesture();
         ClearTools();

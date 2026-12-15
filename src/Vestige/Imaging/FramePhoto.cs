@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vestige.Library;
 
@@ -30,10 +31,12 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         new[] { style.ShowFocalLength ? FocalLength : "", style.ShowAperture ? Aperture : "",
             style.ShowShutter ? Shutter : "", style.ShowIso ? Iso : "" }.Where(value => value.Length > 0));
 
+    internal static bool Supports(string path) => RawFileAssociations.IsJpeg(Path.GetExtension(path)) || PhotoExport.IsPng(path);
+
     public static FramePhoto Load(PhotoFile file, int previewEdge = 0)
     {
-        if (!RawFileAssociations.IsJpeg(Path.GetExtension(file.FullPath)))
-            throw new InvalidDataException("装裱仅支持 JPG / JPEG 成片。");
+        if (!Supports(file.FullPath))
+            throw new InvalidDataException("装裱仅支持 JPG / JPEG / PNG 成片。");
         using var stream = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         return Load(file, stream, previewEdge);
     }
@@ -50,14 +53,30 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
             if (expectedDigest != null && expectedDigest != digest)
                 throw new IOException("源照片内容与预览不一致，请重新选择照片。");
         }
-        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
-        if (decoder is not JpegBitmapDecoder) throw new InvalidDataException("文件内容不是 JPEG。");
+        bool png = PhotoExport.IsPng(file.FullPath);
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnDemand);
+        if (png ? decoder is not PngBitmapDecoder : decoder is not JpegBitmapDecoder)
+            throw new InvalidDataException("文件内容与扩展名不一致。");
         var frame = decoder.Frames[0];
         int orientation = ImageThumbnails.ReadOrientation(frame);
         int width = frame.PixelWidth, height = frame.PixelHeight;
         if ((long)width * height > ImageThumbnails.MaxActualSizePixels)
             throw new InvalidDataException("照片超过 7200 万像素，无法全尺寸装裱。");
-        var metadata = frame.Metadata as BitmapMetadata;
+        // Reapplying the output sRGB profile changes some 8-bit samples by one level.
+        // Only skip conversion for the exact working profile or untagged PNG files.
+        bool workingPng = png && frame.ColorContexts?.Any(c => !IsSrgb(c)) != true;
+        if (png && (frame.Format.BitsPerPixel > 32 || frame.Format == PixelFormats.Gray16))
+        {
+            if (frame.Format != PixelFormats.Rgb48 || !workingPng)
+                throw new InvalidDataException("高位深装裱仅支持无透明通道的 16 位 sRGB 彩色 PNG。");
+            if (previewEdge == 0)
+            {
+                var copy = new WriteableBitmap(frame);
+                copy.Freeze();
+                return new(copy, width, height, "", "", "", "", "", "") { SourceDigest = digest };
+            }
+        }
+        var metadata = png ? null : frame.Metadata as BitmapMetadata;
         object? Tag(int id) => metadata?.GetQuery($"/app1/ifd/exif/{{ushort={id}}}");
         static string Clean(string? value) => (value ?? "").Trim('\0', ' ').ReplaceLineEndings(" ");
         string Ratio(int id, Func<double, string> format)
@@ -79,10 +98,11 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         string date = stamp.Length >= 10 && DateTime.TryParseExact(stamp[..10], "yyyy:MM:dd", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var taken) ? taken.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture) : "";
 
-        // BitmapImage applies the embedded profile during decoding. Leave color management enabled.
+        // BitmapImage applies the embedded profile for photos outside the working space.
         stream.Position = 0;
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
+        if (workingPng) bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
         bitmap.StreamSource = stream;
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
         if (previewEdge > 0 && Math.Max(width, height) > previewEdge)
@@ -95,6 +115,18 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         if (orientation is >= 5 and <= 8) (width, height) = (height, width);
         return new(ImageThumbnails.Orient(bitmap, orientation), width, height, camera, lens, focal, aperture, shutter, iso,
             Clean(metadata?.CameraManufacturer), date) { SourceDigest = digest };
+    }
+
+    private static bool IsSrgb(ColorContext context)
+    {
+        static byte[] Profile(ColorContext color)
+        {
+            using var stream = color.OpenProfileStream();
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            return bytes.ToArray();
+        }
+        return Profile(context).AsSpan().SequenceEqual(Profile(new ColorContext(PixelFormats.Bgra32)));
     }
 
     internal static void Verify(PhotoFile file)

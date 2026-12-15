@@ -108,6 +108,11 @@ public partial class DevelopWindow
             if (!e.IsRepeat) OnBalance(PickBalance, e);
             return true;
         }
+        if (modifiers == ModifierKeys.Control && e.Key == Key.U && AutoTone.IsEnabled)
+        {
+            if (!e.IsRepeat) OnAutoTone(AutoTone, e);
+            return true;
+        }
         if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.U && BalanceTools.IsEnabled)
         {
             if (!e.IsRepeat) OnBalance(AutoBalance, e);

@@ -75,7 +75,8 @@
                     <Border Height="1" Background="#30353D" Margin="0,18" />
                     <TextBlock Text="导出各自的修改版" FontSize="15" FontWeight="SemiBold" />
                     <CheckBox x:Name="IncludeSource" Content="同时导出当前照片" Checked="OnSelection" Unchecked="OnSelection" />
-                    <TextBlock Text="使用各图现有调整。输出全尺寸 JPEG，跳过同名冲突。" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,10" />
+                    <TextBlock Text="使用各图现有调整。默认全尺寸 PNG 无损编码，跳过同名冲突。" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,10" />
+                    <CheckBox x:Name="JpegOutput" Content="改用 JPEG（8 位有损，质量 95）" />
                     <Button x:Name="Export" Click="OnExport" />
                 </StackPanel>
             </ScrollViewer>

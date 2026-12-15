@@ -54,6 +54,8 @@
                                       ToolTip="直接选择一张本地 RAW，保持当前审片设置" />
                             <MenuItem Foreground="#1B2029" x:Name="PhotoshopButton" Header="用 Photoshop 打开…" IsEnabled="False" Click="OnPhotoshop"
                                       ToolTip="核对当前 JPG 或明确选择对应 RAW，再交给 Photoshop" />
+                            <Separator />
+                            <MenuItem Foreground="#1B2029" x:Name="UserGuideButton" Header="使用手册" InputGestureText="F1" Click="OnUserGuide" />
                         </MenuItem>
                     </Menu>
                     <Button x:Name="DevelopToolbarButton" Visibility="{Binding Visibility, ElementName=FolderHeader}" AutomationProperties.Name="调色" ToolTipService.ShowOnDisabled="True" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
@@ -67,9 +69,12 @@
                             <TextBlock Text="调色" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="RawDevelopToolbarButton" Content="调色 RAW 原片" Style="{StaticResource WorkspaceButton}"
+                            Margin="0,0,8,0" Click="OnDevelopRaw" ToolTipService.ShowOnDisabled="True"
+                            ToolTip="选中一张 JPEG，直接打开同名 RAW。无需开启审查 RAW。也可以直接选择 RAW 文件。" />
                     <Button x:Name="FrameButton" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
                             Background="{StaticResource SelectedPaper}" Foreground="{StaticResource StudioInk}"
-                            Click="OnFrame" AutomationProperties.Name="装裱" ToolTip="装裱勾选的 JPEG 或当前照片，另存分享副本">
+                            Click="OnFrame" AutomationProperties.Name="装裱" ToolTip="装裱勾选的 JPEG、PNG 或当前照片，另存分享副本">
                         <StackPanel Orientation="Horizontal">
                             <Path Stroke="{StaticResource Accent}" StrokeThickness="1.4" VerticalAlignment="Center" Margin="0,0,7,0"
                                   Data="M1,1 H17 V15 H1 Z M4,4 H14 V11 H4 Z" />
@@ -344,6 +349,8 @@
                 <Button x:Name="ClosePreviewButton" DockPanel.Dock="Left" Content="← 返回网格" Click="OnClosePreview"
                         Style="{StaticResource WorkspaceButton}" ToolTip="返回网格 (Esc)" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="PreviewRawDevelopButton" Content="调色 RAW 原片" Margin="0,0,8,0" Click="OnDevelopRaw"
+                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="打开当前侧照片对应的 RAW 原片" />
                     <Button x:Name="PreviewDevelopButton" Content="调色…" Margin="0,0,8,0" Click="OnDevelop"
                             IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="调色实验 · 调整当前侧的 JPEG 或 RAW" />
                     <Button x:Name="PreviewPhotoshopButton" Content="Photoshop…" Margin="0,0,8,0" Click="OnPhotoshop"

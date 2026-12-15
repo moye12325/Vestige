@@ -43,10 +43,10 @@ public partial class DevelopWindow
 
     private void UpdateFilmControls()
     {
-        Filmstrip.IsEnabled = !loadingPhoto && saving == null;
+        Filmstrip.IsEnabled = !loadingPhoto;
         PreviousDevelop.IsEnabled = filmIndex > 0;
         NextDevelop.IsEnabled = filmIndex + 1 < film.Length;
-        BatchDevelop.IsEnabled = original != null && archive != null && currentPhoto.ArchiveError == null;
+        BatchDevelop.IsEnabled = !single.Running && original != null && archive != null && currentPhoto.ArchiveError == null;
         CopyDevelop.IsEnabled = original != null;
         PasteDevelop.IsEnabled = original != null && copiedSettings != null;
         FilmPosition.Text = $"{filmIndex + 1:N0}  /  {film.Length:N0}";
@@ -107,7 +107,7 @@ public partial class DevelopWindow
 
     private async Task SwitchPhotoAsync(int index)
     {
-        if (closed || loadingPhoto || saving != null || index == filmIndex || index < 0 || index >= film.Length) return;
+        if (closed || loadingPhoto || index == filmIndex || index < 0 || index >= film.Length) return;
         FinishGesture();
         if (!FlushArchive()) { Status.Text = ArchiveStatus.ToolTip.ToString(); return; }
         ClearTools();
@@ -165,7 +165,7 @@ public partial class DevelopWindow
 
     private void OnPasteDevelop(object sender, RoutedEventArgs e)
     {
-        if (copiedSettings != null && original != null && saving == null)
+        if (copiedSettings != null && original != null)
             ApplyRecipe(copiedSettings with { Crop = session.Current.Crop, Layers = Layers });
     }
 

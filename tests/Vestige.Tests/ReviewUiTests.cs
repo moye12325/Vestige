@@ -71,6 +71,22 @@ public sealed class ReviewUiTests
                         Assert.IsGreaterThanOrEqualTo(brand.TranslatePoint(new Point(brand.ActualWidth, 0), header).X,
                             actions.TranslatePoint(new Point(0, 0), header).X);
                     }
+                    var help = (MenuItem)window.FindName("UserGuideButton");
+                    Assert.IsNotNull(help);
+                    help.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    var guide = window.OwnedWindows.Cast<Window>().Single();
+                    try
+                    {
+                        var topics = (ListBox)guide.FindName("Topics");
+                        var chapter = (TextBox)guide.FindName("Chapter");
+                        Assert.IsGreaterThanOrEqualTo(8, topics.Items.Count);
+                        topics.SelectedItem = "RAW 原片调色";
+                        StringAssert.Contains(chapter.Text, "调色 RAW 原片");
+                        topics.SelectedItem = "保存与画质";
+                        StringAssert.Contains(chapter.Text, "16 位");
+                        StringAssert.Contains(chapter.Text, "Ctrl+S");
+                    }
+                    finally { guide.Close(); }
                     var card = (MenuItem)window.FindName("CardImportButton");
                     Assert.IsNotNull(card);
                     Assert.IsTrue(card.IsEnabled);
@@ -581,7 +597,8 @@ public sealed class ReviewUiTests
             Assert.AreEqual(2, ((FrameStyle)Invoke(frame, "StyleOptions")!).Number);
             using var single = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", new[] { second }, single.Root)!;
-            await (Task)Invoke(frame, "ExportAsync")!;
+            Assert.AreEqual(Visibility.Collapsed, frame.ExportPanel.Visibility, "A single save must stay in the editor");
+            Assert.IsTrue(File.Exists(FrameExport.Destination(second, single.Root)));
             using var cancelled = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", selected, cancelled.Root)!;
             Assert.IsTrue(((Button)frame.FindName("StartButton")).IsEnabled);

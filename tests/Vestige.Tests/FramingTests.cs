@@ -377,7 +377,7 @@ public sealed class FramingTests
         string raw = ws.CreateFile("春日.ARW");
         var before = File.ReadAllBytes(original.FullPath);
         using var locked = File.Open(raw, FileMode.Open, FileAccess.Read, FileShare.None);
-        string path = await FrameExport.SaveAsync(original, new(Border: 5), ws.Root, default);
+        string path = await FrameExport.SaveAsync(original, new(Border: 5), ws.Root, default, jpeg: true);
         Assert.AreNotEqual(original.FullPath, path);
         Assert.AreEqual(Decision.Kept, store.Load(ws.Root).Decisions[id]);
         Assert.AreEqual(raw, RawFileAssociations.Find(original).MatchedRawPath);

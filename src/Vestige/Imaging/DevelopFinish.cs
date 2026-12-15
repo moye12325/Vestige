@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json.Serialization;
 
 namespace Vestige.Imaging;
@@ -32,20 +33,23 @@ internal sealed record DevelopFinish([property: JsonRequired] int Sharpen = 0, [
         return ((x & 255) + ((x >> 8) & 255) + ((x >> 16) & 255)) / 765f - .5f;
     }
 
-    public void Apply(byte[] pixels, int width, int height, ParallelOptions options)
+    public void Apply<T>(T[] pixels, int width, int height, ParallelOptions options) where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
     {
+        int scale = int.CreateChecked(T.MaxValue) / 255;
         if (this == Neutral) return;
         Points?.Apply(pixels, width, height, options);
         Presence?.Apply(pixels, width, height, options);
         if (Grade == null && Sharpen == 0 && Denoise == 0 && Vignette == 0 && Grain == 0) return;
-        var grading = Grade?.BuildTable();
+        var grading = Grade?.BuildTable(scale);
         bool detail = Sharpen != 0 || Denoise != 0;
         // Keep only luminance for the detail pass. Rows can then be modified independently.
-        byte[] luma = detail ? new byte[width * height] : [];
+        int Luma(int i) => (19 * int.CreateChecked(pixels[3 * i]) + 183 * int.CreateChecked(pixels[3 * i + 1]) +
+            54 * int.CreateChecked(pixels[3 * i + 2]) + 128) >> 8;
+        int[] luma = detail ? new int[width * height] : [];
         if (detail) Parallel.For(0, height, options, y =>
         {
             for (int i = y * width; i < (y + 1) * width; i++)
-                luma[i] = (byte)((19 * pixels[3 * i] + 183 * pixels[3 * i + 1] + 54 * pixels[3 * i + 2] + 128) >> 8);
+                luma[i] = Luma(i);
         });
         Parallel.For(0, height, options, y =>
         {
@@ -61,7 +65,7 @@ internal sealed record DevelopFinish([property: JsonRequired] int Sharpen = 0, [
                     int c = luma[i];
                     int left = luma[x > 0 ? i - 1 : i], right = luma[x < width - 1 ? i + 1 : i];
                     int top = luma[y > 0 ? i - width : i], bottom = luma[y < height - 1 ? i + width : i];
-                    float high = c - (left + right + top + bottom) * .25f;
+                    float high = (c - (left + right + top + bottom) * .25f) / scale;
                     float attenuation = 1 - .008f * Denoise / (1 + high * high / 576f);
                     shift = high * (attenuation * (1 + Sharpen * .0075f) - 1);
                 }
@@ -69,12 +73,12 @@ internal sealed record DevelopFinish([property: JsonRequired] int Sharpen = 0, [
                 float distance = .5f * (u * u + v * v);
                 float falloff = Vignette * .008f * distance * distance;
                 if (Grain != 0) shift += Grain * Noise(i);
-                var tint = grading == null ? default : grading[(19 * pixels[3 * i] + 183 * pixels[3 * i + 1] + 54 * pixels[3 * i + 2] + 128) >> 8];
+                var tint = grading == null ? default : grading[Luma(i)];
                 for (int j = 3 * i; j < 3 * i + 3; j++)
                 {
-                    float value = pixels[j] + shift + tint[3 * i + 2 - j];
-                    value += falloff * (falloff < 0 ? value : 255 - value);
-                    pixels[j] = (byte)Math.Clamp(value + .5f, 0, 255);
+                    float value = float.CreateChecked(pixels[j]) + (shift + tint[3 * i + 2 - j]) * scale;
+                    value += falloff * (falloff < 0 ? value : 255 * scale - value);
+                    pixels[j] = T.CreateSaturating(value + .5f);
                 }
             }
         });

@@ -67,6 +67,7 @@ public partial class DevelopBatchWindow : Window
         if (running != null) return;
         var groups = SelectedGroups;
         bool sync = directory == null;
+        bool jpeg = JpegOutput.IsChecked == true;
         if (sync && groups == 0) return;
         var selected = Targets.SelectedItems.Cast<PhotoFile>().ToList();
         if (!sync && IncludeSource.IsChecked == true) selected.Insert(0, source);
@@ -95,7 +96,7 @@ public partial class DevelopBatchWindow : Window
                         await batch.SyncAsync(photo, settings, groups, request.Token, expectedKey(photo));
                         Synced.Add(photo);
                     }
-                    else await batch.ExportAsync(photo, directory!, request.Token, expectedKey(photo));
+                    else await batch.ExportAsync(photo, directory!, request.Token, expectedKey(photo), jpeg);
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { break; }
                 catch (Exception ex) { Failures.Items.Add($"{photo.RelativePath}    {ex.Message}"); }

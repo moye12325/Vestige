@@ -4,7 +4,7 @@
         Title="装裱 · Vestige" Width="1160" Height="790" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Background="{DynamicResource Paper}"
         Foreground="{DynamicResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
-        Loaded="OnLoaded" Closing="OnClosing">
+        Loaded="OnLoaded" Closing="OnClosing" PreviewKeyDown="OnKeyDown">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -439,21 +439,33 @@
                         </Expander>
                         <TextBlock x:Name="SettingsNote" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" />
                         <Separator Margin="0,24,0,16" Background="{DynamicResource Line}" />
-                        <TextBlock Text="JPEG  ·  全尺寸副本" FontWeight="SemiBold" />
-                        <TextBlock Text="画幅只向外扩展，另存为「原名-装裱.jpg」。不复制原片 EXIF，也不覆盖已有文件。"
+                        <TextBlock Text="全尺寸副本  ·  默认 PNG" FontWeight="SemiBold" />
+                        <TextBlock Text="画幅只向外扩展。默认使用无损 PNG，勾选 JPEG 后使用有损压缩。不复制原片 EXIF，不覆盖已有文件。"
                                    Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
-            <DockPanel Grid.Row="2" Margin="20,15">
-                <Button Style="{DynamicResource WorkspaceButton}" x:Name="SaveAll" DockPanel.Dock="Right" Click="OnExport" Margin="8,0,0,0" />
-                <Button Style="{DynamicResource WorkspaceButton}" x:Name="SaveOne" DockPanel.Dock="Right" Content="另存当前…" Click="OnExport"
-                        Background="#315FA1" Foreground="White" IsEnabled="False" />
-                <Button Style="{DynamicResource WorkspaceButton}" x:Name="PreviousPhoto" Content="上一张" Click="OnNavigate" />
-                <TextBlock x:Name="PositionLabel" Margin="12,0" VerticalAlignment="Center" />
-                <Button Style="{DynamicResource WorkspaceButton}" x:Name="NextPhoto" Content="下一张" Click="OnNavigate" />
-                <CheckBox x:Name="OriginalToggle" VerticalAlignment="Center" Margin="20,0,0,0" Content="对照原图" ToolTip="取消对照后可另存装裱副本" />
-            </DockPanel>
+            <StackPanel Grid.Row="2" Margin="16,10">
+                <DockPanel>
+                    <Button Style="{DynamicResource WorkspaceButton}" DockPanel.Dock="Right" x:Name="CancelButton" Content="取消保存" Visibility="Collapsed" />
+                    <Button Style="{DynamicResource WorkspaceButton}" DockPanel.Dock="Right" x:Name="RevealFolder" Content="打开目录" Visibility="Collapsed" />
+                    <TextBlock x:Name="SaveStatus" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed"
+                               TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Style="{DynamicResource WorkspaceButton}" x:Name="PreviousPhoto" Content="上一张" Click="OnNavigate" />
+                    <TextBlock x:Name="PositionLabel" Margin="9,0" VerticalAlignment="Center" />
+                    <Button Style="{DynamicResource WorkspaceButton}" x:Name="NextPhoto" Content="下一张" Click="OnNavigate" />
+                    <CheckBox x:Name="OriginalToggle" VerticalAlignment="Center" Margin="12,0" Content="对照原图" ToolTip="取消对照后可另存装裱副本" />
+                    <StackPanel Orientation="Horizontal" x:Name="SaveActions">
+                        <CheckBox x:Name="JpegOutput" Content="JPEG（有损）" VerticalAlignment="Center" ToolTip="默认 PNG 无损编码。勾选后对单张和批量使用 JPEG，质量 95。" />
+                        <Button Style="{DynamicResource WorkspaceButton}" x:Name="ChooseFolder" Content="目录…" Margin="4,0,8,0" />
+                        <Button Style="{DynamicResource WorkspaceButton}" x:Name="SaveOne" Content="保存副本" Click="OnExport" ToolTip="保存当前装裱 (Ctrl+S)，默认 PNG"
+                                Background="#315FA1" Foreground="White" IsEnabled="False" />
+                        <Button Style="{DynamicResource WorkspaceButton}" x:Name="SaveAll" Click="OnExport" Margin="8,0,0,0" />
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
         </Grid>
         <Grid x:Name="ExportPanel" Visibility="Collapsed" Background="{DynamicResource Paper}">
             <DockPanel Margin="32">

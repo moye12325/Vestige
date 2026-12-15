@@ -60,7 +60,7 @@ internal sealed class DevelopSession
     }
 }
 
-internal sealed record DevelopHistogram(int[] Red, int[] Green, int[] Blue,
+internal sealed partial record DevelopHistogram(int[] Red, int[] Green, int[] Blue,
     int BlackCount, int WhiteCount, BitmapSource Clipping)
 {
     public static DevelopHistogram Measure(BitmapSource image, CancellationToken token = default)
@@ -71,6 +71,7 @@ internal sealed record DevelopHistogram(int[] Red, int[] Green, int[] Blue,
         // A single byte per proof pixel keeps the warning out of the photo and the export pipeline.
         var map = new byte[checked(source.PixelWidth * source.PixelHeight)];
         int black = 0, white = 0, offset = 0;
+        int[] luma = new int[256], chroma = new int[256], peak = new int[256];
         const int block = 32;
         int stride = checked(source.PixelWidth * 3);
         var pixels = ArrayPool<byte>.Shared.Rent(checked(stride * block));
@@ -86,7 +87,12 @@ internal sealed record DevelopHistogram(int[] Red, int[] Green, int[] Blue,
                     blue[pixels[i]]++;
                     green[pixels[i + 1]]++;
                     red[pixels[i + 2]]++;
-                    int sum = pixels[i] + pixels[i + 1] + pixels[i + 2];
+                    int b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
+                    int max = Math.Max(r, Math.Max(g, b));
+                    luma[(54 * r + 183 * g + 19 * b + 128) >> 8]++;
+                    peak[max]++;
+                    chroma[max - Math.Min(r, Math.Min(g, b))]++;
+                    int sum = r + g + b;
                     if (sum == 0) { map[offset] = 1; black++; }
                     else if (sum == 3 * 255) { map[offset] = 2; white++; }
                     offset++;
@@ -97,7 +103,7 @@ internal sealed record DevelopHistogram(int[] Red, int[] Green, int[] Blue,
             var overlay = BitmapSource.Create(source.PixelWidth, source.PixelHeight, source.DpiX, source.DpiY,
                 PixelFormats.Indexed8, palette, map, source.PixelWidth);
             overlay.Freeze();
-            return new(red, green, blue, black, white, overlay);
+            return new(red, green, blue, black, white, overlay) { Luma = luma, Chroma = chroma, Peak = peak };
         }
         finally { ArrayPool<byte>.Shared.Return(pixels, clearArray: true); }
     }

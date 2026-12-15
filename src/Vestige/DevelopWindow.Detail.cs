@@ -16,7 +16,7 @@ public partial class DevelopWindow
     private CancellationTokenSource? detailRequest;
     private readonly SemaphoreSlim detailWorker = new(1);
 
-    private bool CanInspect => !pickingBalance && !loadingPhoto && !closed && saving == null && edited != null && drawing == DrawingTool.None
+    private bool CanInspect => !pickingBalance && !loadingPhoto && !closed && edited != null && drawing == DrawingTool.None
         && CropMode.IsChecked != true && Compare.IsChecked != true
         && ShowMask.IsChecked != true && ShowClipping.IsChecked != true;
 

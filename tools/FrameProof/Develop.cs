@@ -75,7 +75,7 @@ internal static partial class Program
         using var pending = new CancellationTokenSource();
         try
         {
-            await JpegExport.SaveAsync(file, Target("6.jpg"), photo =>
+            await PhotoExport.SaveAsync(file, Target("6.jpg"), photo =>
             {
                 var result = DevelopRenderer.Render(photo.Image, Edit, pending.Token);
                 pending.Cancel();

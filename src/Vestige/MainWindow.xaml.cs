@@ -437,8 +437,11 @@ public partial class MainWindow : Window
     private void OnPrevious(object sender, RoutedEventArgs e) => ChangePage(-1);
     private void OnNext(object sender, RoutedEventArgs e) => ChangePage(1);
 
+    private void OnUserGuide(object sender, RoutedEventArgs e) => UserGuide.Open(this);
+
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F1) { e.Handled = true; UserGuide.Open(this); return; }
         if (recycling)
         {
             e.Handled = true;

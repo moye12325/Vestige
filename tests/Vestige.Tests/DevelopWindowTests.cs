@@ -198,8 +198,23 @@ public sealed class DevelopWindowTests
                     StringAssert.Contains(window.PhotoLabel.Text, "400 × 600");
                     ToggleOriginal();
                     var square = Path.Combine(workspace.Root, "square.jpg");
-                    await window.ExportAsync(square);
-                    StringAssert.Contains(window.Status.Text, "400 × 400");
+                    var saving = window.ExportAsync(square);
+                    bool canSwitch = window.Filmstrip.IsEnabled;
+                    if (!canSwitch) await saving;
+                    Assert.IsTrue(canSwitch, "Saving must not lock navigation");
+                    Assert.IsTrue(window.Adjustments.IsEnabled);
+                    Assert.IsFalse(window.ExportButton.IsEnabled);
+                    Click(window.NextDevelop);
+                    await saving;
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, other.Name);
+                    var saved = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(square),
+                        System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                    Assert.AreEqual(400, saved.PixelWidth);
+                    Assert.AreEqual(400, saved.PixelHeight);
+                    Click(window.PreviousDevelop);
+                    await Ready();
+                    StringAssert.Contains(window.SaveStatus.Text, "400 × 400");
                     Click(window.ClearCrop);
                     await Ready();
                     StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");
@@ -212,7 +227,7 @@ public sealed class DevelopWindowTests
                     Assert.IsTrue(File.Exists(destination));
                     await window.ExportAsync(destination);
                     Assert.IsTrue(window.ExportButton.IsEnabled);
-                    StringAssert.Contains(window.Status.Text, "同名");
+                    StringAssert.Contains(window.SaveStatus.Text, "同名");
                     var localEdit = window.CurrentEdit with
                     {
                         Layers = new([new(new DevelopRadialMask(new(.5, .33), .3, .25), new(48, Temperature: 24))])
@@ -280,7 +295,7 @@ public sealed class DevelopWindowTests
                     var stale = Path.Combine(workspace.Root, "stale.jpg");
                     await window.ExportAsync(stale);
                     Assert.IsFalse(File.Exists(stale));
-                    StringAssert.Contains(window.Status.Text, "与预览不一致");
+                    StringAssert.Contains(window.SaveStatus.Text, "与预览不一致");
                     window.Shadows.Value = 80;
                 }
                 catch (Exception error) { failure = error; }

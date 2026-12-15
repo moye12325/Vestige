@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using Microsoft.Win32;
 using Vestige.Library;
+using Vestige.Imaging;
 
 namespace Vestige;
 
@@ -17,7 +18,7 @@ public partial class MainWindow
     {
         if (recycling || scanRequest is not null) return;
         var selection = FramingSelection();
-        var files = selection.Where(file => RawFileAssociations.IsJpeg(Path.GetExtension(file.FullPath))).ToArray();
+        var files = selection.Where(file => FramePhoto.Supports(file.FullPath)).ToArray();
         int skipped = files.Length == 0 ? 0 : selection.Length - files.Length;
         if (files.Length == 0) files = ChooseFrameFiles(this, folder);
         if (files.Length > 0) new FrameWindow(files, skipped) { Owner = this }.ShowDialog();
@@ -27,7 +28,7 @@ public partial class MainWindow
     {
         var picker = new OpenFileDialog
         {
-            Title = "选择要装裱的 JPG / JPEG 成片", Filter = "JPEG 成片|*.jpg;*.jpeg",
+            Title = "选择要装裱的 JPG / JPEG / PNG 成片", Filter = "照片|*.jpg;*.jpeg;*.png",
             InitialDirectory = directory ?? "", Multiselect = true, AddToRecent = false
         };
         if (picker.ShowDialog(owner) != true) return [];

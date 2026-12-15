@@ -89,7 +89,8 @@ internal static class FrameRenderer
 
     internal readonly record struct PaperSample(Color Paper, Color Ink, bool Dark, string? BrandNote);
 
-    internal static BitmapSource RenderPrint(FramePhoto photo, FrameStyle style, out PaperSample sample)
+    internal static BitmapSource RenderPrint(FramePhoto photo, FrameStyle style, out PaperSample sample,
+        bool preserveDepth = false, CancellationToken token = default)
     {
         string? brandNote = null;
         // A null bottom margin identifies legacy styles with automatic caption space.
@@ -384,7 +385,51 @@ internal static class FrameRenderer
         var result = new RenderTargetBitmap(targetWidth, targetHeight, dpi, dpi, PixelFormats.Pbgra32);
         result.Render(visual);
         result.Freeze();
+        if (preserveDepth && photo.Image.Format == PixelFormats.Rgb48 && scale == 1)
+            return PreservePrint(result, photo.Image, border + dx, top + dy, radius, token);
         return result;
+    }
+
+    // WPF draws the paper, lettering and anti-aliased corners at display depth. Restore
+    // the original 16-bit samples inside the photo in strips to bound temporary memory.
+    private static BitmapSource PreservePrint(BitmapSource canvas, BitmapSource photo, int left, int top,
+        double radius, CancellationToken token)
+    {
+        int width = canvas.PixelWidth, height = canvas.PixelHeight;
+        var output = new WriteableBitmap(width, height, canvas.DpiX, canvas.DpiY, PixelFormats.Rgb48, null);
+        const int rows = 32;
+        var paper = new byte[width * rows * 4];
+        var rgb = new ushort[width * rows * 3];
+        var source = new ushort[photo.PixelWidth * rows * 3];
+        for (int start = 0; start < height; start += rows)
+        {
+            token.ThrowIfCancellationRequested();
+            int count = Math.Min(rows, height - start);
+            var strip = new Int32Rect(0, start, width, count);
+            canvas.CopyPixels(strip, paper, width * 4, 0);
+            for (int i = 0; i < count * width; i++)
+            {
+                rgb[3 * i] = (ushort)(paper[4 * i + 2] * 257);
+                rgb[3 * i + 1] = (ushort)(paper[4 * i + 1] * 257);
+                rgb[3 * i + 2] = (ushort)(paper[4 * i] * 257);
+            }
+            int first = Math.Max(start, top), end = Math.Min(start + count, top + photo.PixelHeight);
+            if (first < end)
+            {
+                photo.CopyPixels(new Int32Rect(0, first - top, photo.PixelWidth, end - first), source, photo.PixelWidth * 6, 0);
+                for (int y = first; y < end; y++)
+                {
+                    double dy = Math.Max(0, radius - Math.Min(y - top, top + photo.PixelHeight - 1 - y));
+                    int inset = (int)Math.Ceiling(radius - Math.Sqrt(Math.Max(0, radius * radius - dy * dy)));
+                    if (2 * inset >= photo.PixelWidth) continue; // Only antialiased edge pixels on this row.
+                    Array.Copy(source, ((y - first) * photo.PixelWidth + inset) * 3, rgb,
+                        ((y - start) * width + left + inset) * 3, (photo.PixelWidth - 2 * inset) * 3);
+                }
+            }
+            output.WritePixels(strip, rgb, width * 6, 0);
+        }
+        output.Freeze();
+        return output;
     }
 
     internal static SolidColorBrush Amber => new(Color.FromRgb(237, 171, 93));

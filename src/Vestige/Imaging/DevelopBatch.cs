@@ -41,6 +41,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
     private static async Task<(string Digest, RawDevelopDecoder? Raw)> IdentifyAsync(PhotoFile file, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (!PhotoSelection.CanDevelop(file)) throw new InvalidDataException("调色仅支持 JPEG 和可解码的 RAW。");
         if (RawFormats.Supports(Path.GetExtension(file.FullPath)))
         {
             var raw = await RawDevelopDecoder.SelectAsync(file, token);
@@ -67,18 +68,16 @@ internal sealed class DevelopBatch(DevelopArchive archive)
     }, token);
 
     public Task<string> ExportAsync(PhotoFile file, string directory, CancellationToken token,
-        string? expectedKey = null) => Task.Run(async () =>
+        string? expectedKey = null, bool jpeg = false) => Task.Run(async () =>
     {
-        var extension = Path.GetExtension(file.Name);
-        string suffix = RawFormats.Supports(extension) ? $"-{extension[1..].ToUpperInvariant()}" : "";
-        string path = Path.Combine(directory, Path.GetFileNameWithoutExtension(file.Name) + suffix + "-调色.jpg");
-        JpegExport.ValidateTarget(path);
+        string path = Path.Combine(directory, DevelopExport.Name(file, jpeg));
+        PhotoExport.ValidateTarget(path);
         var (digest, raw) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
         if (expectedKey != null && key != expectedKey) throw new IOException("照片内容已改变，请重新打开。");
         var edit = archive.Load(key)?.State.Current ?? new DevelopSettings();
         if (raw == null) return await DevelopExport.SaveAsync(file, edit, path, token, digest);
         return await raw.WithFullFrameAsync((photo, frame) =>
-            JpegExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, token), path, token), token);
+            PhotoExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, token, preserveDepth: !jpeg), path, token), token);
     }, token);
 }

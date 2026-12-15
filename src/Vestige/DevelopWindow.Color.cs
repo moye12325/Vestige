@@ -53,7 +53,7 @@ public partial class DevelopWindow
 
     private void OnCurvePress(object sender, MouseButtonEventArgs e)
     {
-        if (original == null || saving != null) return;
+        if (original == null) return;
         FinishGesture();
         ClearTools();
         Point point = e.GetPosition(CurvePlot);
@@ -118,7 +118,7 @@ public partial class DevelopWindow
 
     private void OnPreset(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || original == null || saving != null) return;
+        if (sender is not Button button || original == null) return;
         var preset = button.Tag switch
         {
             "portrait" => new DevelopSettings(Exposure: 18, Contrast: -9, Shadows: 21, Temperature: 8) { Vibrance = 8 },
@@ -132,26 +132,12 @@ public partial class DevelopWindow
 
     private void OnAutoTone(object sender, RoutedEventArgs e)
     {
-        if (original == null || saving != null) return;
+        if (original == null) return;
         FinishGesture();
         ClearTools();
-        // Estimate exposure from the source rather than the last edited proof, so the command is repeatable.
-        var h = original.Histogram;
-        double total = h.Green.Sum();
-        int Quantile(double fraction)
-        {
-            double sum = 0;
-            for (int i = 0; i < 256; i++)
-            {
-                sum += .2126 * h.Red[i] + .7152 * h.Green[i] + .0722 * h.Blue[i];
-                if (sum >= fraction * total) return i;
-            }
-            return 255;
-        }
-        int mid = Math.Max(1, Quantile(.5));
-        int exposure = (int)Math.Clamp(Math.Round(180 * Math.Log2(115d / mid)), -140, 140);
-        AdjustActive(sender, ActiveColor with { Exposure = exposure, Highlights = -Math.Max(0, Quantile(.99) - 220),
-            Shadows = Math.Max(0, 32 - Quantile(.01)) });
+        if (SelectedLayer != null) LayerPicker.SelectedIndex = 0;
+        Compare.IsChecked = false;
+        session.Set(original.Histogram.AutoAdjust(session.Current));
         SyncControls();
     }
 
@@ -223,7 +209,7 @@ public partial class DevelopWindow
 
     private void OnHistory(object sender, SelectionChangedEventArgs e)
     {
-        if (updatingHistory || EditHistory.SelectedIndex <= 0 || saving != null) return;
+        if (updatingHistory || EditHistory.SelectedIndex <= 0) return;
         var target = session.History[^EditHistory.SelectedIndex];
         FinishGesture();
         ClearTools();

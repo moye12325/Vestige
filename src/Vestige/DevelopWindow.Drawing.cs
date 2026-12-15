@@ -25,7 +25,7 @@ public partial class DevelopWindow
 
     private void OnDrawTool(object sender, RoutedEventArgs e)
     {
-        if (original == null || edited == null || saving != null || Compare.IsChecked == true || render != null) return;
+        if (original == null || edited == null || Compare.IsChecked == true || render != null) return;
         StopPicking();
         ExitWipe();
         FitDetail();

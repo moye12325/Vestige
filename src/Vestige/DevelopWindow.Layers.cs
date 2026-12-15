@@ -65,7 +65,7 @@ public partial class DevelopWindow
 
     private void OnRemoveLayer(object sender, RoutedEventArgs e)
     {
-        if (SelectedLayer == null || saving != null) return;
+        if (SelectedLayer == null) return;
         var remaining = Layers.RemoveAt(selectedLayer);
         layerIds.Add(remaining, [.. pickerIds[..selectedLayer], .. pickerIds[(selectedLayer + 1)..]]);
         ApplyRecipe(session.Current with { Layers = remaining });
@@ -80,7 +80,7 @@ public partial class DevelopWindow
 
     private void OnLayerSwitch(object sender, RoutedEventArgs e)
     {
-        if (syncing || saving != null || SelectedLayer is not { } layer) return;
+        if (syncing || SelectedLayer is not { } layer) return;
         FinishGesture();
         EndDrawing();
         if (sender == LayerVisible) ShowMask.IsChecked = false;
@@ -126,7 +126,7 @@ public partial class DevelopWindow
         if (ShowMask.IsChecked == true) { ExitWipe(); FitDetail(); ExitCrop(); }
         UpdateOverlay();
         UpdateButtons();
-        if (render == null && saving == null) PreviewStatus();
+        if (render == null) PreviewStatus();
     }
 
     private void PreviewStatus()

@@ -376,17 +376,22 @@ public sealed class DevelopLayerInteractionTests
     });
 
     [TestMethod]
-    public void CloseDuringExportCancelsAndCleansUpSyntheticOutput() => WithWindow(async (w, _, workspace) =>
+    public void CloseDuringExportWaitsForPublicationUnlessExplicitlyCancelled() => WithWindow(async (w, _, workspace) =>
     {
         w.ApplyRecipe(Pair());
         await Ready(w);
         string path = Path.Combine(workspace.Root, "cancelled.jpg");
-        var task = w.ExportAsync(path);
+        var cancelled = w.ExportAsync(path);
         Assert.IsTrue(w.CancelButton.IsVisible);
+        w.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await cancelled;
+        Assert.IsFalse(File.Exists(path));
+        Assert.IsTrue(w.IsVisible);
+        var task = w.ExportAsync(path);
         w.Close();
         await task;
         Assert.IsFalse(w.IsVisible);
-        Assert.IsFalse(File.Exists(path));
+        Assert.IsTrue(File.Exists(path));
         Assert.IsEmpty(Directory.EnumerateFiles(workspace.Root, "*.tmp"));
         Assert.IsNull(w.Preview.Source);
     });

@@ -89,8 +89,8 @@ internal static partial class Program
     {
         stage = "export";
         string dir = Folder($"export{outputs}");
-        string path = await FrameExport.SaveAsync(sample.File, style, dir, default);
-        Check(path == FrameExport.Destination(sample.File, dir) && Directory.GetFileSystemEntries(dir).Length == 1);
+        string path = await FrameExport.SaveAsync(sample.File, style, dir, default, jpeg: true);
+        Check(path == FrameExport.Destination(sample.File, dir, jpeg: true) && Directory.GetFileSystemEntries(dir).Length == 1);
         VerifyOutput(path, photo, style, render);
         if (synthetic && outputs == 1) NegativeControls(path, sample.File.FullPath);
         File.Delete(path);
@@ -133,6 +133,7 @@ internal static partial class Program
             Check(window.SaveAll.IsEnabled && !window.IsVisible);
             Console.WriteLine("PASS window count=12");
             stage = "batch";
+            window.JpegOutput.IsChecked = true;
             string dir = Folder("batch");
             await (Task)Invoke("PrepareAsync", files, dir);
             Check(window.StartButton.IsEnabled);
@@ -142,11 +143,11 @@ internal static partial class Program
             {
                 var photo = FramePhoto.Load(sample.File, Edge);
                 var render = FrameRenderer.Render(photo, style);
-                VerifyOutput(FrameExport.Destination(sample.File, dir), photo, style, render);
+                VerifyOutput(FrameExport.Destination(sample.File, dir, jpeg: true), photo, style, render);
             }
             stage = "batch";
             await (Task)Invoke("PrepareAsync", files, dir);
-            Check(!window.StartButton.IsEnabled && FrameExport.Conflicts(files, dir).Count == 2);
+            Check(!window.StartButton.IsEnabled && FrameExport.Conflicts(files, dir, jpeg: true).Count == 2);
             Console.WriteLine("PASS batch count=2 blocked=2");
         }
         finally { window.Close(); }

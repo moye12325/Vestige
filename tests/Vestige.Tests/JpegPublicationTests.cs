@@ -17,7 +17,7 @@ public sealed class JpegPublicationTests
             {
                 try
                 {
-                    await JpegExport.SaveAsync(file, Path.Combine(ws.Root, name), photo =>
+                    await PhotoExport.SaveAsync(file, Path.Combine(ws.Root, name), photo =>
                     {
                         Assert.IsTrue(gate.SignalAndWait(TimeSpan.FromSeconds(8)));
                         return photo.Image;
@@ -40,10 +40,10 @@ public sealed class JpegPublicationTests
         string path = Path.Combine(ws.Root, "成片.jpg");
         var preview = FramePhoto.Load(file, 120);
         Assert.IsNotNull(preview.SourceDigest);
-        await Assert.ThrowsAsync<IOException>(() => JpegExport.SaveAsync(file, path, _ =>
+        await Assert.ThrowsAsync<IOException>(() => PhotoExport.SaveAsync(file, path, _ =>
             throw new AssertFailedException("不应渲染已替换的输入"), default, "invalid"));
         Assert.IsFalse(File.Exists(path));
-        await JpegExport.SaveAsync(file, path, photo =>
+        await PhotoExport.SaveAsync(file, path, photo =>
         {
             Assert.Throws<IOException>(() => { using var writer = File.OpenWrite(file.FullPath); });
             return photo.Image;

@@ -17,8 +17,9 @@ public partial class DevelopWindow : Window
     private PhotoFile file;
     private DevelopSession session => currentPhoto.Edits;
     private readonly CancellationTokenSource lifetime = new();
-    private CancellationTokenSource? render, saving;
-    private bool syncing, closed, closeAfterExport;
+    private CancellationTokenSource? render;
+    private readonly SinglePhotoSave single;
+    private bool syncing, closed;
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
     private string? sourceDigest;
@@ -40,6 +41,7 @@ public partial class DevelopWindow : Window
         this.archive = archive;
         archiveDelay.Tick += SaveAfterIdle;
         InitializeComponent();
+        single = new(this, SaveStatus, CancelButton, RevealFolder, ChooseFolder, UpdateButtons);
         InitializeFilmstrip(candidates);
         InitializeWheels();
         BandPicker.SelectedIndex = 0;
@@ -89,6 +91,7 @@ public partial class DevelopWindow : Window
                     return new Proof(image, DevelopHistogram.Measure(image, token));
                 }, token);
                 if (closed) return;
+                CameraInfo.Text = "RAW    ·    16 位 sRGB    ·    相机白平衡";
                 rawInput = frame.Image;
                 original = edited = proof;
             }
@@ -114,7 +117,7 @@ public partial class DevelopWindow : Window
             if (session.Current != new DevelopSettings()) { RequestPreview(); return; }
             Display();
             UpdateButtons();
-            Status.Text = raw == null ? "另存配方可将调整应用到其他照片。" : "RAW · 相机白平衡 · 16 位 sRGB 输入。另存 8 位 JPEG，保留原片。";
+            Status.Text = raw == null ? "另存配方可将调整应用到其他照片。" : "RAW · 相机白平衡 · 16 位 sRGB 输入和 PNG 输出，保留原片。";
         }
         catch (Exception ex) { if (!closed) Status.Text = ex.Message; }
         finally
@@ -129,9 +132,10 @@ public partial class DevelopWindow : Window
         UpdateFilmControls();
         UpdateClipping();
         UpdateDetailControls();
-        bool enabled = original != null && saving == null && !loadingPhoto;
+        bool enabled = original != null && !loadingPhoto;
         if (gestureStart == null && enabled) RefreshHistory();
         bool changed = gestureStart != null && gestureStart != session.Current;
+        AutoTone.IsEnabled = enabled;
         UndoButton.IsEnabled = enabled && (session.CanUndo || changed);
         RedoButton.IsEnabled = enabled && !changed && session.CanRedo;
         ResetButton.IsEnabled = enabled && session.Current != new DevelopSettings();
@@ -141,7 +145,8 @@ public partial class DevelopWindow : Window
         ContinueBrush.IsEnabled = CropTools.IsEnabled;
         BalanceTools.IsEnabled = CropTools.IsEnabled && SelectedLayer == null;
         ShowMask.IsEnabled = enabled && Compare.IsChecked != true;
-        ExportButton.IsEnabled = CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
+        ChooseFolder.IsEnabled = JpegOutput.IsEnabled = !single.Running;
+        ExportButton.IsEnabled = !single.Running && CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
     }
 
     private void RefreshLabels()
@@ -165,7 +170,7 @@ public partial class DevelopWindow : Window
 
     private void OnAdjust(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (syncing || original == null || saving != null) return;
+        if (syncing || original == null) return;
         if (pendingClick != null) FinishGesture();
         if (sender != BrushSize && sender != LayerFeather || drawing != DrawingTool.Append) EndDrawing();
         AdjustActive(sender, ActiveColor with
@@ -213,7 +218,7 @@ public partial class DevelopWindow : Window
 
     private void OnHistogramDown(object sender, MouseButtonEventArgs e)
     {
-        if (original == null || saving != null || !Adjustments.IsEnabled) return;
+        if (original == null || !Adjustments.IsEnabled) return;
         FinishGesture();
         ClearTools();
         HistogramPlot.Focus();
@@ -278,7 +283,7 @@ public partial class DevelopWindow : Window
 
     private void OnHistogramKeyDown(object sender, KeyEventArgs e)
     {
-        if (original == null || saving != null || !Adjustments.IsEnabled) return;
+        if (original == null || !Adjustments.IsEnabled) return;
         Slider slider = HistogramSlider;
         double step = slider == Exposure ? slider.SmallChange : 1;
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) step *= 5;
@@ -561,6 +566,7 @@ public partial class DevelopWindow : Window
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F1) { e.Handled = true; UserGuide.Open(this); return; }
         if (LayerPicker.IsDropDownOpen || CropRatio.IsDropDownOpen)
         {
             if (e.Key == Key.Escape)
@@ -570,9 +576,14 @@ public partial class DevelopWindow : Window
             }
             return;
         }
+        if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat && ExportButton.IsEnabled) OnExport(sender, e);
+            return;
+        }
         if (HandleFilmKey(e)) { e.Handled = true; return; }
-        if (saving != null && e.Key == Key.Escape) { saving.Cancel(); e.Handled = true; return; }
-        if (original == null || saving != null || loadingPhoto) return;
+        if (original == null || loadingPhoto) return;
         if (HandleWorkspaceKey(e)) { e.Handled = true; return; }
         if (e.Key == Key.Escape && (drawing != DrawingTool.None || ShowMask.IsChecked == true)) OnFinishMask(sender, e);
         else if (e.Key == Key.Escape && CropMode.IsChecked == true) ExitCrop();
@@ -632,55 +643,28 @@ public partial class DevelopWindow : Window
         catch (Exception ex) { Status.Text = ex.Message; }
     }
 
-    private async void OnExport(object sender, RoutedEventArgs e)
+    private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
+
+    internal Task ExportAsync(string? path = null)
     {
-        var dialog = new SaveFileDialog { Filter = "JPEG 成片|*.jpg;*.jpeg", DefaultExt = ".jpg", AddToRecent = false,
-            FileName = Path.GetFileNameWithoutExtension(file.Name) + "-调色.jpg", OverwritePrompt = false };
-        if (dialog.ShowDialog(this) == true) await ExportAsync(dialog.FileName);
+        if (!ExportButton.IsEnabled) return Task.CompletedTask;
+        var photo = file;
+        var settings = session.Current;
+        var decoder = raw;
+        var digest = sourceDigest;
+        int width = sourceWidth, height = sourceHeight;
+        string name = path == null ? DevelopExport.Name(photo, JpegOutput.IsChecked == true) : Path.GetFileName(path);
+        return single.RunAsync(single.Folder, name, (target, token) => decoder != null
+            ? DevelopExport.SaveRawAsync(decoder, settings, target, width, height, token)
+            : DevelopExport.SaveAsync(photo, settings, target, token, digest), Dimensions(settings.Crop), path);
     }
 
-    internal async Task ExportAsync(string path)
-    {
-        if (!ExportButton.IsEnabled) return;
-        StopPicking();
-        ExitCrop();
-        FitDetail();
-        using var request = new CancellationTokenSource();
-        saving = request;
-        Adjustments.IsEnabled = Compare.IsEnabled = false;
-        CancelButton.Visibility = Visibility.Visible;
-        UpdateButtons();
-        Status.Text = "正在另存完整尺寸 JPEG…";
-        try
-        {
-            if (raw != null) await DevelopExport.SaveRawAsync(raw, session.Current, path, sourceWidth, sourceHeight, request.Token);
-            else await DevelopExport.SaveAsync(file, session.Current, path, request.Token, sourceDigest);
-            Status.Text = $"已保存 {Dimensions(session.Current.Crop)}  ·  {Path.GetFileName(path)}";
-        }
-        catch (OperationCanceledException) { Status.Text = "已取消导出。"; }
-        catch (Exception ex) { Status.Text = ex.Message; }
-        finally
-        {
-            saving = null;
-            Adjustments.IsEnabled = Compare.IsEnabled = true;
-            CancelButton.Visibility = Visibility.Collapsed;
-            UpdateButtons();
-            if (closeAfterExport) Close();
-        }
-    }
-
-    private void OnCancel(object sender, RoutedEventArgs e) => saving?.Cancel();
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (saving == null)
-        {
-            FinishGesture();
-            if (!FlushArchive())
-                e.Cancel = MessageBox.Show(this, ArchiveStatus.ToolTip + "\n关闭会丢失未保存的修改。仍要关闭吗？",
-                    "未能保存调色历史", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
-            return;
-        }
-        e.Cancel = closeAfterExport = true;
-        saving.Cancel();
+        if (single.WaitBeforeClose()) { e.Cancel = true; return; }
+        FinishGesture();
+        if (!FlushArchive())
+            e.Cancel = MessageBox.Show(this, ArchiveStatus.ToolTip + "\n关闭会丢失未保存的修改。仍要关闭吗？",
+                "未能保存调色历史", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
     }
 }

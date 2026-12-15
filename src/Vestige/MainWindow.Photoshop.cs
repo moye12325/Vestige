@@ -21,12 +21,34 @@ public partial class MainWindow
         PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = PhotoshopHandoff.JpegTarget(target) != null;
         DevelopToolbarButton.IsEnabled = PhotoSelection.CanDevelop(target);
         DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);
+        PreviewRawDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);
+        RawDevelopToolbarButton.IsEnabled = CanOpenEditor && (target == null || PhotoSelection.CanDevelop(target));
+        RawDevelopToolbarButton.Content = target == null ? "选择 RAW 调色…" : "调色 RAW 原片";
         OpenRawDevelopButton.IsEnabled = CanOpenEditor;
     }
 
     private void OnDevelop(object sender, RoutedEventArgs e)
     {
         if (EditorTarget is { } photo && PhotoSelection.CanDevelop(photo)) new DevelopWindow(photo, photos, DevelopArchive.Local) { Owner = this }.ShowDialog();
+    }
+
+    private async void OnDevelopRaw(object sender, RoutedEventArgs e)
+    {
+        if (!CanOpenEditor) return;
+        if (EditorTarget is not { } target) { OnOpenRawDevelop(sender, e); return; }
+        if (!PhotoSelection.CanDevelop(target)) return;
+        RawDevelopToolbarButton.IsEnabled = PreviewRawDevelopButton.IsEnabled = false;
+        try
+        {
+            var photo = await Task.Run(() => PhotoSelection.RawForDevelop(target));
+            if (!IsVisible || target != EditorTarget) return;
+            new DevelopWindow(photo, archive: DevelopArchive.Local) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        {
+            if (IsVisible) MessageBox.Show(this, ex.Message, "打开 RAW", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { if (IsVisible) UpdatePhotoshopControls(); }
     }
 
     private void OnOpenRawDevelop(object sender, RoutedEventArgs e)

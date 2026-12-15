@@ -43,13 +43,13 @@ internal sealed record DevelopGrade([property: JsonRequired] DevelopWheel Shadow
     }
 
     // Smooth overlapping tonal ranges, indexed by display luminance after compositing.
-    internal Vector3[] BuildTable()
+    internal Vector3[] BuildTable(int scale = 1)
     {
-        var table = new Vector3[256];
+        var table = new Vector3[255 * scale + 1];
         var low = Shadows.Offset(); var mid = Midtones.Offset(); var high = Highlights.Offset();
-        for (int i = 1; i < 255; i++)
+        for (int i = 1; i < 255 * scale; i++)
         {
-            float t = i / 255f;
+            float t = i / (255f * scale);
             float envelope = 4 * t * (1 - t);
             float tone = t + Balance * .0024f * envelope;
             float distance = Math.Abs(2 * tone - 1);

@@ -103,6 +103,7 @@ internal static class PackageVerification
             var photo = FolderCatalog.Read(imported, default).Single();
             if (photo.RelativePath != jpeg) throw new InvalidDataException("Unexpected imported JPEG path.");
             await VerifyFrameAsync(photo, output, report);
+            await VerifyDevelopAsync(photo, output, report);
 
             // Compare both trees with the original bytes after export, including files outside DCIM.
             foreach (string root in new[] { card, imported })
@@ -121,6 +122,45 @@ internal static class PackageVerification
             if (Path.Exists(workspace.FullName)) throw new IOException("Package verification workspace was not removed.");
             report["cleanup"] = true;
         }
+    }
+
+    private static async Task VerifyDevelopAsync(PhotoFile jpeg, string output, Dictionary<string, object?> report)
+    {
+        var file = PhotoSelection.RawForDevelop(jpeg);
+        if (file.Name != "sample.dng") throw new InvalidDataException("RAW pairing failed.");
+        var decoder = await RawDevelopDecoder.SelectAsync(file);
+        var source = await decoder.DecodeAsync(bitsPerChannel: 16);
+        var histogram = DevelopHistogram.Measure(DevelopRenderer.Render(source.Image, new()));
+        var settings = histogram.AutoAdjust(new());
+        if (settings == new DevelopSettings() || settings != histogram.AutoAdjust(settings))
+            throw new InvalidDataException("Automatic adjustment is missing or not repeatable.");
+        var expected = DevelopRenderer.Render(source.Image, settings, preserveDepth: true);
+        string path = Path.Combine(output, DevelopExport.Name(file));
+        await DevelopExport.SaveRawAsync(decoder, settings, path, source.SourceWidth, source.SourceHeight, default);
+        using var stream = File.OpenRead(path);
+        var result = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames.Single();
+        if (result.Format != PixelFormats.Rgb48 || result.PixelWidth != source.SourceWidth || result.PixelHeight != source.SourceHeight)
+            throw new InvalidDataException("RAW export did not retain full dimensions and 16-bit RGB.");
+        int stride = result.PixelWidth * 6;
+        var encoded = new byte[stride * result.PixelHeight];
+        var rendered = new byte[encoded.Length];
+        result.CopyPixels(encoded, stride, 0);
+        expected.CopyPixels(rendered, stride, 0);
+        if (!encoded.AsSpan().SequenceEqual(rendered)) throw new InvalidDataException("RAW PNG pixels differ from render.");
+        var info = new FileInfo(path);
+        var developed = new PhotoFile(info.Name, path, info.Length, info.LastWriteTimeUtc.Ticks);
+        var style = new FrameStyle(Border: 8, BottomBorder: 14);
+        var mat = FrameMat.Measure(style, Math.Min(source.SourceWidth, source.SourceHeight));
+        var print = await FrameExport.SaveAsync(developed, style, output, default);
+        using var framedStream = File.OpenRead(print);
+        var framed = new PngBitmapDecoder(framedStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames.Single();
+        if (framed.Format != PixelFormats.Rgb48 || framed.PixelWidth != source.SourceWidth + mat.Side * 2 ||
+            framed.PixelHeight != source.SourceHeight + mat.Top + mat.Bottom)
+            throw new InvalidDataException("Framing changed the PNG depth or photo dimensions.");
+        framed.CopyPixels(new Int32Rect(mat.Side, mat.Top, source.SourceWidth, source.SourceHeight), encoded, stride, 0);
+        if (!encoded.AsSpan().SequenceEqual(rendered)) throw new InvalidDataException("Framing changed the developed RAW pixels.");
+        report["develop"] = new { matchedRaw = true, bitsPerChannel = 16,
+            width = source.SourceWidth, height = source.SourceHeight, pixelMatch = true, framedPixelMatch = true };
     }
 
     private static int CheckImport(CardImportResult result, CardImportStatus expected, int count)
@@ -160,7 +200,7 @@ internal static class PackageVerification
         if (source.Width != 600 || source.Height != 400)
             throw new InvalidDataException("Unexpected imported JPEG dimensions.");
         var style = new FrameStyle(FrameTemplate.Signature, Border: 10, Ratio: FrameRatio.Square, Mark: mark);
-        string saved = await FrameExport.SaveAsync(photo, style, output, CancellationToken.None);
+        string saved = await FrameExport.SaveAsync(photo, style, output, CancellationToken.None, jpeg: true);
         var (width, height) = ReadSignedFrame(saved);
         report["frame"] = new { sourceWidth = source.Width, sourceHeight = source.Height, width, height, signatureVisible = true };
     }

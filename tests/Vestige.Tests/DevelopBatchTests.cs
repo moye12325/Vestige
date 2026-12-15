@@ -44,9 +44,11 @@ public sealed class DevelopBatchTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => batch.ExportAsync(file, ws.Root, cancelled));
         Assert.HasCount(1, Directory.GetFiles(ws.Root));
         var output = await batch.ExportAsync(file, ws.Root, default);
-        var result = FramePhoto.Load(FolderCatalog.Read(ws.Root, default).Single(x => x.FullPath == output));
-        Assert.AreEqual(photo.Height, result.Width);
-        Assert.AreEqual(photo.Width, result.Height);
+        Assert.AreEqual(".png", Path.GetExtension(output));
+        var result = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(output),
+            System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+        Assert.AreEqual(photo.Height, result.PixelWidth);
+        Assert.AreEqual(photo.Width, result.PixelHeight);
         var bytes = File.ReadAllBytes(output);
         await Assert.ThrowsAsync<IOException>(() => batch.ExportAsync(file, ws.Root, default));
         CollectionAssert.AreEqual(bytes, File.ReadAllBytes(output));

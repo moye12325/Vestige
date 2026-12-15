@@ -117,7 +117,13 @@ internal static partial class DevelopRenderer
             }
             if (mixer != null) ColorMixer.Apply(mixer, ref nr, ref ng, ref nb, ref chroma);
             float y = .2126f * nr + .7152f * ng + .0722f * nb;
-            float gain = tone.Length == 0 || y >= 1 ? 1 : tone[(int)(y * Resolution + .5f)];
+            float gain = 1;
+            if (tone.Length > 0 && y < 1)
+            {
+                float position = Math.Max(0, y) * Resolution;
+                int bin = (int)position;
+                gain = float.Lerp(tone[bin], tone[bin + 1], position - bin);
+            }
             // Retain values above display white until final encoding. A later exposure can recover them.
             float Blend(float input, float shifted)
             {
@@ -130,7 +136,8 @@ internal static partial class DevelopRenderer
         }
     }
 
-    public static BitmapSource Render(BitmapSource source, DevelopSettings edit, CancellationToken token = default)
+    public static BitmapSource Render(BitmapSource source, DevelopSettings edit, CancellationToken token = default,
+        bool preserveDepth = false)
     {
         token.ThrowIfCancellationRequested();
         edit.Validate();
@@ -164,7 +171,10 @@ internal static partial class DevelopRenderer
         bool neutral = global == null && layers.Length == 0;
         if (!highDepth && neutral && edit.Finish == DevelopFinish.Neutral) return source;
         int width = bounds.Width, height = bounds.Height, stride = width * 3;
-        var pixels = new byte[stride * height];
+        // Preserve the decoded RAW samples through compositing and finishing. The UI
+        // and JPEG encoder still take the compact BGR preview path.
+        ushort[]? wide = highDepth && preserveDepth ? new ushort[stride * height] : null;
+        byte[] pixels = wide == null ? new byte[stride * height] : [];
         var options = new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 8 };
 
         // Invert the actual integer crop and turn, including rounded edges on odd dimensions.
@@ -187,6 +197,14 @@ internal static partial class DevelopRenderer
             {
                 float weight = (float)layer.Mask.PixelWeight(u, v);
                 if (weight > 0) layer.Color.Apply(ref r, ref g, ref b, weight);
+            }
+            if (wide != null)
+            {
+                static ushort Encode16(float value) => (ushort)Math.Round(65535 * Encode(Math.Clamp(value, 0, 1)));
+                wide[i] = Encode16(b);
+                wide[i + 1] = Encode16(g);
+                wide[i + 2] = Encode16(r);
+                return;
             }
             pixels[i] = Channel(b);
             pixels[i + 1] = Channel(g);
@@ -244,7 +262,13 @@ internal static partial class DevelopRenderer
                         var (u, v) = Original(col, row);
                         int k = ((v - input.Y) * input.Width + u - input.X) * 3;
                         int i = row * stride + col * 3;
-                        if (neutral)
+                        if (neutral && wide != null)
+                        {
+                            wide[i] = samples[k + 2];
+                            wide[i + 1] = samples[k + 1];
+                            wide[i + 2] = samples[k];
+                        }
+                        else if (neutral)
                         {
                             pixels[i] = (byte)((samples[k + 2] + 128) / 257);
                             pixels[i + 1] = (byte)((samples[k + 1] + 128) / 257);
@@ -272,8 +296,23 @@ internal static partial class DevelopRenderer
             });
         }
         token.ThrowIfCancellationRequested();
-        edit.Finish.Apply(pixels, width, height, options);
-        var result = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null, pixels, stride);
+        BitmapSource result;
+        if (wide != null)
+        {
+            edit.Finish.Apply(wide, width, height, options);
+            // Finish uses BGR ordering at both depths. WIC exposes 16-bit samples as RGB.
+            Parallel.For(0, height, options, row =>
+            {
+                for (int i = row * stride; i < (row + 1) * stride; i += 3)
+                    (wide[i], wide[i + 2]) = (wide[i + 2], wide[i]);
+            });
+            result = BitmapSource.Create(width, height, 96, 96, PixelFormats.Rgb48, null, wide, stride * 2);
+        }
+        else
+        {
+            edit.Finish.Apply(pixels, width, height, options);
+            result = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null, pixels, stride);
+        }
         result.Freeze();
         token.ThrowIfCancellationRequested();
         return result;

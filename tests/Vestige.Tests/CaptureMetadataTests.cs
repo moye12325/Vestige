@@ -156,10 +156,19 @@ public sealed class CaptureMetadataTests
         }
     }
 
-    private static void InjectXmp(string path, string text)
+    private static void InjectXmp(string path, string text, bool compressed = false)
     {
         byte[] png = File.ReadAllBytes(path);
-        byte[] payload = Encoding.UTF8.GetBytes("XML:com.adobe.xmp\0\0\0\0\0" + text);
+        byte[] content = Encoding.UTF8.GetBytes(text);
+        if (compressed)
+        {
+            using var buffer = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZLibStream(buffer, System.IO.Compression.CompressionLevel.Fastest, true))
+                zip.Write(content);
+            content = buffer.ToArray();
+        }
+        byte[] payload = Encoding.UTF8.GetBytes("XML:com.adobe.xmp\0")
+            .Concat(new byte[] { compressed ? (byte)1 : (byte)0, 0, 0, 0 }).Concat(content).ToArray();
         using var output = File.Create(path);
         output.Write(png.AsSpan(0, png.Length - 12));
         Span<byte> number = stackalloc byte[4];
@@ -256,5 +265,61 @@ public sealed class CaptureMetadataTests
         }
         Assert.AreEqual(bytes.Length, at);
         Assert.AreEqual(1, packets);
+    }
+
+    [TestMethod]
+    public async Task PngPacketReaderRequiresSignatureAndRestoresStreamPosition()
+    {
+        using var ws = new TestWorkspace();
+        var source = FramingTests.Sample(ws);
+        string path = Path.Combine(ws.Root, "packet.png");
+        await Task.Run(() => PhotoExport.Write(source, FramePhoto.Load(source).Image, path, default,
+            new CaptureMetadata(Model: "Packet Camera")));
+        var bytes = File.ReadAllBytes(path);
+        using var input = new MemoryStream(bytes);
+        input.Position = 3;
+        Assert.AreEqual("Packet Camera", CaptureMetadata.ReadPng(input).Model);
+        Assert.AreEqual(3L, input.Position);
+        bytes[0] = 0;
+        input.Position = 3;
+        Assert.AreEqual(new CaptureMetadata(), CaptureMetadata.ReadPng(input));
+        Assert.AreEqual(3L, input.Position);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public async Task PngPacketReadSupportsCompressionAndBoundsDecodedText(bool compressed, bool oversized)
+    {
+        using var ws = new TestWorkspace();
+        var source = FramingTests.Sample(ws);
+        string path = Path.Combine(ws.Root, "packet.png");
+        await Task.Run(() => PhotoExport.Write(source, FramePhoto.Load(source).Image, path, default));
+        const string xmp = """
+            <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:tiff="http://ns.adobe.com/tiff/1.0/">
+              <rdf:Description tiff:Model="相机" />
+            </rdf:RDF>
+            """;
+        InjectXmp(path, oversized ? new string(' ', 70000) + xmp : xmp, compressed);
+        using var input = File.OpenRead(path);
+        Assert.AreEqual(oversized ? new CaptureMetadata() : new CaptureMetadata(Model: "相机"), CaptureMetadata.ReadPng(input));
+        Assert.AreEqual(0L, input.Position);
+    }
+
+    [TestMethod]
+    public async Task PngPacketWithInvalidCrcIsIgnored()
+    {
+        using var ws = new TestWorkspace();
+        var source = FramingTests.Sample(ws);
+        string path = Path.Combine(ws.Root, "packet.png");
+        await Task.Run(() => PhotoExport.Write(source, FramePhoto.Load(source).Image, path, default,
+            new CaptureMetadata(Model: "Packet Camera")));
+        var bytes = File.ReadAllBytes(path);
+        bytes[^13] ^= 1; // XMP chunk CRC immediately before IEND.
+        using var input = new MemoryStream(bytes);
+        Assert.AreEqual(new CaptureMetadata(), CaptureMetadata.ReadPng(input));
+        Assert.AreEqual(0L, input.Position);
     }
 }

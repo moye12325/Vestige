@@ -65,7 +65,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         // Reapplying the output sRGB profile changes some 8-bit samples by one level.
         // Only skip conversion for the exact working profile or untagged PNG files.
         bool workingPng = png && frame.ColorContexts?.Any(c => !IsSrgb(c)) != true;
-        var capture = CaptureMetadata.Read(frame.Metadata as BitmapMetadata, png);
+        var capture = png ? CaptureMetadata.ReadPng(stream) : CaptureMetadata.Read(frame.Metadata as BitmapMetadata, png: false);
         if (png && (frame.Format.BitsPerPixel > 32 || frame.Format == PixelFormats.Gray16))
         {
             if (frame.Format != PixelFormats.Rgb48 || !workingPng)

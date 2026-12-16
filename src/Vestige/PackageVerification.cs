@@ -141,7 +141,8 @@ internal static class PackageVerification
         var result = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames.Single();
         if (result.Format != PixelFormats.Rgb48 || result.PixelWidth != source.SourceWidth || result.PixelHeight != source.SourceHeight)
             throw new InvalidDataException("RAW export did not retain full dimensions and 16-bit RGB.");
-        var resultCapture = CaptureMetadata.Read(result.Metadata as BitmapMetadata, png: true);
+        CaptureMetadata resultCapture;
+        using (var metadataStream = File.OpenRead(path)) resultCapture = CaptureMetadata.ReadPng(metadataStream);
         int stride = result.PixelWidth * 6;
         var encoded = new byte[stride * result.PixelHeight];
         var rendered = new byte[encoded.Length];
@@ -160,8 +161,9 @@ internal static class PackageVerification
             throw new InvalidDataException("Framing changed the PNG depth or photo dimensions.");
         framed.CopyPixels(new Int32Rect(mat.Side, mat.Top, source.SourceWidth, source.SourceHeight), encoded, stride, 0);
         if (!encoded.AsSpan().SequenceEqual(rendered)) throw new InvalidDataException("Framing changed the developed RAW pixels.");
-        if (resultCapture != source.Capture ||
-            CaptureMetadata.Read(framed.Metadata as BitmapMetadata, png: true) != source.Capture)
+        CaptureMetadata framedCapture;
+        using (var metadataStream = File.OpenRead(print)) framedCapture = CaptureMetadata.ReadPng(metadataStream);
+        if (resultCapture != source.Capture || framedCapture != source.Capture)
             throw new InvalidDataException("RAW development or PNG framing lost safe capture metadata.");
         report["develop"] = new { matchedRaw = true, bitsPerChannel = 16, captureMetadataMatch = true,
             width = source.SourceWidth, height = source.SourceHeight, pixelMatch = true, framedPixelMatch = true };

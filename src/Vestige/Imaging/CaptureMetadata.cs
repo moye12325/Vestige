@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.IO.Compression;
 using System.IO;
 using System.Text;
 using System.Windows.Media.Imaging;
@@ -30,19 +31,78 @@ internal sealed record CaptureMetadata(string Make = "", string Model = "", stri
         { return null; }
     }
 
-    internal static CaptureMetadata Read(BitmapMetadata? metadata, bool png)
+    internal static CaptureMetadata ReadPng(Stream input)
     {
-        if (png)
+        if (!input.CanSeek) return new();
+        long origin = input.Position;
+        try
         {
-            if (metadata == null) return new();
-            foreach (string query in metadata)
+            input.Position = 0;
+            byte[] header = new byte[8];
+            if (input.Length < 8) return new();
+            input.ReadExactly(header);
+            if (!header.AsSpan().SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) return new();
+            while (input.Position <= input.Length - 12)
             {
-                if (!query.EndsWith("iTXt", StringComparison.Ordinal) || Query(metadata, query) is not BitmapMetadata block ||
-                    Query(block, "/Keyword") as string != "XML:com.adobe.xmp") continue;
-                if (Query(block, "/TextEntry") is string text && text.Length <= MaxXmp) return FromXmp(text);
+                input.ReadExactly(header);
+                uint length = BinaryPrimitives.ReadUInt32BigEndian(header);
+                string kind = Encoding.ASCII.GetString(header, 4, 4);
+                long payload = input.Position;
+                if (length > input.Length - payload - 4) return new();
+                if (kind == "IEND") return new();
+                if (kind == "iTXt" && length <= MaxXmp + 1024)
+                {
+                    byte[] chunk = new byte[checked((int)length + 4)];
+                    input.ReadExactly(chunk);
+                    uint crc = uint.MaxValue;
+                    foreach (byte b in header.AsSpan(4).ToArray().Concat(chunk.AsSpan(0, (int)length).ToArray()))
+                    {
+                        crc ^= b;
+                        for (int bit = 0; bit < 8; bit++) crc = (crc >> 1) ^ (0xedb88320u & (uint)-(int)(crc & 1));
+                    }
+                    if (BinaryPrimitives.ReadUInt32BigEndian(chunk.AsSpan((int)length)) != ~crc) return new();
+                    int zero = chunk.AsSpan(0, (int)length).IndexOf((byte)0);
+                    if (zero < 0 || Encoding.Latin1.GetString(chunk, 0, zero) != "XML:com.adobe.xmp" || zero + 5 > length)
+                    { input.Position = payload + length + 4; continue; }
+                    int at = zero + 1;
+                    byte compressed = chunk[at++], method = chunk[at++];
+                    int languageEnd = chunk.AsSpan(at, (int)length - at).IndexOf((byte)0);
+                    if (languageEnd < 0) return new();
+                    at += languageEnd + 1;
+                    if (at >= length) return new();
+                    int translatedEnd = chunk.AsSpan(at, (int)length - at).IndexOf((byte)0);
+                    if (translatedEnd < 0) return new();
+                    at += translatedEnd + 1;
+                    using var text = new MemoryStream();
+                    if (compressed == 0) text.Write(chunk, at, (int)length - at);
+                    else if (compressed == 1 && method == 0)
+                    {
+                        using var compressedInput = new MemoryStream(chunk, at, (int)length - at);
+                        using var inflater = new ZLibStream(compressedInput, CompressionMode.Decompress);
+                        byte[] buffer = new byte[4096];
+                        while (true)
+                        {
+                            int read = inflater.Read(buffer);
+                            if (read == 0) break;
+                            if (text.Length + read > MaxXmp) return new();
+                            text.Write(buffer, 0, read);
+                        }
+                    }
+                    else return new();
+                    if (text.Length > MaxXmp) return new();
+                    return FromXmp(new UTF8Encoding(false, true).GetString(text.ToArray()));
+                }
+                input.Position = payload + length + 4;
             }
             return new();
         }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or DecoderFallbackException or OverflowException)
+        { return new(); }
+        finally { input.Position = origin; }
+    }
+
+    internal static CaptureMetadata Read(BitmapMetadata? metadata, bool png)
+    {
         object? Tag(int id) => Query(metadata, $"/app1/ifd/exif/{{ushort={id}}}");
         ulong Ratio(int id) => Tag(id) is ulong value && (value >> 32) > 0 ? value : 0;
         string Text(int id) => Clean(Tag(id) as string);

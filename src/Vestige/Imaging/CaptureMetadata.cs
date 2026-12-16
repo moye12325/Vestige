@@ -111,8 +111,9 @@ internal sealed record CaptureMetadata(string Make = "", string Model = "", stri
         string timestamp = Text(36867);
         if (timestamp.Length == 0) timestamp = Text(36868);
         if (timestamp.Length == 0) timestamp = Clean(Query(metadata, "/app1/ifd/{ushort=306}") as string);
-        return new(Clean(Query(metadata, "/app1/ifd/{ushort=271}") as string),
-            Clean(Query(metadata, "/app1/ifd/{ushort=272}") as string), Text(42036),
+        string Label(string exifQuery, string xmpQuery) => Clean(Query(metadata, xmpQuery) as string ?? Query(metadata, exifQuery) as string);
+        return new(Label("/app1/ifd/{ushort=271}", "/xmp/tiff:Make"),
+            Label("/app1/ifd/{ushort=272}", "/xmp/tiff:Model"), Label("/app1/ifd/exif/{ushort=42036}", "/xmp/aux:Lens"),
             Ratio(37386), Ratio(33437), Ratio(33434), iso, ValidTimestamp(timestamp));
     }
 
@@ -153,9 +154,15 @@ internal sealed record CaptureMetadata(string Make = "", string Model = "", stri
         var metadata = new BitmapMetadata("jpg");
         void Set(string query, string value) { if (value.Length > 0) metadata.SetQuery(query, value); }
         void Ratio(int tag, ulong value) { if ((value >> 32) > 0 && (uint)value > 0) metadata.SetQuery($"/app1/ifd/exif/{{ushort={tag}}}", value); }
-        Set("/app1/ifd/{ushort=271}", Make);
-        Set("/app1/ifd/{ushort=272}", Model);
-        Set("/app1/ifd/exif/{ushort=42036}", Lens);
+        // EXIF's camera/lens strings are ASCII; WIC otherwise uses the OS ANSI
+        // code page and replaces Unicode with '?' on English Windows.
+        void Label(string exifQuery, string xmpQuery, string value)
+        {
+            Set(value.Any(c => c > 127) ? xmpQuery : exifQuery, value);
+        }
+        Label("/app1/ifd/{ushort=271}", "/xmp/tiff:Make", Make);
+        Label("/app1/ifd/{ushort=272}", "/xmp/tiff:Model", Model);
+        Label("/app1/ifd/exif/{ushort=42036}", "/xmp/aux:Lens", Lens);
         Set("/app1/ifd/exif/{ushort=36867}", Timestamp);
         Ratio(37386, FocalLength); Ratio(33437, Aperture); Ratio(33434, Exposure);
         if (Iso > 0) metadata.SetQuery("/app1/ifd/exif/{ushort=34855}", (ushort)Math.Min(ushort.MaxValue, Iso));

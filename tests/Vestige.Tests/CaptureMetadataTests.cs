@@ -153,6 +153,14 @@ public sealed class CaptureMetadataTests
             Assert.AreEqual(capture, reread.Capture);
             Assert.AreEqual("", reread.Shutter);
             Assert.AreEqual("", reread.CaptureDate);
+            if (extension == ".jpg")
+            {
+                var frame = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                var metadata = (BitmapMetadata)frame.Metadata;
+                Assert.AreEqual(capture.Make, metadata.GetQuery("/xmp/tiff:Make"));
+                Assert.AreEqual(capture.Model, metadata.GetQuery("/xmp/tiff:Model"));
+                Assert.AreEqual(capture.Lens, metadata.GetQuery("/xmp/aux:Lens"));
+            }
         }
     }
 

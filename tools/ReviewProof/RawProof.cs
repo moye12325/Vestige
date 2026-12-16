@@ -162,7 +162,10 @@ internal static partial class Program
             var frame = BitmapFrame.Create(input, BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
             Check(frame.PixelWidth == bounds.Width && frame.PixelHeight == bounds.Height && frame.ColorContexts?.Count == 1);
             var meta = frame.Metadata as BitmapMetadata;
-            Check(frame.Thumbnail == null && meta?.CameraModel == null && meta?.GetQuery("/app1/ifd/gps/{ushort=1}") == null);
+            Check(frame.Thumbnail == null && meta?.GetQuery("/app1/ifd/gps/{ushort=1}") == null);
+            var capture = CaptureMetadata.Read(meta, png: false);
+            var expectedCapture = (await (await RawDevelopDecoder.SelectAsync(file)).DecodeAsync(32, 16)).Capture;
+            Check(capture == expectedCapture);
             Check(window.ExportButton.IsEnabled);
             window.Close();
             window = new DevelopWindow(file, archive: archive)

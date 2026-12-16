@@ -78,6 +78,6 @@ internal sealed class DevelopBatch(DevelopArchive archive)
         var edit = archive.Load(key)?.State.Current ?? new DevelopSettings();
         if (raw == null) return await DevelopExport.SaveAsync(file, edit, path, token, digest);
         return await raw.WithFullFrameAsync((photo, frame) =>
-            PhotoExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, token, preserveDepth: !jpeg), path, token), token);
+            PhotoExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, token, preserveDepth: !jpeg), path, token, frame.Capture), token);
     }, token);
 }

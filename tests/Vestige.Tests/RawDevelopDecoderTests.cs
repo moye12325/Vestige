@@ -97,7 +97,7 @@ public sealed class RawDevelopDecoderTests
         Assert.AreEqual(128, frame.PixelWidth);
         Assert.AreEqual(96, frame.PixelHeight);
         Assert.AreEqual(1, frame.ColorContexts?.Count);
-        Assert.IsNull((frame.Metadata as BitmapMetadata)?.CameraModel);
+        Assert.AreEqual("Syntheti", (frame.Metadata as BitmapMetadata)?.CameraModel);
         var pixels = new FormatConvertedBitmap(frame, PixelFormats.Rgb24, null, 0);
         pixels.Freeze();
         Assert.AreEqual("NBGR", Quadrants(pixels));

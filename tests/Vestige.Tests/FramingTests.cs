@@ -367,7 +367,7 @@ public sealed class FramingTests
     }
 
     [TestMethod]
-    public async Task ShareCopyStripsMetadataAndProtectsSourceAndRaw()
+    public async Task ShareCopyKeepsSafeCaptureMetadataAndProtectsSourceAndRaw()
     {
         using var ws = new TestWorkspace();
         var original = Sample(ws);
@@ -387,7 +387,7 @@ public sealed class FramingTests
         Assert.AreEqual(640, copy.PixelHeight);
         Assert.IsGreaterThan(0, copy.ColorContexts?.Count ?? 0);
         var metadata = (BitmapMetadata?)copy.Metadata;
-        Assert.IsNull(metadata?.CameraModel);
+        Assert.AreEqual("Test 35", metadata?.CameraModel);
         Assert.IsNull(metadata?.GetQuery("/app1/ifd/exif/{ushort=42033}"));
         Assert.IsNull(metadata?.GetQuery("/app1/ifd/gps/{ushort=1}"));
         await Assert.ThrowsAsync<IOException>(() => FrameExport.SaveAsync(original, new(), ws.Root, default));

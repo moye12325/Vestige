@@ -141,6 +141,7 @@ internal static class PackageVerification
         var result = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames.Single();
         if (result.Format != PixelFormats.Rgb48 || result.PixelWidth != source.SourceWidth || result.PixelHeight != source.SourceHeight)
             throw new InvalidDataException("RAW export did not retain full dimensions and 16-bit RGB.");
+        var resultCapture = CaptureMetadata.Read(result.Metadata as BitmapMetadata, png: true);
         int stride = result.PixelWidth * 6;
         var encoded = new byte[stride * result.PixelHeight];
         var rendered = new byte[encoded.Length];
@@ -159,7 +160,10 @@ internal static class PackageVerification
             throw new InvalidDataException("Framing changed the PNG depth or photo dimensions.");
         framed.CopyPixels(new Int32Rect(mat.Side, mat.Top, source.SourceWidth, source.SourceHeight), encoded, stride, 0);
         if (!encoded.AsSpan().SequenceEqual(rendered)) throw new InvalidDataException("Framing changed the developed RAW pixels.");
-        report["develop"] = new { matchedRaw = true, bitsPerChannel = 16,
+        if (resultCapture != source.Capture ||
+            CaptureMetadata.Read(framed.Metadata as BitmapMetadata, png: true) != source.Capture)
+            throw new InvalidDataException("RAW development or PNG framing lost safe capture metadata.");
+        report["develop"] = new { matchedRaw = true, bitsPerChannel = 16, captureMetadataMatch = true,
             width = source.SourceWidth, height = source.SourceHeight, pixelMatch = true, framedPixelMatch = true };
     }
 
@@ -178,7 +182,11 @@ internal static class PackageVerification
             pixels[3 * i + (i % width / 200)] = 200;
         var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null, pixels, width * 3);
         var encoder = new JpegBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(image));
+        var metadata = new CaptureMetadata("Vestige", "Package Camera", "50mm", CaptureMetadata.Pack(50),
+            CaptureMetadata.Pack(2.8), CaptureMetadata.Pack(1d / 250), 400, "2025:06:17 12:34:56").ToJpeg()!;
+        metadata.SetQuery("/app1/ifd/gps/{ushort=1}", "N");
+        metadata.SetQuery("/app1/ifd/exif/{ushort=42033}", "PRIVATE-SERIAL");
+        encoder.Frames.Add(BitmapFrame.Create(image, null, metadata, null));
         using var stream = new MemoryStream();
         encoder.Save(stream);
         return stream.ToArray();
@@ -202,7 +210,16 @@ internal static class PackageVerification
         var style = new FrameStyle(FrameTemplate.Signature, Border: 10, Ratio: FrameRatio.Square, Mark: mark);
         string saved = await FrameExport.SaveAsync(photo, style, output, CancellationToken.None, jpeg: true);
         var (width, height) = ReadSignedFrame(saved);
-        report["frame"] = new { sourceWidth = source.Width, sourceHeight = source.Height, width, height, signatureVisible = true };
+        using var check = File.OpenRead(saved);
+        var frame = new JpegBitmapDecoder(check, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Single();
+        var metadata = frame.Metadata as BitmapMetadata;
+        if (source.Capture.Model != "Package Camera" || CaptureMetadata.Read(metadata, png: false) != source.Capture ||
+            metadata?.GetQuery("/app1/ifd/gps/{ushort=1}") != null ||
+            metadata?.GetQuery("/app1/ifd/exif/{ushort=42033}") != null ||
+            metadata?.GetQuery("/app1/ifd/{ushort=274}") != null)
+            throw new InvalidDataException("JPEG framing lost safe capture metadata or retained private metadata.");
+        report["frame"] = new { sourceWidth = source.Width, sourceHeight = source.Height, width, height,
+            signatureVisible = true, captureMetadataMatch = true };
     }
 
     internal static (int Width, int Height) ReadSignedFrame(string saved)

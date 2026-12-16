@@ -32,12 +32,14 @@ public sealed class PackageVerificationTests
         Assert.IsTrue(develop.GetProperty("matchedRaw").GetBoolean());
         Assert.IsTrue(develop.GetProperty("pixelMatch").GetBoolean());
         Assert.IsTrue(develop.GetProperty("framedPixelMatch").GetBoolean());
+        Assert.IsTrue(develop.GetProperty("captureMetadataMatch").GetBoolean());
         var frame = json.GetProperty("frame");
         Assert.AreEqual(600, frame.GetProperty("sourceWidth").GetInt32());
         Assert.AreEqual(400, frame.GetProperty("sourceHeight").GetInt32());
         Assert.AreEqual(680, frame.GetProperty("width").GetInt32());
         Assert.AreEqual(680, frame.GetProperty("height").GetInt32());
         Assert.IsTrue(frame.GetProperty("signatureVisible").GetBoolean());
+        Assert.IsTrue(frame.GetProperty("captureMetadataMatch").GetBoolean());
         AssertCleaned(json);
         CollectionAssert.AreEqual(original, File.ReadAllBytes(fixture));
         CollectionAssert.AreEqual(new[] { fixture }, Directory.GetFileSystemEntries(workspace.Root));

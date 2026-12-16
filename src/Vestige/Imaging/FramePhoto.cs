@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Windows.Media;
@@ -11,6 +10,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
     string FocalLength, string Aperture, string Shutter, string Iso, string Make = "", string CaptureDate = "")
 {
     internal string? SourceDigest { get; private init; }
+    internal CaptureMetadata Capture { get; init; } = new();
 
     public string Parameters => FormatParameters(new());
 
@@ -65,6 +65,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         // Reapplying the output sRGB profile changes some 8-bit samples by one level.
         // Only skip conversion for the exact working profile or untagged PNG files.
         bool workingPng = png && frame.ColorContexts?.Any(c => !IsSrgb(c)) != true;
+        var capture = CaptureMetadata.Read(frame.Metadata as BitmapMetadata, png);
         if (png && (frame.Format.BitsPerPixel > 32 || frame.Format == PixelFormats.Gray16))
         {
             if (frame.Format != PixelFormats.Rgb48 || !workingPng)
@@ -73,31 +74,9 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
             {
                 var copy = new WriteableBitmap(frame);
                 copy.Freeze();
-                return new(copy, width, height, "", "", "", "", "", "") { SourceDigest = digest };
+                return capture.Apply(new(copy, width, height, "", "", "", "", "", "") { SourceDigest = digest });
             }
         }
-        var metadata = png ? null : frame.Metadata as BitmapMetadata;
-        object? Tag(int id) => metadata?.GetQuery($"/app1/ifd/exif/{{ushort={id}}}");
-        static string Clean(string? value) => (value ?? "").Trim('\0', ' ').ReplaceLineEndings(" ");
-        string Ratio(int id, Func<double, string> format)
-        {
-            if (Tag(id) is not ulong packed || (packed >> 32) == 0 || (uint)packed == 0) return "";
-            return format((uint)packed / (double)(packed >> 32));
-        }
-        static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
-        string camera = Clean(metadata?.CameraModel), lens = Clean(Tag(42036) as string);
-        string focal = Ratio(37386, n => Number(n) + " mm");
-        string aperture = Ratio(33437, n => "f/" + Number(n));
-        string shutter = Ratio(33434, n => n < 1 && Math.Abs(1 / n - Math.Round(1 / n)) < .01
-            ? "1/" + Number(1 / n) + " s" : n.ToString("0.######", CultureInfo.InvariantCulture) + " s");
-        string iso = Tag(34855) is ushort sensitivity && sensitivity > 0 ? $"ISO {sensitivity}" : "";
-
-        string stamp = Clean(Tag(36867) as string);
-        if (stamp.Length == 0) stamp = Clean(Tag(36868) as string);
-        if (stamp.Length == 0) stamp = Clean(metadata?.GetQuery("/app1/ifd/{ushort=306}") as string);
-        string date = stamp.Length >= 10 && DateTime.TryParseExact(stamp[..10], "yyyy:MM:dd", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var taken) ? taken.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture) : "";
-
         // BitmapImage applies the embedded profile for photos outside the working space.
         stream.Position = 0;
         var bitmap = new BitmapImage();
@@ -113,8 +92,8 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         bitmap.EndInit();
         bitmap.Freeze();
         if (orientation is >= 5 and <= 8) (width, height) = (height, width);
-        return new(ImageThumbnails.Orient(bitmap, orientation), width, height, camera, lens, focal, aperture, shutter, iso,
-            Clean(metadata?.CameraManufacturer), date) { SourceDigest = digest };
+        return capture.Apply(new(ImageThumbnails.Orient(bitmap, orientation), width, height, "", "", "", "", "", "")
+            { SourceDigest = digest });
     }
 
     private static bool IsSrgb(ColorContext context)

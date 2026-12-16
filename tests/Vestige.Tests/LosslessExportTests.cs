@@ -75,6 +75,39 @@ public sealed class LosslessExportTests
         Assert.IsEmpty(Directory.GetFiles(ws.Root, "*.tmp"));
     }
 
+
+    [TestMethod]
+    public async Task SafeCaptureMetadataSurvivesPngDevelopmentAndSubsequentFraming()
+    {
+        using var ws = new TestWorkspace();
+        var source = FramingTests.Sample(ws);
+        string developedPath = Path.Combine(ws.Root, "developed.png");
+        await DevelopExport.SaveAsync(source, new(Exposure: 10), developedPath, default);
+        var developedInfo = new FileInfo(developedPath);
+        var developed = new PhotoFile(developedInfo.Name, developedPath, developedInfo.Length, developedInfo.LastWriteTimeUtc.Ticks);
+        var photo = FramePhoto.Load(developed);
+        Assert.AreEqual("Test 35", photo.Camera);
+        Assert.AreEqual("Studio", photo.Make);
+        Assert.AreEqual("Lens 35mm", photo.Lens);
+        Assert.AreEqual("35 mm", photo.FocalLength);
+        Assert.AreEqual("f/2.8", photo.Aperture);
+        Assert.AreEqual("1/250 s", photo.Shutter);
+        Assert.AreEqual("ISO 200", photo.Iso);
+        Assert.AreEqual("2023.06.17", photo.CaptureDate);
+        Assert.DoesNotContain("PRIVATE-SERIAL", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(developedPath)));
+        string framedPath = await FrameExport.SaveAsync(developed, new(Border: 8, BottomBorder: 14), ws.Root, default);
+        var framedInfo = new FileInfo(framedPath);
+        var framed = FramePhoto.Load(new(framedInfo.Name, framedPath, framedInfo.Length, framedInfo.LastWriteTimeUtc.Ticks));
+        Assert.AreEqual(photo.Camera, framed.Camera);
+        Assert.AreEqual(photo.Lens, framed.Lens);
+        Assert.AreEqual(photo.FocalLength, framed.FocalLength);
+        Assert.AreEqual(photo.Aperture, framed.Aperture);
+        Assert.AreEqual(photo.Shutter, framed.Shutter);
+        Assert.AreEqual(photo.Iso, framed.Iso);
+        Assert.AreEqual(photo.CaptureDate, framed.CaptureDate);
+        Assert.DoesNotContain("PRIVATE-SERIAL", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(framedPath)));
+    }
+
     [TestMethod]
     public void RedCurvePreservesEveryGreenAndBlueLowBit()
     {

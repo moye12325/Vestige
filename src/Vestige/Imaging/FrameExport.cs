@@ -56,7 +56,7 @@ internal static class DevelopExport
                 if (frame.SourceWidth != width || frame.SourceHeight != height)
                     throw new InvalidDataException("RAW 解码尺寸与预览不一致，无法另存。");
                 var image = DevelopRenderer.Render(frame.Image, settings, token, preserveDepth: PhotoExport.IsPng(path));
-                return PhotoExport.Write(file, image, path, token);
+                return PhotoExport.Write(file, image, path, token, frame.Capture);
             }, token);
         }, token);
 
@@ -130,7 +130,7 @@ internal static class PhotoExport
         using var source = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         var photo = FramePhoto.Load(file, source, expectedDigest: expectedDigest);
         token.ThrowIfCancellationRequested();
-        return Write(file, render(photo), path, token);
+        return Write(file, render(photo), path, token, photo.Capture);
     }
 
     internal static void ValidateTarget(string path)
@@ -140,21 +140,22 @@ internal static class PhotoExport
         CheckTarget(path);
     }
 
-    internal static string Write(PhotoFile file, BitmapSource image, string path, CancellationToken token)
+    internal static string Write(PhotoFile file, BitmapSource image, string path, CancellationToken token, CaptureMetadata? capture = null)
     {
         token.ThrowIfCancellationRequested();
         string directory = Path.GetDirectoryName(path)!;
         BitmapEncoder encoder = IsPng(path) ? new PngBitmapEncoder() : new JpegBitmapEncoder { QualityLevel = 95 };
         var profiles = new ReadOnlyCollection<ColorContext>([new ColorContext(PixelFormats.Bgra32)]);
-        encoder.Frames.Add(BitmapFrame.Create(image, null, null, profiles));
+        encoder.Frames.Add(BitmapFrame.Create(image, null, IsPng(path) ? null : capture?.ToJpeg(), profiles));
         string staging = Path.Combine(directory, $".vestige-{Guid.NewGuid():N}.tmp");
         bool pending = false;
         try
         {
-            using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
                 pending = true;
                 encoder.Save(output);
+                if (IsPng(path)) capture?.WritePng(output);
                 output.Flush(true);
             }
             FramePhoto.Verify(file);

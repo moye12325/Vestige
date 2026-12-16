@@ -10,7 +10,10 @@ using Vestige.Library;
 namespace Vestige.Imaging;
 
 // Orientation describes the original EXIF transform. Image and the full dimensions are already upright.
-internal sealed record RawDevelopFrame(BitmapSource Image, int SourceWidth, int SourceHeight, int Orientation);
+internal sealed record RawDevelopFrame(BitmapSource Image, int SourceWidth, int SourceHeight, int Orientation)
+{
+    internal CaptureMetadata Capture { get; init; } = new();
+}
 
 // Explicit single-file selection. Keep this object through preview and export. No catalog lookup or cache.
 internal sealed class RawDevelopDecoder
@@ -163,7 +166,16 @@ internal sealed class RawDevelopDecoder
             var format = bits == 8 ? PixelFormats.Rgb24 : PixelFormats.Rgb48;
             if (bitmap.Format != format || bitmap.PixelWidth != w || bitmap.PixelHeight != h)
                 throw new InvalidDataException("RAW 图像格式或尺寸异常。");
-            return new(Detach(bitmap, maxEdge, token), width, height, orientation);
+            var other = raw.Other;
+            var stamp = other.Timestamp;
+            var capture = new CaptureMetadata(CaptureMetadata.Clean(raw.ImageParameters.Make),
+                CaptureMetadata.Clean(raw.ImageParameters.Model), CaptureMetadata.Clean(raw.Lens.Lens),
+                CaptureMetadata.Pack(Math.Round(other.FocalLength, 4)), CaptureMetadata.Pack(Math.Round(other.Aperture, 4)),
+                CaptureMetadata.Pack(other.Shutter.TotalSeconds),
+                float.IsFinite(other.IsoSpeed) && other.IsoSpeed > 0 ? (uint)Math.Min(uint.MaxValue, Math.Round(other.IsoSpeed)) : 0,
+                // LibRaw uses Unix epoch zero when the file has no capture timestamp.
+                stamp.Year > 1900 && stamp != DateTime.UnixEpoch ? stamp.ToString("yyyy:MM:dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) : "");
+            return new(Detach(bitmap, maxEdge, token), width, height, orientation) { Capture = capture };
         }
         catch (Exception ex) when (token.IsCancellationRequested && ex is not OperationCanceledException)
         {

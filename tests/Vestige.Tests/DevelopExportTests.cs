@@ -8,7 +8,7 @@ namespace Vestige.Tests;
 public sealed class DevelopExportTests
 {
     [TestMethod]
-    public async Task ExportRespectsOrientationStripsMetadataAndIgnoresAssociatedRaw()
+    public async Task ExportPreservesSafeMetadataWithoutLocationSerialOrStaleOrientation()
     {
         using var ws = new TestWorkspace();
         var file = FramingTests.Sample(ws);
@@ -22,9 +22,21 @@ public sealed class DevelopExportTests
         Assert.AreEqual(600, copy.PixelHeight);
         Assert.IsGreaterThan(0, copy.ColorContexts?.Count ?? 0);
         var metadata = (BitmapMetadata?)copy.Metadata;
-        Assert.IsNull(metadata?.CameraModel);
+        Assert.AreEqual("Test 35", metadata?.CameraModel);
+        Assert.AreEqual("Studio", metadata?.CameraManufacturer);
+        Assert.AreEqual("Lens 35mm", metadata?.GetQuery("/app1/ifd/exif/{ushort=42036}"));
+        Assert.AreEqual((ushort)200, metadata?.GetQuery("/app1/ifd/exif/{ushort=34855}"));
+        Assert.AreEqual("2023:06:17 12:34:56", metadata?.GetQuery("/app1/ifd/exif/{ushort=36867}"));
         Assert.IsNull(metadata?.GetQuery("/app1/ifd/exif/{ushort=42033}"));
         Assert.IsNull(metadata?.GetQuery("/app1/ifd/gps/{ushort=1}"));
+        Assert.IsNull(metadata?.GetQuery("/app1/ifd/{ushort=274}"));
+        var decoded = FramePhoto.Load(new(Path.GetFileName(target), target, new FileInfo(target).Length,
+            new FileInfo(target).LastWriteTimeUtc.Ticks));
+        Assert.AreEqual("35 mm", decoded.FocalLength);
+        Assert.AreEqual("f/2.8", decoded.Aperture);
+        Assert.AreEqual("1/250 s", decoded.Shutter);
+        Assert.AreEqual("ISO 200", decoded.Iso);
+        Assert.AreEqual("2023.06.17", decoded.CaptureDate);
         Assert.AreEqual(raw, RawFileAssociations.Find(file).MatchedRawPath);
         CollectionAssert.AreEqual(before, File.ReadAllBytes(file.FullPath));
         await Assert.ThrowsAsync<IOException>(() => DevelopExport.SaveAsync(file, new(), target, default));

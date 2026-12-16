@@ -34,12 +34,12 @@ function Assert-WorkflowReport($result) {
     }
     $develop = $result.develop
     if ($develop.bitsPerChannel -ne 16 -or !$develop.matchedRaw -or !$develop.pixelMatch -or !$develop.framedPixelMatch -or
-        $develop.width -le 0 -or $develop.height -le 0) {
+        $develop.width -le 0 -or $develop.height -le 0 -or $develop.captureMetadataMatch -ne $true) {
         throw 'Paired RAW, automatic adjustments or framed 16-bit PNG read-back failed.'
     }
     $frame = $result.frame
     if ($frame.sourceWidth -ne 600 -or $frame.sourceHeight -ne 400 -or $frame.width -ne 680 -or $frame.height -ne 680 -or
-        !($frame.signatureVisible -is [bool] -and $frame.signatureVisible)) {
+        !($frame.signatureVisible -is [bool] -and $frame.signatureVisible) -or $frame.captureMetadataMatch -ne $true) {
         throw 'Signed JPEG export or decoded dimensions verification failed.'
     }
     if (!($result.cleanup -is [bool] -and $result.cleanup) -or $result.workspaceName -notmatch '^Vestige\.Package-[a-zA-Z0-9._-]+$' -or

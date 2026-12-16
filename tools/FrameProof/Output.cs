@@ -7,7 +7,7 @@ namespace FrameProof;
 
 internal static partial class Program
 {
-    // Only a thumbnail-free JFIF header and the platform sRGB profile may accompany the image.
+    // Only thumbnail-free JFIF, allowlisted capture EXIF and the platform sRGB profile may accompany the image.
     static void Privacy(string path)
     {
         stage = "privacy";
@@ -34,6 +34,7 @@ internal static partial class Program
             var data = jpeg.Slice(offset + 2, length - 2);
             offset += length;
             if (marker == 0xe0) Check(data.Length == 14 && data.StartsWith("JFIF\0"u8) && data[12] == 0 && data[13] == 0);
+            else if (marker == 0xe1) SafeExif(data.ToArray());
             else if (marker == 0xe2)
             {
                 Check(data.StartsWith("ICC_PROFILE\0"u8) && data[12] == ++chunks);
@@ -50,6 +51,44 @@ internal static partial class Program
         using var buffer = new MemoryStream();
         expected.CopyTo(buffer);
         Check(buffer.ToArray().SequenceEqual(profile.ToArray()));
+    }
+
+    // Independent TIFF walk: reject GPS, serials, orientation, MakerNote, extra IFDs
+    // and arbitrary APP1/XMP, rather than merely trusting the production reader.
+    static void SafeExif(byte[] app1)
+    {
+        Check(app1.AsSpan().StartsWith("Exif\0\0"u8));
+        byte[] data = app1[6..];
+        Check(data.Length >= 8);
+        bool little = data.AsSpan(0, 2).SequenceEqual("II"u8);
+        Check(little || data.AsSpan(0, 2).SequenceEqual("MM"u8));
+        ushort U16(int n) => little ? System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(n, 2))
+            : System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(n, 2));
+        uint U32(int n) => little ? System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(n, 4))
+            : System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(n, 4));
+        Check(U16(2) == 42);
+        void Ifd(int offset, bool exif)
+        {
+            Check(offset >= 8 && offset <= data.Length - 2);
+            int count = U16(offset);
+            Check(count <= 16 && offset + 2L + count * 12 + 4 <= data.Length);
+            var seen = new HashSet<ushort>();
+            for (int i = 0; i < count; i++)
+            {
+                int at = offset + 2 + i * 12;
+                ushort tag = U16(at), type = U16(at + 2);
+                uint n = U32(at + 4), value = U32(at + 8);
+                Check(seen.Add(tag));
+                Check(exif ? tag is 33434 or 33437 or 34855 or 34864 or 34867 or 36867 or 37386 or 42036
+                    : tag is 271 or 272 or 34665);
+                int unit = type switch { 2 => 1, 3 => 2, 4 => 4, 5 => 8, _ => 0 };
+                Check(unit > 0 && n > 0 && n <= 257);
+                if ((long)n * unit > 4) Check(value >= 8 && value + (long)n * unit <= data.Length);
+                if (tag == 34665) { Check(type == 4 && n == 1); Ifd(checked((int)value), true); }
+            }
+            Check(U32(offset + 2 + count * 12) == 0); // No embedded thumbnail IFD.
+        }
+        Ifd(checked((int)U32(4)), false);
     }
 
     // Synthetic controls only. Keep the clean JPEG intact and change one property per check.
@@ -82,6 +121,7 @@ internal static partial class Program
         using var stream = File.OpenRead(path);
         var frame = new JpegBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
         Check(frame.ColorContexts?.Count == 1 && frame.Thumbnail == null);
+        Check(CaptureMetadata.Read(frame.Metadata as BitmapMetadata, png: false) == preview.Capture);
         int border = Border(style, preview);
         int top = border;
         if (style.Template == FrameTemplate.Cinema && !style.LockBorders) border = 0;

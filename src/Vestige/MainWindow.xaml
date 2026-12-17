@@ -55,6 +55,9 @@
                             <MenuItem Foreground="#1B2029" x:Name="PhotoshopButton" Header="用 Photoshop 打开…" IsEnabled="False" Click="OnPhotoshop"
                                       ToolTip="核对当前 JPG 或明确选择对应 RAW，再交给 Photoshop" />
                             <Separator />
+                            <MenuItem Foreground="#1B2029" x:Name="ProcessedLibraryButton" Header="成片库…" Click="OnProcessedLibrary" ToolTip="搜索、追踪并定位调色和装裱成片" />
+                            <MenuItem Foreground="#1B2029" Header="设置成片根目录…" Click="OnProcessedRoot" />
+                            <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="UserGuideButton" Header="使用手册" InputGestureText="F1" Click="OnUserGuide" />
                         </MenuItem>
                     </Menu>

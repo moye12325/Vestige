@@ -58,8 +58,12 @@ public partial class DevelopBatchWindow : Window
     private async void OnSync(object sender, RoutedEventArgs e) => await RunAsync(null);
     private async void OnExport(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFolderDialog { Title = "选择成片目录", AddToRecent = false };
-        if (picker.ShowDialog(this) == true) await RunAsync(picker.FolderName);
+        var picker = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = ProcessedLibrarySettings.Local.Root };
+        if (picker.ShowDialog(this) == true)
+        {
+            ProcessedLibrarySettings.Local.SetRoot(picker.FolderName);
+            await RunAsync(ProcessedLibrarySettings.Local.Root);
+        }
     }
 
     internal async Task RunAsync(string? directory)
@@ -81,8 +85,9 @@ public partial class DevelopBatchWindow : Window
         Progress.Visibility = Visibility.Visible;
         Progress.Maximum = selected.Count;
         Progress.Value = 0;
-        string action = sync ? "同步" : "导出";
-        int done = 0;
+        string action = sync ? "同步" : "整理成片";
+        int done = 0, failed = 0;
+        var warnings = new List<string>();
         try
         {
             foreach (var photo in selected)
@@ -96,10 +101,11 @@ public partial class DevelopBatchWindow : Window
                         await batch.SyncAsync(photo, settings, groups, request.Token, expectedKey(photo));
                         Synced.Add(photo);
                     }
-                    else await batch.ExportAsync(photo, directory!, request.Token, expectedKey(photo), jpeg);
+                    else await batch.ExportAsync(photo, directory!, request.Token, expectedKey(photo), jpeg, managed: true,
+                        warning: message => warnings.Add($"{photo.RelativePath}: {message}"));
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { break; }
-                catch (Exception ex) { Failures.Items.Add($"{photo.RelativePath}    {ex.Message}"); }
+                catch (Exception ex) { Failures.Items.Add($"{photo.RelativePath}    {ex.Message}"); failed++; }
                 Progress.Value = ++done;
             }
         }
@@ -108,10 +114,12 @@ public partial class DevelopBatchWindow : Window
             running = null;
             Inputs.IsEnabled = true;
             Dismiss.Content = "关闭";
-            int failed = Failures.Items.Count;
             if (failed > 0) Failures.Visibility = Visibility.Visible;
             Report.Text = $"已{action} {done - failed} 张，失败 {failed} 张。" +
-                (done < selected.Count ? $"已取消，剩余 {selected.Count - done} 张未处理。" : "");
+                (done < selected.Count ? $"已取消，剩余 {selected.Count - done} 张未处理。" : "") +
+                (warnings.Count > 0 ? $"另有 {warnings.Count} 张已保存，但成片索引登记失败。" : "");
+            foreach (string warning in warnings) Failures.Items.Add($"索引警告    {warning}");
+            if (warnings.Count > 0) Failures.Visibility = Visibility.Visible;
         }
     }
 

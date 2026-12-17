@@ -598,22 +598,22 @@ public sealed class ReviewUiTests
             using var single = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", new[] { second }, single.Root)!;
             Assert.AreEqual(Visibility.Collapsed, frame.ExportPanel.Visibility, "A single save must stay in the editor");
-            Assert.IsTrue(File.Exists(FrameExport.Destination(second, single.Root)));
+            Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(second, single.Root)));
             using var cancelled = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", selected, cancelled.Root)!;
             Assert.IsTrue(((Button)frame.FindName("StartButton")).IsEnabled);
             var batch = (Task)Invoke(frame, "ExportAsync")!;
             ((Button)frame.FindName("BackButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await batch;
-            Assert.IsFalse(File.Exists(FrameExport.Destination(selected[1], cancelled.Root)));
+            Assert.IsFalse(File.Exists(FrameExport.ManagedDestination(selected[1], cancelled.Root)));
             Assert.IsEmpty(Directory.EnumerateFiles(cancelled.Root, "*.tmp"));
             StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "已取消");
             await (Task)Invoke(frame, "PrepareAsync", selected, inputs.Root)!;
             await (Task)Invoke(frame, "ExportAsync")!;
-            Assert.IsTrue(File.Exists(FrameExport.Destination(first, inputs.Root)));
-            Assert.IsTrue(File.Exists(FrameExport.Destination(second, inputs.Root)));
-            CollectionAssert.AreEqual(File.ReadAllBytes(FrameExport.Destination(second, single.Root)),
-                File.ReadAllBytes(FrameExport.Destination(second, inputs.Root)));
+            Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(first, inputs.Root)));
+            Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(second, inputs.Root)));
+            CollectionAssert.AreEqual(File.ReadAllBytes(FrameExport.ManagedDestination(second, single.Root)),
+                File.ReadAllBytes(FrameExport.ManagedDestination(second, inputs.Root)));
             Assert.IsTrue(File.Exists(Path.Combine(inputs.Root, "春日.NEF")));
             await (Task)Invoke(frame, "PrepareAsync", selected, inputs.Root)!;
             Assert.IsFalse(((Button)frame.FindName("StartButton")).IsEnabled);
@@ -621,8 +621,8 @@ public sealed class ReviewUiTests
             using var partial = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", new[] { first with { Length = first.Length + 1 }, second }, partial.Root)!;
             await (Task)Invoke(frame, "ExportAsync")!;
-            Assert.IsFalse(File.Exists(FrameExport.Destination(first, partial.Root)));
-            Assert.IsTrue(File.Exists(FrameExport.Destination(second, partial.Root)));
+            Assert.IsFalse(File.Exists(FrameExport.ManagedDestination(first, partial.Root)));
+            Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(second, partial.Root)));
             Assert.IsEmpty(Directory.EnumerateFiles(partial.Root, "*.tmp"));
             StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "未保存 1 张");
             // Both photos were previewed. Preserve file size, timestamps, dimensions and valid JPEG data.

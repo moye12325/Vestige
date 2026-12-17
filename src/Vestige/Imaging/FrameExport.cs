@@ -13,6 +13,29 @@ internal static class FrameExport
     public static string Destination(PhotoFile file, string directory, bool jpeg = false) =>
         Path.Combine(directory, Path.GetFileNameWithoutExtension(file.FullPath) + (jpeg ? "-装裱.jpg" : "-装裱.png"));
 
+    internal static string ManagedDestination(PhotoFile file, string root, bool jpeg = false, ProcessedLibrary? library = null)
+    {
+        library ??= ProcessedLibrary.Local;
+        string catalogSource = library.ResolveSource(file.FullPath);
+        string stem = Path.GetFileNameWithoutExtension(file.FullPath);
+        string name = stem + "-装裱" + (jpeg ? ".jpg" : ".png");
+        name = ProcessedLibrary.OutputName(catalogSource, ProcessedKind.Frame, name);
+        return ProcessedLibrary.Destination(root, catalogSource, ProcessedKind.Frame, name, Path.GetExtension(name));
+    }
+
+    internal static HashSet<string> ManagedConflicts(PhotoFile[] files, string root, bool jpeg = false, ProcessedLibrary? library = null)
+    {
+        library ??= ProcessedLibrary.Local;
+        var conflicts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            string path = ManagedDestination(file, root, jpeg, library);
+            if (!seen.Add(path) || File.Exists(path)) conflicts.Add(path);
+        }
+        return conflicts;
+    }
+
     internal static HashSet<string> Conflicts(PhotoFile[] files, string directory, bool jpeg = false)
     {
         var existing = Directory.EnumerateFiles(directory)

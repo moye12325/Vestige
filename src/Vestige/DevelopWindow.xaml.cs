@@ -656,7 +656,7 @@ public partial class DevelopWindow : Window
         string name = path == null ? DevelopExport.Name(photo, JpegOutput.IsChecked == true) : Path.GetFileName(path);
         return single.RunAsync(single.Folder, name, (target, token) => decoder != null
             ? DevelopExport.SaveRawAsync(decoder, settings, target, width, height, token)
-            : DevelopExport.SaveAsync(photo, settings, target, token, digest), Dimensions(settings.Crop), path);
+            : DevelopExport.SaveAsync(photo, settings, target, token, digest), Dimensions(settings.Crop), path, photo.FullPath, ProcessedKind.Develop);
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)

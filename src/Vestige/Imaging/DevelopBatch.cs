@@ -67,17 +67,28 @@ internal sealed class DevelopBatch(DevelopArchive archive)
         archive.Save(key, entry?.Revision ?? 0, session.Capture(entry?.State.Snapshots ?? []));
     }, token);
 
-    public Task<string> ExportAsync(PhotoFile file, string directory, CancellationToken token,
-        string? expectedKey = null, bool jpeg = false) => Task.Run(async () =>
+    public async Task<string> ExportAsync(PhotoFile file, string directory, CancellationToken token,
+        string? expectedKey = null, bool jpeg = false, bool managed = false, Action<string>? warning = null)
     {
-        string path = Path.Combine(directory, DevelopExport.Name(file, jpeg));
-        PhotoExport.ValidateTarget(path);
         var (digest, raw) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
         if (expectedKey != null && key != expectedKey) throw new IOException("照片内容已改变，请重新打开。");
         var edit = archive.Load(key)?.State.Current ?? new DevelopSettings();
-        if (raw == null) return await DevelopExport.SaveAsync(file, edit, path, token, digest);
-        return await raw.WithFullFrameAsync((photo, frame) =>
-            PhotoExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, token, preserveDepth: !jpeg), path, token, frame.Capture), token);
-    }, token);
+        async Task<string> Write(string path, CancellationToken cancellation)
+        {
+            PhotoExport.ValidateTarget(path);
+            if (raw == null) return await DevelopExport.SaveAsync(file, edit, path, cancellation, digest);
+            return await raw.WithFullFrameAsync((photo, frame) =>
+                PhotoExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, cancellation, preserveDepth: !jpeg), path, cancellation, frame.Capture), cancellation);
+        }
+        if (!managed)
+        {
+            string path = Path.Combine(directory, DevelopExport.Name(file, jpeg));
+            return await Write(path, token);
+        }
+        var result = await new ManagedPhotoSave(ProcessedLibrary.Local).SaveAsync(directory, file.FullPath, ProcessedKind.Develop,
+            DevelopExport.Name(file, jpeg), Write, token);
+        if (result.Warning is { } message) warning?.Invoke(message);
+        return result.Path;
+    }
 }

@@ -403,8 +403,12 @@ public partial class FrameWindow : Window
             await PrepareAsync([files[index]], single.Folder);
             return;
         }
-        var picker = new OpenFolderDialog { Title = "选择批量装裱目录", AddToRecent = false };
-        if (picker.ShowDialog(this) == true) await PrepareAsync(files, picker.FolderName);
+        var picker = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false };
+        if (picker.ShowDialog(this) == true)
+        {
+            ProcessedLibrarySettings.Local.SetRoot(picker.FolderName);
+            await PrepareAsync(files, ProcessedLibrarySettings.Local.Root);
+        }
     }
 
     private async Task PrepareAsync(PhotoFile[] batch, string folder)
@@ -416,8 +420,8 @@ public partial class FrameWindow : Window
             var file = batch[0];
             var style = StyleOptions();
             var digest = previewDigests.GetValueOrDefault(file);
-            string name = Path.GetFileName(FrameExport.Destination(file, folder, jpeg));
-            await single.RunAsync(folder, name, (target, token) => FrameExport.SaveToAsync(file, style, target, token, digest));
+            string name = Path.GetFileName(FrameExport.ManagedDestination(file, folder, jpeg));
+            await single.RunAsync(folder, name, (target, token) => FrameExport.SaveToAsync(file, style, target, token, digest), sourcePath: file.FullPath, kind: ProcessedKind.Frame);
             return;
         }
         batchJpeg = jpeg;
@@ -432,13 +436,14 @@ public partial class FrameWindow : Window
         StartButton.IsEnabled = BackButton.IsEnabled = false;
         try
         {
-            var conflicts = await Task.Run(() => FrameExport.Conflicts(pending, directory, batchJpeg));
+            var conflicts = await Task.Run(() => FrameExport.ManagedConflicts(pending, directory, batchJpeg));
             foreach (var file in pending)
             {
-                string name = Path.GetFileName(FrameExport.Destination(file, directory, batchJpeg));
-                ExportList.Items.Add($"{(conflicts.Contains(name) ? "冲突，跳过" : "待另存")}    {file.FullPath}   →   {name}");
+                string path = FrameExport.ManagedDestination(file, directory, batchJpeg);
+                string relative = Path.GetRelativePath(directory, path);
+                ExportList.Items.Add($"{(conflicts.Contains(path) ? "冲突，跳过" : "待另存")}    {file.FullPath}   →   {relative}");
             }
-            int count = pending.Count(file => !conflicts.Contains(Path.GetFileName(FrameExport.Destination(file, directory, batchJpeg))));
+            int count = pending.Count(file => !conflicts.Contains(FrameExport.ManagedDestination(file, directory, batchJpeg)));
             ProgressLabel.Text = $"共 {pending.Length} 张，将另存 {count} 张。冲突项跳过，标题与署名在本批次共用。";
             if (StyleOptions().UsesMetadata)
                 ProgressLabel.Text += " 自动字段逐张读取，缺失时会印上示例值。手填字段整批共用。";
@@ -465,15 +470,17 @@ public partial class FrameWindow : Window
             for (int i = 0; i < pending.Length; i++)
             {
                 var file = pending[i];
-                string name = Path.GetFileName(FrameExport.Destination(file, directory, batchJpeg));
-                ProgressLabel.Text = $"正在另存 {ExportList.Items.Count + 1} / {pending.Length}    {name}";
+                string path = FrameExport.ManagedDestination(file, directory, batchJpeg);
+                string relative = Path.GetRelativePath(directory, path);
+                ProgressLabel.Text = $"正在另存 {ExportList.Items.Count + 1} / {pending.Length}    {relative}";
                 try
                 {
                     request.Token.ThrowIfCancellationRequested();
-                    if (blocked.Contains(name)) throw new IOException("已有同名 PNG、JPEG、RAW 或同批重名。");
-                    await FrameExport.SaveAsync(file, style with { Number = i + 1 }, directory, request.Token,
-                        previewDigests.GetValueOrDefault(file), batchJpeg);
-                    ExportList.Items.Add($"已保存    {file.FullPath}   →   {name}");
+                    if (blocked.Contains(path)) throw new IOException("目标位置已有同名成片或本批照片存在重名。");
+                    var result = await new ManagedPhotoSave(ProcessedLibrary.Local).SaveAsync(directory, file.FullPath, ProcessedKind.Frame,
+                        Path.GetFileName(path), (target, token) => FrameExport.SaveToAsync(file, style with { Number = i + 1 }, target, token,
+                            previewDigests.GetValueOrDefault(file)), request.Token);
+                    ExportList.Items.Add($"已保存    {file.FullPath}   →   {relative}" + (result.Warning == null ? "" : "    " + result.Warning));
                     saved++;
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested)

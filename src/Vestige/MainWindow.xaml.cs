@@ -437,6 +437,22 @@ public partial class MainWindow : Window
     private void OnPrevious(object sender, RoutedEventArgs e) => ChangePage(-1);
     private void OnNext(object sender, RoutedEventArgs e) => ChangePage(1);
 
+    private void OnProcessedLibrary(object sender, RoutedEventArgs e) => new ProcessedLibraryWindow { Owner = this }.ShowDialog();
+
+    private void OnProcessedRoot(object sender, RoutedEventArgs e)
+    {
+        var settings = ProcessedLibrarySettings.Local;
+        var picker = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "选择成片根目录",
+            InitialDirectory = settings.Root,
+            AddToRecent = false
+        };
+        if (picker.ShowDialog(this) != true) return;
+        try { settings.SetRoot(picker.FolderName); SetReviewMessage($"成片根目录已设为 {settings.Root}"); }
+        catch (Exception error) { MessageBox.Show(this, error.Message, "无法保存成片目录设置", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
     private void OnUserGuide(object sender, RoutedEventArgs e) => UserGuide.Open(this);
 
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)

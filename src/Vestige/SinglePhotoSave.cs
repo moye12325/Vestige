@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using Vestige.Imaging;
+using Vestige.Library;
 
 namespace Vestige;
 
@@ -14,6 +15,7 @@ internal sealed class SinglePhotoSave
     private readonly TextBlock status;
     private readonly Button cancel, reveal;
     private readonly Action refresh;
+    private readonly ProcessedLibrarySettings settings = ProcessedLibrarySettings.Local;
     private CancellationTokenSource? request;
     private bool closing;
     private string? savedFolder;
@@ -27,16 +29,16 @@ internal sealed class SinglePhotoSave
         this.cancel = cancel;
         this.reveal = reveal;
         this.refresh = refresh;
-        string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify);
-        Folder = Path.Combine(pictures, "Vestige");
+        Folder = settings.Root;
         choose.ToolTip = Folder;
         choose.Click += (_, _) =>
         {
-            var dialog = new OpenFolderDialog { Title = "选择单张成片目录", AddToRecent = false, InitialDirectory = Folder };
+            var dialog = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = Folder };
             if (dialog.ShowDialog(owner) != true) return;
-            choose.ToolTip = Folder = dialog.FolderName;
+            settings.SetRoot(dialog.FolderName);
+            choose.ToolTip = Folder = settings.Root;
             reveal.Visibility = Visibility.Collapsed;
-            Notify($"单张保存到 {Folder}");
+            Notify($"成片根目录已设为 {Folder}");
         };
         cancel.Click += (_, _) => request?.Cancel();
         reveal.Click += (_, _) =>
@@ -63,7 +65,7 @@ internal sealed class SinglePhotoSave
     }
 
     internal async Task RunAsync(string folder, string name, Func<string, CancellationToken, Task<string>> write,
-        string? dimensions = null, string? exactPath = null)
+        string? dimensions = null, string? exactPath = null, string? sourcePath = null, ProcessedKind? kind = null)
     {
         if (Running) return;
         using var operation = new CancellationTokenSource();
@@ -75,16 +77,34 @@ internal sealed class SinglePhotoSave
         try
         {
             var token = operation.Token;
-            string path = exactPath ?? await Task.Run(() => PhotoExport.AvailablePath(folder, name), token);
-            await write(path, token);
+            string path;
+            string? warning = null;
+            if (exactPath != null)
+            {
+                path = exactPath;
+                await write(path, token);
+            }
+            else if (sourcePath != null && kind.HasValue)
+            {
+                var result = await new ManagedPhotoSave(ProcessedLibrary.Local).SaveAsync(folder, sourcePath, kind.Value, name, write, token);
+                path = result.Path;
+                warning = result.Warning;
+            }
+            else
+            {
+                path = await Task.Run(() => PhotoExport.AvailablePath(folder, name), token);
+                await write(path, token);
+            }
             savedFolder = Path.GetDirectoryName(path);
             reveal.Visibility = Visibility.Visible;
-            Notify($"已保存 {dimensions}  {Path.GetFileName(path)}", path);
+            string message = $"已保存 {dimensions}  {Path.GetFileName(path)}";
+            if (warning != null) message += "；" + warning;
+            Notify(message, path);
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested) { Notify("已取消保存。"); }
         catch (Exception ex)
         {
-            closing = false; // Keep errors visible even if the user already asked to close.
+            closing = false;
             Notify($"未保存 {name} · {ex.Message}");
         }
         finally

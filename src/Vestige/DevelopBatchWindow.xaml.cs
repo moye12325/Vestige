@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -19,6 +20,9 @@ public partial class DevelopBatchWindow : Window
     private PhotoBatch? activeBatch;
     private bool activeSync;
     private string? activeDirectory;
+    private readonly PhotoTaskStore taskStore = new();
+    private string? taskId;
+    private string? taskPayload;
     internal HashSet<PhotoFile> Synced { get; } = [];
 
     internal DevelopBatchWindow(DevelopArchive archive, PhotoFile source, DevelopSettings settings,
@@ -69,6 +73,18 @@ public partial class DevelopBatchWindow : Window
         }
     }
 
+    private void PersistTask()
+    {
+        if (taskId == null || activeBatch == null) return;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var items = activeBatch.Snapshot().Select(item => new PhotoTaskItem(
+            item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
+            item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
+            item.Output?.Path, item.Error)).ToArray();
+        taskStore.Save(new(taskId, activeSync ? "批量调色同步" : "批量调色导出", activeDirectory,
+            taskPayload ?? "", now, now, items));
+    }
+
     internal async Task RunAsync(string? directory)
     {
         if (running != null) return;
@@ -82,6 +98,9 @@ public partial class DevelopBatchWindow : Window
             if (!activeSync && IncludeSource.IsChecked == true) selected.Insert(0, source);
             if (selected.Count == 0) return;
             activeDirectory = directory;
+            taskId = Guid.NewGuid().ToString("N");
+            taskPayload = JsonSerializer.Serialize(new { Sync = activeSync, Groups = (int)groups, Jpeg = jpeg,
+                Settings = Convert.ToBase64String(DevelopRecipe.Encode(settings)), Source = source.FullPath });
             activeBatch = new PhotoBatch(selected, async (photo, _, token) =>
             {
                 if (activeSync)
@@ -94,6 +113,7 @@ public partial class DevelopBatchWindow : Window
                     progress: stage => Dispatcher.InvokeAsync(new Action(() => Report.Text = $"正在整理成片   {photo.Name} · {stage}")));
                 return new BatchOutput(result);
             });
+            PersistTask();
         }
 
         using var request = new CancellationTokenSource();
@@ -122,6 +142,7 @@ public partial class DevelopBatchWindow : Window
             running = null;
             Progress.Visibility = Visibility.Hidden;
             Dismiss.Content = "关闭";
+            PersistTask();
             Report.Text = operation.Summary(activeSync, request.IsCancellationRequested) +
                 (!activeSync && activeDirectory != null ? $"    输出目录 {activeDirectory}" : "");
             Failures.ItemsSource = operation.Rows;
@@ -134,8 +155,11 @@ public partial class DevelopBatchWindow : Window
             }
             else
             {
+                if (taskId != null) taskStore.Remove(taskId);
                 activeBatch = null;
                 activeDirectory = null;
+                taskId = null;
+                taskPayload = null;
                 Inputs.IsEnabled = true;
             }
         }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -35,6 +36,9 @@ public partial class FrameWindow : Window
     private CancellationTokenSource? export;
     private readonly SinglePhotoSave single;
     private PhotoBatch? frameBatch;
+    private readonly PhotoTaskStore taskStore = new();
+    private string? taskId;
+    private string? taskPayload;
 
     internal FrameWindow(PhotoFile[] inputs, int skipped = 0, string? presetPath = null)
     {
@@ -408,6 +412,17 @@ public partial class FrameWindow : Window
         }
     }
 
+    private void PersistFrameTask()
+    {
+        if (taskId == null || frameBatch == null) return;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var items = frameBatch.Snapshot().Select(item => new PhotoTaskItem(
+            item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
+            item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
+            item.Output?.Path, item.Error)).ToArray();
+        taskStore.Save(new(taskId, "批量装裱导出", FolderLabel.Text, taskPayload ?? "", now, now, items));
+    }
+
     private async Task PrepareAsync(PhotoFile[] batch, string folder)
     {
         if (single.Running || export != null) return;
@@ -437,6 +452,8 @@ public partial class FrameWindow : Window
                 file => FrameExport.ManagedDestination(file, folder, jpeg)));
             var conflicts = FrameExport.ConflictingPaths(paths.Values);
             var batchStyle = StyleOptions();
+            taskId = Guid.NewGuid().ToString("N");
+            taskPayload = JsonSerializer.Serialize(new { Jpeg = jpeg, Style = batchStyle, Folder = folder });
             var save = new ManagedPhotoSave(ProcessedLibrary.Local);
             frameBatch = new PhotoBatch(batch, async (file, number, token) =>
             {
@@ -445,6 +462,7 @@ public partial class FrameWindow : Window
                         batchStyle with { Number = number }, target, cancellation, previewDigests.GetValueOrDefault(file)), token);
                 return new BatchOutput(result.Path, result.Warning);
             }, file => conflicts.Contains(paths[file]));
+            PersistFrameTask();
             ExportList.ItemsSource = batch.Select(file =>
                 $"{(conflicts.Contains(paths[file]) ? "冲突，跳过" : "待另存")}    {file.FullPath}   →   {Path.GetRelativePath(folder, paths[file])}").ToArray();
             ProgressLabel.Text = $"共 {batch.Length} 张，将另存 {frameBatch.Remaining} 张。冲突项跳过，标题与署名在本批次共用。";
@@ -482,12 +500,19 @@ public partial class FrameWindow : Window
         {
             export = null;
             BatchProgress.Visibility = Visibility.Collapsed;
+            PersistFrameTask();
             ProgressLabel.Text = batch.Summary(false, request.IsCancellationRequested) + $"    输出目录 {FolderLabel.Text}";
             ExportList.ItemsSource = batch.Rows;
             BackButton.Content = "返回装裱";
             BackButton.IsEnabled = true;
             StartButton.Content = $"继续未完成的 {batch.Remaining} 张";
             StartButton.Visibility = batch.Remaining > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (batch.Remaining == 0 && taskId != null)
+            {
+                taskStore.Remove(taskId);
+                taskId = null;
+                taskPayload = null;
+            }
         }
     }
 

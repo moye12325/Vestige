@@ -5,6 +5,8 @@ internal sealed record BatchOutput(string? Path = null, string? Warning = null);
 // One window, one immutable selection. The original ordinal is also the number printed on a frame.
 internal sealed class PhotoBatch
 {
+    internal sealed record ItemSnapshot(PhotoFile File, bool Skipped, BatchOutput? Output, string? Error);
+
     private sealed class Item(PhotoFile file, int number, bool skip)
     {
         public PhotoFile File { get; } = file;
@@ -41,6 +43,19 @@ internal sealed class PhotoBatch
     public int Remaining => items.Count(i => i.NeedsWork);
     public int Pending => Remaining - Failed;
     public string[] Rows => items.Select(i => i.Describe()).ToArray();
+
+    internal ItemSnapshot[] Snapshot() => items.Select(item => new ItemSnapshot(item.File, item.Skip, item.Output, item.Error)).ToArray();
+
+    internal void Restore(IEnumerable<ItemSnapshot> snapshots)
+    {
+        var saved = snapshots.ToDictionary(item => item.File.FullPath, StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+        {
+            if (!saved.TryGetValue(item.File.FullPath, out var snapshot)) continue;
+            item.Output = snapshot.Output;
+            item.Error = snapshot.Error;
+        }
+    }
 
     public string Summary(bool sync, bool cancelled) =>
         (cancelled && Remaining > 0 ? "已取消 · " : "") +

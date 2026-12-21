@@ -48,6 +48,23 @@ public sealed class PhotoBatchTests
     }
 
     [TestMethod]
+    public async Task SnapshotCanRestoreCompletedItems()
+    {
+        var batch = new PhotoBatch([FileAt(1), FileAt(2)],
+            (_, _, _) => Task.FromResult(new BatchOutput("saved.png")));
+        await batch.RunAsync(default, (_, _, _) => { });
+        var saved = batch.Snapshot();
+        var restored = new PhotoBatch([FileAt(1), FileAt(2)],
+            (_, _, _) => Task.FromResult(new BatchOutput("new.png")));
+
+        restored.Restore(saved);
+
+        Assert.HasCount(2, restored.Snapshot());
+        Assert.AreEqual(0, restored.Remaining);
+        Assert.AreEqual(2, restored.Succeeded);
+    }
+
+    [TestMethod]
     public async Task UnifiedProgressReportsCurrentItemAndFinalCounts()
     {
         var batch = new PhotoBatch([FileAt(1), FileAt(2)],

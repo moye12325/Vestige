@@ -131,7 +131,12 @@ public sealed class ReviewUiTests
                     Assert.AreEqual(2d, ((ProgressBar)window.FindName("ReviewProgress")).Value);
                     window.FilterPicker.SelectedIndex = (int)ReviewFilter.Pending;
                     StringAssert.Contains(Label("FocusLabel").Text, "2 张不在本页");
+                    window.FilterPicker.SelectedIndex = (int)ReviewFilter.Rejected;
+                    Assert.IsTrue(window.EmptyMessage.Text.Contains("当前筛选", StringComparison.Ordinal));
+                    Assert.AreEqual(Visibility.Collapsed, ((FrameworkElement)window.FindName("PageControls")).Visibility);
+                    StringAssert.Contains(((TextBlock)window.FindName("NextAction")).Text, "全部");
                     window.FilterPicker.SelectedIndex = (int)ReviewFilter.All;
+                    Assert.AreEqual(Visibility.Visible, ((FrameworkElement)window.FindName("PageControls")).Visibility);
                     first = Field<Array>(window, "tiles").GetValue(0)!;
                     var batchDecisions = Field<Dictionary<PhotoIdentity, Decision>>(window, "decisions");
                     Assert.HasCount(2, batchDecisions);
@@ -380,6 +385,7 @@ public sealed class ReviewUiTests
                     SyntheticDng.Write(Path.Combine(rawOnly, "alone.dng"));
                     await Open(window, rawOnly);
                     Assert.IsEmpty(Field<PhotoFile[]>(window, "allPhotos"));
+                    Assert.AreEqual(Visibility.Collapsed, ((FrameworkElement)window.FindName("PageControls")).Visibility);
                     Assert.IsFalse(checkBox.IsChecked);
                     StringAssert.Contains(window.EmptyMessage.Text, "1 个 RAW");
                     Assert.IsTrue(checkBox.IsEnabled);
@@ -387,6 +393,7 @@ public sealed class ReviewUiTests
                     checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     await Until(() => Field<object?>(window, "scanRequest") is null);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
+                    Assert.AreEqual(Visibility.Visible, ((FrameworkElement)window.FindName("PageControls")).Visibility);
 
                     Invoke(window, "Mark", Decision.Rejected, null);
                     Assert.IsTrue(window.RecycleRejectedButton.IsEnabled);

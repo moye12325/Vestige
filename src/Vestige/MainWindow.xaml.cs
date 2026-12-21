@@ -305,6 +305,7 @@ public partial class MainWindow : Window
         EmptyOpenButton.Visibility = offerFolder ? Visibility.Visible : Visibility.Collapsed;
         PageStatus.Text = "";
         PageStatus.ToolTip = null;
+        PageControls.Visibility = Visibility.Collapsed;
         PageNumber.Text = "";
         PreviousButton.IsEnabled = false;
         NextButton.IsEnabled = false;
@@ -331,6 +332,7 @@ public partial class MainWindow : Window
             ? anchor.Value - startIndex : 0;
         PhotoGrid.SelectedIndex = Math.Clamp(selected, 0, tiles.Length - 1);
         PageNumber.Text = $"{page + 1} / {PageCount}";
+        PageControls.Visibility = Visibility.Visible;
         PreviousButton.IsEnabled = startIndex > 0;
         NextButton.IsEnabled = startIndex < MaximumGridStart;
         UpdateReviewControls();

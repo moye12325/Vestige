@@ -8,6 +8,20 @@ internal sealed partial record DevelopHistogram
 
     // Always evaluate the original proof. Keep artistic choices (WB, curves, masks,
     // crop and effects) intact and replace the basic adjustments as a single edit.
+    internal static string[] ChangedParameters(DevelopSettings before, DevelopSettings after)
+    {
+        var changes = new List<string>();
+        if (before.Exposure != after.Exposure) changes.Add($"曝光 {after.Exposure / 100d:+0.00;-0.00;0.00} EV");
+        if (before.Contrast != after.Contrast) changes.Add($"对比度 {after.Contrast:+0;-0;0}");
+        if (before.Highlights != after.Highlights) changes.Add($"高光 {after.Highlights:+0;-0;0}");
+        if (before.Shadows != after.Shadows) changes.Add($"阴影 {after.Shadows:+0;-0;0}");
+        if (before.Whites != after.Whites) changes.Add($"白色色阶 {after.Whites:+0;-0;0}");
+        if (before.Blacks != after.Blacks) changes.Add($"黑色色阶 {after.Blacks:+0;-0;0}");
+        if (before.Vibrance != after.Vibrance) changes.Add($"自然饱和度 {after.Vibrance:+0;-0;0}");
+        if (before.Saturation != after.Saturation) changes.Add($"饱和度 {after.Saturation:+0;-0;0}");
+        return changes.Count == 0 ? ["没有需要调整的基础参数"] : changes.ToArray();
+    }
+
     internal DevelopSettings AutoAdjust(DevelopSettings current)
     {
         int total = Luma.Sum();

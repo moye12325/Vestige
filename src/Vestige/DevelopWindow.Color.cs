@@ -137,7 +137,11 @@ public partial class DevelopWindow
         ClearTools();
         if (SelectedLayer != null) LayerPicker.SelectedIndex = 0;
         Compare.IsChecked = false;
-        session.Set(original.Histogram.AutoAdjust(session.Current));
+        var before = session.Current;
+        var after = original.Histogram.AutoAdjust(before);
+        session.Set(after);
+        Status.Text = $"自动调色：{string.Join(" · ", DevelopHistogram.ChangedParameters(before, after))}";
+        ScheduleArchive();
         SyncControls();
     }
 

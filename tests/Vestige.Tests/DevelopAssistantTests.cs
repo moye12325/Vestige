@@ -37,6 +37,18 @@ public sealed class DevelopAssistantTests
     }
 
     [TestMethod]
+    public void AutoChangeExplanationListsOnlyBasicParameters()
+    {
+        var before = new DevelopSettings(Exposure: 10) { Temperature = 12, Crop = new(1) };
+        var after = before with { Exposure = 25, Highlights = -18, Shadows = 22, Temperature = 20 };
+
+        CollectionAssert.AreEqual(new[] { "曝光 +0.25 EV", "高光 -18", "阴影 +22" },
+            DevelopHistogram.ChangedParameters(before, after));
+        CollectionAssert.AreEqual(new[] { "没有需要调整的基础参数" },
+            DevelopHistogram.ChangedParameters(before, before));
+    }
+
+    [TestMethod]
     public void AutoProtectsHighlightsAndKeepsBalanceCropAndLayersInOneUndoStep()
     {
         var source = Measure(12, 95, 14);

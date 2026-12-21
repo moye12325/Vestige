@@ -10,7 +10,8 @@ internal sealed record PhotoTaskItem(
     long ModifiedTicks,
     string Status,
     string? OutputPath = null,
-    string? Error = null);
+    string? Error = null,
+    string? Warning = null);
 
 internal sealed record PhotoTaskRecord(
     string Id,
@@ -48,6 +49,17 @@ internal sealed class PhotoTaskStore(string directory)
         {
             try
             {
+                if (File.Exists(target))
+                {
+                    try
+                    {
+                        using var previous = File.OpenRead(target);
+                        if (JsonSerializer.Deserialize<PhotoTaskRecord>(previous, Options) is { } existing &&
+                            string.Equals(existing.Id, task.Id, StringComparison.Ordinal))
+                            task = task with { CreatedAt = existing.CreatedAt };
+                    }
+                    catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
+                }
                 using (var output = File.Create(pending)) JsonSerializer.Serialize(output, task, Options);
                 File.Move(pending, target, overwrite: true);
             }

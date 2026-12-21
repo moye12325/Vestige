@@ -11,7 +11,7 @@ internal sealed class PhotoBatch
     {
         public PhotoFile File { get; } = file;
         public int Number { get; } = number;
-        public bool Skip { get; } = skip;
+        public bool Skip { get; set; } = skip;
         public BatchOutput? Output { get; set; }
         public string? Error { get; set; }
         public bool NeedsWork => !Skip && Output == null;
@@ -52,6 +52,7 @@ internal sealed class PhotoBatch
         foreach (var item in items)
         {
             if (!saved.TryGetValue(item.File.FullPath, out var snapshot)) continue;
+            item.Skip = snapshot.Skipped;
             item.Output = snapshot.Output;
             item.Error = snapshot.Error;
         }
@@ -69,7 +70,7 @@ internal sealed class PhotoBatch
     public Task RunAsync(CancellationToken token, Action<int, int, PhotoFile> progress) =>
         RunWithProgressAsync(token, "批量处理", null, item =>
         {
-            if (item.CurrentFile != null)
+            if (item.Phase == "处理中" && item.CurrentFile != null)
             {
                 var photo = items.First(i => string.Equals(i.File.FullPath, item.CurrentFile, StringComparison.OrdinalIgnoreCase)).File;
                 progress(item.Completed + 1, item.Total, photo);
@@ -93,6 +94,8 @@ internal sealed class PhotoBatch
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
             catch (Exception error) { item.Error = error.Message; }
+            progress(new(operation, "项目已完成", item.File.FullPath, index + 1, remaining.Length,
+                Succeeded, Skipped, Failed, Pending, token.IsCancellationRequested, outputDirectory));
         }
         progress(new(operation, token.IsCancellationRequested ? "已取消" : "已完成", null,
             remaining.Length - Remaining, remaining.Length, Succeeded, Skipped, Failed, Pending,

@@ -80,7 +80,7 @@ public partial class DevelopBatchWindow : Window
         var items = activeBatch.Snapshot().Select(item => new PhotoTaskItem(
             item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
             item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
-            item.Output?.Path, item.Error)).ToArray();
+            item.Output?.Path, item.Error, item.Output?.Warning)).ToArray();
         taskStore.Save(new(taskId, activeSync ? "批量调色同步" : "批量调色导出", activeDirectory,
             taskPayload ?? "", now, now, items));
     }
@@ -137,6 +137,7 @@ public partial class DevelopBatchWindow : Window
                 Progress.Value = progress.Completed;
                 if (progress.CurrentFile != null)
                     Report.Text = $"正在{action}   {progress.Completed + 1} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
+                if (progress.Phase == "项目已完成") PersistTask();
             });
         }
         finally

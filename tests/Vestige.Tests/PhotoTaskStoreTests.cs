@@ -41,4 +41,26 @@ public sealed class PhotoTaskStoreTests
         Assert.HasCount(1, loaded);
         Assert.AreEqual("good", loaded[0].Id);
     }
+
+    [TestMethod]
+    public void UpdatingTaskPreservesOriginalCreationTime()
+    {
+        using var ws = new TestWorkspace();
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        DateTimeOffset created = DateTimeOffset.UtcNow.AddMinutes(-2);
+        var item = new PhotoTaskItem("a.jpg", Path.Combine(ws.Root, "a.jpg"), 1, 2, "pending");
+        store.Save(new("task", "导出", ws.Root, "payload", created, created, [item]));
+
+        DateTimeOffset updated = DateTimeOffset.UtcNow;
+        store.Save(new("task", "导出", ws.Root, "payload", updated, updated, [item with { Status = "succeeded" }]));
+
+        var saved = store.LoadPending();
+        Assert.IsEmpty(saved);
+        using var input = File.OpenRead(Path.Combine(store.DirectoryPath, "task.json"));
+        var record = System.Text.Json.JsonSerializer.Deserialize<PhotoTaskRecord>(input,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+        Assert.IsNotNull(record);
+        Assert.AreEqual(created, record.CreatedAt);
+        Assert.AreEqual(updated, record.UpdatedAt);
+    }
 }

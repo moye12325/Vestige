@@ -419,7 +419,7 @@ public partial class FrameWindow : Window
         var items = frameBatch.Snapshot().Select(item => new PhotoTaskItem(
             item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
             item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
-            item.Output?.Path, item.Error)).ToArray();
+            item.Output?.Path, item.Error, item.Output?.Warning)).ToArray();
         taskStore.Save(new(taskId, "批量装裱导出", FolderLabel.Text, taskPayload ?? "", now, now, items));
     }
 
@@ -494,6 +494,7 @@ public partial class FrameWindow : Window
                 BatchProgress.Value = progress.Completed;
                 if (progress.CurrentFile != null)
                     ProgressLabel.Text = $"正在另存 {progress.Completed + 1} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
+                if (progress.Phase == "项目已完成") PersistFrameTask();
             });
         }
         finally

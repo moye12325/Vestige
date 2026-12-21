@@ -65,6 +65,25 @@ public sealed class PhotoBatchTests
     }
 
     [TestMethod]
+    public async Task SnapshotRestoresConflictAndWarningStatesWithoutRepeatingThem()
+    {
+        var original = new PhotoBatch([FileAt(1), FileAt(2)],
+            (photo, _, _) => Task.FromResult(new BatchOutput(photo.Name, "索引警告")),
+            photo => photo.Name == "2.jpg");
+        await original.RunAsync(default, (_, _, _) => { });
+        var restored = new PhotoBatch([FileAt(1), FileAt(2)],
+            (_, _, _) => throw new InvalidOperationException("已处理项目不可重跑"));
+
+        restored.Restore(original.Snapshot());
+
+        Assert.AreEqual(1, restored.Succeeded);
+        Assert.AreEqual(1, restored.Skipped);
+        Assert.AreEqual(1, restored.Warnings);
+        Assert.AreEqual(0, restored.Remaining);
+        Assert.IsTrue(restored.Rows[0].Contains("索引警告", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public async Task UnifiedProgressReportsCurrentItemAndFinalCounts()
     {
         var batch = new PhotoBatch([FileAt(1), FileAt(2)],
@@ -79,6 +98,24 @@ public sealed class PhotoBatchTests
         Assert.AreEqual(2, final.Completed);
         Assert.AreEqual(2, final.Succeeded);
         Assert.AreEqual(@"C:\output", final.OutputDirectory);
+    }
+
+    [TestMethod]
+    public async Task ProgressReportsEachItemAfterItsResultIsCommittedInMemory()
+    {
+        var batch = new PhotoBatch([FileAt(1), FileAt(2)],
+            (photo, _, _) => Task.FromResult(new BatchOutput(photo.Name)));
+        var snapshots = new List<(TaskProgress Progress, int Succeeded)>();
+
+        await batch.RunWithProgressAsync(default, "导出", null, progress =>
+            snapshots.Add((progress, batch.Succeeded)));
+
+        var committed = snapshots.Where(item => item.Progress.Phase == "项目已完成").ToArray();
+        Assert.HasCount(2, committed);
+        Assert.AreEqual(1, committed[0].Succeeded);
+        Assert.AreEqual(2, committed[1].Succeeded);
+        Assert.IsNotNull(committed[0].Progress.CurrentFile);
+        Assert.IsNotNull(committed[1].Progress.CurrentFile);
     }
 
     [TestMethod]

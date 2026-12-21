@@ -4,11 +4,11 @@ using System.Security.Cryptography;
 namespace Vestige.Library;
 
 internal sealed record RejectedReviewGroup(KeptRawFiles.Source JpegSource, KeptRawFiles.Source? RawSource,
-    string JpegDigest, string? RawDigest)
+    string JpegDigest, string? RawDigest, bool Standalone = false)
 {
     public PhotoFile Image => JpegSource.Photo;
     public PhotoFile? Raw => RawSource?.Photo;
-    public IReadOnlyList<PhotoFile> Files => Raw is null ? [Image] : [Raw, Image];
+    public IReadOnlyList<PhotoFile> Files => Raw is null || Standalone ? [Image] : [Raw, Image];
 }
 
 // The confirmation snapshot is immutable. Execution may shrink it, never add newly discovered files.
@@ -60,8 +60,24 @@ internal sealed class RejectedReviewOperation
         }
         // A rejected RAW can already be part of a confirmed JPEG group, in either scan order.
         var companions = groups.Where(g => g.Raw != null).Select(g => g.Raw!.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var unsupported = rejected.Where(p => !IsJpeg(p.FullPath) && !companions.Contains(p.FullPath))
-            .Select(p => $"{p.FullPath}：本次仅处理 JPG/JPEG 组，不单独回收此文件。").ToList();
+        var unsupported = new List<string>();
+        foreach (PhotoFile file in rejected.Where(p => !IsJpeg(p.FullPath) && !companions.Contains(p.FullPath)))
+        {
+            bool raw = RawFormats.Supports(Path.GetExtension(file.FullPath));
+            if (raw && photos.Any(photo => IsJpeg(photo.FullPath) && SameStem(photo.FullPath, file.FullPath)))
+            {
+                unsupported.Add($"{file.FullPath}：关联的同名 JPEG 没有可确认的淘汰组合；请复查 JPEG/RAW 标记和配对歧义。");
+                continue;
+            }
+            try
+            {
+                if (!SafeIdentity(file.FullPath, folder, out var current) || current!.Photo != file)
+                { unsupported.Add($"{file.FullPath}：文件已变化、缺失或不在安全目录内，跳过。"); continue; }
+                groups.Add(new(current, null, Digest(folder, current), null, Standalone: true));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            { unsupported.Add($"{file.FullPath}：无法安全核对文件，跳过（{error.Message}）。"); }
+        }
         return new(folder, snapshot, groups, diagnostics, unsupported);
     }
 
@@ -72,9 +88,18 @@ internal sealed class RejectedReviewOperation
         foreach (var group in Groups)
         {
             var latest = loadDecisions();
-            var checkedPlan = Prepare(folder, [group.Image], latest);
-            var checkedGroup = checkedPlan.Groups.SingleOrDefault();
-            bool same = checkedGroup == group;
+            bool same;
+            if (group.Standalone)
+            {
+                same = latest.Decisions.GetValueOrDefault(PhotoIdentity.From(group.Image)) == Decision.Rejected &&
+                    SafeIdentity(group.Image.FullPath, folder, out var standalone) && standalone == group.JpegSource &&
+                    StillMatches(folder, group.JpegSource, group.JpegDigest);
+            }
+            else
+            {
+                var checkedPlan = Prepare(folder, [group.Image], latest);
+                same = checkedPlan.Groups.SingleOrDefault() == group;
+            }
             same &= group.Files.All(f => latest.Decisions.GetValueOrDefault(PhotoIdentity.From(f)) ==
                 confirmedDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(f)));
             if (!same)
@@ -133,6 +158,10 @@ internal sealed class RejectedReviewOperation
 
     private static bool IsJpeg(string path) => Path.GetExtension(path).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
         Path.GetExtension(path).Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
+
+    private static bool SameStem(string left, string right) =>
+        string.Equals(Path.GetDirectoryName(Path.GetFullPath(left)), Path.GetDirectoryName(Path.GetFullPath(right)), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(Path.GetFileNameWithoutExtension(left), Path.GetFileNameWithoutExtension(right), StringComparison.OrdinalIgnoreCase);
 
     private static bool SafeIdentity(string path, string root, out KeptRawFiles.Source? photo)
     {

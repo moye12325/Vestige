@@ -140,7 +140,7 @@
                             Style="{StaticResource WorkspaceButton}" ToolTip="撤销 (Ctrl+Z)" />
                     <Button x:Name="RecycleRejectedButton" DockPanel.Dock="Right" Content="复查淘汰项"
                             Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}" IsEnabled="False"
-                            Click="OnRecycleRejected" ToolTip="复查全部淘汰项，仅 JPG/JPEG 及唯一匹配的 RAW 可确认回收" />
+                              Click="OnRecycleRejected" ToolTip="复查淘汰项；JPG 组、RAW-only 和其他受支持图片需逐项确认后移入回收站" />
                     <StackPanel x:Name="MarkButtons" DockPanel.Dock="Left" Orientation="Horizontal">
                         <Button x:Name="CompareButton" Content="对比" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
                                 Click="OnCompare" IsEnabled="False" ToolTip="勾选两张图片后对比 (C)"

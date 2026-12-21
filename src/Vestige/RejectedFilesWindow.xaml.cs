@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using Vestige.Library;
 
@@ -9,15 +10,17 @@ public partial class RejectedFilesWindow : Window
     {
         InitializeComponent();
         int count = operation.Groups.Sum(g => g.Files.Count);
-        Summary.Text = $"待回收 {operation.Groups.Count} 组 JPG（{count} 个文件） · 跳过 {operation.SkippedGroups.Count} 组 · 不支持单独回收 {operation.Unsupported.Count} 个";
+        Summary.Text = $"待回收 {operation.Groups.Count} 组（{count} 个文件，含 RAW-only 和非 JPEG） · 跳过 {operation.SkippedGroups.Count} 组 · 另有 {operation.Unsupported.Count} 项待核对";
         ConfirmButton.IsEnabled = count > 0;
-        var groups = operation.Groups.Select(g => "JPG：" + g.Image.FullPath + (g.Raw is null ? "\n未匹配 RAW，仅回收 JPG。" : "\nRAW：" + g.Raw.FullPath));
+        var groups = operation.Groups.Select(g => g.Standalone
+            ? $"独立文件（{Path.GetExtension(g.Image.FullPath).TrimStart('.').ToUpperInvariant()}）：{g.Image.FullPath}"
+            : "JPG：" + g.Image.FullPath + (g.Raw is null ? "\n未匹配 RAW，仅回收 JPG。" : "\nRAW：" + g.Raw.FullPath));
         var sections = new List<string>();
-        if (count > 0) sections.Add("待确认 · JPG 及关联 RAW\n" + string.Join("\n\n", groups));
+        if (count > 0) sections.Add("待确认 · JPEG 组及独立 RAW/非 JPEG\n" + string.Join("\n\n", groups));
         if (operation.SkippedGroups.Count > 0)
             sections.Add("整组跳过 · 请核对配对、文件和标记\n" + string.Join("\n", operation.SkippedGroups));
         if (operation.Unsupported.Count > 0)
-            sections.Add("不单独回收 · RAW 和其他非 JPEG 文件\n" + string.Join("\n", operation.Unsupported));
+            sections.Add("未纳入本次确认 · 请先核对关联和文件状态\n" + string.Join("\n", operation.Unsupported));
         FileList.Text = string.Join("\n\n", sections);
         if (count == 0) CancelButton.Content = "关闭";
         CancelButton.Focus();

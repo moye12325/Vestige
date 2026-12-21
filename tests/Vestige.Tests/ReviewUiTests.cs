@@ -137,7 +137,7 @@ public sealed class ReviewUiTests
                     using var recycled = new TestWorkspace();
                     IReadOnlyList<RecycleFileResult> MoveSamples(IReadOnlyList<string> paths) => paths.Select(path =>
                     {
-                        Assert.IsTrue(path == jpg || path == raw);
+                        Assert.IsTrue(path == jpg || path == raw || path.EndsWith(Path.Combine("raw-only", "alone.dng"), StringComparison.OrdinalIgnoreCase), path);
                         File.Move(path, Path.Combine(recycled.Root, Path.GetFileName(path)));
                         return new RecycleFileResult(path, true, null);
                     }).ToArray();
@@ -366,11 +366,11 @@ public sealed class ReviewUiTests
                     StringAssert.Contains(report, jpg);
                     StringAssert.Contains(report, raw);
                     StringAssert.Contains(report, "alone.dng");
-                    Assert.HasCount(2, Directory.GetFiles(recycled.Root));
+                    Assert.HasCount(3, Directory.GetFiles(recycled.Root));
                     Assert.IsFalse(File.Exists(jpg));
                     Assert.IsFalse(File.Exists(raw));
-                    Assert.IsTrue(File.Exists(Path.Combine(rawOnly, "alone.dng")), "Unconfirmed RAW-only file must remain.");
-                    Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
+                    Assert.IsFalse(File.Exists(Path.Combine(rawOnly, "alone.dng")), "Confirmed RAW-only file should enter the recycle bin.");
+                    Assert.IsEmpty(Field<PhotoFile[]>(window, "allPhotos"));
 
                     string scrollFolder = Path.Combine(workspace.Root, "scrolling-seven");
                     Directory.CreateDirectory(scrollFolder);

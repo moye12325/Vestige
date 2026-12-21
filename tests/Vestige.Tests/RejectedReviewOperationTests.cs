@@ -15,9 +15,57 @@ public sealed class RejectedReviewOperationTests
         PhotoFile[] files = [raw, other, jpg];
         var plan = RejectedReviewOperation.Prepare(w.Root, files,
             new(null, files.ToDictionary(PhotoIdentity.From, _ => Decision.Rejected)));
-        Assert.AreEqual(raw, plan.Groups.Single().Raw);
-        Assert.HasCount(1, plan.Diagnostics);
-        StringAssert.Contains(plan.Diagnostics.Single(), other.Name);
+        Assert.AreEqual(raw, plan.Groups.Single(group => group.Image == jpg).Raw);
+        Assert.AreEqual(other, plan.Groups.Single(group => group.Image == other).Image);
+        Assert.IsEmpty(plan.Diagnostics);
+    }
+
+    [TestMethod]
+    [DataRow("alone.dng")]
+    [DataRow("alone.png")]
+    public void RejectedRawOnlyAndNonJpegFilesAreExplicitStandaloneGroups(string name)
+    {
+        using var w = new TestWorkspace();
+        var photo = Photo(w.CreateFile(name));
+        var plan = RejectedReviewOperation.Prepare(w.Root, [photo], Snapshot(photo));
+
+        Assert.HasCount(1, plan.Groups);
+        Assert.AreEqual(photo, plan.Groups[0].Image);
+        Assert.IsTrue(plan.Groups[0].Standalone);
+        Assert.HasCount(1, plan.Groups[0].Files);
+        Assert.IsEmpty(plan.Diagnostics);
+    }
+
+    [TestMethod]
+    public void RejectedRawWithExistingJpegOutsideConfirmedRejectedGroupIsNotRecycledAlone()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.nef"));
+        var snapshot = new ReviewSnapshot(null, new() { [PhotoIdentity.From(raw)] = Decision.Rejected,
+            [PhotoIdentity.From(jpg)] = Decision.Kept });
+
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg, raw], snapshot);
+
+        Assert.IsEmpty(plan.Groups);
+        Assert.IsTrue(plan.Diagnostics.Any(message => message.Contains("关联", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void StandaloneCandidateIsRecheckedAfterConfirmation()
+    {
+        using var w = new TestWorkspace();
+        var raw = Photo(w.CreateFile("alone.dng"));
+        var snapshot = Snapshot(raw);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [raw], snapshot);
+        ChangeWithoutResizing(raw, false);
+        int calls = 0;
+
+        var result = plan.Execute(() => snapshot, _ => { calls++; return []; });
+
+        Assert.AreEqual(0, calls);
+        Assert.IsTrue(result.Single().Skipped);
+        Assert.IsTrue(File.Exists(raw.FullPath));
     }
 
     [TestMethod]

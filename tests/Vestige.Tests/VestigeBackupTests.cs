@@ -64,6 +64,45 @@ public sealed class VestigeBackupTests
     }
 
     [TestMethod]
+    public void ExportReportsStagesAndCleansUpWhenCancelled()
+    {
+        using var ws = new BackupWorkspace();
+        string data = Path.Combine(ws.Root, "data");
+        Directory.CreateDirectory(data);
+        new ReviewStore(Path.Combine(data, "review.db")).SavePosition("shoot", new(2, 2, ReviewFilter.All, 0, null));
+        string archive = Path.Combine(ws.Root, "cancelled.vbackup");
+        using var request = new CancellationTokenSource();
+        var progress = new List<VestigeBackup.Progress>();
+        Assert.Throws<OperationCanceledException>(() => new VestigeBackup(data).Create(archive, request.Token, item =>
+        {
+            progress.Add(item);
+            if (item.Completed >= 1) request.Cancel();
+        }));
+        Assert.IsFalse(File.Exists(archive));
+        Assert.IsTrue(progress.Any(item => item.Operation == "导出" && item.Phase == "复制数据"));
+    }
+
+    [TestMethod]
+    public void DetailedRestoreReportsPerComponentResults()
+    {
+        using var sourceWs = new BackupWorkspace();
+        using var targetWs = new BackupWorkspace();
+        string sourceDir = Path.Combine(sourceWs.Root, "data"), targetDir = Path.Combine(targetWs.Root, "data");
+        Directory.CreateDirectory(sourceDir); Directory.CreateDirectory(targetDir);
+        new ReviewStore(Path.Combine(sourceDir, "review.db")).SavePosition("backup", new(2, 2, ReviewFilter.All, 0, null));
+        new ReviewStore(Path.Combine(targetDir, "review.db")).SavePosition("local", new(3, 3, ReviewFilter.All, 0, null));
+        string archive = Path.Combine(sourceWs.Root, "transfer.vbackup");
+        new VestigeBackup(sourceDir).Create(archive);
+
+        var result = new VestigeBackup(targetDir).RestoreDetailed(archive, merge: true);
+
+        Assert.IsTrue(File.Exists(result.SafetyArchive));
+        Assert.HasCount(6, result.Components);
+        Assert.IsTrue(result.Components.Any(item => item.Name == "review.db" && item.Added > 0));
+        StringAssert.Contains(result.Describe(), "review.db");
+    }
+
+    [TestMethod]
     public void ReplaceRestoresTheBackupSnapshotAndRejectsModifiedArchive()
     {
         using var sourceWs = new BackupWorkspace();

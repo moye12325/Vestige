@@ -404,5 +404,17 @@
                                  GotKeyboardFocus="OnPreviewPaneFocused" PreviewMouseDown="OnPreviewPanePressed" />
         </Grid>
     </DockPanel>
+    <Border x:Name="BackupTaskBar" Panel.ZIndex="20" Visibility="Collapsed" Background="#F2F4F8"
+            BorderBrush="#C8D0DC" BorderThickness="1" CornerRadius="5" Padding="12,8"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="18" MinWidth="420">
+        <DockPanel>
+            <Button x:Name="CancelBackupButton" DockPanel.Dock="Right" Content="取消" Click="OnCancelBackup"
+                    Style="{StaticResource WorkspaceButton}" Margin="12,0,0,0" />
+            <StackPanel>
+                <TextBlock x:Name="BackupTaskLabel" Foreground="#1B2029" FontWeight="SemiBold" />
+                <ProgressBar x:Name="BackupTaskProgress" Height="4" Margin="0,7,0,0" Minimum="0" Maximum="1" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
     </Grid>
 </Window>

@@ -20,14 +20,25 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
             Files.Select(file => $"{file.Name}：{file.Records:N0} 项，{file.Bytes:N0} 字节"));
     }
 
+    internal sealed record Progress(string Operation, string Phase, string? Component, int Completed, int Total);
+    internal sealed record RestoreComponent(string Name, long Incoming, long Existing, long Added, long Conflicts);
+    internal sealed record RestoreResult(string SafetyArchive, IReadOnlyList<RestoreComponent> Components)
+    {
+        internal string Describe() => string.Join(Environment.NewLine,
+            Components.Select(item => $"{item.Name}：导入 {item.Added:N0}，冲突/保留 {item.Conflicts:N0}"));
+    }
+
     internal static VestigeBackup Local { get; } = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige"));
 
     internal string DataDirectory => root;
 
-    internal void Create(string archivePath)
+    internal void Create(string archivePath, CancellationToken cancellationToken = default, Action<Progress>? progress = null)
     {
         using var dataLock = VestigeDataLock.Acquire(root);
+        const int total = 6;
+        int completed = 0;
+        progress?.Invoke(new("导出", "准备备份", null, completed, total));
         string target = Path.GetFullPath(archivePath);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         string stage = Path.Combine(Path.GetTempPath(), $"vestige-backup-{Guid.NewGuid():N}");
@@ -37,6 +48,8 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
             var files = new List<FileEntry>();
             foreach (string name in Components)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Invoke(new("导出", "复制数据", name, completed, total));
                 string source = Path.Combine(root, name);
                 string copy = Path.Combine(stage, name);
                 if (File.Exists(source))
@@ -52,7 +65,11 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
                     CreateEmptyDatabase(name, copy);
                 else File.WriteAllText(copy, name == "frame-presets.json" ? "{}" : "");
                 files.Add(new(name, Hash(copy), new FileInfo(copy).Length, CountRecords(name, copy)));
+                completed++;
+                progress?.Invoke(new("导出", "已完成", name, completed, total));
             }
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Invoke(new("导出", "压缩备份", null, completed, total));
             var manifest = new Manifest(1, DateTimeOffset.UtcNow, files.ToArray());
             string stagedArchive = target + $".{Guid.NewGuid():N}.tmp";
             try
@@ -62,6 +79,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
                 {
                     foreach (var file in files)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         var entry = zip.CreateEntry(file.Name, CompressionLevel.Optimal);
                         using var output = entry.Open();
                         using var input = File.OpenRead(Path.Combine(stage, file.Name));
@@ -71,7 +89,9 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
                     using var manifestStream = manifestEntry.Open();
                     JsonSerializer.Serialize(manifestStream, manifest);
                 }
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Move(stagedArchive, target, overwrite: true);
+                progress?.Invoke(new("导出", "备份完成", null, total, total));
             }
             finally { if (File.Exists(stagedArchive)) File.Delete(stagedArchive); }
         }
@@ -109,9 +129,15 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
         return new(manifest.CreatedAt, summary);
     }
 
-    internal string Restore(string archivePath, bool merge)
+    internal string Restore(string archivePath, bool merge) => RestoreDetailed(archivePath, merge).SafetyArchive;
+
+    internal RestoreResult RestoreDetailed(string archivePath, bool merge, CancellationToken cancellationToken = default, Action<Progress>? progress = null)
     {
         using var dataLock = VestigeDataLock.Acquire(root);
+        const int total = 6;
+        int completed = 0;
+        progress?.Invoke(new("恢复", "检查备份", null, completed, total));
+        cancellationToken.ThrowIfCancellationRequested();
         var contents = Inspect(archivePath);
         Directory.CreateDirectory(root);
         string stage = Path.Combine(root, $".restore-{Guid.NewGuid():N}");
@@ -120,7 +146,12 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
         {
             using (var zip = ZipFile.OpenRead(Path.GetFullPath(archivePath)))
                 foreach (string name in Components)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
                     zip.GetEntry(name)!.ExtractToFile(Path.Combine(stage, name));
+                    completed++;
+                    progress?.Invoke(new("恢复", "准备数据", name, completed, total));
+                }
             foreach (string name in Components.Where(name => name.EndsWith(".db", StringComparison.OrdinalIgnoreCase)))
             {
                 NormalizeDatabase(Path.Combine(stage, name), name);
@@ -128,14 +159,20 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
             }
             ValidateJson(Path.Combine(stage, "frame-presets.json"));
 
+            cancellationToken.ThrowIfCancellationRequested();
             string safety = Path.Combine(root, $"Vestige-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.vbackup");
-            Create(safety);
+            Create(safety, cancellationToken, progress);
+            var summaries = new List<RestoreComponent>();
             try
             {
                 foreach (string name in Components)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    progress?.Invoke(new("恢复", merge ? "合并数据" : "覆盖数据", name, completed, total));
                     string incoming = Path.Combine(stage, name);
                     string current = Path.Combine(root, name);
+                    long existing = File.Exists(current) ? CountRecords(name, current) : 0;
+                    long incomingRecords = CountRecords(name, incoming);
                     if (!merge && name.EndsWith(".db", StringComparison.OrdinalIgnoreCase))
                         OverwriteDatabase(current, incoming);
                     else if (!merge)
@@ -150,6 +187,12 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
                         FramePresets.MergeMissing(current, incoming);
                     else if (!File.Exists(current) || new FileInfo(current).Length == 0)
                         File.Copy(incoming, current, overwrite: true);
+                    long after = File.Exists(current) ? CountRecords(name, current) : 0;
+                    long added = merge ? Math.Max(0, after - existing) : incomingRecords;
+                    long conflicts = merge ? Math.Max(0, incomingRecords - added) : existing;
+                    summaries.Add(new(name, incomingRecords, existing, added, conflicts));
+                    completed++;
+                    progress?.Invoke(new("恢复", "已完成", name, completed, total));
                     afterRestoreComponent?.Invoke(name);
                 }
             }
@@ -166,7 +209,8 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
                 }
                 throw;
             }
-            return safety;
+            progress?.Invoke(new("恢复", "恢复完成", null, total, total));
+            return new(safety, summaries);
         }
         finally { Directory.Delete(stage, recursive: true); }
     }

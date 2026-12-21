@@ -8,9 +8,27 @@ namespace Vestige;
 
 public partial class MainWindow
 {
+    private CancellationTokenSource? backupRequest;
+
+    private void ReportBackupProgress(VestigeBackup.Progress progress)
+    {
+        BackupTaskBar.Visibility = Visibility.Visible;
+        BackupTaskProgress.Maximum = Math.Max(1, progress.Total);
+        BackupTaskProgress.Value = progress.Completed;
+        string current = progress.Component == null ? "" : $" · {progress.Component}";
+        BackupTaskLabel.Text = $"{progress.Operation} · {progress.Phase}{current} · {progress.Completed}/{progress.Total}";
+    }
+
+    private void OnCancelBackup(object sender, RoutedEventArgs e)
+    {
+        backupRequest?.Cancel();
+        BackupTaskLabel.Text = "正在取消备份操作，请等待当前文件清理完成…";
+        CancelBackupButton.IsEnabled = false;
+    }
+
     private async void OnBackupReview(object sender, RoutedEventArgs e)
     {
-        if (recycling || scanRequest != null) return;
+        if (recycling || scanRequest != null || backupRequest != null) return;
         var dialog = new SaveFileDialog
         {
             Title = "导出 Vestige 完整备份",
@@ -25,23 +43,37 @@ public partial class MainWindow
 
         FlushReviewPosition();
         Workspace.IsEnabled = false;
+        using var request = new CancellationTokenSource();
+        backupRequest = request;
+        CancelBackupButton.IsEnabled = true;
         try
         {
-            await Task.Run(() => VestigeBackup.Local.Create(dialog.FileName));
-            var contents = await Task.Run(() => VestigeBackup.Local.Inspect(dialog.FileName));
+            await Task.Run(() => VestigeBackup.Local.Create(dialog.FileName, request.Token,
+                progress => Dispatcher.InvokeAsync(() => ReportBackupProgress(progress))), request.Token);
+            var contents = await Task.Run(() => VestigeBackup.Local.Inspect(dialog.FileName), request.Token);
             MessageBox.Show(this, $"完整备份已导出。{Environment.NewLine}{contents.Describe()}",
                 "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            MessageBox.Show(this, "备份已取消，未完成的临时文件已清理。", "备份已取消", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
         {
             MessageBox.Show(this, error.Message, "无法导出备份", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        finally { Workspace.IsEnabled = true; }
+        finally
+        {
+            backupRequest = null;
+            BackupTaskBar.Visibility = Visibility.Collapsed;
+            CancelBackupButton.IsEnabled = true;
+            Workspace.IsEnabled = true;
+        }
     }
 
     private async void OnRestoreReview(object sender, RoutedEventArgs e)
     {
-        if (recycling || scanRequest != null) return;
+        if (recycling || scanRequest != null || backupRequest != null) return;
         var dialog = new OpenFileDialog
         {
             Title = "选择 Vestige 完整备份",
@@ -81,24 +113,41 @@ public partial class MainWindow
         if (mode == MessageBoxResult.Cancel) return;
 
         string? reload = folder;
-        string? safety = null;
+        VestigeBackup.RestoreResult? restored = null;
         string? failure = null;
         FlushReviewPosition();
         activeReviewFolder = null;
         Workspace.IsEnabled = false;
-        try { safety = await Task.Run(() => VestigeBackup.Local.Restore(dialog.FileName, merge: mode == MessageBoxResult.No)); }
+        using var request = new CancellationTokenSource();
+        backupRequest = request;
+        CancelBackupButton.IsEnabled = true;
+        try
+        {
+            restored = await Task.Run(() => VestigeBackup.Local.RestoreDetailed(dialog.FileName, merge: mode == MessageBoxResult.No,
+                request.Token, progress => Dispatcher.InvokeAsync(() => ReportBackupProgress(progress))), request.Token);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            failure = "恢复已取消；恢复前安全备份仍会保留。";
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException or System.Text.Json.JsonException)
         {
             failure = error.Message;
         }
-        finally { Workspace.IsEnabled = true; }
+        finally
+        {
+            backupRequest = null;
+            BackupTaskBar.Visibility = Visibility.Collapsed;
+            CancelBackupButton.IsEnabled = true;
+            Workspace.IsEnabled = true;
+        }
 
         if (reload != null) await OpenFolderAsync(reload);
         if (failure != null)
-            MessageBox.Show(this, $"恢复未完成。当前数据的恢复前备份：{safety ?? "尚未创建"}{Environment.NewLine}{failure}",
+            MessageBox.Show(this, $"恢复未完成。{Environment.NewLine}{failure}",
                 "无法恢复备份", MessageBoxButton.OK, MessageBoxImage.Warning);
-        else if (safety != null)
-            SetReviewMessage($"备份已恢复；恢复前数据备份：{safety}", false);
+        else if (restored != null)
+            SetReviewMessage($"备份已恢复；恢复前数据备份：{restored.SafetyArchive}{Environment.NewLine}{restored.Describe()}", false);
     }
 
     private void OnOpenDataDirectory(object sender, RoutedEventArgs e)

@@ -10,17 +10,17 @@ public sealed class VestigeDataLockTests
     {
         using var ws = new TestWorkspace();
         using var first = VestigeDataLock.Acquire(ws.Root);
-        Task<Exception?> second = Task.Run(() =>
+        Exception? error = null;
+        var thread = new Thread(() =>
         {
             try
             {
                 using var rejected = VestigeDataLock.Acquire(ws.Root, TimeSpan.FromMilliseconds(80));
-                return null;
             }
-            catch (Exception error) { return error; }
+            catch (Exception exception) { error = exception; }
         });
-
-        Exception? error = second.GetAwaiter().GetResult();
+        thread.Start();
+        thread.Join();
         Assert.IsInstanceOfType<IOException>(error);
     }
 

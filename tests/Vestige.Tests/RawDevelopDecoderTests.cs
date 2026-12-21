@@ -170,6 +170,22 @@ public sealed class RawDevelopDecoderTests
     }
 
     [TestMethod]
+    public void RawProgressThrottleCoalescesFrequentReportsButAllowsForcedStageChanges()
+    {
+        int reports = 0;
+        var throttle = new RawProgressThrottle(() => reports++, TimeSpan.FromMilliseconds(25));
+
+        throttle.Report();
+        throttle.Report();
+        Assert.AreEqual(1, reports);
+        throttle.Report(force: true);
+        Assert.AreEqual(2, reports);
+        Thread.Sleep(35);
+        throttle.Report();
+        Assert.AreEqual(3, reports);
+    }
+
+    [TestMethod]
     public async Task FrozenPixelsSurviveRepeatedNativeDisposalAndExclusiveReopen()
     {
         using var ws = new TestWorkspace();

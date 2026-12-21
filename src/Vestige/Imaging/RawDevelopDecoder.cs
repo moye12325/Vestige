@@ -53,10 +53,11 @@ internal sealed class RawDevelopDecoder
         string root = Path.GetDirectoryName(source.Photo.FullPath)!;
         if (pins.PinDirectory(root) != parent) throw Changed();
         using var input = KeptRawFiles.OpenVerified(root, source);
+        var throttled = progress == null ? null : new RawProgressThrottle(() => progress("正在显影 RAW"), TimeSpan.FromMilliseconds(100));
         progress?.Invoke("正在解码 RAW");
         var frame = await DecodeCoreAsync(0, 16, token,
-            afterUnpack: () => progress?.Invoke("正在显影 RAW"),
-            onProgress: () => progress?.Invoke("正在显影 RAW")).ConfigureAwait(false);
+            afterUnpack: () => throttled?.Report(force: true),
+            onProgress: () => throttled?.Report()).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         progress?.Invoke("正在渲染并保存");
         return use(source.Photo, frame);

@@ -36,14 +36,15 @@ public partial class FrameWindow : Window
     private CancellationTokenSource? export;
     private readonly SinglePhotoSave single;
     private PhotoBatch? frameBatch;
-    private readonly PhotoTaskStore taskStore = new();
+    private readonly PhotoTaskStore taskStore;
     private string? taskId;
     private string? taskPayload;
 
-    internal FrameWindow(PhotoFile[] inputs, int skipped = 0, string? presetPath = null)
+    internal FrameWindow(PhotoFile[] inputs, int skipped = 0, string? presetPath = null, PhotoTaskStore? taskStore = null)
     {
         files = inputs;
         this.skipped = skipped;
+        this.taskStore = taskStore ?? new PhotoTaskStore();
         InitializeComponent();
         single = new(this, SaveStatus, CancelButton, RevealFolder, ChooseFolder, RefreshSaveActions);
         slots = [TopLeftSlot, TopCenterSlot, TopRightSlot, BottomLeftSlot, BottomCenterSlot, BottomRightSlot];

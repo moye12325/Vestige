@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Vestige.Library;
 
 namespace Vestige;
@@ -32,6 +34,9 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         Foreground = System.Windows.Media.Brushes.Black;
         Content = BuildContent();
         tasks.SelectionChanged += (_, _) => RefreshSelection();
+        var itemStyle = new Style(typeof(ListBoxItem));
+        itemStyle.Setters.Add(new Setter(AutomationProperties.NameProperty, new Binding(nameof(Row.Label))));
+        tasks.ItemContainerStyle = itemStyle;
         resume.Click += OnResume;
         discard.Click += OnDiscard;
         Closing += OnClosing;
@@ -80,13 +85,22 @@ internal sealed class PhotoTaskRecoveryWindow : Window
 
     private void Reload()
     {
-        tasks.ItemsSource = store.LoadPending().Select(task => new Row(task,
-            $"{task.Operation} · {task.Items.Length} 项 · 更新于 {task.UpdatedAt.ToLocalTime():yyyy-MM-dd HH:mm}" )).ToArray();
+        tasks.ItemsSource = store.LoadPending().Select(task => new Row(task, Describe(task))).ToArray();
         if (tasks.Items.Count == 0)
         {
             status.Text = "没有待恢复任务。";
             details.Text = "已完成任务不会重复执行。若任务源文件已变化，恢复时会跳过并说明原因。";
         }
+    }
+
+    internal static string Describe(PhotoTaskRecord task)
+    {
+        PhotoTaskItem? first = task.Items.FirstOrDefault(item => item.Status is "pending" or "failed") ?? task.Items.FirstOrDefault();
+        string sample = first == null ? "无照片" : Path.GetFileName(first.FullPath);
+        int pending = task.Items.Count(item => item.Status is "pending" or "failed");
+        string destination = string.IsNullOrWhiteSpace(task.OutputDirectory)
+            ? "同步到历史记录" : $"输出到 {Path.GetFileName(Path.TrimEndingDirectorySeparator(task.OutputDirectory))}";
+        return $"{task.Operation} · {sample} 等 {task.Items.Length} 张 · 待处理 {pending} · {destination} · {task.UpdatedAt.ToLocalTime():MM-dd HH:mm}";
     }
 
     private PhotoTaskRecord? Selected => (tasks.SelectedItem as Row)?.Task;

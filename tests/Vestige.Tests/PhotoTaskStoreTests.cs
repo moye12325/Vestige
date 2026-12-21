@@ -98,4 +98,21 @@ public sealed class PhotoTaskStoreTests
         StringAssert.Contains(updated.Items.Single(item => item.FullPath == pendingPath).Error!, "发生变化");
         Assert.AreEqual(Path.Combine(ws.Root, "done.png"), updated.Items.Single(item => item.FullPath == completedPath).OutputPath);
     }
+
+    [TestMethod]
+    public void RecoveryLabelsDistinguishBatchesWithoutExposingSerializedPayload()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        PhotoTaskRecord Task(string name, string output) => new("id", "批量装裱导出", output,
+            "sensitive-recipe-payload", now, now,
+            [new(name, Path.Combine("C:\\photos", name), 12, 34, "pending")]);
+
+        string portrait = PhotoTaskRecoveryWindow.Describe(Task("portrait.jpg", "C:\\export\\gallery-a"));
+        string landscape = PhotoTaskRecoveryWindow.Describe(Task("landscape.jpg", "C:\\export\\gallery-b"));
+
+        Assert.AreNotEqual(portrait, landscape);
+        Assert.IsFalse(portrait.Contains("sensitive-recipe-payload", StringComparison.Ordinal));
+        StringAssert.Contains(portrait, "portrait.jpg");
+        StringAssert.Contains(portrait, "gallery-a");
+    }
 }

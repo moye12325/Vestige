@@ -490,7 +490,9 @@ public sealed class ReviewUiTests
             Invoke(main, "SetTileChecked", tile, true);
         var selected = (PhotoFile[])Invoke(main, "FramingSelection")!;
         Assert.HasCount(2, selected);
-        var frame = new FrameWindow(selected, presetPath: Path.Combine(inputs.Root, "presets.json")) { ShowActivated = false, WindowState = WindowState.Minimized };
+        var frame = new FrameWindow(selected, presetPath: Path.Combine(inputs.Root, "presets.json"),
+            taskStore: new PhotoTaskStore(Path.Combine(inputs.Root, "tasks")))
+            { ShowActivated = false, WindowState = WindowState.Minimized };
         frame.Show();
         try
         {

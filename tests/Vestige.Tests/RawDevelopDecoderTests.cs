@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -167,6 +168,22 @@ public sealed class RawDevelopDecoderTests
         Assert.AreEqual((double)BitConverter.ToUInt16(high, gray * 2), BitConverter.ToUInt16(scaled, pixel), 100);
         Assert.AreEqual(128, (await source.DecodeAsync(512)).Image.PixelWidth);
         Assert.AreEqual(1, (await source.DecodeAsync(1)).Image.PixelHeight);
+    }
+
+    [STATestMethod]
+    public void DispatcherProgressCoalescerQueuesOneCallbackAndDeliversLatestValue()
+    {
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var received = new List<int>();
+        using var progress = new DispatcherProgressCoalescer<int>(dispatcher, received.Add);
+        Task.Run(() =>
+        {
+            for (int value = 0; value < 1000; value++) progress.Report(value);
+        }).GetAwaiter().GetResult();
+
+        dispatcher.Invoke(DispatcherPriority.Background, new Action(() => { }));
+
+        CollectionAssert.AreEqual(new[] { 999 }, received);
     }
 
     [TestMethod]

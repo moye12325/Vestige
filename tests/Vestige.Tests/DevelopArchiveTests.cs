@@ -107,9 +107,33 @@ public sealed class DevelopArchiveTests
         Assert.AreEqual(path, matches[0].SourcePath);
 
         string moved = Path.Combine(ws.Root, "moved.raw");
-        store.Migrate(matches[0].Key, DevelopArchive.Key(moved, digest), moved, digest);
+        store.Migrate(matches[0].Key, matches[0].Revision, DevelopArchive.Key(moved, digest), moved, digest);
         Assert.IsNull(store.Load(key));
         Assert.AreEqual(42, store.Load(DevelopArchive.Key(moved, digest), moved, digest)!.State.Current.Exposure);
+    }
+
+    [TestMethod]
+    public void MigrationRejectsHistoryChangedAfterCandidateWasShown()
+    {
+        using var ws = new TestWorkspace();
+        var store = new DevelopArchive(ws.DatabasePath);
+        string original = Path.Combine(ws.Root, "original.raw");
+        string moved = Path.Combine(ws.Root, "moved.raw");
+        const string digest = "AABBCCDDEEFF";
+        var first = new DevelopSession();
+        first.Set(new DevelopSettings(42));
+        string oldKey = DevelopArchive.Key(original, digest);
+        store.Save(oldKey, 0, first.Capture([]), original, digest);
+        var candidate = store.FindByDigest(digest).Single();
+
+        var changed = new DevelopSession();
+        changed.Set(new DevelopSettings(77));
+        store.Save(oldKey, candidate.Revision, changed.Capture([]), original, digest);
+
+        Assert.Throws<IOException>(() => store.Migrate(candidate.Key, candidate.Revision,
+            DevelopArchive.Key(moved, digest), moved, digest));
+        Assert.AreEqual(77, store.Load(oldKey)!.State.Current.Exposure);
+        Assert.IsNull(store.Load(DevelopArchive.Key(moved, digest)));
     }
 
     [TestMethod]

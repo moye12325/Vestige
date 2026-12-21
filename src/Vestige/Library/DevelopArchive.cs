@@ -100,7 +100,7 @@ internal sealed class DevelopArchive(string databasePath)
         return matches;
     }
 
-    internal void Migrate(string oldKey, string newKey, string sourcePath, string digest)
+    internal void Migrate(string oldKey, long expectedRevision, string newKey, string sourcePath, string digest)
     {
         if (string.Equals(oldKey, newKey, StringComparison.Ordinal)) return;
         using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
@@ -113,10 +113,12 @@ internal sealed class DevelopArchive(string databasePath)
             SET id=$newKey, source_path=$path, digest=$digest
             WHERE id=$oldKey
               AND digest=$digest
+              AND revision=$revision
               AND NOT EXISTS (SELECT 1 FROM develop_history WHERE id=$newKey);
             """;
         command.Parameters.AddWithValue("$oldKey", oldKey);
         command.Parameters.AddWithValue("$newKey", newKey);
+        command.Parameters.AddWithValue("$revision", expectedRevision);
         command.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
         command.Parameters.AddWithValue("$digest", digest);
         if (command.ExecuteNonQuery() != 1)

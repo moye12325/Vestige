@@ -38,7 +38,7 @@ public partial class DevelopWindow
                             "迁移调色历史", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
                         if (choice == MessageBoxResult.Yes)
                         {
-                            await Task.Run(() => archive.Migrate(match.Key, key, file.FullPath, digest));
+                            await Task.Run(() => archive.Migrate(match.Key, match.Revision, key, file.FullPath, digest));
                             entry = await Task.Run(() => archive.Load(key, file.FullPath, digest));
                         }
                         else

@@ -109,8 +109,10 @@ public partial class DevelopBatchWindow : Window
                     Synced.Add(photo);
                     return new BatchOutput();
                 }
+                using var stageProgress = new DispatcherProgressCoalescer<string>(Dispatcher,
+                    stage => Report.Text = $"正在整理成片   {photo.Name} · {stage}");
                 var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true,
-                    progress: stage => Dispatcher.InvokeAsync(new Action(() => Report.Text = $"正在整理成片   {photo.Name} · {stage}")));
+                    progress: stageProgress.Report);
                 return new BatchOutput(result);
             });
             PersistTask();

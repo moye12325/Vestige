@@ -78,8 +78,30 @@ public partial class MainWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (!string.IsNullOrWhiteSpace(startupPath))
-            await OpenFolderAsync(startupPath);
+        if (string.IsNullOrWhiteSpace(startupPath)) return;
+        string path;
+        try { path = Path.GetFullPath(startupPath); }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+        { ShowEmpty($"启动路径无效：{startupPath} · {error.Message}"); return; }
+        if (Directory.Exists(path))
+        {
+            await OpenFolderAsync(path);
+            return;
+        }
+        if (File.Exists(path))
+        {
+            if (!ImageFormats.Supports(Path.GetExtension(path)))
+            {
+                ShowEmpty($"不支持打开此图片格式：{Path.GetExtension(path)}");
+                return;
+            }
+            if (Path.GetDirectoryName(path) is { } parent)
+            {
+                await OpenFolderAsync(parent, path);
+                return;
+            }
+        }
+        ShowEmpty("找不到文件或文件夹：" + path);
     }
 
     private void OnRecoverTasks(object sender, RoutedEventArgs e) =>

@@ -14,6 +14,62 @@ namespace Vestige.Tests;
 public sealed class ReviewUiTests
 {
     [TestMethod]
+    public void StartupPathOpensPhotoParentAndReportsUnsupportedOrMissingPaths()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+            {
+                MainWindow? window = null;
+                using var workspace = new TestWorkspace();
+                try
+                {
+                    string photoPath = Path.Combine(workspace.Root, "launch-photo.jpg");
+                    var encoder = new JpegBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(8, 8, 96, 96,
+                        PixelFormats.Gray8, null, new byte[64], 8)));
+                    using (var output = File.Create(photoPath)) encoder.Save(output);
+
+                    window = new MainWindow(photoPath, new ReviewStore(workspace.DatabasePath), _ => [])
+                    { ShowActivated = false, WindowState = WindowState.Minimized };
+                    window.Show();
+                    await Until(() => Field<object?>(window, "scanRequest") is null &&
+                        Field<PhotoFile[]>(window, "allPhotos").Length == 1);
+                    Assert.AreEqual(workspace.Root, Field<string?>(window, "folder"));
+                    StringAssert.Contains(((TextBlock)window.FindName("FocusLabel")).Text, "launch-photo.jpg");
+                    window.Close();
+
+                    string unsupportedPath = workspace.CreateFile("notes.txt");
+                    window = new MainWindow(unsupportedPath, new ReviewStore(workspace.DatabasePath), _ => [])
+                    { ShowActivated = false, WindowState = WindowState.Minimized };
+                    window.Show();
+                    await Until(() => ((TextBlock)window.FindName("EmptyMessage")).Text.StartsWith("不支持", StringComparison.Ordinal));
+                    Assert.IsNull(Field<string?>(window, "folder"));
+                    window.Close();
+
+                    window = new MainWindow(Path.Combine(workspace.Root, "missing.jpg"),
+                        new ReviewStore(workspace.DatabasePath), _ => [])
+                    { ShowActivated = false, WindowState = WindowState.Minimized };
+                    window.Show();
+                    await Until(() => ((TextBlock)window.FindName("EmptyMessage")).Text.StartsWith("找不到", StringComparison.Ordinal));
+                }
+                catch (Exception error) { failure = error; }
+                finally
+                {
+                    window?.Close();
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
+            });
+            Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    [TestMethod]
     public void MarkingSinglePreviewAdvancesToNextPhoto()
     {
         Exception? failure = null;

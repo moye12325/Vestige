@@ -35,5 +35,8 @@ public partial class App : Application
         }
         MainWindow = new MainWindow(e.Args.FirstOrDefault());
         MainWindow.Show();
+        var taskStore = new PhotoTaskStore();
+        if (taskStore.LoadPending().Length > 0)
+            new PhotoTaskRecoveryWindow(taskStore) { Owner = MainWindow }.ShowDialog();
     }
 }

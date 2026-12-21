@@ -18,7 +18,7 @@ internal sealed class PhotoBatch
 
         public string Describe()
         {
-            if (Skip) return $"冲突，跳过    {File.FullPath}";
+            if (Skip) return Error == null ? $"冲突，跳过    {File.FullPath}" : $"跳过    {File.FullPath}    {Error}";
             if (Error != null) return $"失败    {File.FullPath}    {Error}";
             if (Output == null) return $"未处理    {File.FullPath}";
             string description = Output.Path == null ? $"已同步    {File.FullPath}" : $"已保存    {File.FullPath}   →   {Output.Path}";

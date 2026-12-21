@@ -51,6 +51,7 @@
                             <MenuItem Foreground="#1B2029" x:Name="OpenRawDevelopButton" Header="选择 RAW 调色…" Click="OnOpenRawDevelop" />
                             <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="ProcessedLibraryButton" Header="成片库…" Click="OnProcessedLibrary" ToolTip="搜索、追踪并定位调色和装裱成片" />
+                            <MenuItem Foreground="#1B2029" Header="恢复批量任务…" Click="OnRecoverTasks" />
                             <MenuItem Foreground="#1B2029" Header="设置成片根目录…" Click="OnProcessedRoot" />
                             <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="BackupReviewButton" Header="导出完整备份…" Click="OnBackupReview"

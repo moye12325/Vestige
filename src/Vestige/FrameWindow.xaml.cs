@@ -453,7 +453,13 @@ public partial class FrameWindow : Window
             var conflicts = FrameExport.ConflictingPaths(paths.Values);
             var batchStyle = StyleOptions();
             taskId = Guid.NewGuid().ToString("N");
-            taskPayload = JsonSerializer.Serialize(new { Jpeg = jpeg, Style = batchStyle, Folder = folder });
+            taskPayload = JsonSerializer.Serialize(new
+            {
+                Jpeg = jpeg,
+                Style = batchStyle,
+                MarkPng = batchStyle.Mark == null ? null : Convert.ToBase64String(FrameMark.Encode(batchStyle.Mark)),
+                Folder = folder
+            });
             var save = new ManagedPhotoSave(ProcessedLibrary.Local);
             frameBatch = new PhotoBatch(batch, async (file, number, token) =>
             {

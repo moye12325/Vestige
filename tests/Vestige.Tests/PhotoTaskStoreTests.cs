@@ -63,4 +63,39 @@ public sealed class PhotoTaskStoreTests
         Assert.AreEqual(created, record.CreatedAt);
         Assert.AreEqual(updated, record.UpdatedAt);
     }
+
+    [TestMethod]
+    public async Task RecoveryRebuildsCompletedItemsAndSkipsChangedSources()
+    {
+        using var ws = new TestWorkspace();
+        string completedPath = Path.Combine(ws.Root, "done.jpg");
+        string pendingPath = Path.Combine(ws.Root, "changed.jpg");
+        File.WriteAllText(completedPath, "completed");
+        File.WriteAllText(pendingPath, "original");
+        var completedInfo = new FileInfo(completedPath);
+        var pendingInfo = new FileInfo(pendingPath);
+        var now = DateTimeOffset.UtcNow;
+        var task = new PhotoTaskRecord("recover", "导出", ws.Root, "payload", now, now,
+        [
+            new("done.jpg", completedPath, completedInfo.Length, completedInfo.LastWriteTimeUtc.Ticks,
+                "succeeded", Path.Combine(ws.Root, "done.png")),
+            new("changed.jpg", pendingPath, pendingInfo.Length, pendingInfo.LastWriteTimeUtc.Ticks, "pending")
+        ]);
+        File.WriteAllText(pendingPath, "changed size after task interruption");
+        int processed = 0;
+
+        PhotoBatch batch = PhotoTaskRecovery.Rebuild(task, (file, _, _) =>
+        {
+            processed++;
+            return Task.FromResult(new BatchOutput(file.Name + ".png"));
+        });
+        await batch.RunAsync(default, (_, _, _) => { });
+        PhotoTaskRecord updated = PhotoTaskRecovery.Capture(task, batch);
+
+        Assert.AreEqual(0, processed);
+        Assert.AreEqual(1, batch.Succeeded);
+        Assert.AreEqual(1, batch.Skipped);
+        StringAssert.Contains(updated.Items.Single(item => item.FullPath == pendingPath).Error!, "发生变化");
+        Assert.AreEqual(Path.Combine(ws.Root, "done.png"), updated.Items.Single(item => item.FullPath == completedPath).OutputPath);
+    }
 }

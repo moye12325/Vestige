@@ -17,6 +17,7 @@ public partial class MainWindow : Window
 {
     private readonly string? startupPath;
     private readonly ImageThumbnails thumbnails = new();
+    private readonly PhotoTaskStore taskStore = new();
     private readonly DispatcherTimer resizeTimer;
     private CancellationTokenSource? scanRequest;
     private CancellationTokenSource? pageRequest;
@@ -80,6 +81,9 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(startupPath))
             await OpenFolderAsync(startupPath);
     }
+
+    private void OnRecoverTasks(object sender, RoutedEventArgs e) =>
+        new PhotoTaskRecoveryWindow(taskStore) { Owner = this }.ShowDialog();
 
     private async void OnOpenFolder(object sender, RoutedEventArgs e) => await ChooseFolderAsync();
 

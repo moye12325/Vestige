@@ -470,10 +470,12 @@ public partial class FrameWindow : Window
         BatchProgress.Value = 0;
         try
         {
-            await batch.RunAsync(request.Token, (current, total, file) =>
+            await batch.RunWithProgressAsync(request.Token, "装裱导出", FolderLabel.Text, progress =>
             {
-                BatchProgress.Value = current - 1;
-                ProgressLabel.Text = $"正在另存 {current} / {total}    {file.RelativePath}";
+                BatchProgress.Maximum = Math.Max(1, progress.Total);
+                BatchProgress.Value = progress.Completed;
+                if (progress.CurrentFile != null)
+                    ProgressLabel.Text = $"正在另存 {progress.Completed + 1} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
             });
         }
         finally

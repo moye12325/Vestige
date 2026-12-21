@@ -48,6 +48,23 @@ public sealed class PhotoBatchTests
     }
 
     [TestMethod]
+    public async Task UnifiedProgressReportsCurrentItemAndFinalCounts()
+    {
+        var batch = new PhotoBatch([FileAt(1), FileAt(2)],
+            (photo, _, _) => Task.FromResult(new BatchOutput(photo.Name)));
+        var progress = new List<TaskProgress>();
+
+        await batch.RunWithProgressAsync(default, "调色导出", @"C:\output", progress.Add);
+
+        Assert.IsTrue(progress.Any(item => item.CurrentFile == @"C:\photos\1.jpg"));
+        var final = progress[^1];
+        Assert.AreEqual("已完成", final.Phase);
+        Assert.AreEqual(2, final.Completed);
+        Assert.AreEqual(2, final.Succeeded);
+        Assert.AreEqual(@"C:\output", final.OutputDirectory);
+    }
+
+    [TestMethod]
     public async Task CancellationAfterSuccessfulWriteDoesNotQueueItAgain()
     {
         using var cancel = new CancellationTokenSource();

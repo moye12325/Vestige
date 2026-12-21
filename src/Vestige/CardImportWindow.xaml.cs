@@ -86,8 +86,11 @@ public partial class CardImportWindow : Window
                 if (work?.Token != token || token.IsCancellationRequested) return;
                 ProgressBar.IsIndeterminate = false;
                 double fraction = p.Total == 0 ? 0 : (double)p.Bytes / p.Total;
-                ProgressBar.Value = (p.Index - 1 + fraction) / current.Files.Count;
-                Status.Text = $"{p.Index:N0} / {current.Files.Count:N0}    {p.RelativePath}    {fraction:P0}";
+                var taskProgress = new TaskProgress("读卡器导入", "复制并核对", p.RelativePath,
+                    p.Index - 1, current.Files.Count, 0, 0, 0,
+                    Math.Max(0, current.Files.Count - p.Index + 1));
+                ProgressBar.Value = (taskProgress.Completed + fraction) / Math.Max(1, taskProgress.Total);
+                Status.Text = $"{taskProgress.Completed + 1:N0} / {taskProgress.Total:N0}    {taskProgress.CurrentFile}    {fraction:P0}";
             });
             var result = await Task.Run(() => current.Copy(token, p =>
             {

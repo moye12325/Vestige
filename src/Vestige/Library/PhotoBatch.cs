@@ -48,13 +48,28 @@ internal sealed class PhotoBatch
         (Skipped > 0 ? $" · 冲突跳过 {Skipped} 张" : "") +
         (Warnings > 0 ? $" · 其中 {Warnings} 张已保存但索引登记失败" : "");
 
-    public async Task RunAsync(CancellationToken token, Action<int, int, PhotoFile> progress)
+    internal TaskSummary GetSummary(string operation, bool cancelled, string? outputDirectory = null) =>
+        new(operation, Succeeded + Failed + Pending, Succeeded, Skipped, Failed, Pending, cancelled, outputDirectory);
+
+    public Task RunAsync(CancellationToken token, Action<int, int, PhotoFile> progress) =>
+        RunWithProgressAsync(token, "批量处理", null, item =>
+        {
+            if (item.CurrentFile != null)
+            {
+                var photo = items.First(i => string.Equals(i.File.FullPath, item.CurrentFile, StringComparison.OrdinalIgnoreCase)).File;
+                progress(item.Completed + 1, item.Total, photo);
+            }
+        });
+
+    internal async Task RunWithProgressAsync(CancellationToken token, string operation, string? outputDirectory,
+        Action<TaskProgress> progress)
     {
         var remaining = items.Where(i => i.NeedsWork).ToArray();
         for (int index = 0; index < remaining.Length && !token.IsCancellationRequested; index++)
         {
             var item = remaining[index];
-            progress(index + 1, remaining.Length, item.File);
+            progress(new(operation, "处理中", item.File.FullPath, index, remaining.Length,
+                Succeeded, Skipped, Failed, Pending, token.IsCancellationRequested, outputDirectory));
             item.Error = null;
             try
             {
@@ -64,5 +79,8 @@ internal sealed class PhotoBatch
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
             catch (Exception error) { item.Error = error.Message; }
         }
+        progress(new(operation, token.IsCancellationRequested ? "已取消" : "已完成", null,
+            remaining.Length - Remaining, remaining.Length, Succeeded, Skipped, Failed, Pending,
+            token.IsCancellationRequested, outputDirectory));
     }
 }

@@ -109,10 +109,12 @@ public partial class DevelopBatchWindow : Window
         string action = activeSync ? "同步" : "整理成片";
         try
         {
-            await operation.RunAsync(request.Token, (index, total, photo) =>
+            await operation.RunWithProgressAsync(request.Token, action, activeDirectory, progress =>
             {
-                Progress.Value = index - 1;
-                Report.Text = $"正在{action}   {index} / {total}    {photo.Name}";
+                Progress.Maximum = Math.Max(1, progress.Total);
+                Progress.Value = progress.Completed;
+                if (progress.CurrentFile != null)
+                    Report.Text = $"正在{action}   {progress.Completed + 1} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
             });
         }
         finally

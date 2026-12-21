@@ -58,6 +58,7 @@ internal sealed class ProcessedLibrarySettings
 
     internal void SetRoot(string root)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(path)!);
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         string full = Path.GetFullPath(root.Trim());
         lock (gate)
@@ -141,6 +142,7 @@ internal sealed class ProcessedLibrary
 
     internal void Register(string sourcePath, string inputPath, string outputPath, ProcessedKind kind, DateTimeOffset? createdAt = null)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = """

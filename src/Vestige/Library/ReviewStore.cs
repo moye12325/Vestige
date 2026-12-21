@@ -78,6 +78,7 @@ internal sealed class ReviewStore
 
     public void SavePosition(string folder, ReviewPosition position)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = """
@@ -99,6 +100,7 @@ internal sealed class ReviewStore
 
     public bool SaveDecisions(string folder, IReadOnlyList<DecisionChange> changes)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         using var db = Open();
         using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
@@ -137,6 +139,7 @@ internal sealed class ReviewStore
 
     internal void BackupTo(string destination)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         string target = Path.GetFullPath(destination);
         if (string.Equals(target, databasePath, StringComparison.OrdinalIgnoreCase))
             throw new IOException("备份路径不能指向当前数据库。");
@@ -155,6 +158,7 @@ internal sealed class ReviewStore
 
     internal string RestoreFrom(string sourcePath)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         string source = Path.GetFullPath(sourcePath);
         if (string.Equals(source, databasePath, StringComparison.OrdinalIgnoreCase))
             throw new IOException("不能将当前数据库恢复为自身。");

@@ -27,6 +27,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
 
     internal void Create(string archivePath)
     {
+        using var dataLock = VestigeDataLock.Acquire(root);
         string target = Path.GetFullPath(archivePath);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         string stage = Path.Combine(Path.GetTempPath(), $"vestige-backup-{Guid.NewGuid():N}");
@@ -110,6 +111,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
 
     internal string Restore(string archivePath, bool merge)
     {
+        using var dataLock = VestigeDataLock.Acquire(root);
         var contents = Inspect(archivePath);
         Directory.CreateDirectory(root);
         string stage = Path.Combine(root, $".restore-{Guid.NewGuid():N}");

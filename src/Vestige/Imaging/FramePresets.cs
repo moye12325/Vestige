@@ -1,3 +1,4 @@
+using Vestige.Library;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -121,6 +122,7 @@ internal sealed class FramePresets(string path)
 
     private void Change(Action<Dictionary<string, Entry>> edit)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(Path.GetFullPath(path))!);
         lock (Gate)
         {
             var entries = Read();

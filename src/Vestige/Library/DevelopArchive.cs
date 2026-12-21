@@ -53,6 +53,7 @@ internal sealed class DevelopArchive(string databasePath)
         if (payload == null) return null;
         if (sourcePath != null && digest != null)
         {
+            using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
             using var annotate = db.CreateCommand();
             annotate.CommandText = "UPDATE develop_history SET source_path=COALESCE(source_path,$path), digest=COALESCE(digest,$digest) WHERE id=$key";
             annotate.Parameters.AddWithValue("$key", key);
@@ -102,6 +103,7 @@ internal sealed class DevelopArchive(string databasePath)
     internal void Migrate(string oldKey, string newKey, string sourcePath, string digest)
     {
         if (string.Equals(oldKey, newKey, StringComparison.Ordinal)) return;
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         using var db = Open();
         using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
@@ -138,6 +140,7 @@ internal sealed class DevelopArchive(string databasePath)
 
     internal void Save(string key, long revision, DevelopSession.State state, string? sourcePath = null, string? digest = null)
     {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         if (state.Undo.Length + state.Redo.Length > 100 || state.Snapshots.Length > 20)
             throw new InvalidDataException("调色历史长度无效。");
         using var buffer = new MemoryStream();

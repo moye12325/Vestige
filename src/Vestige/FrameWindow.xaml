@@ -1,4 +1,4 @@
-<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.FrameWindow"
+﻿<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.FrameWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="步骤 3 / 4 · 装裱 · Ctrl+S 导出副本 · Vestige" Width="1160" Height="790" MinWidth="760" MinHeight="520"

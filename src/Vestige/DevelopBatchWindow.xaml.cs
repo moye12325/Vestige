@@ -120,7 +120,8 @@ public partial class DevelopBatchWindow : Window
             running = null;
             Progress.Visibility = Visibility.Hidden;
             Dismiss.Content = "关闭";
-            Report.Text = operation.Summary(activeSync, request.IsCancellationRequested);
+            Report.Text = operation.Summary(activeSync, request.IsCancellationRequested) +
+                (!activeSync && activeDirectory != null ? $"    输出目录 {activeDirectory}" : "");
             Failures.ItemsSource = operation.Rows;
             Failures.Visibility = operation.Remaining > 0 || operation.Failed > 0 || operation.Warnings > 0 || operation.Skipped > 0
                 ? Visibility.Visible : Visibility.Collapsed;

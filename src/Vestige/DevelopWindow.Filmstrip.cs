@@ -17,7 +17,7 @@ public partial class DevelopWindow
         public readonly List<DevelopSettings> Snapshots = [];
         public RawDevelopDecoder? Raw;
         public string? Digest;
-        public string? ArchiveKey, ArchiveError;
+        public string? ArchiveKey, ArchiveError, ArchiveDigest;
         public long Revision;
         public DevelopSession.State? LastSaved;
     }

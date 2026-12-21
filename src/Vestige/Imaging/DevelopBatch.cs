@@ -56,7 +56,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
         var (digest, _) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
         if (expectedKey != null && key != expectedKey) throw new IOException("照片内容已改变，请重新打开。");
-        var entry = archive.Load(key);
+        var entry = archive.Load(key, file.FullPath, digest);
         var session = new DevelopSession();
         if (entry != null) session.Restore(entry.State);
         var edit = Merge(session.Current, source, groups);
@@ -64,7 +64,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
         if (edit == session.Current) return;
         session.Set(edit);
         FramePhoto.Verify(file);
-        archive.Save(key, entry?.Revision ?? 0, session.Capture(entry?.State.Snapshots ?? []));
+        archive.Save(key, entry?.Revision ?? 0, session.Capture(entry?.State.Snapshots ?? []), file.FullPath, digest);
     }, token);
 
     public async Task<string> ExportAsync(PhotoFile file, string directory, CancellationToken token,
@@ -74,7 +74,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
         var (digest, raw) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
         if (expectedKey != null && key != expectedKey) throw new IOException("照片内容已改变，请重新打开。");
-        var edit = archive.Load(key)?.State.Current ?? new DevelopSettings();
+        var edit = archive.Load(key, file.FullPath, digest)?.State.Current ?? new DevelopSettings();
         async Task<string> Write(string path, CancellationToken cancellation)
         {
             PhotoExport.ValidateTarget(path);

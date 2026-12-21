@@ -480,7 +480,7 @@ public partial class FrameWindow : Window
         {
             export = null;
             BatchProgress.Visibility = Visibility.Collapsed;
-            ProgressLabel.Text = batch.Summary(false, request.IsCancellationRequested);
+            ProgressLabel.Text = batch.Summary(false, request.IsCancellationRequested) + $"    输出目录 {FolderLabel.Text}";
             ExportList.ItemsSource = batch.Rows;
             BackButton.Content = "返回装裱";
             BackButton.IsEnabled = true;

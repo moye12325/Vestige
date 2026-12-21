@@ -19,7 +19,7 @@ public partial class DevelopWindow
             string key = DevelopArchive.Key(file.FullPath, digest);
             try
             {
-                var entry = await Task.Run(() => archive.Load(key));
+                var entry = await Task.Run(() => archive.Load(key, file.FullPath, digest));
                 if (closed) return;
                 if (entry != null)
                 {
@@ -31,6 +31,7 @@ public partial class DevelopWindow
             }
             catch (Exception ex) { currentPhoto.ArchiveError = $"无法读取调色历史，已暂停自动保存。{ex.Message}"; }
             currentPhoto.ArchiveKey = key;
+            currentPhoto.ArchiveDigest = digest;
             currentPhoto.LastSaved = session.Capture(currentPhoto.Snapshots);
         }
         ShowArchiveStatus();
@@ -62,7 +63,7 @@ public partial class DevelopWindow
         if (archive == null || currentPhoto.ArchiveKey is not { } key || currentPhoto.ArchiveError != null || !NeedsWrite()) return;
         var state = writing = session.Capture(currentPhoto.Snapshots);
         long revision = currentPhoto.Revision;
-        pendingWrite = Task.Run(() => archive.Save(key, revision, state));
+        pendingWrite = Task.Run(() => archive.Save(key, revision, state, file.FullPath, currentPhoto.ArchiveDigest));
     }
 
     private bool FinishWrite(Task task)

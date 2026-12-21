@@ -29,24 +29,37 @@ internal sealed class DevelopArchive(string databasePath)
             using var init = db.CreateCommand();
             init.CommandText = """
                 CREATE TABLE IF NOT EXISTS develop_history (
-                    id TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL
+                    id TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload BLOB NOT NULL,
+                    source_path TEXT, digest TEXT
                 );
                 """;
             init.ExecuteNonQuery();
+            using var columns = db.CreateCommand();
+            columns.CommandText = "SELECT name FROM pragma_table_info('develop_history')";
+            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var reader = columns.ExecuteReader()) while (reader.Read()) found.Add(reader.GetString(0));
+            if (!found.Contains("source_path")) { using var migration = db.CreateCommand(); migration.CommandText = "ALTER TABLE develop_history ADD COLUMN source_path TEXT"; migration.ExecuteNonQuery(); }
+            if (!found.Contains("digest")) { using var migration = db.CreateCommand(); migration.CommandText = "ALTER TABLE develop_history ADD COLUMN digest TEXT"; migration.ExecuteNonQuery(); }
             return db;
         }
         catch { db.Dispose(); throw; }
     }
 
-    internal Entry? Load(string key)
+    internal Entry? Load(string key, string? sourcePath = null, string? digest = null)
     {
         using var db = Open();
-        using var command = db.CreateCommand();
-        command.CommandText = "SELECT revision, payload FROM develop_history WHERE id=$key";
-        command.Parameters.AddWithValue("$key", key);
-        using var row = command.ExecuteReader();
-        if (!row.Read()) return null;
-        using var input = row.GetStream(1);
+        byte[]? payload = ReadPayload(db, "SELECT revision, payload FROM develop_history WHERE id=$key", "$key", key, out long revision);
+        if (payload == null) return null;
+        if (sourcePath != null && digest != null)
+        {
+            using var annotate = db.CreateCommand();
+            annotate.CommandText = "UPDATE develop_history SET source_path=COALESCE(source_path,$path), digest=COALESCE(digest,$digest) WHERE id=$key";
+            annotate.Parameters.AddWithValue("$key", key);
+            annotate.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
+            annotate.Parameters.AddWithValue("$digest", digest);
+            annotate.ExecuteNonQuery();
+        }
+        using var input = new MemoryStream(payload, writable: false);
         using var reader = new BinaryReader(input);
         if (reader.ReadByte() != 1) throw new InvalidDataException("无法读取此版本的调色历史。");
         int undo = reader.ReadByte(), redo = reader.ReadByte(), snapshots = reader.ReadByte();
@@ -63,10 +76,24 @@ internal sealed class DevelopArchive(string databasePath)
         DevelopSettings[] ReadMany(int count) => Enumerable.Range(0, count).Select(_ => Read()).ToArray();
         var state = new DevelopSession.State(Read(), ReadMany(undo), ReadMany(redo), ReadMany(snapshots));
         if (input.ReadByte() != -1) throw new InvalidDataException("调色历史包含多余数据。");
-        return new(row.GetInt64(0), state);
+        return new(revision, state);
     }
 
-    internal void Save(string key, long revision, DevelopSession.State state)
+    private static byte[]? ReadPayload(SqliteConnection db, string sql, string name, string value, out long revision)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue(name, value);
+        using var row = command.ExecuteReader();
+        if (!row.Read()) { revision = 0; return null; }
+        revision = row.GetInt64(0);
+        using var stream = new MemoryStream();
+        row.GetStream(1).CopyTo(stream);
+        row.Close();
+        return stream.ToArray();
+    }
+
+    internal void Save(string key, long revision, DevelopSession.State state, string? sourcePath = null, string? digest = null)
     {
         if (state.Undo.Length + state.Redo.Length > 100 || state.Snapshots.Length > 20)
             throw new InvalidDataException("调色历史长度无效。");
@@ -85,11 +112,13 @@ internal sealed class DevelopArchive(string databasePath)
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = revision == 0
-            ? "INSERT OR IGNORE INTO develop_history VALUES($key, 1, $payload)"
-            : "UPDATE develop_history SET revision=revision+1, payload=$payload WHERE id=$key AND revision=$revision";
+            ? "INSERT OR IGNORE INTO develop_history(id,revision,payload,source_path,digest) VALUES($key,1,$payload,$path,$digest)"
+            : "UPDATE develop_history SET revision=revision+1, payload=$payload, source_path=COALESCE($path,source_path), digest=COALESCE($digest,digest) WHERE id=$key AND revision=$revision";
         if (revision != 0) command.Parameters.AddWithValue("$revision", revision);
         command.Parameters.AddWithValue("$key", key);
         command.Parameters.AddWithValue("$payload", buffer.ToArray());
+        command.Parameters.AddWithValue("$path", (object?)(sourcePath == null ? null : Path.GetFullPath(sourcePath)) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$digest", (object?)digest ?? DBNull.Value);
         if (command.ExecuteNonQuery() != 1) throw new IOException("其他窗口已更改这张照片的历史。请另存配方。");
     }
 }

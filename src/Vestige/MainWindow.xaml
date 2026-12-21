@@ -53,10 +53,11 @@
                             <MenuItem Foreground="#1B2029" x:Name="ProcessedLibraryButton" Header="成片库…" Click="OnProcessedLibrary" ToolTip="搜索、追踪并定位调色和装裱成片" />
                             <MenuItem Foreground="#1B2029" Header="设置成片根目录…" Click="OnProcessedRoot" />
                             <Separator />
-                            <MenuItem Foreground="#1B2029" x:Name="BackupReviewButton" Header="导出审片备份…" Click="OnBackupReview"
-                                      ToolTip="导出审片标记、浏览位置和 RAW 模式" />
-                            <MenuItem Foreground="#1B2029" x:Name="RestoreReviewButton" Header="导入审片备份…" Click="OnRestoreReview"
-                                      ToolTip="恢复前自动备份当前记录，可导入旧版审片备份" />
+                            <MenuItem Foreground="#1B2029" x:Name="BackupReviewButton" Header="导出完整备份…" Click="OnBackupReview"
+                                      ToolTip="备份审片、调色历史、预设和成片索引" />
+                            <MenuItem Foreground="#1B2029" x:Name="RestoreReviewButton" Header="恢复完整备份…" Click="OnRestoreReview"
+                                      ToolTip="可选择合并或覆盖，恢复前自动保留当前数据" />
+                            <MenuItem Foreground="#1B2029" x:Name="OpenDataDirectoryButton" Header="打开数据目录" Click="OnOpenDataDirectory" />
                             <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="UserGuideButton" Header="使用手册" InputGestureText="F1" Click="OnUserGuide" />
                         </MenuItem>

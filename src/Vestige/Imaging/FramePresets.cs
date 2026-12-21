@@ -108,6 +108,17 @@ internal sealed class FramePresets(string path)
 
     public void Delete(string name) => Change(entries => entries.Remove(name));
 
+    internal static void MergeMissing(string localPath, string importedPath)
+    {
+        var local = new FramePresets(localPath);
+        var incoming = new FramePresets(importedPath).Read();
+        local.Change(entries =>
+        {
+            foreach (var pair in incoming)
+                if (!entries.ContainsKey(pair.Key)) entries.Add(pair.Key, pair.Value);
+        });
+    }
+
     private void Change(Action<Dictionary<string, Entry>> edit)
     {
         lock (Gate)

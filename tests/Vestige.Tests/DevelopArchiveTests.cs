@@ -86,4 +86,21 @@ public sealed class DevelopArchiveTests
         }
         finally { replacement.Close(); }
     }
+    [TestMethod]
+    public void HistoryRequiresExactPathAndContentDigest()
+    {
+        using var ws = new TestWorkspace();
+        var store = new DevelopArchive(ws.DatabasePath);
+        var session = new DevelopSession();
+        session.Set(new DevelopSettings(42));
+        string path = Path.Combine(ws.Root, "photo.raw");
+        const string digest = "AABBCCDDEEFF";
+        string key = DevelopArchive.Key(path, digest);
+        store.Save(key, 0, session.Capture([]), path, digest);
+
+        Assert.AreEqual(42, store.Load(key, path, digest)!.State.Current.Exposure);
+        Assert.IsNull(store.Load(DevelopArchive.Key(Path.Combine(ws.Root, "moved.raw"), digest), Path.Combine(ws.Root, "moved.raw"), digest));
+        Assert.IsNull(store.Load(DevelopArchive.Key(path, "CHANGED"), path, "CHANGED"));
+    }
+
 }

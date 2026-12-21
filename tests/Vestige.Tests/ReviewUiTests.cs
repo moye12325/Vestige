@@ -10,23 +10,123 @@ using Vestige.Imaging;
 
 namespace Vestige.Tests;
 
-[TestClass]
+[TestClass, DoNotParallelize]
 public sealed class ReviewUiTests
 {
     [TestMethod]
-    public void RawModeRestoresBeforeScanAndCancelledRecycleKeepsFilesAndPageLoading()
+    public void MarkingSinglePreviewAdvancesToNextPhoto()
     {
         Exception? failure = null;
         var thread = new Thread(() =>
         {
-            var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.InitializeComponent();
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
                 MainWindow? window = null;
                 using var workspace = new TestWorkspace();
                 try
                 {
+                    for (int i = 1; i <= 3; i++)
+                    {
+                        var encoder = new JpegBitmapEncoder();
+                        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(8, 8, 96, 96,
+                            PixelFormats.Gray8, null, new byte[64], 8)));
+                        using var output = File.Create(Path.Combine(workspace.Root, $"scene-{i:00}.jpg"));
+                        encoder.Save(output);
+                    }
+
+                    window = new MainWindow(null, new ReviewStore(workspace.DatabasePath), _ => [])
+                    {
+                        ShowActivated = false,
+                        WindowState = WindowState.Minimized
+                    };
+                    window.Show();
+                    TextBlock Label(string name) => (TextBlock)window.FindName(name);
+                    Assert.IsNotNull(window.FindName("ImportFromCard"));
+                    Assert.IsNotNull(window.FindName("BackupReviewButton"));
+                    Assert.IsNotNull(window.FindName("RestoreReviewButton"));
+                    var scan = Open(window, workspace.Root);
+                    var cancel = (Button)window.FindName("CancelScan");
+                    Assert.AreEqual(Visibility.Visible, cancel.Visibility);
+                    cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await scan;
+                    StringAssert.Contains(window.EmptyMessage.Text, "已取消");
+                    Assert.AreEqual(Visibility.Collapsed, cancel.Visibility);
+                    await Open(window, workspace.Root);
+                    await Until(() => Field<object?>(window, "scanRequest") is null);
+                    var workflowHint = (TextBlock)window.FindName("WorkflowHint");
+                    Assert.AreEqual("步骤 2 / 4 · 审片照片", workflowHint.Text);
+                    StringAssert.Contains(workflowHint.ToolTip?.ToString() ?? "", "调色");
+
+                    var first = Field<Array>(window, "tiles").GetValue(0)!;
+                    Assert.AreEqual("范围：当前照片", ((TextBlock)window.FindName("CheckedCount")).Text);
+                    StringAssert.Contains(Label("FocusLabel").Text, "scene-01.jpg");
+                    StringAssert.Contains(Label("FocusLabel").Text, "无 RAW");
+                    window.PhotoGrid.SelectedIndex = 1;
+                    StringAssert.Contains(Label("FocusLabel").Text, "scene-02.jpg");
+                    StringAssert.Contains(window.DevelopButton.Header.ToString()!, "scene-02.jpg");
+                    window.PhotoGrid.SelectedIndex = 0;
+                    var second = Field<Array>(window, "tiles").GetValue(1)!;
+                    Invoke(window, "SetTileChecked", first, true);
+                    Invoke(window, "SetTileChecked", second, true);
+                    Invoke(window, "UpdateReviewControls");
+                    Assert.AreEqual("操作范围：已勾选 2 张", ((TextBlock)window.FindName("CheckedCount")).Text);
+                    Invoke(window, "Mark", Decision.Kept, null);
+                    StringAssert.Contains(((TextBlock)window.FindName("ReviewMessage")).Text, "已将 2 张标记为“保留”");
+                    Assert.AreEqual(2d, ((ProgressBar)window.FindName("ReviewProgress")).Value);
+                    window.FilterPicker.SelectedIndex = (int)ReviewFilter.Pending;
+                    StringAssert.Contains(Label("FocusLabel").Text, "2 张不在本页");
+                    window.FilterPicker.SelectedIndex = (int)ReviewFilter.All;
+                    first = Field<Array>(window, "tiles").GetValue(0)!;
+                    var batchDecisions = Field<Dictionary<PhotoIdentity, Decision>>(window, "decisions");
+                    Assert.HasCount(2, batchDecisions);
+                    Assert.IsTrue(batchDecisions.Values.All(decision => decision == Decision.Kept));
+                    Invoke(window, "UndoMark");
+                    Invoke(window, "OnClearChecks", window, new RoutedEventArgs());
+                    Invoke(window, "OpenPreview", first, null);
+                    var left = (PreviewPane)window.FindName("LeftPreview");
+                    await Until(() => Field<object?>(left, "request") is null);
+                    Invoke(window, "MarkInPreview", left, Decision.Kept);
+                    StringAssert.Contains(((TextBlock)window.FindName("ReviewMessage")).Text, "已将 1 张标记为“保留”");
+
+                    var next = Field<object>(window, "previewTile");
+                    var nextFile = (PhotoFile)next.GetType().GetProperty("File")!.GetValue(next)!;
+                    Assert.AreEqual("scene-02.jpg", nextFile.Name);
+                    Assert.AreEqual(Decision.Kept, Field<Dictionary<PhotoIdentity, Decision>>(window, "decisions")
+                        .Single().Value);
+                    Invoke(window, "UndoMark");
+                    Assert.IsEmpty(Field<Dictionary<PhotoIdentity, Decision>>(window, "decisions"));
+                    Assert.AreEqual("已撤销最近一次标记。", ((TextBlock)window.FindName("ReviewMessage")).Text);
+                }
+                catch (Exception error) { failure = error; }
+                finally
+                {
+                    window?.Close();
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
+            });
+            Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    [TestMethod]
+    public void RawModeRestoresBeforeScanAndCancelledRecycleKeepsFilesAndPageLoading()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+            {
+                MainWindow? window = null;
+                using var workspace = new TestWorkspace();
+                try
+                {
+                    // Only these child dialogs need application-wide theme resources.
+                    var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                    app.Resources.Source = new Uri("/Vestige;component/DefaultTheme.xaml", UriKind.Relative);
                     string jpg = Path.Combine(workspace.Root, "photo.jpg");
                     var encoder = new PngBitmapEncoder();
                     encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(2, 2, 96, 96, PixelFormats.Gray8, null, new byte[4], 2)));
@@ -77,11 +177,12 @@ public sealed class ReviewUiTests
                     var guide = window.OwnedWindows.Cast<Window>().Single();
                     try
                     {
+                        StringAssert.Contains(guide.Title, "本机版本");
                         var topics = (ListBox)guide.FindName("Topics");
                         var chapter = (TextBox)guide.FindName("Chapter");
                         Assert.IsGreaterThanOrEqualTo(8, topics.Items.Count);
                         topics.SelectedItem = "RAW 原片调色";
-                        StringAssert.Contains(chapter.Text, "调色 RAW 原片");
+                        StringAssert.Contains(chapter.Text, "处理 → 调色 RAW 原片");
                         topics.SelectedItem = "保存与画质";
                         StringAssert.Contains(chapter.Text, "16 位");
                         StringAssert.Contains(chapter.Text, "Ctrl+S");
@@ -94,7 +195,7 @@ public sealed class ReviewUiTests
                     var dismiss = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
                     dismiss.Tick += (_, _) =>
                     {
-                        if (app.Windows.OfType<CardImportWindow>().FirstOrDefault() is not { } dialog) return;
+                        if (window.OwnedWindows.OfType<CardImportWindow>().FirstOrDefault() is not { } dialog) return;
                         openedImport = !card.IsEnabled;
                         dialog.Close();
                         dismiss.Stop();
@@ -107,6 +208,8 @@ public sealed class ReviewUiTests
                     await Open(window, workspace.Root);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
                     Assert.IsFalse(Field<bool>(window, "includeRaw"));
+                    StringAssert.Contains(((TextBlock)window.FindName("FocusLabel")).Text, "photo.dng");
+                    StringAssert.Contains(((MenuItem)window.FindName("RawDevelopToolbarButton")).Header.ToString()!, "photo.dng");
                     var photoshop = (MenuItem)window.FindName("PhotoshopButton");
                     Assert.IsNotNull(photoshop);
                     Assert.IsTrue(photoshop.IsEnabled);
@@ -134,7 +237,7 @@ public sealed class ReviewUiTests
                     var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
                     timer.Tick += (_, _) =>
                     {
-                        var dialog = app.Windows.OfType<RejectedFilesWindow>().FirstOrDefault();
+                        var dialog = window.OwnedWindows.OfType<RejectedFilesWindow>().FirstOrDefault();
                         if (dialog is null) return;
                         sawConfirmation = true;
                         pageWasCancelled = pageLoad.IsCancellationRequested;
@@ -202,24 +305,46 @@ public sealed class ReviewUiTests
                     await Open(window, workspace.Root);
                     Assert.HasCount(2, Field<PhotoFile[]>(window, "allPhotos"));
 
+                    foreach (object tile in Field<Array>(window, "tiles"))
+                        Invoke(window, "SetTileChecked", tile, true);
+                    Invoke(window, "UpdateReviewControls");
+                    StringAssert.Contains(window.FrameButton.Header.ToString()!, "可装裱 1 / 2 张");
+                    checkBox.IsChecked = false;
+                    checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    await Until(() => Field<object?>(window, "scanRequest") is null);
+                    Assert.AreEqual("photo.jpg", Field<HashSet<PhotoIdentity>>(window, "checkedPhotos").Single().Path);
+                    StringAssert.Contains(window.ReviewMessage.Text, "取消勾选 1 张");
+                    checkBox.IsChecked = true;
+                    checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    await Until(() => Field<object?>(window, "scanRequest") is null);
+                    Assert.HasCount(1, Field<HashSet<PhotoIdentity>>(window, "checkedPhotos"));
+
                     string rawOnly = Path.Combine(workspace.Root, "raw-only");
                     Directory.CreateDirectory(rawOnly);
                     SyntheticDng.Write(Path.Combine(rawOnly, "alone.dng"));
                     await Open(window, rawOnly);
                     Assert.IsEmpty(Field<PhotoFile[]>(window, "allPhotos"));
                     Assert.IsFalse(checkBox.IsChecked);
+                    StringAssert.Contains(window.EmptyMessage.Text, "1 个 RAW");
                     Assert.IsTrue(checkBox.IsEnabled);
                     checkBox.IsChecked = true;
                     checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     await Until(() => Field<object?>(window, "scanRequest") is null);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
 
+                    Invoke(window, "Mark", Decision.Rejected, null);
+                    Assert.IsTrue(window.RecycleRejectedButton.IsEnabled);
+                    StringAssert.Contains(window.ReviewMessage.Text, "未移动");
+                    string report = "";
                     await Open(window, workspace.Root);
+                    var catalog = Field<PhotoFile[]>(window, "allPhotos");
+                    window.PhotoGrid.SelectedIndex = Array.FindIndex(catalog, photo => photo.Name == "alone.dng");
+                    Invoke(window, "Mark", Decision.Rejected, null);
                     bool confirmed = false;
                     timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
                     timer.Tick += (_, _) =>
                     {
-                        var dialog = app.Windows.OfType<RejectedFilesWindow>().FirstOrDefault();
+                        var dialog = window.OwnedWindows.OfType<RejectedFilesWindow>().FirstOrDefault();
                         if (dialog is null) return;
                         var button = (Button)dialog.FindName("ConfirmButton");
                         if (button.Visibility == Visibility.Visible)
@@ -227,13 +352,20 @@ public sealed class ReviewUiTests
                             confirmed = true;
                             dialog.DialogResult = true;
                         }
-                        else dialog.Close();
+                        else
+                        {
+                            report = dialog.FileList.Text;
+                            dialog.Close();
+                        }
                     };
                     timer.Start();
                     Invoke(window, "OnRecycleRejected", window, new RoutedEventArgs());
                     await Until(() => !Field<bool>(window, "recycling") && Field<object?>(window, "scanRequest") is null);
                     timer.Stop();
                     Assert.IsTrue(confirmed);
+                    StringAssert.Contains(report, jpg);
+                    StringAssert.Contains(report, raw);
+                    StringAssert.Contains(report, "alone.dng");
                     Assert.HasCount(2, Directory.GetFiles(recycled.Root));
                     Assert.IsFalse(File.Exists(jpg));
                     Assert.IsFalse(File.Exists(raw));
@@ -608,6 +740,12 @@ public sealed class ReviewUiTests
             Assert.IsFalse(File.Exists(FrameExport.ManagedDestination(selected[1], cancelled.Root)));
             Assert.IsEmpty(Directory.EnumerateFiles(cancelled.Root, "*.tmp"));
             StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "已取消");
+            Assert.AreEqual(Visibility.Visible, frame.StartButton.Visibility);
+            StringAssert.Contains(frame.StartButton.Content.ToString()!, "继续");
+            await (Task)Invoke(frame, "ExportAsync")!;
+            Assert.AreEqual(Visibility.Collapsed, frame.StartButton.Visibility);
+            Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(second, cancelled.Root)));
+            Assert.HasCount(2, Directory.GetFiles(cancelled.Root, "*.png", SearchOption.AllDirectories));
             await (Task)Invoke(frame, "PrepareAsync", selected, inputs.Root)!;
             await (Task)Invoke(frame, "ExportAsync")!;
             Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(first, inputs.Root)));
@@ -625,6 +763,10 @@ public sealed class ReviewUiTests
             Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(second, partial.Root)));
             Assert.IsEmpty(Directory.EnumerateFiles(partial.Root, "*.tmp"));
             StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "未保存 1 张");
+            StringAssert.Contains(frame.StartButton.Content.ToString()!, "1 张");
+            await (Task)Invoke(frame, "ExportAsync")!;
+            Assert.HasCount(1, Directory.GetFiles(partial.Root, "*.png", SearchOption.AllDirectories));
+            StringAssert.Contains(frame.ExportList.Items[1]!.ToString()!, "已保存");
             // Both photos were previewed. Preserve file size, timestamps, dimensions and valid JPEG data.
             foreach (var item in selected)
             {

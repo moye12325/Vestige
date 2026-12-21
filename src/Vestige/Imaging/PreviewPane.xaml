@@ -7,11 +7,11 @@
         <DockPanel>
             <DockPanel x:Name="PhotoHeader" DockPanel.Dock="Top" Margin="12,8">
                 <StackPanel x:Name="DecisionButtons" DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="保留" Style="{DynamicResource WorkspaceButton}" ToolTip="保留 (P)"
+                    <Button Content="保留" Style="{DynamicResource WorkspaceButton}" ToolTip="单张浏览时保留并前进；对比时仅标记 (P)"
                             Tag="{x:Static library:Decision.Kept}" Click="OnDecision" />
-                    <Button Content="淘汰" Style="{DynamicResource WorkspaceButton}" ToolTip="淘汰 (X)" Margin="6,0"
+                    <Button Content="标记淘汰" Style="{DynamicResource WorkspaceButton}" ToolTip="仅标记，不移动文件；单张浏览时前进 (X)" Margin="6,0"
                             Tag="{x:Static library:Decision.Rejected}" Click="OnDecision" />
-                    <Button Content="待定" Style="{DynamicResource WorkspaceButton}" ToolTip="改回待定 (U)"
+                    <Button Content="待定" Style="{DynamicResource WorkspaceButton}" ToolTip="单张浏览时改为待定并前进；对比时仅标记 (U)"
                             Tag="{x:Static library:Decision.Pending}" Click="OnDecision" />
                 </StackPanel>
                 <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">

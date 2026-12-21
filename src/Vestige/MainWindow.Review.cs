@@ -131,6 +131,19 @@ public partial class MainWindow
         if (!settingReviewControls)
             ScheduleReviewPosition();
         UpdatePhotoshopControls();
+        UpdateScope();
+    }
+
+    private void UpdateScope()
+    {
+        int count = checkedPhotos.Count;
+        CheckedCount.Text = count > 0 ? $"操作范围：已勾选 {count:N0} 张" : CurrentTile != null ? "范围：当前照片" : "暂无照片";
+        int offPage = count - tiles.Count(t => t.IsChecked);
+        string prefix = offPage > 0 ? $"{offPage:N0} 张不在本页 · " : "";
+        var file = CurrentTile?.File;
+        string pair = file == null ? "" : rawPairs.Describe(file);
+        FocusLabel.Text = prefix + (file == null ? "当前筛选为空" : $"焦点：{file.RelativePath}") +
+            (pair.Length > 0 ? " · " + pair : "");
     }
 
     private void UpdateReviewControls()
@@ -148,17 +161,26 @@ public partial class MainWindow
         RowPicker.IsEnabled = available;
         ColumnPicker.IsEnabled = available;
         PhotoGrid.IsEnabled = available;
-        RecycleRejectedButton.IsEnabled = available && activeReviewFolder is not null && allPhotos.Any(file =>
-            (Path.GetExtension(file.FullPath).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-             Path.GetExtension(file.FullPath).Equals(".jpeg", StringComparison.OrdinalIgnoreCase)) &&
-            GetDecision(file) == Decision.Rejected);
+        RecycleRejectedButton.IsEnabled = available && activeReviewFolder != null &&
+            allPhotos.Any(file => GetDecision(file) == Decision.Rejected);
         PreviousButton.IsEnabled = available && startIndex > 0;
         NextButton.IsEnabled = available && startIndex < MaximumGridStart;
         int checkedCount = checkedPhotos.Count;
-        CheckedCount.Text = checkedCount > 0 ? $"已勾选 {checkedCount} 张" : "操作当前图片";
+        UpdateScope();
+        if (available && ReviewBar.Visibility == Visibility.Visible)
+        {
+            WorkflowHint.Text = "步骤 2 / 4 · 审片照片";
+            WorkflowHint.ToolTip = "从「处理」进入调色或装裱，在编辑窗口按 Ctrl+S 保存副本。";
+            NextAction.Text = allPhotos.Length == 0 ? "" : photos.Length == 0 ? "切回「全部」查看照片" :
+                activeReviewFolder == null ? "重新打开文件夹以恢复标记" :
+                checkedCount == 2 ? "按 C 对比两张照片" : checkedCount > 1 ? "P / X / U 批量标记" :
+                filter == ReviewFilter.Rejected ? "复查淘汰项，确认后才移动文件" :
+                ReviewProgress.Value > 0 && DevelopButton.IsEnabled ? "处理 → 调色 · 在调色窗口按 Ctrl+S 保存" : "双击看大图 · P 保留 · X 标记淘汰";
+        }
         CompareButton.IsEnabled = available && checkedCount == 2;
         ClearChecksButton.Visibility = checkedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        MarkButtons.IsEnabled = available && activeReviewFolder is not null && tiles.Length > 0;
+        MarkButtons.IsEnabled = available && (tiles.Length > 0 || checkedCount > 0);
+        KeepButton.IsEnabled = RejectButton.IsEnabled = PendingButton.IsEnabled = activeReviewFolder != null && tiles.Length > 0;
         UndoButton.IsEnabled = available && activeReviewFolder is not null && undo.Count > 0;
         PreviewUndoButton.IsEnabled = UndoButton.IsEnabled;
     }
@@ -181,25 +203,40 @@ public partial class MainWindow
         Mark(decision, button.DataContext as PhotoTile);
     }
 
-    private void Mark(Decision decision, PhotoTile? single = null)
+    private bool Mark(Decision decision, PhotoTile? single = null)
     {
-        if (recycling || scanRequest is not null)
-            return;
-        PhotoTile[] targets = single is null
+        if (recycling || scanRequest is not null || activeReviewFolder == null || (single == null && tiles.Length == 0))
+            return false;
+        PhotoTile[] targets = single is null && checkedPhotos.Count > 0
             ? allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file)))
                 .Select(file => new PhotoTile(file, GetDecision(file))).ToArray()
-            : [single];
-        if (targets.Length == 0 && CurrentTile is { } current)
-            targets = [current];
+            : (single ?? CurrentTile) is { } tile ? [tile] : [];
 
         var changes = targets.Where(tile => tile.Decision != decision)
             .Select(tile => new DecisionChange(PhotoIdentity.From(tile.File), tile.Decision, decision)).ToArray();
-        if (changes.Length == 0 || !SaveDecisions(changes))
-            return;
+        if (changes.Length == 0)
+        {
+            if (targets.Length > 0)
+                SetReviewMessage($"所选 {targets.Length:N0} 张已是“{DecisionLabel(decision)}”，无需更改。", false);
+            return single is not null;
+        }
+        if (!SaveDecisions(changes))
+            return false;
 
         undo.Push(changes);
         RefreshDecisions(changes);
+        string unchanged = targets.Length == changes.Length ? "" : $"另有 {targets.Length - changes.Length:N0} 张已是该状态。";
+        SetReviewMessage($"已将 {changes.Length:N0} 张标记为“{DecisionLabel(decision)}”。" + unchanged +
+            (decision == Decision.Rejected ? "仅记录决定，未移动文件。" : ""), false);
+        return true;
     }
+
+    private static string DecisionLabel(Decision decision) => decision switch
+    {
+        Decision.Kept => "保留",
+        Decision.Rejected => "淘汰",
+        _ => "待定"
+    };
 
     private void OnUndoClick(object sender, RoutedEventArgs e) => UndoMark();
 
@@ -214,6 +251,7 @@ public partial class MainWindow
             return;
         undo.Pop();
         RefreshDecisions(reverse);
+        SetReviewMessage("已撤销最近一次标记。", false);
     }
 
     private bool SaveDecisions(DecisionChange[] changes)
@@ -345,8 +383,10 @@ public partial class MainWindow
         }
     }
 
-    private void SetReviewMessage(string message)
+    private void SetReviewMessage(string message, bool warning = true)
     {
+        ReviewMessage.Foreground = PreviewMessage.Foreground = warning
+            ? System.Windows.Media.Brushes.LightSalmon : System.Windows.Media.Brushes.LightSteelBlue;
         ReviewMessage.Text = message;
         PreviewMessage.Text = message;
     }

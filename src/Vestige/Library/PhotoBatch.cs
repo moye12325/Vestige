@@ -1,0 +1,68 @@
+namespace Vestige.Library;
+
+internal sealed record BatchOutput(string? Path = null, string? Warning = null);
+
+// One window, one immutable selection. The original ordinal is also the number printed on a frame.
+internal sealed class PhotoBatch
+{
+    private sealed class Item(PhotoFile file, int number, bool skip)
+    {
+        public PhotoFile File { get; } = file;
+        public int Number { get; } = number;
+        public bool Skip { get; } = skip;
+        public BatchOutput? Output { get; set; }
+        public string? Error { get; set; }
+        public bool NeedsWork => !Skip && Output == null;
+
+        public string Describe()
+        {
+            if (Skip) return $"冲突，跳过    {File.FullPath}";
+            if (Error != null) return $"失败    {File.FullPath}    {Error}";
+            if (Output == null) return $"未处理    {File.FullPath}";
+            string description = Output.Path == null ? $"已同步    {File.FullPath}" : $"已保存    {File.FullPath}   →   {Output.Path}";
+            return Output.Warning == null ? description : $"{description}    {Output.Warning}";
+        }
+    }
+
+    private readonly Item[] items;
+    private readonly Func<PhotoFile, int, CancellationToken, Task<BatchOutput>> process;
+
+    public PhotoBatch(IEnumerable<PhotoFile> files, Func<PhotoFile, int, CancellationToken, Task<BatchOutput>> process,
+        Func<PhotoFile, bool>? skip = null)
+    {
+        items = files.Select((file, index) => new Item(file, index + 1, skip?.Invoke(file) == true)).ToArray();
+        this.process = process;
+    }
+
+    public int Succeeded => items.Count(i => i.Output != null);
+    public int Skipped => items.Count(i => i.Skip);
+    public int Warnings => items.Count(i => i.Output?.Warning != null);
+    public int Failed => items.Count(i => i.Error != null);
+    public int Remaining => items.Count(i => i.NeedsWork);
+    public int Pending => Remaining - Failed;
+    public string[] Rows => items.Select(i => i.Describe()).ToArray();
+
+    public string Summary(bool sync, bool cancelled) =>
+        (cancelled && Remaining > 0 ? "已取消 · " : "") +
+        $"{(sync ? "已同步" : "已保存")} {Succeeded} 张 · {(sync ? "同步失败" : "未保存")} {Failed} 张 · 未处理 {Pending} 张" +
+        (Skipped > 0 ? $" · 冲突跳过 {Skipped} 张" : "") +
+        (Warnings > 0 ? $" · 其中 {Warnings} 张已保存但索引登记失败" : "");
+
+    public async Task RunAsync(CancellationToken token, Action<int, int, PhotoFile> progress)
+    {
+        var remaining = items.Where(i => i.NeedsWork).ToArray();
+        for (int index = 0; index < remaining.Length && !token.IsCancellationRequested; index++)
+        {
+            var item = remaining[index];
+            progress(index + 1, remaining.Length, item.File);
+            item.Error = null;
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                item.Output = await process(item.File, item.Number, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+            catch (Exception error) { item.Error = error.Message; }
+        }
+    }
+}

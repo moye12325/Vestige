@@ -40,7 +40,7 @@
                 <StackPanel x:Name="HeaderActions" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox x:Name="RawModeCheckBox" Content="审查 RAW" Foreground="{StaticResource Muted}" Visibility="{Binding Visibility, ElementName=FolderHeader}" IsChecked="False"
                               Margin="0,0,18,0" VerticalAlignment="Center" Click="OnRawReviewChanged"
-                              ToolTip="默认关闭；开启后读取 RAW 图片，加载可能较慢" />
+                              ToolTip="默认关闭。开启后 RAW 与 JPG 分别显示、分别标记；按页解码，加载可能较慢。" />
                     <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="14">
                         <MenuItem Foreground="{StaticResource Ink}" Header="文件(_F)" Padding="9,6" AutomationProperties.Name="文件">
                             <MenuItem Foreground="#1B2029" x:Name="CardImportButton" Header="读卡器导入…" Click="OnCardImport"
@@ -48,17 +48,24 @@
                             <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="KeptRawButton" Header="复制保留的 RAW…" IsEnabled="False" Click="OnKeptRaw"
                                       ToolTip="复查所有保留 JPG 对应的原片，复制到指定目录供 Lightroom 导入" />
-                            <MenuItem Foreground="#1B2029" x:Name="DevelopButton" Header="调色实验…" IsEnabled="False" Click="OnDevelop"
-                                      ToolTip="调整当前单张 JPEG 或 RAW 的光线与色彩，另存副本" />
-                            <MenuItem Foreground="#1B2029" x:Name="OpenRawDevelopButton" Header="选择 RAW 调色…" Click="OnOpenRawDevelop"
-                                      ToolTip="直接选择一张本地 RAW，保持当前审片设置" />
-                            <MenuItem Foreground="#1B2029" x:Name="PhotoshopButton" Header="用 Photoshop 打开…" IsEnabled="False" Click="OnPhotoshop"
-                                      ToolTip="核对当前 JPG 或明确选择对应 RAW，再交给 Photoshop" />
+                            <MenuItem Foreground="#1B2029" x:Name="OpenRawDevelopButton" Header="选择 RAW 调色…" Click="OnOpenRawDevelop" />
                             <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="ProcessedLibraryButton" Header="成片库…" Click="OnProcessedLibrary" ToolTip="搜索、追踪并定位调色和装裱成片" />
                             <MenuItem Foreground="#1B2029" Header="设置成片根目录…" Click="OnProcessedRoot" />
                             <Separator />
+                            <MenuItem Foreground="#1B2029" x:Name="BackupReviewButton" Header="导出审片备份…" Click="OnBackupReview"
+                                      ToolTip="导出审片标记、浏览位置和 RAW 模式" />
+                            <MenuItem Foreground="#1B2029" x:Name="RestoreReviewButton" Header="导入审片备份…" Click="OnRestoreReview"
+                                      ToolTip="恢复前自动备份当前记录，可导入旧版审片备份" />
+                            <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="UserGuideButton" Header="使用手册" InputGestureText="F1" Click="OnUserGuide" />
+                        </MenuItem>
+                        <MenuItem Foreground="{StaticResource Ink}" Header="处理(_T)" Padding="9,6" AutomationProperties.Name="处理">
+                            <MenuItem Foreground="#1B2029" x:Name="DevelopButton" Header="调色…" Click="OnDevelop" IsEnabled="False" />
+                            <MenuItem Foreground="#1B2029" x:Name="RawDevelopToolbarButton" Header="调色 RAW 原片…" Click="OnDevelopRaw" IsEnabled="False" />
+                            <MenuItem Foreground="#1B2029" x:Name="SelectRawButton" Header="另选 RAW 调色…" Click="OnOpenRawDevelop" />
+                            <MenuItem Foreground="#1B2029" x:Name="FrameButton" Header="装裱…" Click="OnFrame" />
+                            <MenuItem Foreground="#1B2029" x:Name="PhotoshopButton" Header="用 Photoshop 打开…" Click="OnPhotoshop" IsEnabled="False" />
                         </MenuItem>
                     </Menu>
                     <Button x:Name="DevelopToolbarButton" Visibility="{Binding Visibility, ElementName=FolderHeader}" AutomationProperties.Name="调色" ToolTipService.ShowOnDisabled="True" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
@@ -72,18 +79,8 @@
                             <TextBlock Text="调色" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="RawDevelopToolbarButton" Content="调色 RAW 原片" Style="{StaticResource WorkspaceButton}"
-                            Margin="0,0,8,0" Click="OnDevelopRaw" ToolTipService.ShowOnDisabled="True"
-                            ToolTip="选中一张 JPEG，直接打开同名 RAW。无需开启审查 RAW。也可以直接选择 RAW 文件。" />
-                    <Button x:Name="FrameButton" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
-                            Background="{StaticResource SelectedPaper}" Foreground="{StaticResource StudioInk}"
-                            Click="OnFrame" AutomationProperties.Name="装裱" ToolTip="装裱勾选的 JPEG、PNG 或当前照片，另存分享副本">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Stroke="{StaticResource Accent}" StrokeThickness="1.4" VerticalAlignment="Center" Margin="0,0,7,0"
-                                  Data="M1,1 H17 V15 H1 Z M4,4 H14 V11 H4 Z" />
-                            <TextBlock Text="装裱" />
-                        </StackPanel>
-                    </Button>
+                    <Button Content="成片库" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0" Click="OnProcessedLibrary"
+                            ToolTip="查看已导出的调色和装裱副本，定位原片或成片" />
                     <Button x:Name="OpenImageButton" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
                             Content="打开图片" Click="OnOpenImage" ToolTip="选择一张图片并浏览所在文件夹 (Ctrl+Shift+O)" />
                     <Button x:Name="OpenButton" Visibility="{Binding Visibility, ElementName=FolderHeader}" Style="{StaticResource WorkspaceButton}"
@@ -129,31 +126,37 @@
 
         <Border x:Name="ReviewBar" DockPanel.Dock="Bottom" Visibility="Collapsed"
                 Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-            <DockPanel Margin="16,7">
-                <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="撤销" Click="OnUndoClick"
-                        Style="{StaticResource WorkspaceButton}" ToolTip="撤销 (Ctrl+Z)" />
-                <Button x:Name="RecycleRejectedButton" DockPanel.Dock="Right" Content="复查淘汰项"
-                        Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}" IsEnabled="False"
-                        Click="OnRecycleRejected" ToolTip="复查淘汰的 JPG/JPEG 及明确匹配的 RAW" />
-                <StackPanel x:Name="MarkButtons" DockPanel.Dock="Left" Orientation="Horizontal">
-                    <TextBlock x:Name="CheckedCount" Width="98" VerticalAlignment="Center"
+            <StackPanel Margin="16,5,16,7">
+                <DockPanel Margin="0,0,0,4">
+                    <TextBlock x:Name="CheckedCount" DockPanel.Dock="Left" Margin="0,0,14,0" FontWeight="SemiBold"
                                AutomationProperties.LiveSetting="Polite" />
-                    <Button x:Name="CompareButton" Content="对比" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
-                            Click="OnCompare" IsEnabled="False" ToolTip="勾选两张图片后对比 (C)"
-                            ToolTipService.ShowOnDisabled="True" />
-                    <Button x:Name="KeepButton" Content="保留   P" Background="#203B33" Foreground="#92E6BD" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
-                            Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" ToolTip="保留 (P)" />
-                    <Button x:Name="RejectButton" Content="淘汰   X" Foreground="#FF9996" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
-                            Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" ToolTip="淘汰 (X)" />
-                    <Button x:Name="PendingButton" Content="待定   U" Style="{StaticResource WorkspaceButton}"
-                            Tag="{x:Static library:Decision.Pending}" Click="OnMarkClick" ToolTip="待定 (U)" />
-                    <Button x:Name="ClearChecksButton" Content="取消勾选" Margin="8,0,0,0"
-                            Style="{StaticResource WorkspaceButton}" Click="OnClearChecks" Visibility="Collapsed" />
-                </StackPanel>
-                <TextBlock x:Name="ReviewMessage" Margin="14,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="FocusLabel" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </DockPanel>
+                <DockPanel>
+                    <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="撤销" Click="OnUndoClick"
+                            Style="{StaticResource WorkspaceButton}" ToolTip="撤销 (Ctrl+Z)" />
+                    <Button x:Name="RecycleRejectedButton" DockPanel.Dock="Right" Content="复查淘汰项"
+                            Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}" IsEnabled="False"
+                            Click="OnRecycleRejected" ToolTip="复查全部淘汰项，仅 JPG/JPEG 及唯一匹配的 RAW 可确认回收" />
+                    <StackPanel x:Name="MarkButtons" DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button x:Name="CompareButton" Content="对比" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
+                                Click="OnCompare" IsEnabled="False" ToolTip="勾选两张图片后对比 (C)"
+                                ToolTipService.ShowOnDisabled="True" />
+                        <Button x:Name="KeepButton" Content="保留   P" Background="#203B33" Foreground="#92E6BD" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
+                                Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" ToolTip="保留 (P)" />
+                        <Button x:Name="RejectButton" Content="标记淘汰   X" Foreground="#FF9996" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
+                                Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" ToolTip="仅标记为淘汰 (X)，不会移动文件" />
+                        <Button x:Name="PendingButton" Content="待定   U" Style="{StaticResource WorkspaceButton}"
+                                Tag="{x:Static library:Decision.Pending}" Click="OnMarkClick" ToolTip="待定 (U)" />
+                        <Button x:Name="ClearChecksButton" Content="取消勾选" Margin="8,0,0,0"
+                                Style="{StaticResource WorkspaceButton}" Click="OnClearChecks" Visibility="Collapsed" />
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock x:Name="ReviewMessage" Margin="0,4,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="#FF9F99"
                            AutomationProperties.LiveSetting="Polite" />
-            </DockPanel>
+            </StackPanel>
         </Border>
 
         <Grid Margin="15,0">
@@ -171,6 +174,11 @@
                     <TextBlock x:Name="FolderTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="FolderDetails" Margin="0,2,0,0" FontSize="11" Foreground="{StaticResource Muted}"
                                TextTrimming="CharacterEllipsis" />
+                    <DockPanel Margin="0,3,0,0" LastChildFill="True">
+                        <TextBlock x:Name="WorkflowHint" FontSize="11" Foreground="{StaticResource Accent}" />
+                        <TextBlock x:Name="NextAction" Margin="10,0,0,0" FontSize="11" Foreground="{StaticResource Muted}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    </DockPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <ListBox x:Name="FilterPicker" AutomationProperties.Name="筛选照片" Background="#202329" Foreground="#AEB5C0"
@@ -281,8 +289,8 @@
                                         <Button Content="✓" AutomationProperties.Name="保留这张" Style="{StaticResource CardAction}"
                                                 Focusable="False" Foreground="{StaticResource Accent}" ToolTip="保留这张"
                                                 Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" />
-                                        <Button Content="×" AutomationProperties.Name="淘汰这张" Style="{StaticResource CardAction}"
-                                                Focusable="False" Foreground="#FF9F99" ToolTip="淘汰这张"
+                                        <Button Content="×" AutomationProperties.Name="标记这张为淘汰" Style="{StaticResource CardAction}"
+                                                Focusable="False" Foreground="#FF9F99" ToolTip="标记这张为淘汰"
                                                 Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" />
                                         <Button Content="○" AutomationProperties.Name="这张改回待定" Style="{StaticResource CardAction}"
                                                 Focusable="False" ToolTip="这张改回待定"
@@ -321,7 +329,7 @@
             </ListBox>
 
             <StackPanel x:Name="EmptyPanel" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock x:Name="EmptyMessage" Text="开始审片" FontSize="25" FontWeight="SemiBold"
+                <TextBlock x:Name="EmptyMessage" Text="步骤 1 / 4 · 打开或导入照片" FontSize="25" FontWeight="SemiBold"
                            TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Margin="0,0,0,24" />
                 <Button x:Name="EmptyOpenButton" Click="OnOpenFolder" Cursor="Hand" AutomationProperties.Name="选择照片文件夹">
                     <Button.Template>
@@ -342,6 +350,11 @@
                         </ControlTemplate>
                     </Button.Template>
                 </Button>
+                <Button x:Name="ImportFromCard" Content="从读卡器导入…" Click="OnCardImport" Margin="0,14,0,0"
+                        Style="{StaticResource WorkspaceButton}" HorizontalAlignment="Center"
+                        Visibility="{Binding Visibility, ElementName=EmptyOpenButton}" IsEnabled="{Binding IsEnabled, ElementName=CardImportButton}" />
+                <Button x:Name="CancelScan" Content="取消扫描" Visibility="Collapsed" Click="OnCancelScan"
+                        Style="{StaticResource WorkspaceButton}" HorizontalAlignment="Center" />
             </StackPanel>
         </Grid>
     </DockPanel>
@@ -368,6 +381,9 @@
                 </StackPanel>
                 <TextBlock x:Name="PreviewTitle" Margin="14,0" VerticalAlignment="Center" Foreground="White"
                            FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="PreviewShortcutHint" Margin="4,0,0,0" VerticalAlignment="Center"
+                           Foreground="{StaticResource Muted}" FontSize="11"
+                           Text="P 保留 · X 标记淘汰 · U 待定 · 标记后前进" Visibility="Collapsed" />
             </DockPanel>
         </Border>
         <DockPanel x:Name="ViewerFooter" DockPanel.Dock="Bottom" Margin="14,7">

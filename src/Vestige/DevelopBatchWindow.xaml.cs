@@ -16,6 +16,9 @@ public partial class DevelopBatchWindow : Window
     private readonly DevelopSettings settings;
     private readonly Func<PhotoFile, string?> expectedKey;
     private CancellationTokenSource? running;
+    private PhotoBatch? activeBatch;
+    private bool activeSync;
+    private string? activeDirectory;
     internal HashSet<PhotoFile> Synced { get; } = [];
 
     internal DevelopBatchWindow(DevelopArchive archive, PhotoFile source, DevelopSettings settings,
@@ -69,59 +72,72 @@ public partial class DevelopBatchWindow : Window
     internal async Task RunAsync(string? directory)
     {
         if (running != null) return;
-        var groups = SelectedGroups;
-        bool sync = directory == null;
-        bool jpeg = JpegOutput.IsChecked == true;
-        if (sync && groups == 0) return;
-        var selected = Targets.SelectedItems.Cast<PhotoFile>().ToList();
-        if (!sync && IncludeSource.IsChecked == true) selected.Insert(0, source);
-        if (selected.Count == 0) return;
+        if (activeBatch == null)
+        {
+            var groups = SelectedGroups;
+            activeSync = directory == null;
+            bool jpeg = JpegOutput.IsChecked == true;
+            if (activeSync && groups == 0) return;
+            var selected = Targets.SelectedItems.Cast<PhotoFile>().ToList();
+            if (!activeSync && IncludeSource.IsChecked == true) selected.Insert(0, source);
+            if (selected.Count == 0) return;
+            activeDirectory = directory;
+            activeBatch = new PhotoBatch(selected, async (photo, _, token) =>
+            {
+                if (activeSync)
+                {
+                    await batch.SyncAsync(photo, settings, groups, token, expectedKey(photo));
+                    Synced.Add(photo);
+                    return new BatchOutput();
+                }
+                var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true);
+                return new BatchOutput(result);
+            });
+        }
+
         using var request = new CancellationTokenSource();
         running = request;
+        var operation = activeBatch;
         Inputs.IsEnabled = false;
-        Failures.Items.Clear();
+        ContinueButton.Visibility = Visibility.Collapsed;
         Failures.Visibility = Visibility.Collapsed;
         Dismiss.Content = "取消";
         Progress.Visibility = Visibility.Visible;
-        Progress.Maximum = selected.Count;
+        Progress.Maximum = operation.Remaining;
         Progress.Value = 0;
-        string action = sync ? "同步" : "整理成片";
-        int done = 0, failed = 0;
-        var warnings = new List<string>();
+        string action = activeSync ? "同步" : "整理成片";
         try
         {
-            foreach (var photo in selected)
+            await operation.RunAsync(request.Token, (index, total, photo) =>
             {
-                if (request.IsCancellationRequested) break;
-                Report.Text = $"正在{action}   {done + 1} / {selected.Count}    {photo.Name}";
-                try
-                {
-                    if (sync)
-                    {
-                        await batch.SyncAsync(photo, settings, groups, request.Token, expectedKey(photo));
-                        Synced.Add(photo);
-                    }
-                    else await batch.ExportAsync(photo, directory!, request.Token, expectedKey(photo), jpeg, managed: true,
-                        warning: message => warnings.Add($"{photo.RelativePath}: {message}"));
-                }
-                catch (OperationCanceledException) when (request.IsCancellationRequested) { break; }
-                catch (Exception ex) { Failures.Items.Add($"{photo.RelativePath}    {ex.Message}"); failed++; }
-                Progress.Value = ++done;
-            }
+                Progress.Value = index - 1;
+                Report.Text = $"正在{action}   {index} / {total}    {photo.Name}";
+            });
         }
         finally
         {
             running = null;
-            Inputs.IsEnabled = true;
+            Progress.Visibility = Visibility.Hidden;
             Dismiss.Content = "关闭";
-            if (failed > 0) Failures.Visibility = Visibility.Visible;
-            Report.Text = $"已{action} {done - failed} 张，失败 {failed} 张。" +
-                (done < selected.Count ? $"已取消，剩余 {selected.Count - done} 张未处理。" : "") +
-                (warnings.Count > 0 ? $"另有 {warnings.Count} 张已保存，但成片索引登记失败。" : "");
-            foreach (string warning in warnings) Failures.Items.Add($"索引警告    {warning}");
-            if (warnings.Count > 0) Failures.Visibility = Visibility.Visible;
+            Report.Text = operation.Summary(activeSync, request.IsCancellationRequested);
+            Failures.ItemsSource = operation.Rows;
+            Failures.Visibility = operation.Remaining > 0 || operation.Failed > 0 || operation.Warnings > 0 || operation.Skipped > 0
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (operation.Remaining > 0)
+            {
+                ContinueButton.Content = $"继续未完成的 {operation.Remaining} 张";
+                ContinueButton.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                activeBatch = null;
+                activeDirectory = null;
+                Inputs.IsEnabled = true;
+            }
         }
     }
+
+    private async void OnContinue(object sender, RoutedEventArgs e) => await RunAsync(activeDirectory);
 
     private void OnKey(object sender, KeyEventArgs e)
     {

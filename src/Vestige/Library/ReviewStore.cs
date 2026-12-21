@@ -31,6 +31,7 @@ internal sealed record DecisionChange(PhotoIdentity Photo, Decision Before, Deci
 internal sealed class ReviewStore
 {
     private readonly string databasePath;
+    internal string DatabasePath => databasePath;
     private readonly Lock initialization = new();
     private bool initialized;
 
@@ -132,6 +133,146 @@ internal sealed class ReviewStore
 
         transaction.Commit();
         return true;
+    }
+
+    internal void BackupTo(string destination)
+    {
+        string target = Path.GetFullPath(destination);
+        if (string.Equals(target, databasePath, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("备份路径不能指向当前数据库。");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        using var source = Open();
+        using var backup = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = target,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false,
+            DefaultTimeout = 5
+        }.ToString());
+        backup.Open();
+        source.BackupDatabase(backup);
+    }
+
+    internal string RestoreFrom(string sourcePath)
+    {
+        string source = Path.GetFullPath(sourcePath);
+        if (string.Equals(source, databasePath, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("不能将当前数据库恢复为自身。");
+        if (!File.Exists(source)) throw new FileNotFoundException("找不到所选审片备份。", source);
+
+        string directory = Path.GetDirectoryName(databasePath)!;
+        Directory.CreateDirectory(directory);
+        string staged = Path.Combine(directory, $".review-import-{Guid.NewGuid():N}.db");
+        string safety = Path.Combine(directory, $"review-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.db");
+        try
+        {
+            using (var input = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = source,
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false,
+                DefaultTimeout = 5
+            }.ToString()))
+            using (var stage = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = staged,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Pooling = false,
+                DefaultTimeout = 5
+            }.ToString()))
+            {
+                input.Open();
+                using (var check = input.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA integrity_check";
+                    if (!string.Equals(Convert.ToString(check.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("审片备份完整性检查失败。");
+                    check.CommandText = """
+                        SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('review_position', 'review_decision')
+                        """;
+                    var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using var reader = check.ExecuteReader();
+                    while (reader.Read()) tables.Add(reader.GetString(0));
+                    if (!tables.SetEquals(["review_position", "review_decision"]))
+                        throw new InvalidDataException("此文件不是可识别的 Vestige 审片备份。");
+                }
+                stage.Open();
+                input.BackupDatabase(stage);
+            }
+
+            using (var check = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = staged,
+                Mode = SqliteOpenMode.ReadWrite,
+                Pooling = false,
+                DefaultTimeout = 5
+            }.ToString()))
+            {
+                check.Open();
+                using var command = check.CreateCommand();
+                command.CommandText = "SELECT name FROM pragma_table_info('review_position')";
+                var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read()) columns.Add(reader.GetString(0));
+                if (!new[] { "folder", "rows", "columns", "filter", "page", "image" }.All(columns.Contains))
+                    throw new InvalidDataException("审片备份的浏览位置表不完整。");
+                if (!columns.Contains("include_raw"))
+                {
+                    command.CommandText = "ALTER TABLE review_position ADD COLUMN include_raw INTEGER NOT NULL DEFAULT 0";
+                    command.ExecuteNonQuery();
+                }
+                command.CommandText = "SELECT name FROM pragma_table_info('review_decision')";
+                columns.Clear();
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read()) columns.Add(reader.GetString(0));
+                if (!new[] { "folder", "image", "bytes", "modified", "decision" }.All(columns.Contains))
+                    throw new InvalidDataException("审片备份的标记表不完整。");
+                command.CommandText = "SELECT COUNT(*) FROM review_decision WHERE decision NOT IN (0, 1, 2)";
+                if (Convert.ToInt64(command.ExecuteScalar()) != 0)
+                    throw new InvalidDataException("审片备份包含无法识别的标记状态。");
+                command.CommandText = "SELECT COUNT(*) FROM review_position WHERE rows NOT BETWEEN 1 AND 5 OR columns NOT BETWEEN 1 AND 6 OR filter NOT BETWEEN 0 AND 3 OR page < 0";
+                if (Convert.ToInt64(command.ExecuteScalar()) != 0)
+                    throw new InvalidDataException("审片备份包含无法识别的浏览位置。");
+            }
+
+            BackupTo(safety);
+            using var database = Open();
+            using (var attach = database.CreateCommand())
+            {
+                attach.CommandText = "ATTACH DATABASE $source AS imported";
+                attach.Parameters.AddWithValue("$source", staged);
+                attach.ExecuteNonQuery();
+            }
+            try
+            {
+                using var transaction = database.BeginTransaction();
+                using var replace = database.CreateCommand();
+                replace.Transaction = transaction;
+                replace.CommandText = """
+                    DELETE FROM review_decision;
+                    DELETE FROM review_position;
+                    INSERT INTO review_position (folder, rows, columns, filter, page, image, include_raw)
+                        SELECT folder, rows, columns, filter, page, image, include_raw FROM imported.review_position;
+                    INSERT INTO review_decision (folder, image, bytes, modified, decision)
+                        SELECT folder, image, bytes, modified, decision FROM imported.review_decision;
+                    """;
+                replace.ExecuteNonQuery();
+                transaction.Commit();
+            }
+            finally
+            {
+                using var detach = database.CreateCommand();
+                detach.CommandText = "DETACH DATABASE imported";
+                detach.ExecuteNonQuery();
+            }
+            return safety;
+        }
+        finally
+        {
+            if (File.Exists(staged)) File.Delete(staged);
+            if (File.Exists(staged + "-wal")) File.Delete(staged + "-wal");
+            if (File.Exists(staged + "-shm")) File.Delete(staged + "-shm");
+        }
     }
 
     private SqliteConnection Open()

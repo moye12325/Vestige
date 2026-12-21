@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using Microsoft.Win32;
 using Vestige.Library;
+using Vestige.Imaging;
 
 namespace Vestige;
 
@@ -11,7 +12,7 @@ public partial class MainWindow
 
     private bool CanOpenEditor => !showingPhotoshop && !recycling && scanRequest == null;
     private PhotoFile? EditorTarget => !CanOpenEditor ? null :
-        PhotoSelection.Single(CurrentTile?.File, allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))),
+        PhotoSelection.Single(CurrentTile?.File, checkedPhotos.Count == 0 ? [] : allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))),
             previewTile?.File, rightPreviewTile?.File,
             activePreview == null ? null : ReferenceEquals(activePreview, RightPreview));
 
@@ -22,9 +23,17 @@ public partial class MainWindow
         DevelopToolbarButton.IsEnabled = PhotoSelection.CanDevelop(target);
         DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);
         PreviewRawDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);
-        RawDevelopToolbarButton.IsEnabled = CanOpenEditor && (target == null || PhotoSelection.CanDevelop(target));
-        RawDevelopToolbarButton.Content = target == null ? "选择 RAW 调色…" : "调色 RAW 原片";
-        OpenRawDevelopButton.IsEnabled = CanOpenEditor;
+        RawDevelopToolbarButton.IsEnabled = PhotoSelection.CanDevelop(target);
+        string input = target?.RelativePath.Replace("_", "__") ?? "请选择一张照片";
+        DevelopButton.Header = $"调色 · {input}";
+        DevelopToolbarButton.ToolTip = DevelopToolbarButton.IsEnabled ? target!.FullPath : "请只选择一张 JPEG 或 RAW";
+        RawDevelopToolbarButton.Header = target == null ? "调色 RAW 原片" :
+            $"调色 RAW 原片 · {input} · {rawPairs.Describe(target).Replace("_", "__")}";
+        PhotoshopButton.Header = $"用 Photoshop 打开 · {input}";
+        int frameCount = checkedPhotos.Count(photo => FramePhoto.Supports(photo.Path));
+        FrameButton.Header = frameCount > 0 ? $"装裱 · 可装裱 {frameCount:N0} / {checkedPhotos.Count:N0} 张" :
+            checkedPhotos.Count == 0 && target != null && FramePhoto.Supports(target.FullPath) ? $"装裱 · {input}" : "另选照片装裱…";
+        SelectRawButton.IsEnabled = OpenRawDevelopButton.IsEnabled = CanOpenEditor;
     }
 
     private void OnDevelop(object sender, RoutedEventArgs e)

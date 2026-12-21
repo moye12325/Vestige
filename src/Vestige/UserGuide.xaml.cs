@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -12,7 +13,16 @@ public partial class UserGuide : Window
     private UserGuide()
     {
         InitializeComponent();
-        using var reader = new StreamReader(typeof(UserGuide).Assembly.GetManifestResourceStream("Vestige.UserGuide.md")!);
+        var assembly = typeof(UserGuide).Assembly;
+        string? version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        string label = version?.Split('+')[0] switch
+        {
+            "0.0.0-dev" or null => "开发版",
+            "0.0.0" when version.StartsWith("0.0.0+ci.", StringComparison.Ordinal) => "CI 构建 " + version.Split('.')[3],
+            var tag => $"v{tag}"
+        };
+        Title += $" · 本机版本：{label}";
+        using var reader = new StreamReader(assembly.GetManifestResourceStream("Vestige.UserGuide.md")!);
         foreach (string section in reader.ReadToEnd().ReplaceLineEndings("\n").Split("\n## ").Skip(1))
         {
             int index = section.IndexOf('\n');

@@ -6,6 +6,21 @@ namespace Vestige.Tests;
 public sealed class RejectedReviewOperationTests
 {
     [TestMethod]
+    public void RejectedCompanionIsNotAlsoReportedAsRetained()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.nef"));
+        var other = Photo(w.CreateFile("alone.dng"));
+        PhotoFile[] files = [raw, other, jpg];
+        var plan = RejectedReviewOperation.Prepare(w.Root, files,
+            new(null, files.ToDictionary(PhotoIdentity.From, _ => Decision.Rejected)));
+        Assert.AreEqual(raw, plan.Groups.Single().Raw);
+        Assert.HasCount(1, plan.Diagnostics);
+        StringAssert.Contains(plan.Diagnostics.Single(), other.Name);
+    }
+
+    [TestMethod]
     [DataRow(false, false)]
     [DataRow(false, true)]
     [DataRow(true, false)]

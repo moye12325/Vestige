@@ -25,12 +25,15 @@ internal static class FrameExport
 
     internal static HashSet<string> ManagedConflicts(PhotoFile[] files, string root, bool jpeg = false, ProcessedLibrary? library = null)
     {
-        library ??= ProcessedLibrary.Local;
+        return ConflictingPaths(files.Select(file => ManagedDestination(file, root, jpeg, library)));
+    }
+
+    internal static HashSet<string> ConflictingPaths(IEnumerable<string> paths)
+    {
         var conflicts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in files)
+        foreach (string path in paths)
         {
-            string path = ManagedDestination(file, root, jpeg, library);
             if (!seen.Add(path) || File.Exists(path)) conflicts.Add(path);
         }
         return conflicts;

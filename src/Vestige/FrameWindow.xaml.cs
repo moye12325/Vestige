@@ -34,10 +34,7 @@ public partial class FrameWindow : Window
     private readonly Dictionary<PhotoFile, string> previewDigests = [];
     private CancellationTokenSource? export;
     private readonly SinglePhotoSave single;
-    private bool batchJpeg;
-    private PhotoFile[] pending = [];
-    private string directory = "";
-    private HashSet<string> blocked = new(StringComparer.OrdinalIgnoreCase);
+    private PhotoBatch? frameBatch;
 
     internal FrameWindow(PhotoFile[] inputs, int skipped = 0, string? presetPath = null)
     {
@@ -424,31 +421,36 @@ public partial class FrameWindow : Window
             await single.RunAsync(folder, name, (target, token) => FrameExport.SaveToAsync(file, style, target, token, digest), sourcePath: file.FullPath, kind: ProcessedKind.Frame);
             return;
         }
-        batchJpeg = jpeg;
-        directory = folder;
-        pending = batch;
+        frameBatch = null;
         Editor.Visibility = Visibility.Collapsed;
         ExportPanel.Visibility = Visibility.Visible;
-        FolderLabel.Text = directory;
+        FolderLabel.Text = folder;
         ProgressLabel.Text = "正在检查目标文件…";
-        ExportList.Items.Clear();
+        BatchProgress.Visibility = Visibility.Collapsed;
+        ExportList.ItemsSource = null;
+        StartButton.Content = "开始另存";
         StartButton.Visibility = Visibility.Visible;
         StartButton.IsEnabled = BackButton.IsEnabled = false;
         try
         {
-            var conflicts = await Task.Run(() => FrameExport.ManagedConflicts(pending, directory, batchJpeg));
-            foreach (var file in pending)
+            var paths = await Task.Run(() => batch.ToDictionary(file => file,
+                file => FrameExport.ManagedDestination(file, folder, jpeg)));
+            var conflicts = FrameExport.ConflictingPaths(paths.Values);
+            var batchStyle = StyleOptions();
+            var save = new ManagedPhotoSave(ProcessedLibrary.Local);
+            frameBatch = new PhotoBatch(batch, async (file, number, token) =>
             {
-                string path = FrameExport.ManagedDestination(file, directory, batchJpeg);
-                string relative = Path.GetRelativePath(directory, path);
-                ExportList.Items.Add($"{(conflicts.Contains(path) ? "冲突，跳过" : "待另存")}    {file.FullPath}   →   {relative}");
-            }
-            int count = pending.Count(file => !conflicts.Contains(FrameExport.ManagedDestination(file, directory, batchJpeg)));
-            ProgressLabel.Text = $"共 {pending.Length} 张，将另存 {count} 张。冲突项跳过，标题与署名在本批次共用。";
-            if (StyleOptions().UsesMetadata)
+                var result = await save.SaveAsync(folder, file.FullPath, ProcessedKind.Frame,
+                    Path.GetFileName(paths[file]), (target, cancellation) => FrameExport.SaveToAsync(file,
+                        batchStyle with { Number = number }, target, cancellation, previewDigests.GetValueOrDefault(file)), token);
+                return new BatchOutput(result.Path, result.Warning);
+            }, file => conflicts.Contains(paths[file]));
+            ExportList.ItemsSource = batch.Select(file =>
+                $"{(conflicts.Contains(paths[file]) ? "冲突，跳过" : "待另存")}    {file.FullPath}   →   {Path.GetRelativePath(folder, paths[file])}").ToArray();
+            ProgressLabel.Text = $"共 {batch.Length} 张，将另存 {frameBatch.Remaining} 张。冲突项跳过，标题与署名在本批次共用。";
+            if (batchStyle.UsesMetadata)
                 ProgressLabel.Text += " 自动字段逐张读取，缺失时会印上示例值。手填字段整批共用。";
-            StartButton.IsEnabled = count > 0;
-            blocked = conflicts;
+            StartButton.IsEnabled = frameBatch.Remaining > 0;
         }
         catch (Exception ex) { ProgressLabel.Text = ex.Message; }
         finally { BackButton.IsEnabled = true; }
@@ -458,49 +460,32 @@ public partial class FrameWindow : Window
 
     private async Task ExportAsync()
     {
-        var style = StyleOptions();
+        if (export != null || frameBatch is not { Remaining: > 0 } batch) return;
         using var request = new CancellationTokenSource();
         export = request;
         BackButton.Content = "取消另存";
         StartButton.Visibility = Visibility.Collapsed;
-        int saved = 0, failed = 0, cancelled = 0;
+        BatchProgress.Visibility = Visibility.Visible;
+        BatchProgress.Maximum = batch.Remaining;
+        BatchProgress.Value = 0;
         try
         {
-            ExportList.Items.Clear();
-            for (int i = 0; i < pending.Length; i++)
+            await batch.RunAsync(request.Token, (current, total, file) =>
             {
-                var file = pending[i];
-                string path = FrameExport.ManagedDestination(file, directory, batchJpeg);
-                string relative = Path.GetRelativePath(directory, path);
-                ProgressLabel.Text = $"正在另存 {ExportList.Items.Count + 1} / {pending.Length}    {relative}";
-                try
-                {
-                    request.Token.ThrowIfCancellationRequested();
-                    if (blocked.Contains(path)) throw new IOException("目标位置已有同名成片或本批照片存在重名。");
-                    var result = await new ManagedPhotoSave(ProcessedLibrary.Local).SaveAsync(directory, file.FullPath, ProcessedKind.Frame,
-                        Path.GetFileName(path), (target, token) => FrameExport.SaveToAsync(file, style with { Number = i + 1 }, target, token,
-                            previewDigests.GetValueOrDefault(file)), request.Token);
-                    ExportList.Items.Add($"已保存    {file.FullPath}   →   {relative}" + (result.Warning == null ? "" : "    " + result.Warning));
-                    saved++;
-                }
-                catch (OperationCanceledException) when (request.IsCancellationRequested)
-                {
-                    ExportList.Items.Add($"已取消    {file.FullPath}");
-                    cancelled++;
-                }
-                catch (Exception ex)
-                {
-                    ExportList.Items.Add($"未保存    {file.FullPath}    {ex.Message}");
-                    failed++;
-                }
-            }
-            ProgressLabel.Text = $"已保存 {saved} 张    ·    未保存 {failed} 张    ·    已取消 {cancelled} 张";
+                BatchProgress.Value = current - 1;
+                ProgressLabel.Text = $"正在另存 {current} / {total}    {file.RelativePath}";
+            });
         }
         finally
         {
             export = null;
+            BatchProgress.Visibility = Visibility.Collapsed;
+            ProgressLabel.Text = batch.Summary(false, request.IsCancellationRequested);
+            ExportList.ItemsSource = batch.Rows;
             BackButton.Content = "返回装裱";
             BackButton.IsEnabled = true;
+            StartButton.Content = $"继续未完成的 {batch.Remaining} 张";
+            StartButton.Visibility = batch.Remaining > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

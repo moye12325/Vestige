@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private PhotoTile[] tiles = [];
     private string? folder;
     private bool includeRaw;
+    private RawPairIndex rawPairs = new();
     private bool recycling;
     private int page;
     private int startIndex;
@@ -149,6 +150,8 @@ public partial class MainWindow : Window
             includeRaw = requestedMode;
     }
 
+    private void OnCancelScan(object sender, RoutedEventArgs e) => scanRequest?.Cancel();
+
     private async Task OpenFolderAsync(string path, string? selectedImage = null,
         bool? rawMode = null, bool preserveSelection = false)
     {
@@ -180,6 +183,8 @@ public partial class MainWindow : Window
         SetReviewMessage("");
         using var request = new CancellationTokenSource();
         scanRequest = request;
+        CancelScan.Visibility = Visibility.Visible;
+        rawPairs = new();
         RawModeCheckBox.IsEnabled = false;
         FrameButton.IsEnabled = false;
         ShowEmpty("正在读取文件夹…", false);
@@ -193,6 +198,10 @@ public partial class MainWindow : Window
             FolderTitle.Text = new DirectoryInfo(requestedFolder).Name;
             FolderHeader.Visibility = Visibility.Visible;
             FolderDetails.Text = folder;
+            NextAction.Text = "";
+            WorkflowHint.Text = "步骤 1 / 4 · 正在读取照片";
+            WorkflowHint.ToolTip = "正在扫描照片。扫描完成后可以开始审片。";
+            FolderDetails.ToolTip = requestedFolder;
             ReviewSnapshot? snapshot = previous;
             if (snapshot is null)
             {
@@ -211,27 +220,36 @@ public partial class MainWindow : Window
             RawModeCheckBox.IsChecked = includeRaw;
             settingReviewControls = false;
             bool scanIncludesRaw = includeRaw;
+            var pairs = new RawPairIndex();
+            var progress = new Progress<int>(count =>
+            {
+                if (ReferenceEquals(request, scanRequest) && !request.IsCancellationRequested)
+                    EmptyMessage.Text = $"正在扫描 · 已检查 {count:N0} 个文件";
+            });
             PhotoFile[] result = await Task.Run(
-                () => FolderCatalog.Read(requestedFolder, request.Token, scanIncludesRaw), request.Token);
+                () => FolderCatalog.Read(requestedFolder, request.Token, scanIncludesRaw, pairs, progress), request.Token);
             request.Token.ThrowIfCancellationRequested();
-            FolderDetails.Text = $"{result.Length:N0} 张图片  ·  {folder}";
-            FolderDetails.ToolTip = requestedFolder;
+            rawPairs = pairs;
+            int beforeScan = checkedPhotos.Count;
+            if (beforeScan > 0) checkedPhotos.IntersectWith(result.Select(PhotoIdentity.From));
+            FolderDetails.Text = $"{result.Length:N0} 张 · RAW {pairs.RawCount:N0} 个{(includeRaw ? "（独立标记）" : "（未显示）")} · {folder}";
             StartReview(requestedFolder, result, snapshot, selectedImage, duration);
-            UpdateReviewControls();
+            if (beforeScan > checkedPhotos.Count && snapshot != null)
+                SetReviewMessage($"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。");
             if (result.Length == 0)
-                EmptyMessage.Text = includeRaw ? "此文件夹没有找到支持的图片" :
-                    "没有找到非 RAW 图片，可开启“审查 RAW（较慢）”";
+                EmptyMessage.Text = !includeRaw && pairs.RawCount > 0
+                    ? $"发现 {pairs.RawCount:N0} 个 RAW，开启「审查 RAW」即可浏览并独立标记。"
+                    : "此文件夹没有找到支持的图片";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            if (ReferenceEquals(request, scanRequest)) ShowEmpty("已取消扫描，可重新打开文件夹");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             if (!request.IsCancellationRequested)
             {
-                ShowEmpty("无法打开文件夹");
-                PageStatus.Text = error.Message;
-                PageStatus.ToolTip = error.Message;
+                ShowEmpty("无法打开文件夹：" + error.Message);
             }
         }
         finally
@@ -239,6 +257,12 @@ public partial class MainWindow : Window
             if (ReferenceEquals(scanRequest, request))
             {
                 scanRequest = null;
+                CancelScan.Visibility = Visibility.Collapsed;
+                if (ReviewBar.Visibility != Visibility.Visible)
+                {
+                    checkedPhotos.Clear();
+                    FolderHeader.Visibility = Visibility.Collapsed;
+                }
                 UpdateReviewControls();
             }
         }
@@ -254,6 +278,7 @@ public partial class MainWindow : Window
         EmptyPanel.Visibility = Visibility.Visible;
         EmptyOpenButton.Visibility = offerFolder ? Visibility.Visible : Visibility.Collapsed;
         PageStatus.Text = "";
+        PageStatus.ToolTip = null;
         PageNumber.Text = "";
         PreviousButton.IsEnabled = false;
         NextButton.IsEnabled = false;
@@ -279,8 +304,6 @@ public partial class MainWindow : Window
         int selected = anchor.HasValue && anchor.Value >= startIndex && anchor.Value < startIndex + tiles.Length
             ? anchor.Value - startIndex : 0;
         PhotoGrid.SelectedIndex = Math.Clamp(selected, 0, tiles.Length - 1);
-        PageStatus.Text = $"显示 {startIndex + 1:N0}–{startIndex + tiles.Length:N0} 张 · 当前筛选共 {photos.Length:N0} 张";
-        PageStatus.ToolTip = null;
         PageNumber.Text = $"{page + 1} / {PageCount}";
         PreviousButton.IsEnabled = startIndex > 0;
         NextButton.IsEnabled = startIndex < MaximumGridStart;
@@ -330,6 +353,16 @@ public partial class MainWindow : Window
         bool loadIncludesRaw = includeRaw;
         var prefetch = photos.Skip(nextPageStart).Take(PageSize)
             .Where(file => !RawFormats.Supports(Path.GetExtension(file.FullPath))).ToArray();
+        int completed = 0, failed = 0;
+        void ReportPage()
+        {
+            if (!ReferenceEquals(visible, tiles) || request.IsCancellationRequested) return;
+            string status = completed < visible.Length ? $" · 预览 {completed}/{visible.Length}" : "";
+            if (failed > 0) status += $" · 本页失败 {failed} 张";
+            PageStatus.Text = $"{firstPhoto:N0}–{firstPhoto + visible.Length - 1:N0} / {photos.Length:N0} 张{status}";
+            PageStatus.ToolTip = PageStatus.Text;
+        }
+        ReportPage();
         bool prefetching = false;
         try
         {
@@ -337,7 +370,12 @@ public partial class MainWindow : Window
             {
                 var image = await thumbnails.LoadAsync(tile.File, size.Width, size.Height, request.Token, loadIncludesRaw);
                 if (!request.IsCancellationRequested)
+                {
                     tile.Complete(image);
+                    completed++;
+                    if (image is null) failed++;
+                    ReportPage();
+                }
             }));
 
             request.Token.ThrowIfCancellationRequested();
@@ -357,8 +395,13 @@ public partial class MainWindow : Window
         {
             Trace.WriteLine(error);
             if (!prefetching && !request.IsCancellationRequested)
-                foreach (PhotoTile tile in visible.Where(tile => tile.Image is null))
-                    tile.Complete(null);
+            {
+                var missing = visible.Where(tile => tile.Image is null).ToArray();
+                foreach (var tile in missing) tile.Complete(null);
+                completed = visible.Length;
+                failed = missing.Length;
+                ReportPage();
+            }
         }
         finally
         {
@@ -449,7 +492,7 @@ public partial class MainWindow : Window
             AddToRecent = false
         };
         if (picker.ShowDialog(this) != true) return;
-        try { settings.SetRoot(picker.FolderName); SetReviewMessage($"成片根目录已设为 {settings.Root}"); }
+        try { settings.SetRoot(picker.FolderName); SetReviewMessage($"成片根目录已设为 {settings.Root}", false); }
         catch (Exception error) { MessageBox.Show(this, error.Message, "无法保存成片目录设置", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
@@ -460,6 +503,12 @@ public partial class MainWindow : Window
         if (e.Key == Key.F1) { e.Handled = true; UserGuide.Open(this); return; }
         if (recycling)
         {
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && scanRequest != null)
+        {
+            scanRequest.Cancel();
             e.Handled = true;
             return;
         }

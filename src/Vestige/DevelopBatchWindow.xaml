@@ -22,7 +22,10 @@
         <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <ProgressBar x:Name="Progress" Height="3" Visibility="Hidden" Foreground="#8CB8FF" Background="#2E343B" BorderThickness="0" />
             <DockPanel Margin="0,10,0,0">
-                <Button x:Name="Dismiss" DockPanel.Dock="Right" Content="关闭" Click="OnDismiss" Width="78" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="ContinueButton" Content="继续未完成项" Click="OnContinue" Visibility="Collapsed" Margin="0,0,8,0" />
+                    <Button x:Name="Dismiss" Content="关闭" Click="OnDismiss" Width="78" />
+                </StackPanel>
                 <TextBlock x:Name="Report" Text="点选目标照片。RAW 需单独选择。" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0" Foreground="#BCC6D5" />
             </DockPanel>
             <ListBox x:Name="Failures" Visibility="Collapsed" MaxHeight="72" Background="#181B20" Foreground="#FFBAAE" BorderThickness="0"

@@ -109,6 +109,7 @@ public partial class MainWindow
         bool single = rightPreviewTile is null;
         int index = startIndex + PhotoGrid.SelectedIndex;
         PreviewTitle.Text = single ? $"大图浏览  {index + 1:N0} / {photos.Length:N0}" : "并排对比";
+        PreviewShortcutHint.Visibility = single ? Visibility.Visible : Visibility.Collapsed;
         LeftPreview.Navigation.Visibility = single ? Visibility.Visible : Visibility.Collapsed;
         LeftPreview.PreviousPhoto.IsEnabled = index > 0;
         LeftPreview.NextPhoto.IsEnabled = index + 1 < photos.Length;
@@ -265,9 +266,10 @@ public partial class MainWindow
     {
         SetActivePreview(pane);
         var tile = ReferenceEquals(pane, LeftPreview) ? previewTile : rightPreviewTile;
-        if (tile is not null)
-            Mark(decision, tile);
+        bool advance = tile is not null && Mark(decision, tile);
         RefreshComparisonDecisions();
+        if (advance && rightPreviewTile is null)
+            NavigatePreview(1);
     }
 
     // Comparison can include off-page files, so its tiles are independent of the grid.
@@ -356,7 +358,9 @@ public partial class MainWindow
         else if (modifiers == ModifierKeys.None)
         {
             if (e.Key is Key.P or Key.X or Key.U)
-                MarkInPreview(pane, e.Key == Key.P ? Decision.Kept : e.Key == Key.X ? Decision.Rejected : Decision.Pending);
+            {
+                if (!e.IsRepeat) MarkInPreview(pane, e.Key == Key.P ? Decision.Kept : e.Key == Key.X ? Decision.Rejected : Decision.Pending);
+            }
             else if (e.Key == Key.F)
                 SetPreviewZoom(false);
             else if (beforeFullScreen != null && (e.Key == Key.H || e.Key == Key.Tab && ViewerHeader.Visibility != Visibility.Visible))

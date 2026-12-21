@@ -68,7 +68,8 @@ internal sealed class DevelopBatch(DevelopArchive archive)
     }, token);
 
     public async Task<string> ExportAsync(PhotoFile file, string directory, CancellationToken token,
-        string? expectedKey = null, bool jpeg = false, bool managed = false, Action<string>? warning = null)
+        string? expectedKey = null, bool jpeg = false, bool managed = false, Action<string>? warning = null,
+        Action<string>? progress = null)
     {
         var (digest, raw) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
@@ -79,7 +80,8 @@ internal sealed class DevelopBatch(DevelopArchive archive)
             PhotoExport.ValidateTarget(path);
             if (raw == null) return await DevelopExport.SaveAsync(file, edit, path, cancellation, digest);
             return await raw.WithFullFrameAsync((photo, frame) =>
-                PhotoExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, cancellation, preserveDepth: !jpeg), path, cancellation, frame.Capture), cancellation);
+                PhotoExport.Write(photo, DevelopRenderer.Render(frame.Image, edit, cancellation, preserveDepth: !jpeg), path, cancellation, frame.Capture),
+                cancellation, progress);
         }
         if (!managed)
         {

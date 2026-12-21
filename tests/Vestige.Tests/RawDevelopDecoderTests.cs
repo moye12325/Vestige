@@ -79,7 +79,11 @@ public sealed class RawDevelopDecoderTests
         var raw = await RawDevelopDecoder.SelectAsync(file);
         var preview = await raw.DecodeAsync(32, bitsPerChannel: 16);
         Assert.AreEqual(PixelFormats.Rgb48, preview.Image.Format);
-        Assert.AreEqual(PixelFormats.Rgb48, await raw.WithFullFrameAsync((_, frame) => frame.Image.Format, default));
+        var stages = new List<string>();
+        Assert.AreEqual(PixelFormats.Rgb48, await raw.WithFullFrameAsync((_, frame) => frame.Image.Format, default, stages.Add));
+        CollectionAssert.Contains(stages, "正在解码 RAW");
+        CollectionAssert.Contains(stages, "正在显影 RAW");
+        CollectionAssert.Contains(stages, "正在渲染并保存");
         var input = File.ReadAllBytes(file.FullPath);
         var target = Path.Combine(ws.Root, "result.jpg");
         var settings = new DevelopSettings(-5) { Crop = new(1),

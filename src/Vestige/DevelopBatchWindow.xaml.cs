@@ -90,7 +90,8 @@ public partial class DevelopBatchWindow : Window
                     Synced.Add(photo);
                     return new BatchOutput();
                 }
-                var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true);
+                var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true,
+                    progress: stage => Dispatcher.InvokeAsync(new Action(() => Report.Text = $"正在整理成片   {photo.Name} · {stage}")));
                 return new BatchOutput(result);
             });
         }

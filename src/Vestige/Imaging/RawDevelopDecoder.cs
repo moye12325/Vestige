@@ -46,15 +46,19 @@ internal sealed class RawDevelopDecoder
 
     // Keep the selected file and its parent pinned through the final move of the JPEG.
     internal async Task<TResult> WithFullFrameAsync<TResult>(Func<PhotoFile, RawDevelopFrame, TResult> use,
-        CancellationToken token)
+        CancellationToken token, Action<string>? progress = null)
     {
         token.ThrowIfCancellationRequested();
         using var pins = new KeptRawFiles();
         string root = Path.GetDirectoryName(source.Photo.FullPath)!;
         if (pins.PinDirectory(root) != parent) throw Changed();
         using var input = KeptRawFiles.OpenVerified(root, source);
-        var frame = await DecodeAsync(bitsPerChannel: 16, token: token).ConfigureAwait(false);
+        progress?.Invoke("正在解码 RAW");
+        var frame = await DecodeCoreAsync(0, 16, token,
+            afterUnpack: () => progress?.Invoke("正在显影 RAW"),
+            onProgress: () => progress?.Invoke("正在显影 RAW")).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
+        progress?.Invoke("正在渲染并保存");
         return use(source.Photo, frame);
     }
 

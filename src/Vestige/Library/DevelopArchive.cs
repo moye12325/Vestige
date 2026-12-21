@@ -17,6 +17,7 @@ internal sealed class DevelopArchive(string databasePath)
         Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant() + "\0" + digest)));
 
     internal sealed record Entry(long Revision, DevelopSession.State State);
+    internal sealed record Match(string Key, string? SourcePath, string? Digest, long Revision);
 
     private SqliteConnection Open()
     {
@@ -77,6 +78,48 @@ internal sealed class DevelopArchive(string databasePath)
         var state = new DevelopSession.State(Read(), ReadMany(undo), ReadMany(redo), ReadMany(snapshots));
         if (input.ReadByte() != -1) throw new InvalidDataException("调色历史包含多余数据。");
         return new(revision, state);
+    }
+
+    internal IReadOnlyList<Match> FindByDigest(string digest)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            SELECT id, source_path, digest, revision
+            FROM develop_history
+            WHERE digest=$digest AND source_path IS NOT NULL
+            ORDER BY source_path COLLATE NOCASE, id;
+            """;
+        command.Parameters.AddWithValue("$digest", digest);
+        using var rows = command.ExecuteReader();
+        var matches = new List<Match>();
+        while (rows.Read())
+            matches.Add(new(rows.GetString(0), rows.IsDBNull(1) ? null : rows.GetString(1),
+                rows.IsDBNull(2) ? null : rows.GetString(2), rows.GetInt64(3)));
+        return matches;
+    }
+
+    internal void Migrate(string oldKey, string newKey, string sourcePath, string digest)
+    {
+        if (string.Equals(oldKey, newKey, StringComparison.Ordinal)) return;
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE develop_history
+            SET id=$newKey, source_path=$path, digest=$digest
+            WHERE id=$oldKey
+              AND digest=$digest
+              AND NOT EXISTS (SELECT 1 FROM develop_history WHERE id=$newKey);
+            """;
+        command.Parameters.AddWithValue("$oldKey", oldKey);
+        command.Parameters.AddWithValue("$newKey", newKey);
+        command.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
+        command.Parameters.AddWithValue("$digest", digest);
+        if (command.ExecuteNonQuery() != 1)
+            throw new IOException("调色历史迁移失败：目标文件已有记录，或原历史已被其他窗口修改。");
+        transaction.Commit();
     }
 
     private static byte[]? ReadPayload(SqliteConnection db, string sql, string name, string value, out long revision)

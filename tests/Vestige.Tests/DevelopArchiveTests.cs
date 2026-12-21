@@ -87,7 +87,7 @@ public sealed class DevelopArchiveTests
         finally { replacement.Close(); }
     }
     [TestMethod]
-    public void HistoryRequiresExactPathAndContentDigest()
+    public void HistoryMatchesExactlyBeforeOfferingSafeMoveMigration()
     {
         using var ws = new TestWorkspace();
         var store = new DevelopArchive(ws.DatabasePath);
@@ -101,6 +101,31 @@ public sealed class DevelopArchiveTests
         Assert.AreEqual(42, store.Load(key, path, digest)!.State.Current.Exposure);
         Assert.IsNull(store.Load(DevelopArchive.Key(Path.Combine(ws.Root, "moved.raw"), digest), Path.Combine(ws.Root, "moved.raw"), digest));
         Assert.IsNull(store.Load(DevelopArchive.Key(path, "CHANGED"), path, "CHANGED"));
+
+        var matches = store.FindByDigest(digest);
+        Assert.HasCount(1, matches);
+        Assert.AreEqual(path, matches[0].SourcePath);
+
+        string moved = Path.Combine(ws.Root, "moved.raw");
+        store.Migrate(matches[0].Key, DevelopArchive.Key(moved, digest), moved, digest);
+        Assert.IsNull(store.Load(key));
+        Assert.AreEqual(42, store.Load(DevelopArchive.Key(moved, digest), moved, digest)!.State.Current.Exposure);
+    }
+
+    [TestMethod]
+    public void MultipleHistoriesWithSameDigestAreNotAUniqueMigrationCandidate()
+    {
+        using var ws = new TestWorkspace();
+        var store = new DevelopArchive(ws.DatabasePath);
+        var session = new DevelopSession();
+        session.Set(new DevelopSettings(42));
+        const string digest = "AABBCCDDEEFF";
+        string first = Path.Combine(ws.Root, "first.raw");
+        string second = Path.Combine(ws.Root, "second.raw");
+        store.Save(DevelopArchive.Key(first, digest), 0, session.Capture([]), first, digest);
+        store.Save(DevelopArchive.Key(second, digest), 0, session.Capture([]), second, digest);
+
+        Assert.HasCount(2, store.FindByDigest(digest));
     }
 
 }

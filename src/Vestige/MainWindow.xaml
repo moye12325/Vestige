@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:library="clr-namespace:Vestige.Library"
         xmlns:imaging="clr-namespace:Vestige.Imaging"
+        xmlns:local="clr-namespace:Vestige"
         Title="Vestige" Width="1320" Height="870" MinWidth="760" MinHeight="540"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
         Background="#111215" Foreground="#ECEEF2" AllowDrop="True" PreviewDragOver="OnPhotoDragOver" PreviewDrop="OnPhotoDrop"
@@ -227,8 +228,8 @@
                      SelectionChanged="OnCurrentTileChanged">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Rows="{Binding Rows, RelativeSource={RelativeSource AncestorType=Window}}"
-                                     Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        <local:PhotoTileGrid Rows="{Binding Rows, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType=Window}}" />
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBox.ItemContainerStyle>

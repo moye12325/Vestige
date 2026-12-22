@@ -4,7 +4,7 @@
 
 各阶段的试用效果和验收示例见[第一版开发计划](docs/第一版开发计划.md)。
 
-近期工作按[下一阶段执行计划](docs/superpowers/plans/2026-12-22-vestige-next-steps.md)推进。先完成人工工作流和任务中断恢复验收，再并行补真实 RAW 与干净 Windows 发布证据，之后按依赖推进数据安全、长任务体验和自动调色评测。
+近期工作按[Preview.8 到 v0.2 路线实施计划](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md)推进：先收口读卡摘要、任务恢复、#14–#21 状态、版本文档和许可证，再发布 Preview.8；之后用授权实拍 RAW 和干净 Windows 环境完成 #29、#30、#32 验收，满足明确门槛后才进入 RC。
 
 ## 开发分支（未发布）
 

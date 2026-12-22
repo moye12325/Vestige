@@ -4,6 +4,14 @@
         Title="签名工坊 · Vestige" Width="780" Height="610" MinWidth="620" MinHeight="520"
         WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Background="{DynamicResource Paper}"
         Foreground="{DynamicResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" PreviewKeyDown="OnStudioKey">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+        </ResourceDictionary>
+    </Window.Resources>
     <Grid Margin="28,22,28,24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -47,8 +55,24 @@
                             Width="122" Margin="8,0" AutomationProperties.Name="签名笔重" />
                     <TextBlock Text="{Binding ElementName=WeightSlider, Path=Value, StringFormat={}{0:0}%}" Width="44" />
                 </StackPanel>
-                <TextBox x:Name="NameInput" TabIndex="0" Padding="9,5" FontSize="16" BorderBrush="{DynamicResource Line}" MaxLength="24"
-                         AutomationProperties.Name="名字或缩写" />
+                <Grid>
+                    <TextBox x:Name="NameInput" TabIndex="0" Padding="10,6" FontSize="16" Background="#23262D" Foreground="{DynamicResource Ink}"
+                             CaretBrush="{DynamicResource Ink}" BorderBrush="{DynamicResource Line}" MaxLength="24"
+                             AutomationProperties.Name="名字或缩写" />
+                    <TextBlock Text="输入姓名或英文缩写…" Foreground="#7D8593" FontSize="15" Margin="12,0,0,0"
+                               VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=NameInput}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
             </DockPanel>
         </StackPanel>
         <Grid x:Name="PreviewPanel" Grid.Row="1" Margin="0,20,0,12">
@@ -56,7 +80,7 @@
             <Border x:Name="InkPanel" Background="#FAF8F2" CornerRadius="3">
                 <Grid>
                     <Image x:Name="LargePreview" Margin="20,10" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                    <TextBlock x:Name="Prompt" Text="在上方输入名字" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="Prompt" Text="在上方输入名字" Foreground="#7A7366" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>
             <Grid x:Name="ProofPanel" Grid.RowSpan="2" Visibility="Collapsed">
@@ -114,17 +138,18 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border Name="Card" BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="4,0" CornerRadius="4" Background="White">
+                                    <Border Name="Card" BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="4,0" CornerRadius="4" Background="#FAF8F2">
                                         <StackPanel VerticalAlignment="Center">
                                             <Image Source="{Binding Preview}" Stretch="Uniform" Height="48" Margin="12,0" RenderOptions.BitmapScalingMode="HighQuality" />
-                                            <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" FontSize="13" Margin="0,5,0,0" />
+                                            <TextBlock Text="{Binding Label}" Foreground="#24292E" HorizontalAlignment="Center" FontSize="13" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="#FBFAF6" /></Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="#FFFFFF" /></Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Card" Property="Background" Value="#F1F5F2" />
+                                            <Setter TargetName="Card" Property="Background" Value="#EDF3FB" />
                                             <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                            <Setter TargetName="Card" Property="BorderThickness" Value="2" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -153,15 +178,15 @@
                                         <TextBlock x:Name="Unavailable" Text="暂不可用" Visibility="Collapsed" VerticalAlignment="Center"
                                                    HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12" />
                                         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Border x:Name="Badge" CornerRadius="4" Background="#E9EDEA" Width="21" Height="21" Margin="0,0,7,0">
-                                                <TextBlock x:Name="Number" Text="{Binding Number}" FontSize="13" Foreground="{DynamicResource Accent}"
+                                            <Border x:Name="Badge" CornerRadius="4" Background="#E4E9EF" Width="21" Height="21" Margin="0,0,7,0">
+                                                <TextBlock x:Name="Number" Text="{Binding Number}" FontSize="13" Foreground="#29528E"
                                                            VerticalAlignment="Center" HorizontalAlignment="Center" />
                                             </Border>
-                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="Selected" Visibility="Collapsed" Text="已选" Foreground="{DynamicResource Accent}"
+                                            <TextBlock Text="{Binding Label}" Foreground="#24292E" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="Selected" Visibility="Collapsed" Text="已选" Foreground="#29528E"
                                                        FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
                                             <TextBlock x:Name="Shortcut" Text="{Binding Shortcut, StringFormat='按 {0}'}" Visibility="Collapsed"
-                                                       Foreground="{DynamicResource Muted}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                       Foreground="#666D76" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -223,7 +248,7 @@
                 <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG、矢量 SVG 或三色签名包（ZIP）" IsEnabled="False" Click="OnSave" />
                 <Button Style="{DynamicResource ToolButton}" Content="取消" IsCancel="True" Margin="8,0" />
                 <Button Style="{DynamicResource ToolButton}" x:Name="ApplyButton" Content="用作落款" Click="OnApply" IsDefault="True" IsEnabled="False"
-                        Foreground="White" Background="{DynamicResource Accent}" />
+                        Foreground="White" Background="#315FA1" FontWeight="SemiBold" />
             </StackPanel>
             <TextBlock x:Name="Note" AutomationProperties.LiveSetting="Polite" MaxHeight="44" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" />
         </DockPanel>

@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vestige.Imaging;
+using Vestige.Library;
 
 namespace Vestige;
 
@@ -106,7 +107,7 @@ public partial class DevelopWindow
         {
             if (token.IsCancellationRequested) return;
             FitDetail();
-            Status.Text = $"无法载入原尺寸细节，已恢复适屏。{ex.Message}";
+            Status.Text = $"无法载入原尺寸细节，已恢复适屏。{UserError.Format(ex)}";
         }
         finally { if (detailRequest == request) detailRequest = null; }
     }

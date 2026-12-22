@@ -152,19 +152,50 @@ public partial class PreviewPane : UserControl
         bar.Visibility = bar.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    internal void SetActive(bool active)
+    private static readonly SolidColorBrush ActiveOutlineBrush = Freeze(new SolidColorBrush(Color.FromRgb(118, 174, 255)));
+    private static readonly SolidColorBrush InactiveOutlineBrush = Freeze(new SolidColorBrush(Color.FromRgb(48, 51, 56)));
+    private static readonly SolidColorBrush DefaultButtonBg = Freeze(new SolidColorBrush(Color.FromRgb(41, 44, 50)));
+    private static readonly SolidColorBrush KeptActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(30, 74, 59)));
+    private static readonly SolidColorBrush KeptActiveBorder = Freeze(new SolidColorBrush(Color.FromRgb(110, 224, 173)));
+    private static readonly SolidColorBrush RejectedActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(82, 37, 40)));
+    private static readonly SolidColorBrush RejectedActiveBorder = Freeze(new SolidColorBrush(Color.FromRgb(255, 141, 137)));
+    private static readonly SolidColorBrush PendingActiveBg = Freeze(new SolidColorBrush(Color.FromRgb(49, 64, 87)));
+    private static readonly SolidColorBrush PendingActiveBorder = Freeze(new SolidColorBrush(Color.FromRgb(136, 183, 255)));
+    private static readonly SolidColorBrush KeptTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(120, 223, 176)));
+    private static readonly SolidColorBrush RejectedTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(255, 159, 153)));
+    private static readonly SolidColorBrush PendingTextBrush = Freeze(new SolidColorBrush(Color.FromRgb(161, 167, 177)));
+
+    private static SolidColorBrush Freeze(SolidColorBrush brush) { brush.Freeze(); return brush; }
+
+    internal void SetActive(bool active, bool compareMode = false)
     {
-        Outline.BorderBrush = active ? Brushes.PaleTurquoise : Brushes.DimGray;
+        Outline.BorderBrush = active ? ActiveOutlineBrush : InactiveOutlineBrush;
+        ActiveBadge.Visibility = active && compareMode ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal void FocusImage() => Viewport.Focus();
 
-    internal void SetDecision(Decision decision) => DecisionText.Text = decision switch
+    internal void SetDecision(Decision decision)
     {
-        Decision.Kept => "✓ 保留",
-        Decision.Rejected => "× 淘汰",
-        _ => "待定"
-    };
+        DecisionText.Text = decision switch
+        {
+            Decision.Kept => "✓ 保留",
+            Decision.Rejected => "× 淘汰",
+            _ => "待定"
+        };
+        DecisionText.Foreground = decision switch
+        {
+            Decision.Kept => KeptTextBrush,
+            Decision.Rejected => RejectedTextBrush,
+            _ => PendingTextBrush
+        };
+        KeepDecisionButton.Background = decision == Decision.Kept ? KeptActiveBg : DefaultButtonBg;
+        KeepDecisionButton.BorderBrush = decision == Decision.Kept ? KeptActiveBorder : Brushes.Transparent;
+        RejectDecisionButton.Background = decision == Decision.Rejected ? RejectedActiveBg : DefaultButtonBg;
+        RejectDecisionButton.BorderBrush = decision == Decision.Rejected ? RejectedActiveBorder : Brushes.Transparent;
+        PendingDecisionButton.Background = decision == Decision.Pending ? PendingActiveBg : DefaultButtonBg;
+        PendingDecisionButton.BorderBrush = decision == Decision.Pending ? PendingActiveBorder : Brushes.Transparent;
+    }
 
     internal void SetZoom(bool actual) => ApplyView(actual ? 1 : null, actual ? Center : Middle);
 

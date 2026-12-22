@@ -207,6 +207,12 @@ public partial class MainWindow
     {
         if (recycling || scanRequest is not null || activeReviewFolder == null || (single == null && tiles.Length == 0))
             return false;
+        bool advanceInGrid = previewTile is null && single is null && checkedPhotos.Count == 0;
+        int markedIndex = advanceInGrid && PhotoGrid.SelectedIndex >= 0 ? startIndex + PhotoGrid.SelectedIndex : -1;
+        string? nextVisibleAnchor = advanceInGrid && markedIndex >= 0 && markedIndex < photos.Length
+            ? (markedIndex + 1 < photos.Length ? photos[markedIndex + 1].RelativePath
+                : markedIndex > 0 ? photos[markedIndex - 1].RelativePath : null)
+            : null;
         PhotoTile[] targets = single is null && checkedPhotos.Count > 0
             ? allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file)))
                 .Select(file => new PhotoTile(file, GetDecision(file))).ToArray()
@@ -224,11 +230,46 @@ public partial class MainWindow
             return false;
 
         undo.Push(changes);
-        RefreshDecisions(changes);
+        bool removedByFilter = filter != ReviewFilter.All && previewTile is null && decision != DecisionForFilter(filter);
+        RefreshDecisions(changes, removedByFilter ? nextVisibleAnchor : null);
+        if (advanceInGrid && !removedByFilter && markedIndex >= 0)
+            AdvanceGridFocusAfterMark(markedIndex);
         string unchanged = targets.Length == changes.Length ? "" : $"另有 {targets.Length - changes.Length:N0} 张已是该状态。";
         SetReviewMessage($"已将 {changes.Length:N0} 张标记为“{DecisionLabel(decision)}”。" + unchanged +
             (decision == Decision.Rejected ? "仅记录决定，未移动文件。" : ""), false);
         return true;
+    }
+
+    private void AdvanceGridFocusAfterMark(int markedIndex)
+    {
+        if (photos.Length == 0 || markedIndex < 0)
+            return;
+        int targetIndex = -1;
+        for (int i = markedIndex + 1; i < photos.Length; i++)
+        {
+            if (GetDecision(photos[i]) == Decision.Pending)
+            {
+                targetIndex = i;
+                break;
+            }
+        }
+        if (targetIndex < 0 && markedIndex + 1 < photos.Length)
+            targetIndex = markedIndex + 1;
+        if (targetIndex < 0 || targetIndex == markedIndex)
+            return;
+        SelectPhotoInGrid(targetIndex, PhotoGrid.IsKeyboardFocusWithin);
+    }
+
+    private void SelectPhotoInGrid(int targetIndex, bool restoreKeyboardFocus)
+    {
+        if (targetIndex < 0 || targetIndex >= photos.Length)
+            return;
+        if (targetIndex < startIndex || targetIndex >= startIndex + tiles.Length)
+            ShowPage(targetIndex / PageSize, targetIndex);
+        else
+            PhotoGrid.SelectedIndex = targetIndex - startIndex;
+        if (restoreKeyboardFocus)
+            FocusCurrentTile();
     }
 
     private static string DecisionLabel(Decision decision) => decision switch
@@ -250,7 +291,18 @@ public partial class MainWindow
         if (!SaveDecisions(reverse))
             return;
         undo.Pop();
-        RefreshDecisions(reverse);
+        bool restoreGridFocus = previewTile is null && PhotoGrid.IsKeyboardFocusWithin;
+        string? undoAnchor = previewTile is null && reverse.Length == 1
+            ? allPhotos.FirstOrDefault(file => PhotoIdentity.From(file) == reverse[0].Photo)?.RelativePath
+            : null;
+        RefreshDecisions(reverse, undoAnchor);
+        if (previewTile is null && undoAnchor is not null && filter == ReviewFilter.All)
+        {
+            int undoneIndex = Array.FindIndex(photos, file =>
+                string.Equals(file.RelativePath, undoAnchor, StringComparison.OrdinalIgnoreCase));
+            if (undoneIndex >= 0)
+                SelectPhotoInGrid(undoneIndex, restoreGridFocus);
+        }
         SetReviewMessage("已撤销最近一次标记。", false);
     }
 
@@ -277,7 +329,7 @@ public partial class MainWindow
         return false;
     }
 
-    private void RefreshDecisions(DecisionChange[] changes)
+    private void RefreshDecisions(DecisionChange[] changes, string? preferredAnchor = null)
     {
         foreach (var change in changes)
         {
@@ -297,7 +349,7 @@ public partial class MainWindow
         else
         {
             bool restoreFocus = PhotoGrid.IsKeyboardFocusWithin;
-            ShowFiltered(CurrentTile?.File.RelativePath, page);
+            ShowFiltered(preferredAnchor ?? CurrentTile?.File.RelativePath, page);
             if (restoreFocus)
             {
                 if (CurrentTile is { } current && PhotoGrid.ItemContainerGenerator.ContainerFromItem(current) is ListBoxItem item)
@@ -388,6 +440,7 @@ public partial class MainWindow
         ReviewMessage.Foreground = PreviewMessage.Foreground = warning
             ? System.Windows.Media.Brushes.LightSalmon : System.Windows.Media.Brushes.LightSteelBlue;
         ReviewMessage.Text = message;
+        ReviewMessage.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
         PreviewMessage.Text = message;
     }
 

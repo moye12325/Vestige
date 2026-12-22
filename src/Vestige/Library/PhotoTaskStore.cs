@@ -34,8 +34,10 @@ internal sealed class PhotoTaskStore(string directory)
     private readonly string root = Path.GetFullPath(directory);
     private readonly Lock gate = new();
 
-    internal PhotoTaskStore() : this(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige", "tasks")) { }
+    internal static string DefaultDirectory { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige", "tasks");
+
+    internal PhotoTaskStore() : this(DefaultDirectory) { }
 
     internal string DirectoryPath => root;
 

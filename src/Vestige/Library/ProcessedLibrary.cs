@@ -21,7 +21,7 @@ internal sealed class ProcessedLibrarySettings
     private readonly Lock gate = new();
     private sealed record SettingsDocument(int Version, string Root);
 
-    internal static ProcessedLibrarySettings Local { get; } = new(
+    internal static ProcessedLibrarySettings Local { get; set; } = new(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige", "processed-settings.json"),
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify), "Vestige"));
 
@@ -82,7 +82,7 @@ internal sealed class ProcessedLibrary
     private static readonly Lock InitializationGate = new();
     private bool initialized;
 
-    internal static ProcessedLibrary Local { get; } = new(Path.Combine(
+    internal static ProcessedLibrary Local { get; set; } = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige", "processed.db"));
 
     internal ProcessedLibrary(string databasePath)
@@ -178,6 +178,48 @@ internal sealed class ProcessedLibrary
         return results;
     }
 
+
+    internal int CountAll()
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM processed_outputs";
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    internal int RemoveMissing()
+    {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
+        using var db = Open();
+        var missing = new List<string>();
+        using (var query = db.CreateCommand())
+        {
+            query.CommandText = "SELECT output_path FROM processed_outputs";
+            using var reader = query.ExecuteReader();
+            while (reader.Read())
+            {
+                string output = reader.GetString(0);
+                if (!File.Exists(output))
+                    missing.Add(output);
+            }
+        }
+        if (missing.Count == 0) return 0;
+        using var tx = db.BeginTransaction();
+        using var delete = db.CreateCommand();
+        delete.Transaction = tx;
+        delete.CommandText = "DELETE FROM processed_outputs WHERE output_path=$path";
+        var param = delete.CreateParameter();
+        param.ParameterName = "$path";
+        delete.Parameters.Add(param);
+        int removed = 0;
+        foreach (string path in missing)
+        {
+            param.Value = path;
+            removed += delete.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return removed;
+    }
 
     internal string? ParentShootFolder(string sourcePath)
     {

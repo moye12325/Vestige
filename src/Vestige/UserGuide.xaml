@@ -12,12 +12,27 @@
                      AutomationProperties.Name="目录" SelectionChanged="OnTopic" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
-                        <Setter Property="Padding" Value="14,8" />
                         <Setter Property="Foreground" Value="{StaticResource Ink}" />
-                        <Style.Triggers>
-                            <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#152238" /></Trigger>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#152238" /></Trigger>
-                        </Style.Triggers>
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Row" Padding="14,9" Margin="6,1" CornerRadius="5" Background="Transparent">
+                                        <ContentPresenter VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="#272B33" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="#2D4363" />
+                                            <Setter Property="Foreground" Value="White" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
                 </ListBox.ItemContainerStyle>
             </ListBox>

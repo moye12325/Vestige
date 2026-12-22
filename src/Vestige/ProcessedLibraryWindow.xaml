@@ -3,59 +3,136 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="步骤 4 / 4 · 成片库 · Vestige" Width="1120" Height="680" MinWidth="820" MinHeight="480"
         WindowStartupLocation="CenterOwner" Background="#15171B" Foreground="#ECEEF2"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" Icon="/Vestige;component/Assets/Vestige.ico">
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" Icon="/Vestige;component/Assets/Vestige.ico"
+        PreviewKeyDown="OnWindowKeyDown">
     <Window.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Foreground" Value="#ECEEF2"/><Setter Property="Background" Value="#292E35"/>
-            <Setter Property="BorderBrush" Value="#3B414A"/><Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="0,0,8,0"/>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Foreground" Value="#ECEEF2"/><Setter Property="Background" Value="#202329"/>
-            <Setter Property="BorderBrush" Value="#3B414A"/><Setter Property="Padding" Value="9,7"/>
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+                <Setter Property="Margin" Value="0,0,8,0"/>
+            </Style>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+            <Style TargetType="TextBox">
+                <Setter Property="Foreground" Value="#ECEEF2"/>
+                <Setter Property="CaretBrush" Value="#ECEEF2"/>
+                <Setter Property="Background" Value="#202329"/>
+                <Setter Property="BorderBrush" Value="#3B414A"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="10,7"/>
+            </Style>
+            <Style TargetType="GridViewColumnHeader">
+                <Setter Property="Background" Value="#22262E"/>
+                <Setter Property="Foreground" Value="#DCE2EC"/>
+                <Setter Property="BorderBrush" Value="#333842"/>
+                <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                <Setter Property="Padding" Value="10,7"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="GridViewColumnHeader">
+                            <Grid>
+                                <Border x:Name="HeaderBorder" Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                        Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                                </Border>
+                                <Thumb x:Name="PART_HeaderGripper" HorizontalAlignment="Right" Width="6" Margin="0,0,-3,0" Cursor="SizeWE">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="HeaderBorder" Property="Background" Value="#2B303A"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style TargetType="ListViewItem">
+                <Setter Property="Foreground" Value="#E6E9EF"/>
+                <Setter Property="Padding" Value="4,5"/>
+                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                <Setter Property="BorderBrush" Value="#252931"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListViewItem">
+                            <Border x:Name="Row" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                                <GridViewRowPresenter VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="#252A34"/>
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="#2B3F5E"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <DockPanel Margin="22">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
             <TextBlock Text="成片库" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,5"/>
             <TextBlock Text="从原片追踪调色与装裱结果。成片是独立副本，原片保持原位。" Foreground="#9DA4AF"/>
         </StackPanel>
         <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBox x:Name="SearchBox" VerticalContentAlignment="Center" ToolTip="搜索来源原片、本次输入或处理结果的路径" TextChanged="OnSearchChanged"/>
-            <ComboBox x:Name="KindFilter" Grid.Column="1" Margin="10,0,0,0" Padding="8,5" SelectionChanged="OnFilterChanged">
+            <Grid>
+                <TextBox x:Name="SearchBox" VerticalContentAlignment="Center" AutomationProperties.Name="搜索成片"
+                         ToolTip="搜索来源原片、本次输入或处理结果的路径" TextChanged="OnSearchChanged"/>
+                <TextBlock x:Name="SearchPlaceholder" Text="搜索原片、输入或成片路径…" Foreground="#7D8593"
+                           Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Grid>
+            <ComboBox x:Name="KindFilter" Grid.Column="1" Margin="10,0,10,0" SelectionChanged="OnFilterChanged" AutomationProperties.Name="成片类型筛选">
                 <ComboBoxItem Content="全部类型" Tag="All"/>
                 <ComboBoxItem Content="调色" Tag="Develop"/>
                 <ComboBoxItem Content="装裱" Tag="Frame"/>
             </ComboBox>
-            <Button Grid.Column="2" Content="选择成片根目录…" Click="OnChooseRoot"/>
+            <Button Grid.Column="2" Content="选择成片根目录…" Click="OnChooseRoot" Margin="0"/>
         </Grid>
         <Border DockPanel.Dock="Top" Background="#1D2025" BorderBrush="#30343B" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,12">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Text="当前根目录" Foreground="#9DA4AF" Margin="0,0,10,0"/>
-                <TextBlock x:Name="RootLabel" TextTrimming="CharacterEllipsis" ToolTip="当前成片根目录"/>
+                <TextBlock x:Name="RootLabel" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </DockPanel>
         </Border>
         <Grid>
             <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <ListView x:Name="Outputs" Background="#1B1E23" Foreground="#ECEEF2" BorderBrush="#30343B"
-                      SelectionMode="Single" MouseDoubleClick="OnOpenOutput">
+                      SelectionMode="Single" SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnOpenOutput">
                 <ListView.View><GridView>
-                    <GridViewColumn Header="状态" Width="105" DisplayMemberBinding="{Binding Status}"/>
-                    <GridViewColumn Header="类型" Width="80" DisplayMemberBinding="{Binding KindLabel}"/>
-                    <GridViewColumn Header="保存时间" Width="155" DisplayMemberBinding="{Binding CreatedLabel}"/>
-                    <GridViewColumn Header="来源原片" Width="350" DisplayMemberBinding="{Binding SourcePath}"/>
-                    <GridViewColumn Header="本次输入" Width="270" DisplayMemberBinding="{Binding InputPath}"/>
-                    <GridViewColumn Header="处理结果" Width="270" DisplayMemberBinding="{Binding OutputPath}"/>
+                    <GridViewColumn Header="状态" Width="96" DisplayMemberBinding="{Binding Status}"/>
+                    <GridViewColumn Header="类型" Width="74" DisplayMemberBinding="{Binding KindLabel}"/>
+                    <GridViewColumn Header="保存时间" Width="148" DisplayMemberBinding="{Binding CreatedLabel}"/>
+                    <GridViewColumn Header="来源原片" Width="320" DisplayMemberBinding="{Binding SourcePath}"/>
+                    <GridViewColumn Header="本次输入" Width="260" DisplayMemberBinding="{Binding InputPath}"/>
+                    <GridViewColumn Header="处理结果" Width="260" DisplayMemberBinding="{Binding OutputPath}"/>
                 </GridView></ListView.View>
             </ListView>
             <TextBlock x:Name="EmptyLabel" Text="还没有登记的成片。保存调色或装裱副本后，它们会显示在这里。"
                        Foreground="#9DA4AF" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
-            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                <TextBlock x:Name="CountLabel" Foreground="#9DA4AF" VerticalAlignment="Center"/>
-                <Button Content="打开来源位置" Click="OnOpenSource" Margin="18,0,8,0"/>
-                <Button Content="在文件夹中显示成片" Click="OnRevealOutput" Margin="0"/>
-            </StackPanel>
+            <DockPanel Grid.Row="1" Margin="0,12,0,0">
+                <Button x:Name="CleanMissingButton" DockPanel.Dock="Left" Content="清理失效记录" Click="OnCleanMissing"
+                        Visibility="Collapsed" ToolTip="仅移除已找不到的成片索引记录，不会删除任何磁盘文件" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="CountLabel" Foreground="#9DA4AF" VerticalAlignment="Center"/>
+                    <Button x:Name="OpenSourceButton" Content="打开来源位置" Click="OnOpenSource" IsEnabled="False" Margin="18,0,8,0"/>
+                    <Button x:Name="RevealOutputButton" Content="在文件夹中显示成片" Click="OnRevealOutput" IsEnabled="False" Margin="0"/>
+                </StackPanel>
+            </DockPanel>
         </Grid>
     </DockPanel>
 </Window>

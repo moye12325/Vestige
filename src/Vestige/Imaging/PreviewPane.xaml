@@ -3,21 +3,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:library="clr-namespace:Vestige.Library"
              Focusable="False">
-    <Border x:Name="Outline" BorderBrush="#303338" BorderThickness="1" CornerRadius="5" Background="#1A1C20">
+    <Border x:Name="Outline" BorderBrush="#303338" BorderThickness="2" CornerRadius="5" Background="#1A1C20">
         <DockPanel>
             <DockPanel x:Name="PhotoHeader" DockPanel.Dock="Top" Margin="12,8">
                 <StackPanel x:Name="DecisionButtons" DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="保留" Style="{DynamicResource WorkspaceButton}" ToolTip="单张浏览时保留并前进；对比时仅标记 (P)"
+                    <Button x:Name="KeepDecisionButton" Content="保留  P" Foreground="#92E6BD" Style="{DynamicResource WorkspaceButton}" ToolTip="单张浏览时保留并前进；对比时仅标记 (P)"
                             Tag="{x:Static library:Decision.Kept}" Click="OnDecision" />
-                    <Button Content="标记淘汰" Style="{DynamicResource WorkspaceButton}" ToolTip="仅标记，不移动文件；单张浏览时前进 (X)" Margin="6,0"
+                    <Button x:Name="RejectDecisionButton" Content="标记淘汰  X" Foreground="#FF9996" Style="{DynamicResource WorkspaceButton}" ToolTip="仅标记，不移动文件；单张浏览时前进 (X)" Margin="6,0"
                             Tag="{x:Static library:Decision.Rejected}" Click="OnDecision" />
-                    <Button Content="待定" Style="{DynamicResource WorkspaceButton}" ToolTip="单张浏览时改为待定并前进；对比时仅标记 (U)"
+                    <Button x:Name="PendingDecisionButton" Content="待定  U" Style="{DynamicResource WorkspaceButton}" ToolTip="单张浏览时改为待定并前进；对比时仅标记 (U)"
                             Tag="{x:Static library:Decision.Pending}" Click="OnDecision" />
                 </StackPanel>
                 <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="FileTitle" Foreground="White" FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="DecisionText" Foreground="#CCD9D6" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="ActiveBadge" Visibility="Collapsed" Background="#27426B" BorderBrush="#76AEFF" BorderThickness="1"
+                                CornerRadius="3" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <TextBlock Text="当前操作侧" Foreground="#DCEBFF" FontSize="11" FontWeight="SemiBold" />
+                        </Border>
+                        <TextBlock x:Name="FileTitle" Foreground="White" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="DecisionText" Foreground="#CCD9D6" FontSize="12" Margin="0,2,0,0" />
                 </StackPanel>
             </DockPanel>
             <DockPanel x:Name="PhotoFooter" DockPanel.Dock="Bottom" Margin="10,6">

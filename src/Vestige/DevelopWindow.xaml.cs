@@ -119,7 +119,7 @@ public partial class DevelopWindow : Window
             UpdateButtons();
             Status.Text = raw == null ? "另存配方可将调整应用到其他照片。" : "RAW · 相机白平衡 · 16 位 sRGB 输入和 PNG 输出，保留原片。";
         }
-        catch (Exception ex) { if (!closed) Status.Text = ex.Message; }
+        catch (Exception ex) { if (!closed) Status.Text = UserError.Format(ex); }
         finally
         {
             loadingPhoto = false;
@@ -496,7 +496,7 @@ public partial class DevelopWindow : Window
             FitDetail();
             edited = null;
             Display();
-            Status.Text = ex.Message;
+            Status.Text = UserError.Format(ex);
         }
         finally
         {
@@ -630,7 +630,7 @@ public partial class DevelopWindow : Window
         var dialog = new OpenFileDialog { Filter = RecipeFilter, AddToRecent = false };
         if (dialog.ShowDialog(this) != true) return;
         try { ApplyRecipe(DevelopRecipe.Read(dialog.FileName)); }
-        catch (Exception ex) { Status.Text = ex.Message; }
+        catch (Exception ex) { Status.Text = UserError.Format(ex); }
     }
 
     private void OnSaveRecipe(object sender, RoutedEventArgs e)
@@ -640,7 +640,7 @@ public partial class DevelopWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try { DevelopRecipe.SaveNew(dialog.FileName, session.Current); Status.Text = "已保存调色配方。"; }
         catch (IOException) when (File.Exists(dialog.FileName)) { Status.Text = "配方文件已存在，请使用新名称。"; }
-        catch (Exception ex) { Status.Text = ex.Message; }
+        catch (Exception ex) { Status.Text = UserError.Format(ex); }
     }
 
     private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();

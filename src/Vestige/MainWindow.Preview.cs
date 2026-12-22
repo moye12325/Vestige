@@ -109,7 +109,10 @@ public partial class MainWindow
         bool single = rightPreviewTile is null;
         int index = startIndex + PhotoGrid.SelectedIndex;
         PreviewTitle.Text = single ? $"大图浏览  {index + 1:N0} / {photos.Length:N0}" : "并排对比";
-        PreviewShortcutHint.Visibility = single ? Visibility.Visible : Visibility.Collapsed;
+        PreviewShortcutHint.Text = single
+            ? "P 保留 · X 标记淘汰 · U 待定 · 标记后前进"
+            : "[ / ] 切换左右操作侧 · P/X/U 标记当前侧 · S 同步缩放";
+        PreviewShortcutHint.Visibility = Visibility.Visible;
         LeftPreview.Navigation.Visibility = single ? Visibility.Visible : Visibility.Collapsed;
         LeftPreview.PreviousPhoto.IsEnabled = index > 0;
         LeftPreview.NextPhoto.IsEnabled = index + 1 < photos.Length;
@@ -291,9 +294,10 @@ public partial class MainWindow
         if (previewTile is null)
             return;
         activePreview = pane;
+        bool compare = rightPreviewTile is not null;
         UpdatePhotoshopControls();
-        LeftPreview.SetActive(ReferenceEquals(pane, LeftPreview));
-        RightPreview.SetActive(ReferenceEquals(pane, RightPreview));
+        LeftPreview.SetActive(ReferenceEquals(pane, LeftPreview), compare);
+        RightPreview.SetActive(ReferenceEquals(pane, RightPreview), compare);
         UpdateZoomButtons();
     }
 

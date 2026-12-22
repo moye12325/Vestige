@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Vestige.Imaging;
+using Vestige.Library;
 
 namespace Vestige;
 
@@ -157,7 +158,7 @@ public partial class DevelopWindow
             MaskOverlay.Source = pixels;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception ex) { if (!token.IsCancellationRequested) Status.Text = ex.Message; }
+        catch (Exception ex) { if (!token.IsCancellationRequested) Status.Text = UserError.Format(ex); }
         finally { if (overlayRequest == request) overlayRequest = null; }
     }
 }

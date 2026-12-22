@@ -5,6 +5,14 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource Paper}"
         Foreground="{DynamicResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
         Closing="OnClosing" PreviewKeyDown="OnKeyDown">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+        </ResourceDictionary>
+    </Window.Resources>
     <DockPanel Margin="22">
         <StackPanel DockPanel.Dock="Top">
             <TextBlock Text="复制并核对卡上的文件" FontWeight="SemiBold" FontSize="21" />
@@ -13,16 +21,16 @@
             <DockPanel Margin="0,0,0,8">
                 <Button x:Name="SourceButton" DockPanel.Dock="Right" Content="选择源卡…" Click="OnChoose"
                         Width="130" Style="{DynamicResource ToolButton}" Margin="10,0,0,0" />
-                <TextBox x:Name="SourcePath" AutomationProperties.Name="源卡目录" IsReadOnly="True" Padding="8,4"
-                         Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
-                         VerticalContentAlignment="Center" Text="选择卡的根目录或一个子目录" />
+                <TextBox x:Name="SourcePath" AutomationProperties.Name="源卡目录" IsReadOnly="True" Padding="10,6"
+                         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}"
+                         BorderBrush="{DynamicResource Line}" VerticalContentAlignment="Center" Text="选择卡的根目录或一个子目录" />
             </DockPanel>
             <DockPanel>
                 <Button x:Name="TargetButton" DockPanel.Dock="Right" Content="选择目标目录…" Click="OnChoose"
                         Width="130" Style="{DynamicResource ToolButton}" Margin="10,0,0,0" />
-                <TextBox x:Name="TargetPath" AutomationProperties.Name="目标目录" IsReadOnly="True" Padding="8,4"
-                         Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
-                         VerticalContentAlignment="Center" Text="建议选择电脑上单独的空文件夹" />
+                <TextBox x:Name="TargetPath" AutomationProperties.Name="目标目录" IsReadOnly="True" Padding="10,6"
+                         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}"
+                         BorderBrush="{DynamicResource Line}" VerticalContentAlignment="Center" Text="建议选择电脑上单独的空文件夹" />
             </DockPanel>
             <TextBlock x:Name="Summary" Margin="0,16,0,10" FontWeight="SemiBold" TextWrapping="Wrap"
                        Text="选好两个目录后会列出清单，点击开始导入才会写入目标。" />
@@ -36,7 +44,7 @@
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Insufficient}" Value="True">
-                                <Setter Property="Foreground" Value="#993C13" />
+                                <Setter Property="Foreground" Value="#FF9F89" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
                             </DataTrigger>
                         </Style.Triggers>
@@ -46,7 +54,7 @@
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
             <ProgressBar x:Name="ProgressBar" Margin="0,12,0,0" Height="5" Maximum="1" Visibility="Collapsed"
-                         Foreground="{DynamicResource Accent}" />
+                         Foreground="{DynamicResource Accent}" Background="#2E333C" BorderThickness="0" />
             <TextBlock x:Name="Status" Margin="0,10,0,0" TextWrapping="Wrap" MaxHeight="65"
                        Foreground="{DynamicResource Muted}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
             <DockPanel Margin="0,14,0,0">
@@ -56,13 +64,13 @@
                     <Button x:Name="CancelButton" Content="关闭" MinWidth="90" Click="OnCancel"
                             Style="{DynamicResource ToolButton}" Margin="0,0,10,0" />
                     <Button x:Name="CopyButton" Content="开始导入" Click="OnCopy" MinWidth="125" IsEnabled="False"
-                            Style="{DynamicResource ToolButton}" Background="{DynamicResource Accent}" Foreground="White" />
+                            Style="{DynamicResource ToolButton}" Background="#315FA1" Foreground="White" FontWeight="SemiBold" />
                     <Button x:Name="ReviewButton" Content="进入目标目录审片" Click="OnReview" MinWidth="145"
                             IsEnabled="False" Style="{DynamicResource ToolButton}" Margin="10,0,0,0" />
                 </StackPanel>
             </DockPanel>
         </StackPanel>
-        <ListBox x:Name="FileList" AutomationProperties.Name="相对路径和核对结果" Background="{DynamicResource Surface}"
+        <ListBox x:Name="FileList" AutomationProperties.Name="相对路径和核对结果" Background="#16181C" Foreground="{DynamicResource Ink}"
                  BorderBrush="{DynamicResource Line}" Padding="8" VirtualizingPanel.VirtualizationMode="Recycling" />
     </DockPanel>
 </Window>

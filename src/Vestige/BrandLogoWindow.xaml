@@ -2,39 +2,64 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="品牌标识 · Vestige" Width="628" Height="586" MinWidth="550" MinHeight="460"
-        WindowStartupLocation="CenterOwner" Background="{StaticResource Paper}" Foreground="{StaticResource Ink}"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}"
         UseLayoutRounding="True" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14">
     <Window.Resources>
-        <Style TargetType="Button" BasedOn="{StaticResource ToolButton}" />
-        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="Button" BasedOn="{StaticResource ToolButton}" />
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+            <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+            <Style TargetType="Hyperlink">
+                <Setter Property="Foreground" Value="#88B7FF" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <DockPanel Margin="26,22">
         <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <Button x:Name="Done" DockPanel.Dock="Right" Content="完成" IsCancel="True" MinWidth="84" />
-            <TextBlock x:Name="Status" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <TextBlock x:Name="Status" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,14,0" />
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,10,0">
                 <TextBlock Text="品牌标识" FontFamily="Georgia, SimSun" FontSize="25" />
-                <TextBlock Text="按每张照片的品牌自动匹配。未安装时保留文字，预览与导出均可离线使用。" Foreground="{StaticResource Muted}" Margin="0,6,0,18" />
+                <TextBlock Text="按每张照片的品牌自动匹配。未安装时保留文字，预览与导出均可离线使用。" Foreground="{DynamicResource Muted}" Margin="0,6,0,18" />
                 <DockPanel>
                     <Button x:Name="RemoveLogo" Content="移除" DockPanel.Dock="Right" Click="OnRemove" Margin="8,0,0,0" />
                     <Button x:Name="ImportLogo" Content="导入本地 PNG…" DockPanel.Dock="Right" Click="OnImport" Margin="12,0,0,0" />
-                    <ComboBox x:Name="Brands" AutomationProperties.Name="品牌" DisplayMemberPath="Brand" VerticalContentAlignment="Center" Padding="9,4" />
+                    <ComboBox x:Name="Brands" AutomationProperties.Name="品牌" VerticalContentAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Brand}" TextWrapping="NoWrap" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                 </DockPanel>
-                <Grid Height="110" Margin="0,12,0,0">
+                <Grid Height="116" Margin="0,12,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                    <Border Background="#F8F5ED"><Image x:Name="LightPreview" Margin="22,25" Stretch="Uniform" /></Border>
-                    <Border Grid.Column="1" Background="#222323"><Image x:Name="DarkPreview" Margin="22,25" Stretch="Uniform" /></Border>
+                    <Border Background="#F8F5ED" CornerRadius="4,0,0,4">
+                        <Grid>
+                            <TextBlock Text="浅纸效果" Foreground="#7A7366" FontSize="11" Margin="10,7" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            <Image x:Name="LightPreview" Margin="22,26,22,20" Stretch="Uniform" />
+                        </Grid>
+                    </Border>
+                    <Border Grid.Column="1" Background="#222323" CornerRadius="0,4,4,0" BorderBrush="#35383E" BorderThickness="0,1,1,1">
+                        <Grid>
+                            <TextBlock Text="炭黑效果" Foreground="#9EA3AC" FontSize="11" Margin="10,7" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            <Image x:Name="DarkPreview" Margin="22,26,22,20" Stretch="Uniform" />
+                        </Grid>
+                    </Border>
                 </Grid>
-                <TextBlock x:Name="Installed" Foreground="{StaticResource Muted}" Margin="0,8,0,14" />
+                <TextBlock x:Name="Installed" Foreground="{DynamicResource Muted}" Margin="0,8,0,14" />
                 <TextBlock FontWeight="SemiBold">从厂商官网下载</TextBlock>
                 <TextBlock Margin="0,6,0,7"><Run x:Name="Host" /><Run Text="   ·   " /><Hyperlink Click="OnTerms">查看官网使用条款 ↗</Hyperlink></TextBlock>
-                <TextBlock x:Name="Notice" Foreground="{StaticResource Muted}" />
-                <TextBlock Text="仅点击下载或打开条款时联网。下载请求只获取选定文件，不发送照片或拍摄数据。" Foreground="{StaticResource Muted}" Margin="0,5,0,14" />
+                <TextBlock x:Name="Notice" Foreground="{DynamicResource Muted}" />
+                <TextBlock Text="仅点击下载或打开条款时联网。下载请求只获取选定文件，不发送照片或拍摄数据。" Foreground="{DynamicResource Muted}" Margin="0,5,0,14" />
                 <CheckBox x:Name="Consent" Content="我已确认有权下载、转换和使用此标识" Margin="0,0,0,12" />
                 <StackPanel Orientation="Horizontal">
-                    <Button x:Name="Download" Click="OnDownload" IsEnabled="False" Content="从官网下载并校验" Background="{StaticResource Accent}" Foreground="White" />
+                    <Button x:Name="Download" Click="OnDownload" IsEnabled="False" Content="从官网下载并校验" Background="#315FA1" Foreground="White" FontWeight="SemiBold" />
                     <Button x:Name="Stop" Click="OnStop" Visibility="Collapsed" Content="取消下载" Margin="10,0,0,0" />
                 </StackPanel>
             </StackPanel>

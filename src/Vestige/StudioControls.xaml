@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Style x:Key="StudioCheck" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="#EFF1F5" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -48,5 +49,26 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="Height" Value="12" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Track x:Name="PART_Track" Orientation="Horizontal" IsDirectionReversed="False">
+                                <Track.DecreaseRepeatButton><RepeatButton Template="{StaticResource TrackClick}" Command="ScrollBar.PageLeftCommand" /></Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
+                                        <Border Margin="0,3" CornerRadius="3" Background="#60646A" />
+                                    </ControlTemplate></Thumb.Template></Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton><RepeatButton Template="{StaticResource TrackClick}" Command="ScrollBar.PageRightCommand" /></Track.IncreaseRepeatButton>
+                            </Track>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 </ResourceDictionary>

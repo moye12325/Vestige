@@ -204,7 +204,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button x:Name="CancelButton" Margin="0,0,8,0" Content="取消保存" Visibility="Collapsed" />
                 <Button x:Name="RevealFolder" Margin="0,0,8,0" Content="打开目录" Visibility="Collapsed" />
-                <CheckBox x:Name="JpegOutput" Content="JPEG（有损）" VerticalAlignment="Center" ToolTip="默认 PNG 无损编码。勾选后使用 8 位 JPEG，质量 95。" />
+                <CheckBox x:Name="JpegOutput" Content="JPEG（有损）" Foreground="#E8EAEE" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="默认 PNG 无损编码。勾选后使用 8 位 JPEG，质量 95。" />
                 <Button x:Name="ChooseFolder" Margin="4,0,8,0" Content="目录…" />
                 <Button x:Name="ExportButton" Content="保存副本" ToolTip="全尺寸保存到所选目录 (Ctrl+S)，默认 PNG" Foreground="#F5F8FF" Background="#315FA1" FontWeight="SemiBold"
                         Click="OnExport" IsEnabled="False" />
@@ -269,6 +269,15 @@
                 <Expander Header="历史记录" IsExpanded="True">
                     <ListBox x:Name="EditHistory" SelectionChanged="OnHistory" Background="Transparent" BorderThickness="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" MaxHeight="260" Foreground="#D5D7DB" FontSize="12">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                                    <ScrollViewer Focusable="False" Padding="0">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </Border>
+                            </ControlTemplate>
+                        </ListBox.Template>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Template"><Setter.Value>

@@ -147,16 +147,17 @@
                                 Click="OnCompare" IsEnabled="False" ToolTip="勾选两张图片后对比 (C)"
                                 ToolTipService.ShowOnDisabled="True" />
                         <Button x:Name="KeepButton" Content="保留   P" Background="#203B33" Foreground="#92E6BD" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
-                                Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" ToolTip="保留 (P)" />
+                                Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" ToolTip="保留 (P) · 单张审片时自动前进到下一张待审" />
                         <Button x:Name="RejectButton" Content="标记淘汰   X" Foreground="#FF9996" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
-                                Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" ToolTip="仅标记为淘汰 (X)，不会移动文件" />
+                                Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" ToolTip="仅标记为淘汰 (X)，不会移动文件 · 单张审片时自动前进" />
                         <Button x:Name="PendingButton" Content="待定   U" Style="{StaticResource WorkspaceButton}"
-                                Tag="{x:Static library:Decision.Pending}" Click="OnMarkClick" ToolTip="待定 (U)" />
+                                Tag="{x:Static library:Decision.Pending}" Click="OnMarkClick" ToolTip="待定 (U) · 单张审片时自动前进" />
                         <Button x:Name="ClearChecksButton" Content="取消勾选" Margin="8,0,0,0"
                                 Style="{StaticResource WorkspaceButton}" Click="OnClearChecks" Visibility="Collapsed" />
                     </StackPanel>
                 </DockPanel>
                 <TextBlock x:Name="ReviewMessage" Margin="0,4,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Visibility="Collapsed"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="#FF9F99"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
@@ -164,11 +165,11 @@
 
         <Grid Margin="15,0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="62" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Grid x:Name="FolderHeader" Visibility="Collapsed">
+            <Grid x:Name="FolderHeader" Visibility="Collapsed" Margin="0,8,0,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -187,6 +188,19 @@
                     <ListBox x:Name="FilterPicker" AutomationProperties.Name="筛选照片" Background="#202329" Foreground="#AEB5C0"
                              BorderThickness="0" Padding="3" Margin="0,0,20,0" SelectionChanged="OnFilterChanged"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <Border x:Name="FilterChrome" Background="{TemplateBinding Background}"
+                                        BorderBrush="#2E333C" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                    <ItemsPresenter />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="FilterChrome" Property="Opacity" Value="0.52" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </ListBox.Template>
                         <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
@@ -250,11 +264,13 @@
                                             <Setter TargetName="Outline" Property="BorderBrush" Value="#7E9690" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Accent}" />
-                                            <Setter TargetName="Outline" Property="Background" Value="{StaticResource SelectedPaper}" />
+                                            <Setter TargetName="Outline" Property="BorderBrush" Value="#E8B86B" />
+                                            <Setter TargetName="Outline" Property="BorderThickness" Value="2" />
+                                            <Setter TargetName="Outline" Property="Padding" Value="0" />
+                                            <Setter TargetName="Outline" Property="Background" Value="#242730" />
                                         </Trigger>
                                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                            <Setter TargetName="Outline" Property="BorderBrush" Value="#91BDFF" />
+                                            <Setter TargetName="Outline" Property="BorderBrush" Value="#F5CE87" />
                                             <Setter TargetName="Outline" Property="BorderThickness" Value="2" />
                                             <Setter TargetName="Outline" Property="Padding" Value="0" />
                                         </Trigger>
@@ -301,8 +317,8 @@
                                     </StackPanel>
                                 </Grid>
                             </Border>
-                            <Border x:Name="CheckedOutline" BorderThickness="2" BorderBrush="{StaticResource Accent}"
-                                    Grid.RowSpan="2" CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed" />
+                            <Border x:Name="CheckedOutline" BorderThickness="2" BorderBrush="#6BA8FF"
+                                    Grid.RowSpan="2" CornerRadius="4" Margin="2" IsHitTestVisible="False" Visibility="Collapsed" />
                             <DockPanel Grid.Row="1" Margin="10,0">
                                 <TextBlock x:Name="DecisionBadge" DockPanel.Dock="Right" Text="{Binding DecisionLabel}"
                                            Margin="4,0,0,0" VerticalAlignment="Center"
@@ -406,15 +422,16 @@
                                  GotKeyboardFocus="OnPreviewPaneFocused" PreviewMouseDown="OnPreviewPanePressed" />
         </Grid>
     </DockPanel>
-    <Border x:Name="BackupTaskBar" Panel.ZIndex="20" Visibility="Collapsed" Background="#F2F4F8"
-            BorderBrush="#C8D0DC" BorderThickness="1" CornerRadius="5" Padding="12,8"
+    <Border x:Name="BackupTaskBar" Panel.ZIndex="20" Visibility="Collapsed" Background="#23272F"
+            BorderBrush="#424A58" BorderThickness="1" CornerRadius="6" Padding="14,10"
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="18" MinWidth="420">
         <DockPanel>
             <Button x:Name="CancelBackupButton" DockPanel.Dock="Right" Content="取消" Click="OnCancelBackup"
                     Style="{StaticResource WorkspaceButton}" Margin="12,0,0,0" />
             <StackPanel>
-                <TextBlock x:Name="BackupTaskLabel" Foreground="#1B2029" FontWeight="SemiBold" />
-                <ProgressBar x:Name="BackupTaskProgress" Height="4" Margin="0,7,0,0" Minimum="0" Maximum="1" />
+                <TextBlock x:Name="BackupTaskLabel" Foreground="#EFF1F5" FontWeight="SemiBold" />
+                <ProgressBar x:Name="BackupTaskProgress" Height="4" Margin="0,7,0,0" Minimum="0" Maximum="1"
+                             Foreground="#88B7FF" Background="#363C47" BorderThickness="0" />
             </StackPanel>
         </DockPanel>
     </Border>

@@ -42,7 +42,7 @@ internal partial class PhotoshopWindow : Window
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            if (!closed) Status.Text = $"无法核对 JPG，请检查文件并重新扫描。{ex.Message}";
+            if (!closed) Status.Text = $"无法核对 JPG，请检查文件并重新扫描。{UserError.Format(ex)}";
         }
     }
 
@@ -98,7 +98,7 @@ internal partial class PhotoshopWindow : Window
             launching = false;
             CancelButton.IsEnabled = Options.IsEnabled = true;
             Refresh();
-            Status.Text = $"未能启动，请重新核对文件和程序路径后重试。{ex.Message}";
+            Status.Text = $"未能启动，请重新核对文件和程序路径后重试。{UserError.Format(ex)}";
             return;
         }
 

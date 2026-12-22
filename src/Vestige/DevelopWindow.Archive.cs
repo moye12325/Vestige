@@ -59,7 +59,7 @@ public partial class DevelopWindow
                     foreach (var snapshot in entry.State.Snapshots) AddSnapshotButton(snapshot);
                 }
             }
-            catch (Exception ex) { currentPhoto.ArchiveError = $"无法读取调色历史，已暂停自动保存。{ex.Message}"; }
+            catch (Exception ex) { currentPhoto.ArchiveError = $"无法读取调色历史，已暂停自动保存。{UserError.Format(ex)}"; }
             currentPhoto.ArchiveKey = key;
             currentPhoto.ArchiveDigest = digest;
             currentPhoto.LastSaved = session.Capture(currentPhoto.Snapshots);
@@ -113,7 +113,7 @@ public partial class DevelopWindow
             ShowArchiveStatus();
             return true;
         }
-        catch (Exception ex) { ShowArchiveStatus(ex.Message); return false; }
+        catch (Exception ex) { ShowArchiveStatus(UserError.Format(ex)); return false; }
         finally { writing = null; }
     }
 

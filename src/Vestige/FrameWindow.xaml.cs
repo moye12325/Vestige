@@ -63,7 +63,7 @@ public partial class FrameWindow : Window
         FontPicker.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order().Prepend("版式默认字体").ToArray();
         FontPicker.SelectedIndex = 0;
         try { PresetName.ItemsSource = presets.Names; }
-        catch (Exception ex) { SettingsNote.Text = ex.Message; }
+        catch (Exception ex) { SettingsNote.Text = UserError.Format(ex); }
         foreach (Selector picker in new Selector[] { TemplatePicker, PaperPicker, RatioPicker, FontPicker, MarkInkPicker, BadgePicker })
             picker.SelectionChanged += OnStyleChanged;
         TitleInput.TextChanged += OnStyleChanged;
@@ -133,7 +133,7 @@ public partial class FrameWindow : Window
         }
         catch (Exception ex)
         {
-            if (current == revision) PreviewMessage.Text = ex.Message;
+            if (current == revision) PreviewMessage.Text = UserError.Format(ex);
         }
     }
 
@@ -265,7 +265,7 @@ public partial class FrameWindow : Window
             if (current != revision) return;
             SaveAll.IsEnabled = false;
             PhotoPreview.Source = null;
-            PreviewMessage.Text = ex.Message;
+            PreviewMessage.Text = UserError.Format(ex);
         }
     }
 
@@ -334,7 +334,7 @@ public partial class FrameWindow : Window
             SettingsNote.Text = "";
             OnStyleChanged(sender, e);
         }
-        catch (Exception ex) { SettingsNote.Text = ex.Message; }
+        catch (Exception ex) { SettingsNote.Text = UserError.Format(ex); }
     }
 
     private void SetMark(BitmapSource? value)
@@ -366,7 +366,7 @@ public partial class FrameWindow : Window
             SettingsNote.Text = style.Font.Length > 0 && FontPicker.SelectedIndex == 0
                 ? "该字体未安装，已使用版式默认字体。" : "已应用预设。";
         }
-        catch (Exception ex) { SettingsNote.Text = ex.Message; }
+        catch (Exception ex) { SettingsNote.Text = UserError.Format(ex); }
     }
 
     private void OnSavePreset(object sender, RoutedEventArgs e) => EditPreset(false);
@@ -387,7 +387,7 @@ public partial class FrameWindow : Window
             PresetName.Text = delete ? "" : name;
             SettingsNote.Text = delete ? "预设已删除。" : "预设已保存到本机。";
         }
-        catch (Exception ex) { SettingsNote.Text = ex.Message; }
+        catch (Exception ex) { SettingsNote.Text = UserError.Format(ex); }
     }
 
     private void RefreshSaveActions() => SaveActions.IsEnabled = !single.Running;
@@ -491,7 +491,7 @@ public partial class FrameWindow : Window
                 ProgressLabel.Text += " 自动字段逐张读取，缺失时会印上示例值。手填字段整批共用。";
             StartButton.IsEnabled = frameBatch.Remaining > 0;
         }
-        catch (Exception ex) { ProgressLabel.Text = ex.Message; }
+        catch (Exception ex) { ProgressLabel.Text = UserError.Format(ex); }
         finally { BackButton.IsEnabled = true; }
     }
 

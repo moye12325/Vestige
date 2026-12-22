@@ -1,6 +1,6 @@
 <Window x:Class="Vestige.DevelopBatchWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="批量处理 · Vestige" Icon="/Vestige;component/Assets/Vestige.ico"
-        Width="780" Height="560" MinHeight="510" MinWidth="720" WindowStartupLocation="CenterOwner"
+        Width="780" Height="640" MinHeight="560" MinWidth="720" WindowStartupLocation="CenterOwner"
         Background="#15171A" Foreground="#F2F3F6" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
         PreviewKeyDown="OnKey" Closing="OnClosing">
     <Window.Resources>
@@ -9,7 +9,7 @@
             <Style TargetType="Button" BasedOn="{StaticResource WorkspaceButton}" />
             <Style TargetType="CheckBox" BasedOn="{StaticResource StudioCheck}">
                 <Setter Property="Foreground" Value="#E8EAEE" />
-                <Setter Property="Margin" Value="0,8" />
+                <Setter Property="Margin" Value="0,6" />
             </Style>
             <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
         </ResourceDictionary>
@@ -46,8 +46,10 @@
                             <Setter Property="Template"><Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Border x:Name="Tile" Background="Transparent" Padding="9,0" CornerRadius="4" BorderThickness="1" Margin="2,1">
-                                        <CheckBox Content="{Binding RelativePath}" ToolTip="{Binding RelativePath}" Focusable="False" IsHitTestVisible="False"
-                                                  IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" />
+                                        <CheckBox ToolTip="{Binding RelativePath}" Focusable="False" IsHitTestVisible="False"
+                                                  IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}">
+                                            <TextBlock Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
+                                        </CheckBox>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#30353D" /></Trigger>
@@ -73,14 +75,14 @@
                         <CheckBox Tag="Effects" Content="暗角与颗粒" />
                         <CheckBox Tag="Lens" Content="镜头校正" />
                     </UniformGrid>
-                    <TextBlock Text="覆盖所选参数，保留各图的裁切和蒙版。可逐张撤销。" Foreground="#A7AFBD" TextWrapping="Wrap" Margin="0,5,0,10" />
+                    <TextBlock Text="覆盖所选参数，保留各图的裁切和蒙版。可逐张撤销。" Foreground="#A7AFBD" TextWrapping="Wrap" Margin="0,4,0,8" />
                     <Button x:Name="Sync" Background="#335F9E" Click="OnSync" />
-                    <Border Height="1" Background="#30353D" Margin="0,18" />
+                    <Border Height="1" Background="#30353D" Margin="0,14" />
                     <TextBlock Text="导出各自的修改版" FontSize="15" FontWeight="SemiBold" />
                     <CheckBox x:Name="IncludeSource" Content="同时导出当前照片" Checked="OnSelection" Unchecked="OnSelection" />
-                    <TextBlock Text="使用各图现有调整。默认全尺寸 PNG 无损编码，跳过同名冲突。" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,10" />
+                    <TextBlock Text="使用各图现有调整。默认全尺寸 PNG 无损编码，跳过同名冲突。" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,6" />
                     <CheckBox x:Name="JpegOutput" Content="改用 JPEG（8 位有损，质量 95）" />
-                    <Button x:Name="Export" Click="OnExport" />
+                    <Button x:Name="Export" Click="OnExport" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

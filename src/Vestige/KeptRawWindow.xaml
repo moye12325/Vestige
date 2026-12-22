@@ -5,6 +5,14 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource Paper}"
         Foreground="{DynamicResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
         Closing="OnClosing" PreviewKeyDown="OnKeyDown">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+        </ResourceDictionary>
+    </Window.Resources>
     <DockPanel Margin="22">
         <StackPanel DockPanel.Dock="Top">
             <TextBlock Text="复制保留 JPG 对应的 RAW" FontWeight="SemiBold" FontSize="21" />
@@ -16,7 +24,8 @@
                 <Button x:Name="RefreshButton" DockPanel.Dock="Right" Style="{DynamicResource ToolButton}"
                         Content="重新复查" Click="OnRefresh" Margin="10,0,0,0" IsEnabled="False" />
                 <TextBox x:Name="Destination" IsReadOnly="True" VerticalContentAlignment="Center"
-                         Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" Padding="8,4"
+                         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}"
+                         BorderBrush="{DynamicResource Line}" Padding="10,6"
                          Text="请选择供 Lightroom 导入的目录" AutomationProperties.Name="目标目录" />
             </DockPanel>
             <TextBlock x:Name="Summary" Margin="0,16,0,10" FontWeight="SemiBold" TextWrapping="Wrap"
@@ -31,7 +40,7 @@
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Insufficient}" Value="True">
-                                <Setter Property="Foreground" Value="#993C13" />
+                                <Setter Property="Foreground" Value="#FF9F89" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
                             </DataTrigger>
                         </Style.Triggers>
@@ -41,18 +50,19 @@
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
             <ProgressBar x:Name="ProgressBar" Height="4" Margin="0,10,0,0" Foreground="{DynamicResource Accent}"
-                         Visibility="Collapsed" Maximum="1" />
+                         Background="#2E333C" BorderThickness="0" Visibility="Collapsed" Maximum="1" />
             <TextBlock x:Name="Status" Margin="0,10,0,0" TextWrapping="Wrap" MaxHeight="65"
                        Foreground="{DynamicResource Muted}" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
                 <Button x:Name="CancelButton" Content="关闭" MinWidth="98" Style="{DynamicResource ToolButton}"
                         Click="OnCancel" Margin="0,0,10,0" />
                 <Button x:Name="ConfirmButton" Content="确认复制" MinWidth="150" IsEnabled="False" Click="OnConfirm"
-                        Style="{DynamicResource ToolButton}" Background="{DynamicResource Accent}" Foreground="White" />
+                        Style="{DynamicResource ToolButton}" Background="#315FA1" Foreground="White" FontWeight="SemiBold" />
             </StackPanel>
         </StackPanel>
         <TextBox x:Name="FileList" AutomationProperties.Name="复查清单与复制结果" IsReadOnly="True" AcceptsReturn="True"
                  TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                 Padding="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" />
+                 Padding="12" Background="#16181C" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}"
+                 BorderBrush="{DynamicResource Line}" />
     </DockPanel>
 </Window>

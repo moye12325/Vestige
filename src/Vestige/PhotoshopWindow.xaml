@@ -7,14 +7,26 @@
         FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
         Loaded="OnLoaded" Closing="OnClosing">
     <Window.Resources>
-        <Style x:Key="PathText" TargetType="TextBox">
-            <Setter Property="IsReadOnly" Value="True" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="18,5,0,0" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+            <Style TargetType="RadioButton">
+                <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Cursor" Value="Hand" />
+            </Style>
+            <Style x:Key="PathText" TargetType="TextBox">
+                <Setter Property="IsReadOnly" Value="True" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Margin" Value="20,5,0,0" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <DockPanel Margin="24,20">
         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -23,7 +35,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
                 <Button x:Name="CancelButton" Content="取消" IsCancel="True" Style="{DynamicResource ToolButton}" />
                 <Button x:Name="ConfirmButton" Content="用 Photoshop 打开" Click="OnConfirm" IsEnabled="False"
-                        Margin="10,0,0,0" Style="{DynamicResource ToolButton}" Background="{DynamicResource Accent}" Foreground="White" />
+                        Margin="10,0,0,0" Style="{DynamicResource ToolButton}" Background="#315FA1" Foreground="White" FontWeight="SemiBold" />
             </StackPanel>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -31,7 +43,7 @@
                 <TextBlock Text="选择要打开的原文件" FontSize="20" FontWeight="SemiBold" />
                 <TextBlock Text="请核对完整路径。若要保留原件，请在 Photoshop 中另存副本。" TextWrapping="Wrap"
                            Foreground="{DynamicResource Muted}" Margin="0,6,0,14" />
-                <Border Background="{DynamicResource Surface}" CornerRadius="6" Padding="14">
+                <Border Background="#202329" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="14">
                     <StackPanel>
                         <RadioButton x:Name="JpegOption" Content="当前 JPG" GroupName="Target" Checked="OnSelected" IsEnabled="False" />
                         <TextBox x:Name="JpegPath" Style="{StaticResource PathText}" AutomationProperties.Name="JPG 路径" />

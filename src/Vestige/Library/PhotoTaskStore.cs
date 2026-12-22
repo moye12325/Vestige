@@ -153,12 +153,14 @@ internal static class PhotoTaskRecovery
 
     internal static PhotoTaskRecord Capture(PhotoTaskRecord task, PhotoBatch batch)
     {
-        var sourceDigests = task.Items.ToDictionary(item => item.FullPath, item => item.SourceDigest,
+        var saved = task.Items.ToDictionary(item => item.FullPath, StringComparer.OrdinalIgnoreCase);
+        var sourceDigests = saved.ToDictionary(item => item.Key, item => item.Value.SourceDigest,
             StringComparer.OrdinalIgnoreCase);
         var items = batch.Snapshot().Select(item => new PhotoTaskItem(
             item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
             item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
-            item.Output?.Path, item.Error, item.Output?.Warning, sourceDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
+            item.Output?.Path ?? saved.GetValueOrDefault(item.File.FullPath)?.OutputPath,
+            item.Error, item.Output?.Warning, sourceDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
         return task with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
     }
 
@@ -167,7 +169,7 @@ internal static class PhotoTaskRecovery
     {
         using JsonDocument payload = JsonDocument.Parse(task.Payload);
         JsonElement root = payload.RootElement;
-        Func<PhotoFile, int, CancellationToken, Task<BatchOutput>> process;
+        Func<PhotoFile, int, CancellationToken, string?, Task<BatchOutput>> process;
         if (task.Operation is "批量调色同步" or "批量调色导出")
         {
             bool sync = root.GetProperty("Sync").GetBoolean();
@@ -176,7 +178,7 @@ internal static class PhotoTaskRecovery
             using var recipe = new MemoryStream(Convert.FromBase64String(root.GetProperty("Settings").GetString()!));
             DevelopSettings settings = DevelopRecipe.Decode(recipe);
             var batch = new DevelopBatch(DevelopArchive.Local);
-            process = async (file, _, cancellation) =>
+            process = async (file, _, cancellation, preferredOutputPath) =>
             {
                 if (sync)
                 {
@@ -184,7 +186,7 @@ internal static class PhotoTaskRecovery
                     return new BatchOutput();
                 }
                 string output = await batch.ExportAsync(file, task.OutputDirectory!, cancellation,
-                    jpeg: jpeg, managed: true);
+                    jpeg: jpeg, managed: true, preferredOutputPath: preferredOutputPath);
                 return new BatchOutput(output);
             };
         }
@@ -203,26 +205,48 @@ internal static class PhotoTaskRecovery
             string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
                 ?? throw new InvalidDataException("装裱任务缺少输出目录。");
             var save = new ManagedPhotoSave(ProcessedLibrary.Local);
-            process = async (file, number, cancellation) =>
+            process = async (file, number, cancellation, preferredOutputPath) =>
             {
-                string name = Path.GetFileName(FrameExport.ManagedDestination(file, directory, jpeg));
+                string name = Path.GetFileName(preferredOutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg));
                 var result = await save.SaveAsync(directory, file.FullPath, ProcessedKind.Frame, name,
                     (target, saveToken) => FrameExport.SaveToAsync(file, style with { Number = number },
-                        target, saveToken), cancellation);
+                        target, saveToken), cancellation, preferredOutputPath);
                 return new BatchOutput(result.Path, result.Warning);
             };
         }
         else throw new InvalidDataException($"不支持恢复此类任务：{task.Operation}");
 
-        PhotoTaskRecord durableTask = task;
-        Func<PhotoFile, int, CancellationToken, Task<BatchOutput>> operation = process;
-        process = async (file, number, cancellation) =>
+        PhotoTaskRecord durableTask = await ReconcilePublishedOutputsAsync(task, store, token);
+        Func<PhotoFile, int, CancellationToken, string?, Task<BatchOutput>> operation = process;
+        process = async (file, number, cancellation, preferredOutputPath) =>
         {
             string digest = await PhotoTaskFingerprint.ComputeAsync(file.FullPath, cancellation);
-            string? expected = durableTask.Items.Single(item =>
-                string.Equals(item.FullPath, file.FullPath, StringComparison.OrdinalIgnoreCase)).SourceDigest;
+            PhotoTaskItem item = durableTask.Items.Single(item =>
+                string.Equals(item.FullPath, file.FullPath, StringComparison.OrdinalIgnoreCase));
+            string? expected = item.SourceDigest;
             if (expected != null && !string.Equals(expected, digest, StringComparison.Ordinal))
                 throw new IOException("源文件内容在任务中断后发生变化，已停止处理此项。");
+            string? target = preferredOutputPath;
+            if (task.Operation == "批量调色导出" && target == null)
+            {
+                bool jpeg = root.GetProperty("Jpeg").GetBoolean();
+                target = item.OutputPath ?? new ManagedPhotoSave(ProcessedLibrary.Local).PlanTarget(task.OutputDirectory!, file.FullPath,
+                    ProcessedKind.Develop, DevelopExport.Name(file, jpeg));
+            }
+            else if (task.Operation == "批量装裱导出" && target == null)
+            {
+                bool jpeg = root.GetProperty("Jpeg").GetBoolean();
+                string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
+                    ?? throw new InvalidDataException("装裱任务缺少输出目录。");
+                target = item.OutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg);
+            }
+            if (target != null && item.OutputPath != target)
+            {
+                var items = durableTask.Items.Select(saved => string.Equals(saved.FullPath, file.FullPath,
+                    StringComparison.OrdinalIgnoreCase) ? saved with { OutputPath = target } : saved).ToArray();
+                durableTask = durableTask with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
+                store.Save(durableTask);
+            }
             if (expected == null)
             {
                 var items = durableTask.Items.Select(item => string.Equals(item.FullPath, file.FullPath,
@@ -230,10 +254,11 @@ internal static class PhotoTaskRecovery
                 durableTask = durableTask with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
                 store.Save(durableTask);
             }
-            return await operation(file, number, cancellation);
+            return await operation(file, number, cancellation, target);
         };
 
-        PhotoBatch recovered = Rebuild(durableTask, process);
+        PhotoBatch recovered = Rebuild(durableTask, (file, number, cancellation) =>
+            process(file, number, cancellation, null));
         await recovered.RunWithProgressAsync(token, task.Operation, task.OutputDirectory, update =>
         {
             if (update.Phase == "项目已完成") store.Save(Capture(durableTask, recovered));
@@ -241,5 +266,31 @@ internal static class PhotoTaskRecovery
         });
         store.Save(Capture(durableTask, recovered));
         return recovered;
+    }
+
+    private static async Task<PhotoTaskRecord> ReconcilePublishedOutputsAsync(PhotoTaskRecord task,
+        PhotoTaskStore store, CancellationToken token)
+    {
+        var items = task.Items.ToArray();
+        bool changed = false;
+        foreach (int index in Enumerable.Range(0, items.Length))
+        {
+            PhotoTaskItem item = items[index];
+            if (item.Status != "pending" || string.IsNullOrWhiteSpace(item.OutputPath) ||
+                !File.Exists(item.OutputPath)) continue;
+            token.ThrowIfCancellationRequested();
+            if (new FileInfo(item.OutputPath).Length <= 0) continue;
+            if (item.SourceDigest != null)
+            {
+                string current = await PhotoTaskFingerprint.ComputeAsync(item.FullPath, token);
+                if (!string.Equals(current, item.SourceDigest, StringComparison.Ordinal)) continue;
+            }
+            items[index] = item with { Status = "succeeded", Error = null };
+            changed = true;
+        }
+        if (!changed) return task;
+        var reconciled = task with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
+        store.Save(reconciled);
+        return reconciled;
     }
 }

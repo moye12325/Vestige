@@ -163,4 +163,36 @@ public sealed class PhotoTaskStoreTests
         Assert.AreEqual(1, resumed.Failed);
         StringAssert.Contains(resumed.Rows.Single(), "内容在任务中断后发生变化");
     }
+
+    [TestMethod]
+    public async Task RecoveryRegistersReservedOutputWithoutRunningTheOperationAgain()
+    {
+        using var ws = new TestWorkspace();
+        string source = ws.CreateFile("source.jpg");
+        string output = ws.CreateFile("output.jpg");
+        string digest = await PhotoTaskFingerprint.ComputeAsync(source, CancellationToken.None);
+        var info = new FileInfo(source);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var task = new PhotoTaskRecord("published", "批量调色导出", ws.Root,
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Sync = false,
+                Groups = (int)SyncGroup.Tones,
+                Jpeg = false,
+                Settings = Convert.ToBase64String(DevelopRecipe.Encode(new DevelopSettings())),
+                Source = source
+            }), now, now,
+            [new("source.jpg", source, info.Length, info.LastWriteTimeUtc.Ticks, "pending",
+                OutputPath: output, SourceDigest: digest)]);
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        store.Save(task);
+        byte[] originalOutput = File.ReadAllBytes(output);
+
+        PhotoBatch resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, CancellationToken.None);
+
+        Assert.AreEqual(1, resumed.Succeeded);
+        Assert.AreEqual(0, resumed.Failed);
+        CollectionAssert.AreEqual(originalOutput, File.ReadAllBytes(output));
+        Assert.IsEmpty(store.LoadPending());
+    }
 }

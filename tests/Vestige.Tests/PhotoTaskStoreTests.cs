@@ -1,4 +1,5 @@
 using Vestige.Library;
+using Vestige.Imaging;
 
 namespace Vestige.Tests;
 
@@ -114,5 +115,52 @@ public sealed class PhotoTaskStoreTests
         Assert.IsFalse(portrait.Contains("sensitive-recipe-payload", StringComparison.Ordinal));
         StringAssert.Contains(portrait, "portrait.jpg");
         StringAssert.Contains(portrait, "gallery-a");
+    }
+
+    [TestMethod]
+    public async Task TaskFingerprintDetectsContentChangesWithIdenticalLengthAndTimestamp()
+    {
+        using var ws = new TestWorkspace();
+        string path = ws.CreateFile("source.jpg");
+        DateTime modified = File.GetLastWriteTimeUtc(path);
+        string before = await PhotoTaskFingerprint.ComputeAsync(path, CancellationToken.None);
+        File.WriteAllBytes(path, [7, 6, 5]);
+        File.SetLastWriteTimeUtc(path, modified);
+
+        string after = await PhotoTaskFingerprint.ComputeAsync(path, CancellationToken.None);
+
+        Assert.AreNotEqual(before, after);
+        Assert.AreEqual(3L, new FileInfo(path).Length);
+        Assert.AreEqual(modified.Ticks, File.GetLastWriteTimeUtc(path).Ticks);
+    }
+
+    [TestMethod]
+    public async Task ResumedTaskRejectsChangedSourceEvenWhenMetadataMatches()
+    {
+        using var ws = new TestWorkspace();
+        string path = ws.CreateFile("source.jpg");
+        var info = new FileInfo(path);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        string digest = await PhotoTaskFingerprint.ComputeAsync(path, CancellationToken.None);
+        var task = new PhotoTaskRecord("resume", "批量调色同步", null,
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Sync = true,
+                Groups = (int)SyncGroup.Tones,
+                Jpeg = false,
+                Settings = Convert.ToBase64String(DevelopRecipe.Encode(new DevelopSettings())),
+                Source = path
+            }), now, now,
+            [new("source.jpg", path, info.Length, info.LastWriteTimeUtc.Ticks, "pending", SourceDigest: digest)]);
+        File.WriteAllBytes(path, [7, 6, 5]);
+        File.SetLastWriteTimeUtc(path, new DateTime(info.LastWriteTimeUtc.Ticks, DateTimeKind.Utc));
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        store.Save(task);
+
+        PhotoBatch resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, CancellationToken.None);
+
+        Assert.AreEqual(0, resumed.Succeeded);
+        Assert.AreEqual(1, resumed.Failed);
+        StringAssert.Contains(resumed.Rows.Single(), "内容在任务中断后发生变化");
     }
 }

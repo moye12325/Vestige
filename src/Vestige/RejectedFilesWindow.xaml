@@ -1,4 +1,4 @@
-<Window x:Class="Vestige.RejectedFilesWindow"
+<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.RejectedFilesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="复查淘汰项" Width="850" Height="620" MinWidth="640" MinHeight="440"
@@ -8,7 +8,7 @@
         <StackPanel DockPanel.Dock="Top">
             <TextBlock x:Name="Summary" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock x:Name="Explanation" Margin="0,10,0,16" TextWrapping="Wrap"
-                       Text="请逐项核对下方完整路径。确认后，JPG 与唯一匹配的 RAW 将移入 Windows 回收站。配对歧义、RAW 已保留或文件变化的整组跳过。撤销标记不能恢复文件，请使用 Windows 回收站恢复。" />
+                       Text="本次复查整个目录中的淘汰项，不限当前勾选或筛选。标记淘汰不会移动文件。请核对完整路径：确认后仅将列出的本地固定磁盘 JPG/JPEG 及唯一匹配的 RAW 移入 Windows 回收站，不会永久删除。Ctrl+Z 只撤销标记，恢复文件请使用系统回收站。" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="CancelButton" Content="取消" Width="90" Margin="0,0,10,0" IsCancel="True" Style="{StaticResource ToolButton}" />

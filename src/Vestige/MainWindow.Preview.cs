@@ -17,6 +17,7 @@ public partial class MainWindow
     private PhotoTile? previewTile;
     private PhotoTile? rightPreviewTile;
     private PreviewPane? activePreview;
+    private (WindowStyle Style, ResizeMode Resize, WindowState State)? beforeFullScreen;
 
     private void OnPhotoMouseDown(object sender, MouseButtonEventArgs e)
     {
@@ -63,7 +64,7 @@ public partial class MainWindow
             return;
         if (openPreview)
         {
-            tile.SetChecked(checkedBeforeClick);
+            SetTileChecked(tile, checkedBeforeClick);
             lastPhotoClick = null;
             OpenPreview(tile);
         }
@@ -71,7 +72,7 @@ public partial class MainWindow
         {
             checkedBeforeClick = tile.IsChecked;
             lastPhotoClick = tile;
-            tile.SetChecked(!tile.IsChecked);
+            SetTileChecked(tile, !tile.IsChecked);
         }
         UpdateReviewControls();
     }
@@ -93,17 +94,93 @@ public partial class MainWindow
 
     private void InitializePreview()
     {
-        LeftPreview.CenterChanged += SynchronizePreviewCenter;
-        RightPreview.CenterChanged += SynchronizePreviewCenter;
-        LeftPreview.DecisionRequested += MarkInPreview;
-        RightPreview.DecisionRequested += MarkInPreview;
+        foreach (var pane in new[] { LeftPreview, RightPreview })
+        {
+            pane.ViewChanged += OnPreviewViewChanged;
+            pane.DecisionRequested += MarkInPreview;
+            pane.FullScreenRequested += TogglePreviewFullScreen;
+        }
+        LeftPreview.NavigateRequested += NavigatePreview;
+        PreviewUndoButton.Click += (_, _) => RefreshComparisonDecisions();
+    }
+
+    private void UpdatePreviewNavigation()
+    {
+        bool single = rightPreviewTile is null;
+        int index = startIndex + PhotoGrid.SelectedIndex;
+        PreviewTitle.Text = single ? $"大图浏览  {index + 1:N0} / {photos.Length:N0}" : "并排对比";
+        PreviewShortcutHint.Visibility = single ? Visibility.Visible : Visibility.Collapsed;
+        LeftPreview.Navigation.Visibility = single ? Visibility.Visible : Visibility.Collapsed;
+        LeftPreview.PreviousPhoto.IsEnabled = index > 0;
+        LeftPreview.NextPhoto.IsEnabled = index + 1 < photos.Length;
+    }
+
+    private void NavigatePreview(int delta)
+    {
+        if (previewTile is null || rightPreviewTile is not null || recycling || scanRequest is not null) return;
+        int current = startIndex + PhotoGrid.SelectedIndex;
+        int target = Math.Clamp(current + delta, 0, photos.Length - 1);
+        if (target == current) return;
+        if (target < startIndex || target >= startIndex + tiles.Length)
+            ShowPage(target / PageSize, target);
+        else
+            PhotoGrid.SelectedIndex = target - startIndex;
+        if (CurrentTile is not { } next) return;
+        previewTile.PropertyChanged -= OnPreviewTileChanged;
+        previewTile = next;
+        next.PropertyChanged += OnPreviewTileChanged;
+        LeftPreview.Open(thumbnails, next.File, next.Image, next.Decision, activeReviewFolder is not null, includeRaw);
+        UpdatePreviewNavigation();
+        SetActivePreview(LeftPreview);
+        LeftPreview.FocusImage();
+    }
+
+    private void SetViewerTools(bool visible)
+    {
+        var state = visible ? Visibility.Visible : Visibility.Collapsed;
+        ViewerHeader.Visibility = ViewerFooter.Visibility = state;
+        LeftPreview.PhotoHeader.Visibility = LeftPreview.PhotoFooter.Visibility = state;
+        RightPreview.PhotoHeader.Visibility = RightPreview.PhotoFooter.Visibility = state;
+        if (!visible) activePreview?.FocusImage();
+    }
+
+    private void OnPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (beforeFullScreen != null && ViewerHeader.Visibility != Visibility.Visible &&
+            e.LeftButton == MouseButtonState.Released && e.GetPosition(PreviewPanel).Y <= 6)
+            SetViewerTools(true);
+    }
+
+    private void TogglePreviewFullScreen()
+    {
+        if (beforeFullScreen is { } saved)
+        {
+            WindowState = WindowState.Normal;
+            WindowStyle = saved.Style;
+            ResizeMode = saved.Resize;
+            WindowState = saved.State;
+            beforeFullScreen = null;
+        }
+        else
+        {
+            beforeFullScreen = (WindowStyle, ResizeMode, WindowState);
+            WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+        }
+        SetViewerTools(beforeFullScreen == null);
+        LeftPreview.FullScreenButton.Content = RightPreview.FullScreenButton.Content =
+            beforeFullScreen is null ? "全屏" : "退出全屏";
+        activePreview?.FocusImage();
     }
 
     private void OnCompare(object sender, RoutedEventArgs e) => OpenComparison();
 
     private void OpenComparison()
     {
-        PhotoTile[] selected = tiles.Where(tile => tile.IsChecked).ToArray();
+        PhotoTile[] selected = allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file)))
+            .Select(file => new PhotoTile(file, GetDecision(file))).ToArray();
         if (selected.Length == 2)
             OpenPreview(selected[0], selected[1]);
     }
@@ -118,7 +195,7 @@ public partial class MainWindow
         tile.PropertyChanged += OnPreviewTileChanged;
         if (right is not null)
             right.PropertyChanged += OnPreviewTileChanged;
-        PreviewTitle.Text = right is null ? "大图浏览" : "并排对比";
+        UpdatePreviewNavigation();
         PreviewMessage.Text = "";
         PreviewUndoButton.IsEnabled = undo.Count > 0;
         RightPreview.Visibility = right is null ? Visibility.Collapsed : Visibility.Visible;
@@ -140,6 +217,7 @@ public partial class MainWindow
     {
         if (recycling && restoreGrid)
             return;
+        if (beforeFullScreen is not null && IsLoaded) TogglePreviewFullScreen();
         if (previewTile is { } left)
             left.PropertyChanged -= OnPreviewTileChanged;
         if (rightPreviewTile is { } right)
@@ -152,6 +230,7 @@ public partial class MainWindow
         RightPreview.Reset();
         PreviewPanel.Visibility = Visibility.Collapsed;
         Workspace.IsEnabled = true;
+        UpdatePhotoshopControls();
         if (!restoreGrid)
             return;
         if (filter != ReviewFilter.All)
@@ -168,11 +247,7 @@ public partial class MainWindow
         if (photos.SequenceEqual(updated))
             return;
 
-        var checks = tiles.Where(tile => tile.IsChecked).Select(tile => tile.File).ToHashSet();
         ShowFiltered(anchor, page);
-        foreach (var tile in tiles)
-            if (checks.Contains(tile.File))
-                tile.SetChecked(true);
         UpdateReviewControls();
     }
 
@@ -191,8 +266,18 @@ public partial class MainWindow
     {
         SetActivePreview(pane);
         var tile = ReferenceEquals(pane, LeftPreview) ? previewTile : rightPreviewTile;
-        if (tile is not null)
-            Mark(decision, tile);
+        bool advance = tile is not null && Mark(decision, tile);
+        RefreshComparisonDecisions();
+        if (advance && rightPreviewTile is null)
+            NavigatePreview(1);
+    }
+
+    // Comparison can include off-page files, so its tiles are independent of the grid.
+    private void RefreshComparisonDecisions()
+    {
+        if (rightPreviewTile is null || previewTile is null) return;
+        previewTile.SetDecision(GetDecision(previewTile.File));
+        rightPreviewTile.SetDecision(GetDecision(rightPreviewTile.File));
     }
 
     private void OnPreviewPaneFocused(object sender, KeyboardFocusChangedEventArgs e) =>
@@ -206,6 +291,7 @@ public partial class MainWindow
         if (previewTile is null)
             return;
         activePreview = pane;
+        UpdatePhotoshopControls();
         LeftPreview.SetActive(ReferenceEquals(pane, LeftPreview));
         RightPreview.SetActive(ReferenceEquals(pane, RightPreview));
         UpdateZoomButtons();
@@ -216,71 +302,88 @@ public partial class MainWindow
 
     private void SetPreviewZoom(bool actual)
     {
-        if (activePreview is not { } pane)
-            return;
+        if (activePreview is not { } pane) return;
         pane.SetZoom(actual);
-        if (rightPreviewTile is not null && SyncPreview.IsChecked == true)
-        {
-            var other = OtherPane(pane);
-            other.SetCenter(pane.Center);
-            other.SetZoom(actual);
-        }
-        UpdateZoomButtons();
+        OnPreviewViewChanged(pane);
         pane.FocusImage();
     }
 
     private void UpdateZoomButtons()
     {
-        FitPreviewButton.IsEnabled = activePreview?.IsActualSize == true;
+        FitPreviewButton.IsEnabled = activePreview?.IsFit == false;
         ActualPreviewButton.IsEnabled = activePreview?.IsActualSize == false;
     }
 
     private void OnSyncPreview(object sender, RoutedEventArgs e)
     {
         if (activePreview is { } pane && rightPreviewTile is not null)
-            SetPreviewZoom(pane.IsActualSize);
+            OtherPane(pane).MatchView(pane);
     }
 
     private PreviewPane OtherPane(PreviewPane pane) => ReferenceEquals(LeftPreview, pane) ? RightPreview : LeftPreview;
 
-    private void SynchronizePreviewCenter(PreviewPane pane)
+    private void OnPreviewViewChanged(PreviewPane pane)
     {
+        if (!ReferenceEquals(activePreview, pane)) SetActivePreview(pane);
+        else UpdateZoomButtons();
         if (rightPreviewTile is not null && SyncPreview.IsChecked == true)
-            OtherPane(pane).SetCenter(pane.Center);
+            OtherPane(pane).MatchView(pane);
     }
 
     private void HandlePreviewKey(KeyEventArgs e)
     {
-        if (recycling)
+        if (recycling || activePreview is not { } pane)
         {
             e.Handled = true;
             return;
         }
+        var modifiers = Keyboard.Modifiers;
         if (e.Key == Key.Escape)
         {
-            ClosePreview();
+            if (beforeFullScreen is not null) TogglePreviewFullScreen();
+            else ClosePreview();
         }
-        else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control)
+        else if (e.Key == Key.Z && modifiers == ModifierKeys.Control)
         {
             UndoMark();
+            RefreshComparisonDecisions();
         }
-        else if (Keyboard.Modifiers == ModifierKeys.None && activePreview is { } pane)
+        else if ((modifiers & ~(ModifierKeys.Shift | ModifierKeys.Control)) == 0 &&
+                 e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus)
+            pane.ZoomBy(e.Key is Key.Add or Key.OemPlus ? 120 : -120);
+        else if (modifiers is ModifierKeys.None or ModifierKeys.Control && e.Key is Key.D0 or Key.NumPad0)
+            SetPreviewZoom(false);
+        else if (modifiers is ModifierKeys.None or ModifierKeys.Control && e.Key is Key.D1 or Key.NumPad1)
+            SetPreviewZoom(true);
+        else if (modifiers == ModifierKeys.None)
         {
             if (e.Key is Key.P or Key.X or Key.U)
-                MarkInPreview(pane, e.Key == Key.P ? Decision.Kept : e.Key == Key.X ? Decision.Rejected : Decision.Pending);
+            {
+                if (!e.IsRepeat) MarkInPreview(pane, e.Key == Key.P ? Decision.Kept : e.Key == Key.X ? Decision.Rejected : Decision.Pending);
+            }
             else if (e.Key == Key.F)
                 SetPreviewZoom(false);
-            else if (e.Key is Key.D1 or Key.NumPad1)
-                SetPreviewZoom(true);
+            else if (beforeFullScreen != null && (e.Key == Key.H || e.Key == Key.Tab && ViewerHeader.Visibility != Visibility.Visible))
+            {
+                if (!e.IsRepeat) SetViewerTools(ViewerHeader.Visibility != Visibility.Visible);
+            }
+            else if (rightPreviewTile is null && e.Key is Key.Home or Key.End)
+                NavigatePreview(e.Key == Key.Home ? -photos.Length : photos.Length);
+            else if (e.Key == Key.F11)
+            {
+                if (!e.IsRepeat) TogglePreviewFullScreen();
+            }
+            else if (rightPreviewTile is null && (e.Key is Key.PageUp or Key.PageDown ||
+                     pane.IsFit && e.Key is Key.Left or Key.Right))
+                NavigatePreview(e.Key is Key.PageUp or Key.Left ? -1 : 1);
             else if (rightPreviewTile is not null && e.Key == Key.S)
                 SyncPreview.IsChecked = SyncPreview.IsChecked != true;
             else if (rightPreviewTile is not null && (e.Key is Key.OemOpenBrackets or Key.OemCloseBrackets))
                 (e.Key == Key.OemOpenBrackets ? LeftPreview : RightPreview).FocusImage();
-            else if (!pane.IsKeyboardFocusWithin || !pane.Pan(e.Key))
+            else if (!pane.Pan(e.Key))
                 return;
         }
-        else
-            return;
+        else return;
         e.Handled = true;
     }
 }

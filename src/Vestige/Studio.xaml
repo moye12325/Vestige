@@ -1,0 +1,86 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Buttons.xaml" />
+        <ResourceDictionary Source="StudioControls.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+    <SolidColorBrush x:Key="Paper" Color="#191B1F" />
+    <SolidColorBrush x:Key="Surface" Color="#1C1E22" />
+    <SolidColorBrush x:Key="Ink" Color="#EFF1F5" />
+    <SolidColorBrush x:Key="Muted" Color="#A1A7B1" />
+    <SolidColorBrush x:Key="Line" Color="#303338" />
+    <SolidColorBrush x:Key="Accent" Color="#88B7FF" />
+    <SolidColorBrush x:Key="SelectedPaper" Color="#23354F" />
+    <SolidColorBrush x:Key="StudioInk" Color="#F2F5FC" />
+    <Style x:Key="WorkspaceButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
+        <Setter Property="Background" Value="#292C32" />
+        <Setter Property="Foreground" Value="{StaticResource Ink}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="MinHeight" Value="31" />
+    </Style>
+    <Style TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="#ECECEB" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Row" Background="Transparent" Padding="8,6" CornerRadius="3">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#304567" /></Trigger>
+                        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="#515151" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+        <Setter Property="MinHeight" Value="29" />
+        <Setter Property="Foreground" Value="#ECECEB" />
+        <Setter Property="MaxDropDownHeight" Value="310" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <ToggleButton Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="#26292E" CornerRadius="4">
+                                        <Path Data="M 0,0 L 4,4 8,0" Stroke="#BFD2CD" StrokeThickness="1.4"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    </Border>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <Border x:Name="Outline" BorderThickness="1" CornerRadius="4" IsHitTestVisible="False">
+                            <ContentPresenter x:Name="SelectedItemText" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="7,2,20,2" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Background="#26292E" Foreground="{StaticResource Ink}"
+                                 Padding="0" BorderThickness="0" Margin="8,3,24,3" VerticalContentAlignment="Center" />
+                        <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                            <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                    Background="#303030" BorderBrush="#585858" BorderThickness="1" CornerRadius="4" Padding="3">
+                                <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEditable" Value="True">
+                            <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SelectedItemText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#D9EAE4" /></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#ABC1B9" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

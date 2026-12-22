@@ -1,0 +1,203 @@
+using System.IO;
+using System.Text.Json;
+using Vestige.Imaging;
+
+namespace Vestige.Library;
+
+internal sealed record PhotoTaskItem(
+    string RelativePath,
+    string FullPath,
+    long Length,
+    long ModifiedTicks,
+    string Status,
+    string? OutputPath = null,
+    string? Error = null,
+    string? Warning = null);
+
+internal sealed record PhotoTaskRecord(
+    string Id,
+    string Operation,
+    string? OutputDirectory,
+    string Payload,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    PhotoTaskItem[] Items)
+{
+    internal bool Pending => Items.Any(item => item.Status is "pending" or "failed");
+}
+
+internal sealed class PhotoTaskStore(string directory)
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private readonly string root = Path.GetFullPath(directory);
+    private readonly Lock gate = new();
+
+    internal PhotoTaskStore() : this(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vestige", "tasks")) { }
+
+    internal string DirectoryPath => root;
+
+    internal void Save(PhotoTaskRecord task)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(task.Id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(task.Operation);
+        if (task.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException("任务编号包含无效字符。", nameof(task));
+        Directory.CreateDirectory(root);
+        string target = Path.Combine(root, task.Id + ".json");
+        string pending = target + $".{Guid.NewGuid():N}.tmp";
+        lock (gate)
+        {
+            try
+            {
+                if (File.Exists(target))
+                {
+                    try
+                    {
+                        using var previous = File.OpenRead(target);
+                        if (JsonSerializer.Deserialize<PhotoTaskRecord>(previous, Options) is { } existing &&
+                            string.Equals(existing.Id, task.Id, StringComparison.Ordinal))
+                            task = task with { CreatedAt = existing.CreatedAt };
+                    }
+                    catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
+                }
+                using (var output = File.Create(pending)) JsonSerializer.Serialize(output, task, Options);
+                File.Move(pending, target, overwrite: true);
+            }
+            finally { if (File.Exists(pending)) File.Delete(pending); }
+        }
+    }
+
+    internal PhotoTaskRecord[] LoadPending()
+    {
+        if (!Directory.Exists(root)) return [];
+        var tasks = new List<PhotoTaskRecord>();
+        foreach (string path in Directory.EnumerateFiles(root, "*.json", SearchOption.TopDirectoryOnly))
+        {
+            try
+            {
+                using var input = File.OpenRead(path);
+                if (JsonSerializer.Deserialize<PhotoTaskRecord>(input, Options) is { Pending: true } task)
+                    tasks.Add(task);
+            }
+            catch (IOException) { }
+            catch (JsonException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return tasks.OrderByDescending(task => task.UpdatedAt).ToArray();
+    }
+
+    internal void Remove(string id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        string path = Path.Combine(root, id + ".json");
+        lock (gate)
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+}
+
+internal static class PhotoTaskRecovery
+{
+    internal static PhotoBatch Rebuild(PhotoTaskRecord task,
+        Func<PhotoFile, int, CancellationToken, Task<BatchOutput>> process)
+    {
+        var saved = task.Items.ToDictionary(item => item.FullPath, StringComparer.OrdinalIgnoreCase);
+        var files = task.Items.Select(item => new PhotoFile(item.RelativePath, item.FullPath,
+            item.Length, item.ModifiedTicks)).ToArray();
+        var invalid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (PhotoTaskItem item in task.Items.Where(item => item.Status is "pending" or "failed"))
+        {
+            try
+            {
+                var info = new FileInfo(item.FullPath);
+                if (!info.Exists) invalid[item.FullPath] = "源文件已不存在，已跳过。";
+                else if (info.Length != item.Length || info.LastWriteTimeUtc.Ticks != item.ModifiedTicks)
+                    invalid[item.FullPath] = "源文件在任务中断后发生变化，已跳过。";
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            { invalid[item.FullPath] = $"无法核对源文件，已跳过：{error.Message}"; }
+        }
+
+        var batch = new PhotoBatch(files, process, file => saved[file.FullPath].Status == "skipped" ||
+            invalid.ContainsKey(file.FullPath));
+        batch.Restore(task.Items.Select(item => new PhotoBatch.ItemSnapshot(
+            files.Single(file => string.Equals(file.FullPath, item.FullPath, StringComparison.OrdinalIgnoreCase)),
+            item.Status == "skipped" || invalid.ContainsKey(item.FullPath),
+            item.Status == "succeeded" ? new BatchOutput(item.OutputPath, item.Warning) : null,
+            invalid.GetValueOrDefault(item.FullPath) ?? item.Error)));
+        return batch;
+    }
+
+    internal static PhotoTaskRecord Capture(PhotoTaskRecord task, PhotoBatch batch)
+    {
+        var items = batch.Snapshot().Select(item => new PhotoTaskItem(
+            item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
+            item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
+            item.Output?.Path, item.Error, item.Output?.Warning)).ToArray();
+        return task with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
+    }
+
+    internal static async Task<PhotoBatch> ResumeAsync(PhotoTaskRecord task, PhotoTaskStore store,
+        Action<TaskProgress> progress, CancellationToken token)
+    {
+        using JsonDocument payload = JsonDocument.Parse(task.Payload);
+        JsonElement root = payload.RootElement;
+        Func<PhotoFile, int, CancellationToken, Task<BatchOutput>> process;
+        if (task.Operation is "批量调色同步" or "批量调色导出")
+        {
+            bool sync = root.GetProperty("Sync").GetBoolean();
+            SyncGroup groups = (SyncGroup)root.GetProperty("Groups").GetInt32();
+            bool jpeg = root.GetProperty("Jpeg").GetBoolean();
+            using var recipe = new MemoryStream(Convert.FromBase64String(root.GetProperty("Settings").GetString()!));
+            DevelopSettings settings = DevelopRecipe.Decode(recipe);
+            var batch = new DevelopBatch(DevelopArchive.Local);
+            process = async (file, _, cancellation) =>
+            {
+                if (sync)
+                {
+                    await batch.SyncAsync(file, settings, groups, cancellation);
+                    return new BatchOutput();
+                }
+                string output = await batch.ExportAsync(file, task.OutputDirectory!, cancellation,
+                    jpeg: jpeg, managed: true);
+                return new BatchOutput(output);
+            };
+        }
+        else if (task.Operation == "批量装裱导出")
+        {
+            bool jpeg = root.GetProperty("Jpeg").GetBoolean();
+            FrameStyle style = root.GetProperty("Style").Deserialize<FrameStyle>()
+                ?? throw new InvalidDataException("装裱任务样式记录无效，请重新创建任务。");
+            if (root.TryGetProperty("MarkPng", out JsonElement markElement) && markElement.ValueKind == JsonValueKind.String &&
+                markElement.GetString() is { Length: > 0 } encodedMark)
+            {
+                byte[] markBytes = Convert.FromBase64String(encodedMark);
+                using var markStream = new MemoryStream(markBytes, writable: false);
+                style = style with { Mark = FrameMark.Decode(markStream) };
+            }
+            string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
+                ?? throw new InvalidDataException("装裱任务缺少输出目录。");
+            var save = new ManagedPhotoSave(ProcessedLibrary.Local);
+            process = async (file, number, cancellation) =>
+            {
+                string name = Path.GetFileName(FrameExport.ManagedDestination(file, directory, jpeg));
+                var result = await save.SaveAsync(directory, file.FullPath, ProcessedKind.Frame, name,
+                    (target, saveToken) => FrameExport.SaveToAsync(file, style with { Number = number },
+                        target, saveToken), cancellation);
+                return new BatchOutput(result.Path, result.Warning);
+            };
+        }
+        else throw new InvalidDataException($"不支持恢复此类任务：{task.Operation}");
+
+        PhotoBatch recovered = Rebuild(task, process);
+        await recovered.RunWithProgressAsync(token, task.Operation, task.OutputDirectory, update =>
+        {
+            if (update.Phase == "项目已完成") store.Save(Capture(task, recovered));
+            progress(update);
+        });
+        store.Save(Capture(task, recovered));
+        return recovered;
+    }
+}

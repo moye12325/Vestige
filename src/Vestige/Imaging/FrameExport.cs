@@ -1,0 +1,197 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Vestige.Library;
+
+namespace Vestige.Imaging;
+
+internal static class FrameExport
+{
+    public static string Destination(PhotoFile file, string directory, bool jpeg = false) =>
+        Path.Combine(directory, Path.GetFileNameWithoutExtension(file.FullPath) + (jpeg ? "-装裱.jpg" : "-装裱.png"));
+
+    internal static string ManagedDestination(PhotoFile file, string root, bool jpeg = false, ProcessedLibrary? library = null)
+    {
+        library ??= ProcessedLibrary.Local;
+        string catalogSource = library.ResolveSource(file.FullPath);
+        string stem = Path.GetFileNameWithoutExtension(file.FullPath);
+        string name = stem + "-装裱" + (jpeg ? ".jpg" : ".png");
+        name = ProcessedLibrary.OutputName(catalogSource, ProcessedKind.Frame, name);
+        return ProcessedLibrary.Destination(root, catalogSource, ProcessedKind.Frame, name, Path.GetExtension(name));
+    }
+
+    internal static HashSet<string> ManagedConflicts(PhotoFile[] files, string root, bool jpeg = false, ProcessedLibrary? library = null)
+    {
+        return ConflictingPaths(files.Select(file => ManagedDestination(file, root, jpeg, library)));
+    }
+
+    internal static HashSet<string> ConflictingPaths(IEnumerable<string> paths)
+    {
+        var conflicts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in paths)
+        {
+            if (!seen.Add(path) || File.Exists(path)) conflicts.Add(path);
+        }
+        return conflicts;
+    }
+
+    internal static HashSet<string> Conflicts(PhotoFile[] files, string directory, bool jpeg = false)
+    {
+        var existing = Directory.EnumerateFiles(directory)
+            .Where(PhotoExport.IsPhoto)
+            .Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var conflicts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            string name = Path.GetFileName(Destination(file, directory, jpeg));
+            if (!existing.Add(Path.GetFileNameWithoutExtension(name))) conflicts.Add(name);
+        }
+        return conflicts;
+    }
+
+    public static Task<string> SaveAsync(PhotoFile file, FrameStyle style, string directory, CancellationToken token,
+        string? expectedDigest = null, bool jpeg = false) =>
+        SaveToAsync(file, style, Destination(file, directory, jpeg), token, expectedDigest);
+
+    public static Task<string> SaveToAsync(PhotoFile file, FrameStyle style, string path, CancellationToken token,
+        string? expectedDigest = null) =>
+        PhotoExport.SaveAsync(file, path, photo => FrameRenderer.RenderPrint(photo, style, out _, preserveDepth: PhotoExport.IsPng(path), token: token), token, expectedDigest);
+}
+
+internal static class DevelopExport
+{
+    internal static string Name(PhotoFile file, bool jpeg = false)
+    {
+        string extension = Path.GetExtension(file.Name);
+        string suffix = RawFormats.Supports(extension) ? $"-{extension[1..].ToUpperInvariant()}" : "";
+        return Path.GetFileNameWithoutExtension(file.Name) + suffix + (jpeg ? "-调色.jpg" : "-调色.png");
+    }
+
+    public static Task<string> SaveRawAsync(RawDevelopDecoder raw, DevelopSettings settings, string path,
+        int width, int height, CancellationToken token) =>
+        Task.Run(() =>
+        {
+            settings.Validate();
+            PhotoExport.ValidateTarget(path);
+            return raw.WithFullFrameAsync((file, frame) =>
+            {
+                if (frame.SourceWidth != width || frame.SourceHeight != height)
+                    throw new InvalidDataException("RAW 解码尺寸与预览不一致，无法另存。");
+                var image = DevelopRenderer.Render(frame.Image, settings, token, preserveDepth: PhotoExport.IsPng(path));
+                return PhotoExport.Write(file, image, path, token, frame.Capture);
+            }, token);
+        }, token);
+
+    public static Task<string> SaveAsync(PhotoFile file, DevelopSettings settings, string path, CancellationToken token,
+        string? expectedDigest = null) =>
+        RawFileAssociations.IsJpeg(Path.GetExtension(file.FullPath))
+            ? PhotoExport.SaveAsync(file, path, photo => DevelopRenderer.Render(photo.Image, settings, token), token, expectedDigest)
+            : Task.FromException<string>(new InvalidDataException("此调色入口仅支持 JPEG，请从原片重新调色。"));
+}
+
+internal static class PhotoExport
+{
+    internal static bool IsPng(string path) => Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsPhoto(string path) => IsPng(path) || RawFileAssociations.IsJpeg(Path.GetExtension(path)) ||
+        RawFormats.Supports(Path.GetExtension(path));
+
+    internal static string AvailablePath(string directory, string name)
+    {
+        Directory.CreateDirectory(directory);
+        string stem = Path.GetFileNameWithoutExtension(name);
+        var used = Directory.EnumerateFileSystemEntries(directory).Where(p => IsPhoto(p))
+            .Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (int n = 1; ; n++)
+        {
+            string candidate = n == 1 ? stem : $"{stem} ({n})";
+            if (!used.Contains(candidate)) return Path.Combine(directory, candidate + Path.GetExtension(name));
+        }
+    }
+
+    private static void CheckTarget(string path)
+    {
+        string stem = Path.GetFileNameWithoutExtension(path);
+        var matches = Directory.EnumerateFiles(Path.GetDirectoryName(path)!, stem + ".*");
+        if (matches.Any(candidate => string.Equals(Path.GetFileNameWithoutExtension(candidate), stem, StringComparison.OrdinalIgnoreCase) &&
+            IsPhoto(candidate)))
+            throw new IOException("目标目录已有同名 PNG、JPEG 或 RAW，请更换名称或目录。");
+    }
+
+    private static void Publish(string staging, string path, CancellationToken token)
+    {
+        // Coordinate Vestige instances in this Windows session. Lock the stem only, so
+        // alternate spellings of the same directory cannot bypass the final check.
+        string stem = Path.GetFileNameWithoutExtension(path).ToUpperInvariant();
+        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stem)));
+        using var mutex = new Mutex(false, @"Local\Vestige.Jpeg." + key);
+        try
+        {
+            if (WaitHandle.WaitAny([token.WaitHandle, mutex]) == 0) throw new OperationCanceledException(token);
+        }
+        catch (AbandonedMutexException) { /* The next holder still has to check the directory. */ }
+        try
+        {
+            CheckTarget(path);
+            token.ThrowIfCancellationRequested();
+            File.Move(staging, path, overwrite: false);
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
+    internal static Task<string> SaveAsync(PhotoFile file, string path, Func<FramePhoto, BitmapSource> render, CancellationToken token,
+        string? expectedDigest = null) =>
+        Task.Run(() => Save(file, path, render, token, expectedDigest), token);
+
+    private static string Save(PhotoFile file, string path, Func<FramePhoto, BitmapSource> render, CancellationToken token,
+        string? expectedDigest)
+    {
+        ValidateTarget(path);
+        if (!FramePhoto.Supports(file.FullPath))
+            throw new InvalidDataException("装裱仅支持 JPG / JPEG / PNG 成片。");
+        // Keep the same input handle through publication, including rendering and encoding.
+        using var source = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var photo = FramePhoto.Load(file, source, expectedDigest: expectedDigest);
+        token.ThrowIfCancellationRequested();
+        return Write(file, render(photo), path, token, photo.Capture);
+    }
+
+    internal static void ValidateTarget(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || !(IsPng(path) || RawFileAssociations.IsJpeg(Path.GetExtension(path))))
+            throw new ArgumentException("请选择 PNG 或 JPEG 文件路径。", nameof(path));
+        CheckTarget(path);
+    }
+
+    internal static string Write(PhotoFile file, BitmapSource image, string path, CancellationToken token, CaptureMetadata? capture = null)
+    {
+        token.ThrowIfCancellationRequested();
+        string directory = Path.GetDirectoryName(path)!;
+        BitmapEncoder encoder = IsPng(path) ? new PngBitmapEncoder() : new JpegBitmapEncoder { QualityLevel = 95 };
+        var profiles = new ReadOnlyCollection<ColorContext>([new ColorContext(PixelFormats.Bgra32)]);
+        encoder.Frames.Add(BitmapFrame.Create(image, null, IsPng(path) ? null : capture?.ToJpeg(), profiles));
+        string staging = Path.Combine(directory, $".vestige-{Guid.NewGuid():N}.tmp");
+        bool pending = false;
+        try
+        {
+            using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            {
+                pending = true;
+                encoder.Save(output);
+                if (IsPng(path)) capture?.WritePng(output);
+                output.Flush(true);
+            }
+            FramePhoto.Verify(file);
+            Publish(staging, path, token);
+            pending = false;
+            return path;
+        }
+        finally
+        {
+            if (pending) File.Delete(staging);
+        }
+    }
+}

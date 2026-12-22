@@ -1,0 +1,315 @@
+using System.Runtime.ExceptionServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using System.Windows.Input;
+using Vestige.Imaging;
+
+namespace Vestige.Tests;
+
+[TestClass]
+[DoNotParallelize]
+public sealed class DevelopWindowTests
+{
+    [TestMethod]
+    public void LatestPreviewWinsAndHistoryComparisonAndExportStayInSync()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+            {
+                DevelopWindow? window = null;
+                try
+                {
+                    using var workspace = new TestWorkspace();
+                    var file = FramingTests.Sample(workspace, ramp: true);
+                    var other = FramingTests.Sample(workspace, "filmstrip.jpg");
+                    var broken = FramingTests.Sample(workspace, "broken.jpg");
+                    File.WriteAllText(broken.FullPath, "invalid");
+                    window = new DevelopWindow(file, [file, other, broken])
+                    {
+                        ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual,
+                        Left = -12000, Top = -12000
+                    };
+                    window.Show();
+                    async Task Ready()
+                    {
+                        for (int i = 0; !window.ExportButton.IsEnabled && i < 300; i++) await Task.Delay(10);
+                        Assert.IsTrue(window.ExportButton.IsEnabled, window.Status.Text);
+                    }
+                    await Ready();
+                    var detail = window.DetailImage;
+                    window.ActualZoom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    async Task DetailReady()
+                    {
+                        for (int i = 0; detail.Source == null && i < 300; i++) await Task.Delay(10);
+                        Assert.IsNotNull(detail.Source, window.Status.Text);
+                        Assert.AreEqual(400, ((System.Windows.Media.Imaging.BitmapSource)detail.Source).PixelWidth);
+                        Assert.AreEqual(400d, detail.Width * System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX, .001);
+                    }
+                    await DetailReady();
+                    var firstDetail = detail.Source;
+                    window.Exposure.Value = 42;
+                    Assert.IsNull(detail.Source);
+                    await DetailReady();
+                    Assert.AreNotSame(firstDetail, detail.Source);
+                    window.CropMode.IsChecked = true;
+                    Assert.IsNull(detail.Source);
+                    Assert.AreEqual(Visibility.Visible, window.Preview.Visibility);
+                    window.CropMode.IsChecked = false;
+                    window.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    window.ApplyRecipe(new() { Finish = new() { Grade = new(new(210, 31, 10), default, default, 5) } });
+                    Assert.AreEqual(10d, window.ShadowLift.Value);
+                    window.GradeBalance.Value = -32;
+                    Assert.AreEqual(-32, window.CurrentEdit.Finish.Grade!.Balance);
+                    Assert.AreEqual(210, window.CurrentEdit.Finish.Grade.Shadows.Hue);
+                    window.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.AreEqual(5d, window.GradeBalance.Value);
+                    window.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    window.CurveChannels.SelectedIndex = 2;
+                    Assert.AreEqual(Visibility.Visible, window.PointPanel.Visibility);
+                    var redCurve = new DevelopPointCurve([new(0, 0), new(116, 130), new(255, 255)]);
+                    window.ApplyRecipe(new() { Finish = new() { Points = new() { Red = redCurve } } });
+                    await Ready();
+                    Assert.AreEqual(3, window.KnotMarkers.Children.Count);
+                    window.Exposure.Value = 11;
+                    Assert.AreEqual(redCurve, window.CurrentEdit.Finish.Points!.Red);
+                    window.ResetCurve.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.IsNull(window.CurrentEdit.Finish.Points);
+                    window.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.AreEqual(redCurve, window.CurrentEdit.Finish.Points!.Red);
+                    window.CurveChannels.SelectedIndex = 0;
+                    window.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    window.SideBySide.IsChecked = true;
+                    Assert.AreSame(window.Preview.Source, window.BeforeImage.Source);
+                    window.Texture.Value = -18;
+                    window.Clarity.Value = 32;
+                    window.Dehaze.Value = 12;
+                    window.Vignette.Value = -50;
+                    window.Sharpen.Value = 27;
+                    await Ready();
+                    Assert.AreNotSame(window.Preview.Source, window.BeforeImage.Source);
+                    Assert.AreEqual(new DevelopFinish(27, 0, -50, 0) { Presence = new(-18, 32, 12) }, window.CurrentEdit.Finish);
+                    window.Compare.IsChecked = true;
+                    Assert.IsFalse(window.SideBySide.IsChecked);
+                    window.Compare.IsChecked = false;
+                    window.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    Assert.AreEqual(0d, window.Sharpen.Value);
+                    var nav = (Image)window.FindName("NavigatorImage");
+                    Assert.IsNotNull(nav);
+                    Assert.AreSame(window.Preview.Source, nav.Source);
+                    var vibrance = (Slider)window.FindName("Vibrance");
+                    var band = (ListBox)window.FindName("BandPicker");
+                    var hue = (Slider)window.FindName("BandHue");
+                    var curve = (Slider)window.FindName("CurveLights");
+                    vibrance.Value = 35;
+                    hue.Value = 23;
+                    band.SelectedIndex = 1;
+                    Assert.AreEqual(0d, hue.Value);
+                    hue.Value = -40;
+                    curve.Value = 45;
+                    await Ready();
+                    band.SelectedIndex = 0;
+                    Assert.AreEqual(23d, hue.Value);
+                    Assert.AreEqual(35d, vibrance.Value);
+                    window.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    Assert.AreEqual(0d, curve.Value);
+                    Assert.AreEqual(23d, hue.Value);
+                    var history = (ListBox)window.FindName("EditHistory");
+                    Assert.IsGreaterThan(1, history.Items.Count);
+                    history.SelectedIndex = history.Items.Count - 1;
+                    await Ready();
+                    Assert.AreEqual(0d, vibrance.Value);
+                    Assert.AreEqual(0d, hue.Value);
+                    window.Width = window.MinWidth;
+                    window.Height = window.MinHeight;
+                    window.UpdateLayout();
+                    Assert.IsLessThan(45d, window.CropTools.ActualHeight, "最小窗口下工具栏应保持单行");
+                    foreach (var combo in new[] { window.CropRatio, window.LayerPicker })
+                    {
+                        var ink = (System.Windows.Media.SolidColorBrush)combo.Foreground;
+                        Assert.IsGreaterThan((byte)200, ink.Color.R);
+                        combo.IsDropDownOpen = true;
+                        window.UpdateLayout();
+                        var popup = (System.Windows.Controls.Primitives.Popup)combo.Template.FindName("PART_Popup", combo);
+                        Assert.IsTrue(popup.IsOpen);
+                        Assert.IsNotNull(combo.ItemContainerGenerator.ContainerFromIndex(0));
+                        combo.IsDropDownOpen = false;
+                    }
+                    var panel = (ScrollViewer)window.Adjustments.Children.OfType<ScrollViewer>().Single();
+                    Assert.IsGreaterThan(0d, panel.ScrollableHeight);
+                    panel.ScrollToBottom();
+                    window.UpdateLayout();
+                    Assert.IsGreaterThan(0d, panel.VerticalOffset);
+                    var original = window.Preview.Source;
+                    Assert.IsNotNull(original);
+                    Assert.IsFalse(window.UndoButton.IsEnabled);
+                    window.Exposure.Value = 70;
+                    window.Exposure.Value = 110;
+                    window.Exposure.Value = 120;
+                    Assert.IsFalse(window.ExportButton.IsEnabled);
+                    await Ready();
+                    var edited = window.Preview.Source;
+                    Assert.AreNotSame(original, edited);
+                    Assert.IsTrue(window.ResetButton.IsEnabled);
+                    void ToggleOriginal() => window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,
+                        PresentationSource.FromVisual(window)!, Environment.TickCount, Key.Oem5) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                    ToggleOriginal();
+                    Assert.AreSame(original, window.Preview.Source);
+                    Assert.IsFalse(window.ExportButton.IsEnabled);
+                    ToggleOriginal();
+                    Assert.AreSame(edited, window.Preview.Source);
+                    window.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    Assert.AreSame(original, window.Preview.Source);
+                    window.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    Assert.AreEqual(120d, window.Exposure.Value);
+                    window.RedoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Ready();
+                    Assert.AreEqual(0d, window.Exposure.Value);
+                    window.ApplyRecipe(new(Exposure: -27, Shadows: 38));
+                    await Ready();
+                    Assert.AreEqual(-27d, window.Exposure.Value);
+                    Assert.AreEqual(38d, window.Shadows.Value);
+                    void Click(Button button)
+                    {
+                        Assert.IsTrue(button.IsEnabled, button.Name);
+                        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }
+                    Click(window.RotateButton);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");
+                    window.CropRatio.SelectedIndex = 1;
+                    Click(window.CenterCrop);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 400");
+                    window.Exposure.Value = 70;
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 400");
+                    ToggleOriginal();
+                    Assert.IsFalse(window.RotateButton.IsEnabled);
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 600");
+                    ToggleOriginal();
+                    var square = Path.Combine(workspace.Root, "square.jpg");
+                    var saving = window.ExportAsync(square);
+                    bool canSwitch = window.Filmstrip.IsEnabled;
+                    if (!canSwitch) await saving;
+                    Assert.IsTrue(canSwitch, "Saving must not lock navigation");
+                    Assert.IsTrue(window.Adjustments.IsEnabled);
+                    Assert.IsFalse(window.ExportButton.IsEnabled);
+                    Click(window.NextDevelop);
+                    await saving;
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, other.Name);
+                    var saved = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(square),
+                        System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                    Assert.AreEqual(400, saved.PixelWidth);
+                    Assert.AreEqual(400, saved.PixelHeight);
+                    Click(window.PreviousDevelop);
+                    await Ready();
+                    StringAssert.Contains(window.SaveStatus.Text, "400 × 400");
+                    Click(window.ClearCrop);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");
+                    Assert.AreEqual(70, window.Exposure.Value);
+                    Click(window.UndoButton);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, "400 × 400");
+                    var destination = Path.Combine(workspace.Root, "output.jpg");
+                    await window.ExportAsync(destination);
+                    Assert.IsTrue(File.Exists(destination));
+                    await window.ExportAsync(destination);
+                    Assert.IsTrue(window.ExportButton.IsEnabled);
+                    StringAssert.Contains(window.SaveStatus.Text, "同名");
+                    var localEdit = window.CurrentEdit with
+                    {
+                        Layers = new([new(new DevelopRadialMask(new(.5, .33), .3, .25), new(48, Temperature: 24))])
+                    };
+                    window.ApplyRecipe(localEdit);
+                    await Ready();
+                    window.LayerPicker.SelectedIndex = 1;
+                    window.CropMode.IsChecked = true;
+                    window.ShowMask.IsChecked = true;
+                    Assert.IsFalse(window.CropMode.IsChecked);
+                    StringAssert.Contains(window.Status.Text, "按 O");
+                    for (int i = 0; window.MaskOverlay.Source == null && i < 200; i++) await Task.Delay(10);
+                    Assert.IsNotNull(window.MaskOverlay.Source);
+                    Assert.IsFalse(window.ExportButton.IsEnabled);
+                    var blocked = Path.Combine(workspace.Root, "masked.jpg");
+                    await window.ExportAsync(blocked);
+                    Assert.IsFalse(File.Exists(blocked));
+                    ToggleOriginal();
+                    Assert.IsNull(window.MaskOverlay.Source);
+                    Assert.IsFalse(window.ShowMask.IsChecked);
+                    ToggleOriginal();
+                    window.ShowMask.IsChecked = true;
+                    window.ShowMask.IsChecked = false;
+                    await Task.Delay(60);
+                    Assert.IsNull(window.MaskOverlay.Source);
+                    Assert.IsTrue(window.ExportButton.IsEnabled);
+                    Assert.AreEqual(localEdit, window.CurrentEdit);
+                    var adjusted = Path.Combine(workspace.Root, "adjusted.jpg");
+                    await window.ExportAsync(adjusted);
+                    Assert.IsTrue(File.Exists(adjusted));
+                    CollectionAssert.AreNotEqual(File.ReadAllBytes(destination), File.ReadAllBytes(adjusted));
+                    Click(window.NewSnapshot);
+                    Click(window.CopyDevelop);
+                    Click(window.NextDevelop);
+                    await Ready();
+                    StringAssert.Contains(window.PhotoLabel.Text, other.Name);
+                    Assert.AreEqual(new DevelopSettings(), window.CurrentEdit);
+                    Assert.AreEqual(0, window.Snapshots.Children.Count);
+                    Click(window.PasteDevelop);
+                    await Ready();
+                    Assert.AreEqual(localEdit.Exposure, window.CurrentEdit.Exposure);
+                    Assert.AreEqual(new DevelopCrop(), window.CurrentEdit.Crop);
+                    Assert.AreEqual(0, window.CurrentEdit.Layers.Count);
+                    Click(window.UndoButton);
+                    await Ready();
+                    Assert.AreEqual(new DevelopSettings(), window.CurrentEdit);
+                    window.Exposure.Value = 54;
+                    Click(window.NextDevelop);
+                    for (int i = 0; !window.Filmstrip.IsEnabled && i < 300; i++) await Task.Delay(10);
+                    Assert.IsTrue(window.Filmstrip.IsEnabled);
+                    Assert.IsFalse(window.ExportButton.IsEnabled);
+                    Assert.IsNull(window.Preview.Source);
+                    Assert.AreEqual(0d, window.Exposure.Value);
+                    Click(window.PreviousDevelop);
+                    await Ready();
+                    Assert.AreEqual(54d, window.Exposure.Value);
+                    Click(window.PreviousDevelop);
+                    await Ready();
+                    Assert.AreEqual(1, window.Snapshots.Children.Count);
+                    Assert.AreEqual(localEdit, window.CurrentEdit);
+                    var changed = File.ReadAllBytes(file.FullPath);
+                    changed[^1] ^= 1;
+                    File.WriteAllBytes(file.FullPath, changed);
+                    File.SetLastWriteTimeUtc(file.FullPath, new DateTime(file.ModifiedTicks, DateTimeKind.Utc));
+                    var stale = Path.Combine(workspace.Root, "stale.jpg");
+                    await window.ExportAsync(stale);
+                    Assert.IsFalse(File.Exists(stale));
+                    StringAssert.Contains(window.SaveStatus.Text, "与预览不一致");
+                    window.Shadows.Value = 80;
+                }
+                catch (Exception error) { failure = error; }
+                finally
+                {
+                    window?.Close();
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
+            });
+            Dispatcher.Run();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(20)));
+        if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+}

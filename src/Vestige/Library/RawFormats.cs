@@ -13,5 +13,7 @@ internal static class RawFormats
         ".kdc", ".dcr", ".gpr"
     };
 
+    public static string FileFilter { get; } = string.Join(";", Extensions.Order().Select(ext => "*" + ext));
+
     public static bool Supports(string extension) => Extensions.Contains(extension);
 }

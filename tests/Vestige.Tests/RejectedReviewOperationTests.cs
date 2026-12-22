@@ -6,6 +6,150 @@ namespace Vestige.Tests;
 public sealed class RejectedReviewOperationTests
 {
     [TestMethod]
+    public void RejectedCompanionIsNotAlsoReportedAsRetained()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.nef"));
+        var other = Photo(w.CreateFile("alone.dng"));
+        PhotoFile[] files = [raw, other, jpg];
+        var plan = RejectedReviewOperation.Prepare(w.Root, files,
+            new(null, files.ToDictionary(PhotoIdentity.From, _ => Decision.Rejected)));
+        Assert.AreEqual(raw, plan.Groups.Single(group => group.Image == jpg).Raw);
+        Assert.AreEqual(other, plan.Groups.Single(group => group.Image == other).Image);
+        Assert.IsEmpty(plan.Diagnostics);
+    }
+
+    [TestMethod]
+    [DataRow("alone.dng")]
+    [DataRow("alone.png")]
+    public void RejectedRawOnlyAndNonJpegFilesAreExplicitStandaloneGroups(string name)
+    {
+        using var w = new TestWorkspace();
+        var photo = Photo(w.CreateFile(name));
+        var plan = RejectedReviewOperation.Prepare(w.Root, [photo], Snapshot(photo));
+
+        Assert.HasCount(1, plan.Groups);
+        Assert.AreEqual(photo, plan.Groups[0].Image);
+        Assert.IsTrue(plan.Groups[0].Standalone);
+        Assert.HasCount(1, plan.Groups[0].Files);
+        Assert.IsEmpty(plan.Diagnostics);
+    }
+
+    [TestMethod]
+    public void RejectedRawWithExistingJpegOutsideConfirmedRejectedGroupIsNotRecycledAlone()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.nef"));
+        var snapshot = new ReviewSnapshot(null, new() { [PhotoIdentity.From(raw)] = Decision.Rejected,
+            [PhotoIdentity.From(jpg)] = Decision.Kept });
+
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg, raw], snapshot);
+
+        Assert.IsEmpty(plan.Groups);
+        Assert.IsTrue(plan.Diagnostics.Any(message => message.Contains("关联", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void StandaloneCandidateIsRecheckedAfterConfirmation()
+    {
+        using var w = new TestWorkspace();
+        var raw = Photo(w.CreateFile("alone.dng"));
+        var snapshot = Snapshot(raw);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [raw], snapshot);
+        ChangeWithoutResizing(raw, false);
+        int calls = 0;
+
+        var result = plan.Execute(() => snapshot, _ => { calls++; return []; });
+
+        Assert.AreEqual(0, calls);
+        Assert.IsTrue(result.Single().Skipped);
+        Assert.IsTrue(File.Exists(raw.FullPath));
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void IdenticalLengthAndWriteTimeDoNotAuthorizeReplacement(bool changeRaw, bool replace)
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.cr3"));
+        var snapshot = Snapshot(jpg);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        Assert.HasCount(1, plan.Groups);
+        var target = changeRaw ? raw : jpg;
+        ChangeWithoutResizing(target, replace);
+        Assert.AreEqual(target, Photo(target.FullPath));
+        var result = plan.Execute(() => snapshot, _ => throw new AssertFailedException("Unexpected recycle"));
+        Assert.HasCount(2, result);
+        Assert.IsTrue(result.All(r => !r.Succeeded));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ConfirmationDistinguishesContentEvenWhenAllMetadataMatches(bool changeRaw)
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.cr3"));
+        var snapshot = Snapshot(jpg);
+        RejectedReviewGroup ReadGroup() => RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot).Groups.Single();
+        var before = ReadGroup();
+        ChangeWithoutResizing(changeRaw ? raw : jpg, false);
+        // Simulate a filesystem reporting the very same file ID and change time for both writes.
+        var after = ReadGroup() with { JpegSource = before.JpegSource, RawSource = before.RawSource };
+        Assert.AreNotEqual(before, after);
+    }
+
+    [TestMethod]
+    public void AnUnreadableRawCannotBeApprovedOrRecycledByMetadataAlone()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = w.CreateFile("photo.cr3");
+        var snapshot = Snapshot(jpg);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        Assert.HasCount(1, plan.Groups);
+        using var writer = File.Open(raw, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        var result = plan.Execute(() => snapshot, _ => throw new AssertFailedException("Unexpected recycle"));
+        Assert.HasCount(2, result);
+        Assert.IsTrue(result.All(r => !r.Succeeded));
+        var locked = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        Assert.IsEmpty(locked.Groups);
+        Assert.HasCount(1, locked.Diagnostics);
+    }
+
+    [TestMethod]
+    public void ReplacingJpegWhileRawIsProcessedPreservesNewFile()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var raw = Photo(w.CreateFile("photo.nef"));
+        var snapshot = Snapshot(jpg);
+        var plan = RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot);
+        var result = plan.Execute(() => snapshot, paths =>
+        {
+            Assert.AreEqual(raw.FullPath, paths.Single());
+            ChangeWithoutResizing(jpg, true);
+            return [new(raw.FullPath, true, null)];
+        });
+        Assert.IsTrue(result[0].Succeeded);
+        Assert.IsFalse(result[1].Succeeded);
+    }
+
+    private static void ChangeWithoutResizing(PhotoFile target, bool replace)
+    {
+        if (replace) File.Move(target.FullPath, target.FullPath + ".old");
+        File.WriteAllBytes(target.FullPath, [6, 7, 8]);
+        File.SetLastWriteTimeUtc(target.FullPath, new DateTime(target.ModifiedTicks, DateTimeKind.Utc));
+    }
+
+    [TestMethod]
     public void ChangedRawAfterConfirmationPreventsWholePairFromExecuting()
     {
         using var w = new TestWorkspace();

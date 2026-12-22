@@ -22,6 +22,7 @@ public partial class DevelopBatchWindow : Window
     private string? activeDirectory;
     private readonly PhotoTaskStore taskStore = new();
     private readonly Dictionary<string, string> contentDigests = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> plannedOutputs = new(StringComparer.OrdinalIgnoreCase);
     private string? taskId;
     private string? taskPayload;
     internal HashSet<PhotoFile> Synced { get; } = [];
@@ -81,7 +82,8 @@ public partial class DevelopBatchWindow : Window
         var items = activeBatch.Snapshot().Select(item => new PhotoTaskItem(
             item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
             item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
-            item.Output?.Path, item.Error, item.Output?.Warning, contentDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
+            item.Output?.Path ?? plannedOutputs.GetValueOrDefault(item.File.FullPath), item.Error, item.Output?.Warning,
+            contentDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
         taskStore.Save(new(taskId, activeSync ? "批量调色同步" : "批量调色导出", activeDirectory,
             taskPayload ?? "", now, now, items));
     }
@@ -109,6 +111,14 @@ public partial class DevelopBatchWindow : Window
                     !string.Equals(expected, digest, StringComparison.Ordinal))
                     throw new IOException("源文件内容已变化，请重新选择照片后再处理。");
                 contentDigests[photo.FullPath] = digest;
+                string? target = null;
+                if (!activeSync)
+                {
+                    target = plannedOutputs.GetValueOrDefault(photo.FullPath) ??
+                        ManagedPhotoSave.PlanTarget(activeDirectory!, photo.FullPath, ProcessedKind.Develop,
+                            DevelopExport.Name(photo, jpeg));
+                    plannedOutputs[photo.FullPath] = target;
+                }
                 PersistTask();
                 if (activeSync)
                 {
@@ -119,7 +129,7 @@ public partial class DevelopBatchWindow : Window
                 using var stageProgress = new DispatcherProgressCoalescer<string>(Dispatcher,
                     stage => Report.Text = $"正在整理成片   {photo.Name} · {stage}");
                 var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true,
-                    progress: stageProgress.Report);
+                    progress: stageProgress.Report, preferredOutputPath: target);
                 return new BatchOutput(result);
             });
             PersistTask();

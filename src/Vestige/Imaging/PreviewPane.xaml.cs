@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -16,20 +17,24 @@ public partial class PreviewPane : UserControl
     {
         Interval = TimeSpan.FromMilliseconds(160)
     };
-    private ImageThumbnails? decoder;
+    private PreviewSession? session;
     private PhotoFile? file;
-    private bool includeRaw;
     private CancellationTokenSource? request;
-    private Point center = new(0.5, 0.5);
+    private int sourceWidth, sourceHeight;
     private Point? panStart;
-    private Point panOffset;
-    private bool applyingCenter;
-    private int centerVersion;
-    private Point appliedOffset;
+    private Vector panOffset;
+    private int wheelRemainder;
+    private double? zoom; // null follows fit as the viewport changes, 1 maps physical pixels.
+    private static readonly Point Middle = new(0.5, 0.5);
+    private Size ViewSize => Viewport.RenderSize;
+    private Point Midpoint => new(ViewSize.Width / 2, ViewSize.Height / 2);
 
-    internal bool IsActualSize { get; private set; }
-    internal Point Center => center;
-    internal event Action<PreviewPane>? CenterChanged;
+    internal bool IsActualSize => zoom == 1;
+    internal bool IsFit => zoom is null;
+    internal Point Center { get; private set; } = Middle;
+    internal event Action<PreviewPane>? ViewChanged;
+    internal event Action<int>? NavigateRequested;
+    internal event Action? FullScreenRequested;
     internal event Action<PreviewPane, Decision>? DecisionRequested;
 
     public PreviewPane()
@@ -46,15 +51,19 @@ public partial class PreviewPane : UserControl
         bool canMark, bool includeRaw = false)
     {
         Reset();
-        decoder = thumbnails;
         file = photo;
-        this.includeRaw = includeRaw;
         FileTitle.Text = photo.Name;
         FileTitle.ToolTip = photo.RelativePath;
         System.Windows.Automation.AutomationProperties.SetName(Viewport, photo.Name);
-        FitImage.Source = fallback;
         DecisionButtons.IsEnabled = canMark;
         SetDecision(decision);
+        if (!new ReviewMode(includeRaw).Supports(Path.GetExtension(photo.FullPath)))
+        {
+            Status.Text = "未启用此格式的预览";
+            return;
+        }
+        session = new PreviewSession(thumbnails, photo, includeRaw);
+        SetFallback(fallback);
         _ = LoadAsync();
     }
 
@@ -62,12 +71,15 @@ public partial class PreviewPane : UserControl
     {
         resizeTimer.Stop();
         request?.Cancel();
+        request = null;
+        session = null;
+        wheelRemainder = 0;
+        sourceWidth = sourceHeight = 0;
         file = null;
         EndPan();
-        centerVersion++;
-        applyingCenter = false;
-        center = new Point(0.5, 0.5);
-        IsActualSize = false;
+        Center = Middle;
+        zoom = null;
+        ScaleLabel.Text = "适应";
         EndActualView();
         FitImage.Source = null;
         Status.Text = "";
@@ -75,7 +87,69 @@ public partial class PreviewPane : UserControl
 
     internal void SetFallback(BitmapSource? image)
     {
-        FitImage.Source ??= image;
+        if (session is null || image is null || FitImage.Source is not null) return;
+        FitImage.Source = image;
+        LayoutImages();
+    }
+
+    private double FitScale
+    {
+        get
+        {
+            if (sourceWidth == 0 || sourceHeight == 0) return 0;
+            var dpi = VisualTreeHelper.GetDpi(Viewport);
+            return PreviewViewerMath.FitScale(sourceWidth, sourceHeight,
+                ViewSize.Width * dpi.DpiScaleX, ViewSize.Height * dpi.DpiScaleY);
+        }
+    }
+
+    private Size DisplaySize(double scale)
+    {
+        var dpi = VisualTreeHelper.GetDpi(Viewport);
+        return PreviewViewerMath.ImageDipSize(sourceWidth, sourceHeight, dpi.DpiScaleX, dpi.DpiScaleY, scale);
+    }
+
+    private void LayoutImages()
+    {
+        if ((IsFit || sourceWidth == 0) && FitImage.Source is BitmapSource bitmap)
+        {
+            // The fallback may be a thumbnail. Once decoded use the original oriented
+            // pixel dimensions, independent of thumbnail rounding and embedded DPI.
+            var dpi = VisualTreeHelper.GetDpi(Viewport);
+            int width = sourceWidth > 0 ? sourceWidth : bitmap.PixelWidth;
+            int height = sourceHeight > 0 ? sourceHeight : bitmap.PixelHeight;
+            double scale = PreviewViewerMath.FitScale(width, height,
+                ViewSize.Width * dpi.DpiScaleX, ViewSize.Height * dpi.DpiScaleY);
+            var size = PreviewViewerMath.ImageDipSize(width, height, dpi.DpiScaleX, dpi.DpiScaleY, scale);
+            FitImage.Width = size.Width;
+            FitImage.Height = size.Height;
+        }
+        ScaleLabel.Text = zoom is double value ? $"{value * 100:0.#}%" : "适应";
+        if (zoom is not double manual || sourceWidth == 0) return;
+        var image = DisplaySize(manual);
+        ActualImage.Width = image.Width;
+        ActualImage.Height = image.Height;
+        RenderOptions.SetBitmapScalingMode(ActualImage, manual >= 1 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        PositionImage(image);
+    }
+
+    private void PositionImage(Size image)
+    {
+        var offset = PreviewViewerMath.OffsetForAnchor(Center, Midpoint, image, ViewSize);
+        Canvas.SetLeft(ActualImage, Math.Max(0, ViewSize.Width - image.Width) / 2 - offset.X);
+        Canvas.SetTop(ActualImage, Math.Max(0, ViewSize.Height - image.Height) / 2 - offset.Y);
+        UpdateBar(HorizontalBar, image.Width, ViewSize.Width, offset.X);
+        UpdateBar(VerticalBar, image.Height, ViewSize.Height, offset.Y);
+    }
+
+    private static void UpdateBar(ScrollBar bar, double extent, double viewport, double offset)
+    {
+        bar.Maximum = Math.Max(0, extent - viewport);
+        bar.ViewportSize = viewport;
+        bar.LargeChange = viewport;
+        bar.SmallChange = 32;
+        bar.Value = offset;
+        bar.Visibility = bar.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal void SetActive(bool active)
@@ -83,11 +157,7 @@ public partial class PreviewPane : UserControl
         Outline.BorderBrush = active ? Brushes.PaleTurquoise : Brushes.DimGray;
     }
 
-    internal void FocusImage()
-    {
-        if (!ActualScroll.IsVisible || !ActualScroll.Focus())
-            Viewport.Focus();
-    }
+    internal void FocusImage() => Viewport.Focus();
 
     internal void SetDecision(Decision decision) => DecisionText.Text = decision switch
     {
@@ -96,15 +166,59 @@ public partial class PreviewPane : UserControl
         _ => "待定"
     };
 
-    internal void SetZoom(bool actual)
+    internal void SetZoom(bool actual) => ApplyView(actual ? 1 : null, actual ? Center : Middle);
+
+    internal void MatchView(PreviewPane source) => ApplyView(source.zoom, source.Center);
+
+    private void ApplyView(double? scale, Point center)
     {
-        if (IsActualSize == actual)
+        if (session is null) return;
+        bool switchResolution = IsFit != (scale is null);
+        if (zoom == scale)
+        {
+            Center = center;
+            if (scale.HasValue && sourceWidth > 0) PositionImage(DisplaySize(scale.Value));
             return;
-        IsActualSize = actual;
-        resizeTimer.Stop();
+        }
         EndPan();
-        EndActualView();
+        wheelRemainder = 0;
+        zoom = scale;
+        Center = center;
+        LayoutImages();
+        if (!switchResolution) return;
+        resizeTimer.Stop();
+        if (IsFit)
+            EndActualView();
+        else if (sourceWidth > 0 && FitImage.Source is BitmapSource fit)
+            ShowDetail(fit);
         _ = LoadAsync();
+    }
+
+    internal void ZoomBy(int delta, Point? pointer = null)
+    {
+        double current = zoom ?? FitScale;
+        if (current <= 0 || sourceWidth == 0) return;
+        double next = PreviewViewerMath.ZoomByWheel(current, delta);
+        if (next == current || (next > current) != (delta > 0)) return;
+        ZoomAt(next, pointer ?? Midpoint);
+    }
+
+    private void ZoomAt(double scale, Point pointer)
+    {
+        var before = DisplaySize(zoom ?? FitScale);
+        var offset = PreviewViewerMath.OffsetForAnchor(Center, Midpoint, before, ViewSize);
+        var anchor = PreviewViewerMath.ImagePointAtViewport(pointer, offset, before, ViewSize);
+        var after = DisplaySize(scale);
+        var nextOffset = PreviewViewerMath.OffsetForAnchor(anchor, pointer, after, ViewSize);
+        ApplyView(scale, PreviewViewerMath.ImagePointAtViewport(Midpoint, nextOffset, after, ViewSize));
+        ViewChanged?.Invoke(this);
+    }
+
+    private void ShowDetail(BitmapSource bitmap)
+    {
+        ActualImage.Source = bitmap;
+        ActualScroll.Visibility = Visibility.Visible;
+        FitImage.Visibility = Visibility.Collapsed;
     }
 
     private void EndActualView()
@@ -116,22 +230,21 @@ public partial class PreviewPane : UserControl
 
     private async Task LoadAsync()
     {
-        if (file is not { } photo || decoder is null)
+        if (file is not { } photo || session is null)
             return;
         request?.Cancel();
         using var pending = new CancellationTokenSource();
         request = pending;
-        bool actual = IsActualSize;
-        bool loadIncludesRaw = includeRaw;
+        bool actual = !IsFit;
         bool isRaw = RawFormats.Supports(Path.GetExtension(photo.FullPath));
         Status.Text = actual ? "正在读取原尺寸…" : "正在读取大图…";
         try
         {
             var dpi = VisualTreeHelper.GetDpi(Viewport);
-            var preview = await decoder.LoadPreviewAsync(photo,
-                Math.Max(1, (int)Math.Ceiling((Viewport.ActualWidth - 16) * dpi.DpiScaleX)),
-                Math.Max(1, (int)Math.Ceiling((Viewport.ActualHeight - 16) * dpi.DpiScaleY)),
-                actual, pending.Token, loadIncludesRaw);
+            var preview = await session.LoadAsync(
+                Math.Max(1, (int)Math.Ceiling(Viewport.ActualWidth * dpi.DpiScaleX)),
+                Math.Max(1, (int)Math.Ceiling(Viewport.ActualHeight * dpi.DpiScaleY)),
+                actual, pending.Token);
             pending.Token.ThrowIfCancellationRequested();
             if (preview is null)
             {
@@ -144,21 +257,18 @@ public partial class PreviewPane : UserControl
                 $"{preview.SourceWidth:N0} × {preview.SourceHeight:N0} 像素";
             if (preview.Image is null)
             {
-                Status.Text = $"{details} · 超出 100% 预览上限，可适应窗口查看";
+                Status.Text = $"{details} · 超出原尺寸上限，仅可查看预览";
                 return;
             }
 
+            sourceWidth = preview.SourceWidth;
+            sourceHeight = preview.SourceHeight;
             if (actual)
-            {
-                ActualImage.Source = preview.Image;
-                ActualScroll.Visibility = Visibility.Visible;
-                FitImage.Visibility = Visibility.Collapsed;
-                SizeActualImage();
-            }
+                ShowDetail(preview.Image);
             else
                 FitImage.Source = preview.Image;
-
-            Status.Text = $"{details} · {(actual ? "100% · 拖动查看细节" : "适应窗口")}";
+            LayoutImages();
+            Status.Text = $"{details} · {(actual ? "拖动查看细节" : "适应窗口")}";
         }
         catch (OperationCanceledException) when (pending.IsCancellationRequested)
         {
@@ -178,77 +288,73 @@ public partial class PreviewPane : UserControl
 
     internal void RefreshSize()
     {
-        if (file is null)
-            return;
-        if (IsActualSize)
-        {
-            SizeActualImage();
-            return;
-        }
+        if (session is null) return;
+        LayoutImages();
+        if (!IsFit) return;
         resizeTimer.Stop();
         resizeTimer.Start();
     }
 
     private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e) => RefreshSize();
 
-    private void SizeActualImage()
+    private void OnViewportMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (ActualImage.Source is not BitmapSource image)
-            return;
-        var dpi = VisualTreeHelper.GetDpi(ActualImage);
-        ActualImage.Width = image.PixelWidth / dpi.DpiScaleX;
-        ActualImage.Height = image.PixelHeight / dpi.DpiScaleY;
-        SetCenter(center);
-    }
-
-    internal void SetCenter(Point value)
-    {
-        center = value;
-        if (!ActualScroll.IsVisible || ActualImage.Source is null)
-            return;
-        applyingCenter = true;
-        int version = ++centerVersion;
-        ActualScroll.UpdateLayout();
-        appliedOffset = new(OffsetFor(value.X, ActualImage.Width, ActualScroll.ViewportWidth),
-            OffsetFor(value.Y, ActualImage.Height, ActualScroll.ViewportHeight));
-        ActualScroll.ScrollToHorizontalOffset(appliedOffset.X);
-        ActualScroll.ScrollToVerticalOffset(appliedOffset.Y);
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        if (e.ClickCount != 2) return;
+        FocusImage();
+        if (IsFit)
+            ZoomAt(1, e.GetPosition(Viewport));
+        else
         {
-            if (version == centerVersion)
-                applyingCenter = false;
-        });
+            SetZoom(false);
+            ViewChanged?.Invoke(this);
+        }
+        e.Handled = true;
     }
 
-    private static double OffsetFor(double coordinate, double size, double viewport) =>
-        Math.Clamp(coordinate * size - viewport / 2, 0, Math.Max(0, size - viewport));
-
-    private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
+    private void OnViewportWheel(object sender, MouseWheelEventArgs e)
     {
-        if (!ActualScroll.IsVisible || ActualImage.Source is null ||
-            (e.HorizontalChange == 0 && e.VerticalChange == 0) ||
-            e.ExtentWidthChange != 0 || e.ExtentHeightChange != 0 || e.ViewportWidthChange != 0 || e.ViewportHeightChange != 0)
-            return;
-        if (applyingCenter && Math.Abs(e.HorizontalOffset - appliedOffset.X) < 1 &&
-            Math.Abs(e.VerticalOffset - appliedOffset.Y) < 1)
-            return;
-
-        center = new Point(
-            e.HorizontalChange == 0 ? center.X : Math.Clamp((e.HorizontalOffset + e.ViewportWidth / 2) / ActualImage.Width, 0, 1),
-            e.VerticalChange == 0 ? center.Y : Math.Clamp((e.VerticalOffset + e.ViewportHeight / 2) / ActualImage.Height, 0, 1));
-        CenterChanged?.Invoke(this);
+        if (Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            FocusImage();
+            ZoomBy(e.Delta, e.GetPosition(Viewport));
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.None && IsFit && Navigation.Visibility == Visibility.Visible)
+        {
+            wheelRemainder += e.Delta;
+            int steps = wheelRemainder / 120;
+            wheelRemainder %= 120;
+            if (steps != 0) NavigateRequested?.Invoke(-steps);
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.None && !IsFit)
+            PanBy(new Vector(0, -e.Delta * 0.5));
+        else return;
+        e.Handled = true;
     }
+
+    private void OnScroll(object sender, ScrollEventArgs e) => PanTo(new(HorizontalBar.Value, VerticalBar.Value));
+
+    private void PanTo(Vector offset)
+    {
+        if (zoom is not double scale || sourceWidth == 0) return;
+        Size image = DisplaySize(scale);
+        offset.X = Math.Clamp(offset.X, 0, Math.Max(0, image.Width - ViewSize.Width));
+        offset.Y = Math.Clamp(offset.Y, 0, Math.Max(0, image.Height - ViewSize.Height));
+        Center = PreviewViewerMath.ImagePointAtViewport(Midpoint, offset, image, ViewSize);
+        PositionImage(image);
+        ViewChanged?.Invoke(this);
+    }
+
+    private void PanBy(Vector delta) => PanTo(new Vector(HorizontalBar.Value, VerticalBar.Value) + delta);
 
     internal bool Pan(Key key)
     {
-        if (!ActualScroll.IsVisible)
-            return false;
+        if (IsFit) return false;
         switch (key)
         {
-            case Key.Left: ActualScroll.LineLeft(); break;
-            case Key.Right: ActualScroll.LineRight(); break;
-            case Key.Up: ActualScroll.LineUp(); break;
-            case Key.Down: ActualScroll.LineDown(); break;
+            case Key.Left: PanBy(new(-48, 0)); break;
+            case Key.Right: PanBy(new(48, 0)); break;
+            case Key.Up: PanBy(new(0, -48)); break;
+            case Key.Down: PanBy(new(0, 48)); break;
             default: return false;
         }
         return true;
@@ -256,21 +362,26 @@ public partial class PreviewPane : UserControl
 
     private void OnPanStart(object sender, MouseButtonEventArgs e)
     {
+        if (e.ClickCount == 2)
+        {
+            OnViewportMouseLeftButtonDown(sender, e);
+            return;
+        }
+        var start = e.GetPosition(ActualScroll);
         FocusImage();
         if (!ActualImage.CaptureMouse())
             return;
-        panStart = e.GetPosition(ActualScroll);
-        panOffset = new(ActualScroll.HorizontalOffset, ActualScroll.VerticalOffset);
+        panStart = start;
+        panOffset = new(HorizontalBar.Value, VerticalBar.Value);
         e.Handled = true;
     }
 
     private void OnPanMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || panStart is not { } start)
+        if (!ActualImage.IsMouseCaptured || panStart is not { } start)
             return;
         Vector delta = e.GetPosition(ActualScroll) - start;
-        ActualScroll.ScrollToHorizontalOffset(panOffset.X - delta.X);
-        ActualScroll.ScrollToVerticalOffset(panOffset.Y - delta.Y);
+        PanTo(panOffset - delta);
         e.Handled = true;
     }
 
@@ -284,6 +395,12 @@ public partial class PreviewPane : UserControl
         if (ActualImage.IsMouseCaptured)
             ActualImage.ReleaseMouseCapture();
     }
+
+    private void OnPrevious(object sender, RoutedEventArgs e) => NavigateRequested?.Invoke(-1);
+    private void OnNext(object sender, RoutedEventArgs e) => NavigateRequested?.Invoke(1);
+    private void OnZoomIn(object sender, RoutedEventArgs e) => ZoomBy(120);
+    private void OnZoomOut(object sender, RoutedEventArgs e) => ZoomBy(-120);
+    private void OnFullScreen(object sender, RoutedEventArgs e) => FullScreenRequested?.Invoke();
 
     private void OnDecision(object sender, RoutedEventArgs e)
     {

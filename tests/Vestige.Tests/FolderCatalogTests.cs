@@ -81,6 +81,55 @@ public sealed class FolderCatalogTests
     }
 
     [TestMethod]
+    public void PairHintsUseOnlyLocalNamesEvenWhenRawIsHiddenAndLocked()
+    {
+        workspace.CreateFile(@"a\photo.jpg");
+        workspace.CreateFile(@"b\photo.jpg");
+        using var locked = File.Open(workspace.CreateFile(@"a\PHOTO.ArW"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var pairs = new RawPairIndex();
+
+        var photos = FolderCatalog.Read(workspace.Root, CancellationToken.None, pairs: pairs);
+
+        Assert.HasCount(2, photos);
+        Assert.AreEqual(1, pairs.RawCount);
+        Assert.AreEqual("配对 RAW：PHOTO.ArW", pairs.Describe(photos[0]));
+        Assert.AreEqual("无 RAW", pairs.Describe(photos[1]));
+    }
+
+    [TestMethod]
+    [DataRow("photo.jpeg")]
+    [DataRow("photo.nef")]
+    public void PairHintsNeverChooseAmongMultipleCandidates(string extra)
+    {
+        workspace.CreateFile("photo.jpg");
+        workspace.CreateFile("photo.arw");
+        workspace.CreateFile(extra);
+        var pairs = new RawPairIndex();
+        var photos = FolderCatalog.Read(workspace.Root, CancellationToken.None, includeRaw: true, pairs: pairs);
+
+        Assert.AreEqual("RAW 配对不明确", pairs.Describe(photos.Single(p => p.Name == "photo.jpg")));
+        Assert.AreEqual("RAW 原片", pairs.Describe(photos.Single(p => p.Name == "photo.arw")));
+    }
+
+    private sealed class CancelOnProgress(CancellationTokenSource scan) : IProgress<int>
+    {
+        public int Checked { get; private set; }
+        public void Report(int value) { Checked = value; scan.Cancel(); }
+    }
+
+    [TestMethod]
+    public void ScanCanBeCancelledFromProgressEvenWithoutSupportedPhotos()
+    {
+        for (int i = 0; i < 300; i++) workspace.CreateFile($"{i}.txt");
+        using var cancellation = new CancellationTokenSource();
+        var progress = new CancelOnProgress(cancellation);
+
+        Assert.ThrowsExactly<OperationCanceledException>(() =>
+            FolderCatalog.Read(workspace.Root, cancellation.Token, progress: progress));
+        Assert.IsTrue(progress.Checked is > 0 and < 300);
+    }
+
+    [TestMethod]
     public void ReportsFullPathSizeAndUtcModificationTime()
     {
         var path = workspace.CreateFile(@"旅行\照片.jpg", [1, 2, 3, 4, 5]);

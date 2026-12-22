@@ -11,18 +11,18 @@ namespace Vestige.Imaging;
 internal static class RawImageDecoder
 {
     // RAW processing can allocate several copies of the sensor image. Share one slot across grid/preview/windows.
-    private static readonly SemaphoreSlim worker = new(1);
+    internal static readonly SemaphoreSlim Worker = new(1, 1);
     private const long MaxPixels = 72_000_000;
 
     public static async Task<ImagePreview?> DecodeAsync(PhotoFile file, int width, int height, bool actualSize,
         CancellationToken token)
     {
-        await worker.WaitAsync(token).ConfigureAwait(false);
+        await Worker.WaitAsync(token).ConfigureAwait(false);
         try
         {
             return await Task.Run(() => TryDecode(file, width, height, actualSize, token), token).ConfigureAwait(false);
         }
-        finally { worker.Release(); }
+        finally { Worker.Release(); }
     }
 
     private static ImagePreview? TryDecode(PhotoFile file, int width, int height, bool actualSize, CancellationToken token)

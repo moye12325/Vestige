@@ -14,20 +14,30 @@ public partial class MainWindow
         Workspace.IsEnabled = false;
         try
         {
+            SetReviewMessage("正在核对淘汰项、配对和文件内容，尚未移动文件…", false);
             FlushReviewPosition();
             var source = allPhotos.ToArray();
             var operation = await Task.Run(() => RejectedReviewOperation.Prepare(path, source, reviewStore.Load(path)));
             var dialog = new RejectedFilesWindow(operation) { Owner = this };
-            if (dialog.ShowDialog() != true) return;
+            if (dialog.ShowDialog() != true)
+            {
+                SetReviewMessage("已结束复查，未移动文件。", false);
+                return;
+            }
+            SetReviewMessage("正在复核并移入 Windows 回收站…", false);
             pageRequest?.Cancel();
-            var result = await Task.Run(() => operation.Execute(() => reviewStore.Load(path), WindowsRecycleBin.MoveToRecycleBin));
+            var result = await Task.Run(() => operation.Execute(() => reviewStore.Load(path), recycleFiles));
             int succeeded = result.Count(r => r.Succeeded);
-            string[] failures = result.Where(r => !r.Succeeded).Select(r => $"{r.Path}\n{r.Error}").ToArray();
+            int skipped = result.Count(r => r.Skipped);
+            int failed = result.Count - succeeded - skipped;
+            var lines = result.Select(r => r.Succeeded ? $"已回收：{r.Path}" :
+                $"{(r.Skipped ? "跳过" : "失败")}：{r.Path}\n{r.Error}")
+                .Concat(operation.Diagnostics.Select(d => "复查时排除：" + d)).ToArray();
+            string summary = $"已回收 {succeeded} 个 · 跳过 {skipped} 个 · 失败 {failed} 个 · 复查时排除 {operation.Diagnostics.Count} 项";
+            RejectedFilesWindow.ShowResults(this, summary, lines);
             recycling = false;
             await OpenFolderAsync(path);
-            SetReviewMessage($"已移入回收站 {succeeded} 个文件；跳过或失败 {failures.Length} 个。文件恢复请使用 Windows 回收站。");
-            if (failures.Length > 0)
-                RejectedFilesWindow.ShowResults(this, $"已回收 {succeeded} 个文件，以下文件保留或需要复查", failures);
+            if (activeReviewFolder != null) SetReviewMessage(summary, failed > 0);
         }
         catch (Exception error) when (IsReviewStoreError(error) || error is ArgumentException or NotSupportedException or System.Runtime.InteropServices.COMException)
         {

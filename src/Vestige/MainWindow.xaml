@@ -1,42 +1,92 @@
-<Window x:Class="Vestige.MainWindow"
+<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:library="clr-namespace:Vestige.Library"
         xmlns:imaging="clr-namespace:Vestige.Imaging"
         Title="Vestige" Width="1320" Height="870" MinWidth="760" MinHeight="540"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
-        Background="{StaticResource Paper}" Foreground="{StaticResource Ink}"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
+        Background="#111215" Foreground="#ECEEF2" AllowDrop="True" PreviewDragOver="OnPhotoDragOver" PreviewDrop="OnPhotoDrop"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
         Loaded="OnLoaded" Closing="OnClosing" Closed="OnClosed" PreviewKeyDown="OnPreviewKeyDown" DpiChanged="OnDpiChanged">
     <Window.Resources>
-        <Style x:Key="CardAction" TargetType="Button" BasedOn="{StaticResource ToolButton}">
-            <Setter Property="MinHeight" Value="26" />
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Margin" Value="2,0,0,0" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Studio.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="CardAction" TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+                <Setter Property="MinHeight" Value="26" />
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Margin" Value="2,0,0,0" />
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <Grid>
     <DockPanel x:Name="Workspace">
         <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
-            <Grid Height="62" Margin="24,0">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="32" Height="32" CornerRadius="6" Background="{StaticResource Accent}">
-                        <Path Stroke="White" StrokeThickness="2.1" StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round" Data="M 8,8 L 15,24 L 24,7" />
-                    </Border>
-                    <TextBlock Text="Vestige" Margin="11,0,0,0" VerticalAlignment="Center"
-                               FontSize="23" FontWeight="SemiBold" />
+            <Grid x:Name="HeaderBar" Height="54" Margin="20,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="Brand" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <Image Source="/Vestige;component/Assets/Vestige.png"
+                           Width="29" Height="29" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="Vestige" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource StudioInk}"
+                               FontWeight="SemiBold" FontSize="18" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <CheckBox x:Name="RawModeCheckBox" Content="审查 RAW（较慢）" IsChecked="False"
+                <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right">
+                <StackPanel x:Name="HeaderActions" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox x:Name="RawModeCheckBox" Content="审查 RAW" Foreground="{StaticResource Muted}" Visibility="{Binding Visibility, ElementName=FolderHeader}" IsChecked="False"
                               Margin="0,0,18,0" VerticalAlignment="Center" Click="OnRawReviewChanged"
-                              ToolTip="默认关闭；开启后读取 RAW 图片，加载可能较慢" />
-                    <Button x:Name="OpenImageButton" Style="{StaticResource ToolButton}" Margin="0,0,8,0"
+                              ToolTip="默认关闭。开启后 RAW 与 JPG 分别显示、分别标记；按页解码，加载可能较慢。" />
+                    <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="14">
+                        <MenuItem Foreground="{StaticResource Ink}" Header="文件(_F)" Padding="9,6" AutomationProperties.Name="文件">
+                            <MenuItem Foreground="#1B2029" x:Name="CardImportButton" Header="读卡器导入…" Click="OnCardImport"
+                                      ToolTip="复制整卡或指定目录，核对文件后再进入审片" />
+                            <Separator />
+                            <MenuItem Foreground="#1B2029" x:Name="KeptRawButton" Header="复制保留的 RAW…" IsEnabled="False" Click="OnKeptRaw"
+                                      ToolTip="复查所有保留 JPG 对应的原片，复制到指定目录供 Lightroom 导入" />
+                            <MenuItem Foreground="#1B2029" x:Name="OpenRawDevelopButton" Header="选择 RAW 调色…" Click="OnOpenRawDevelop" />
+                            <Separator />
+                            <MenuItem Foreground="#1B2029" x:Name="ProcessedLibraryButton" Header="成片库…" Click="OnProcessedLibrary" ToolTip="搜索、追踪并定位调色和装裱成片" />
+                            <MenuItem Foreground="#1B2029" Header="恢复批量任务…" Click="OnRecoverTasks" />
+                            <MenuItem Foreground="#1B2029" Header="设置成片根目录…" Click="OnProcessedRoot" />
+                            <Separator />
+                            <MenuItem Foreground="#1B2029" x:Name="BackupReviewButton" Header="导出完整备份…" Click="OnBackupReview"
+                                      ToolTip="备份审片、调色历史、预设和成片索引" />
+                            <MenuItem Foreground="#1B2029" x:Name="RestoreReviewButton" Header="恢复完整备份…" Click="OnRestoreReview"
+                                      ToolTip="可选择合并或覆盖，恢复前自动保留当前数据" />
+                            <MenuItem Foreground="#1B2029" x:Name="OpenDataDirectoryButton" Header="打开数据目录" Click="OnOpenDataDirectory" />
+                            <Separator />
+                            <MenuItem Foreground="#1B2029" x:Name="UserGuideButton" Header="使用手册" InputGestureText="F1" Click="OnUserGuide" />
+                        </MenuItem>
+                        <MenuItem Foreground="{StaticResource Ink}" Header="处理(_T)" Padding="9,6" AutomationProperties.Name="处理">
+                            <MenuItem Foreground="#1B2029" x:Name="DevelopButton" Header="调色…" Click="OnDevelop" IsEnabled="False" />
+                            <MenuItem Foreground="#1B2029" x:Name="RawDevelopToolbarButton" Header="调色 RAW 原片…" Click="OnDevelopRaw" IsEnabled="False" />
+                            <MenuItem Foreground="#1B2029" x:Name="SelectRawButton" Header="另选 RAW 调色…" Click="OnOpenRawDevelop" />
+                            <MenuItem Foreground="#1B2029" x:Name="FrameButton" Header="装裱…" Click="OnFrame" />
+                            <MenuItem Foreground="#1B2029" x:Name="PhotoshopButton" Header="用 Photoshop 打开…" Click="OnPhotoshop" IsEnabled="False" />
+                        </MenuItem>
+                    </Menu>
+                    <Button x:Name="DevelopToolbarButton" Visibility="{Binding Visibility, ElementName=FolderHeader}" AutomationProperties.Name="调色" ToolTipService.ShowOnDisabled="True" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
+                            Background="#315FA1" Foreground="White" Click="OnDevelop"
+                            ToolTip="选择一张 JPEG 或 RAW 直接调色">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="15" Height="15" Margin="0,0,6,0">
+                                <Path Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                      Data="M 2,20 L 2,4 M 2,20 L 22,20 M 4,16 C 7,16 7,8 11,8 C 15,8 14,14 18,14 C 20,14 20,10 22,8" />
+                            </Viewbox>
+                            <TextBlock Text="调色" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="成片库" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0" Click="OnProcessedLibrary"
+                            ToolTip="查看已导出的调色和装裱副本，定位原片或成片" />
+                    <Button x:Name="OpenImageButton" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
                             Content="打开图片" Click="OnOpenImage" ToolTip="选择一张图片并浏览所在文件夹 (Ctrl+Shift+O)" />
-                    <Button x:Name="OpenButton" Style="{StaticResource ToolButton}"
-                            Background="{StaticResource Accent}" Foreground="White"
+                    <Button x:Name="OpenButton" Visibility="{Binding Visibility, ElementName=FolderHeader}" Style="{StaticResource WorkspaceButton}"
+                            Background="#2B3038" Foreground="White"
                             Click="OnOpenFolder" ToolTip="选择整个文件夹 (Ctrl+O)">
                         <StackPanel Orientation="Horizontal">
                             <Viewbox Width="17" Height="17" Margin="0,0,8,0">
@@ -47,22 +97,28 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
+                </Viewbox>
             </Grid>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-            <Grid Height="54" Margin="24,0">
-                <TextBlock x:Name="PageStatus" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+        <Border DockPanel.Dock="Bottom" Visibility="{Binding Visibility, ElementName=FolderHeader}">
+            <Grid Height="36" Margin="18,0">
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock x:Name="PageStatus" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
                            FontSize="13" AutomationProperties.LiveSetting="Polite" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel x:Name="PageControls" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="ProgressLabel" Margin="12,0,14,0" FontSize="12" Foreground="{StaticResource Muted}"
+                               VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=PhotoGrid}" />
+                    <ProgressBar x:Name="ReviewProgress" AutomationProperties.Name="已审照片" Width="105" Height="3" Margin="0,0,16,0"
+                                 Foreground="#78B5FF" Background="#353942" BorderThickness="0" />
                     <Button x:Name="PreviousButton" AutomationProperties.Name="上一页" ToolTip="上一页 (Page Up)"
-                            Style="{StaticResource ToolButton}" Width="36" Padding="0" IsEnabled="False" Click="OnPrevious">
+                            Style="{StaticResource WorkspaceButton}" Width="36" Padding="0" IsEnabled="False" Click="OnPrevious">
                         <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"
                               StrokeLineJoin="Round" Data="M 6,1 L 1,6 L 6,11" />
                     </Button>
                     <TextBlock x:Name="PageNumber" Width="88" TextAlignment="Center" VerticalAlignment="Center" />
                     <Button x:Name="NextButton" AutomationProperties.Name="下一页" ToolTip="下一页 (Page Down)"
-                            Style="{StaticResource ToolButton}" Width="36" Padding="0" IsEnabled="False" Click="OnNext">
+                            Style="{StaticResource WorkspaceButton}" Width="36" Padding="0" IsEnabled="False" Click="OnNext">
                         <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"
                               StrokeLineJoin="Round" Data="M 1,1 L 6,6 L 1,11" />
                     </Button>
@@ -72,36 +128,42 @@
 
         <Border x:Name="ReviewBar" DockPanel.Dock="Bottom" Visibility="Collapsed"
                 Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-            <DockPanel Margin="24,10">
-                <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="撤销" Click="OnUndoClick"
-                        Style="{StaticResource ToolButton}" ToolTip="撤销 (Ctrl+Z)" />
-                <Button x:Name="RecycleRejectedButton" DockPanel.Dock="Right" Content="复查淘汰项"
-                        Margin="0,0,8,0" Style="{StaticResource ToolButton}" IsEnabled="False"
-                        Click="OnRecycleRejected" ToolTip="复查淘汰的 JPG/JPEG 及明确匹配的 RAW" />
-                <StackPanel x:Name="MarkButtons" DockPanel.Dock="Left" Orientation="Horizontal">
-                    <TextBlock x:Name="CheckedCount" Width="112" VerticalAlignment="Center"
+            <StackPanel Margin="16,5,16,7">
+                <DockPanel Margin="0,0,0,4">
+                    <TextBlock x:Name="CheckedCount" DockPanel.Dock="Left" Margin="0,0,14,0" FontWeight="SemiBold"
                                AutomationProperties.LiveSetting="Polite" />
-                    <Button x:Name="CompareButton" Content="对比" Margin="0,0,8,0" Style="{StaticResource ToolButton}"
-                            Click="OnCompare" IsEnabled="False" ToolTip="勾选两张图片后对比 (C)"
-                            ToolTipService.ShowOnDisabled="True" />
-                    <Button x:Name="KeepButton" Content="保留" Margin="0,0,8,0" Style="{StaticResource ToolButton}"
-                            Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" ToolTip="保留 (P)" />
-                    <Button x:Name="RejectButton" Content="淘汰" Margin="0,0,8,0" Style="{StaticResource ToolButton}"
-                            Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" ToolTip="淘汰 (X)" />
-                    <Button x:Name="PendingButton" Content="待定" Style="{StaticResource ToolButton}"
-                            Tag="{x:Static library:Decision.Pending}" Click="OnMarkClick" ToolTip="待定 (U)" />
-                    <Button x:Name="ClearChecksButton" Content="取消勾选" Margin="8,0,0,0"
-                            Style="{StaticResource ToolButton}" Click="OnClearChecks" Visibility="Collapsed" />
-                </StackPanel>
-                <TextBlock x:Name="ReviewMessage" Margin="14,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="#9B423B"
+                    <TextBlock x:Name="FocusLabel" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </DockPanel>
+                <DockPanel>
+                    <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="撤销" Click="OnUndoClick"
+                            Style="{StaticResource WorkspaceButton}" ToolTip="撤销 (Ctrl+Z)" />
+                    <Button x:Name="RecycleRejectedButton" DockPanel.Dock="Right" Content="复查淘汰项"
+                            Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}" IsEnabled="False"
+                              Click="OnRecycleRejected" ToolTip="复查淘汰项；JPG 组、RAW-only 和其他受支持图片需逐项确认后移入回收站" />
+                    <StackPanel x:Name="MarkButtons" DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button x:Name="CompareButton" Content="对比" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
+                                Click="OnCompare" IsEnabled="False" ToolTip="勾选两张图片后对比 (C)"
+                                ToolTipService.ShowOnDisabled="True" />
+                        <Button x:Name="KeepButton" Content="保留   P" Background="#203B33" Foreground="#92E6BD" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
+                                Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" ToolTip="保留 (P)" />
+                        <Button x:Name="RejectButton" Content="标记淘汰   X" Foreground="#FF9996" Margin="0,0,8,0" Style="{StaticResource WorkspaceButton}"
+                                Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" ToolTip="仅标记为淘汰 (X)，不会移动文件" />
+                        <Button x:Name="PendingButton" Content="待定   U" Style="{StaticResource WorkspaceButton}"
+                                Tag="{x:Static library:Decision.Pending}" Click="OnMarkClick" ToolTip="待定 (U)" />
+                        <Button x:Name="ClearChecksButton" Content="取消勾选" Margin="8,0,0,0"
+                                Style="{StaticResource WorkspaceButton}" Click="OnClearChecks" Visibility="Collapsed" />
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock x:Name="ReviewMessage" Margin="0,4,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="#FF9F99"
                            AutomationProperties.LiveSetting="Polite" />
-            </DockPanel>
+            </StackPanel>
         </Border>
 
-        <Grid Margin="24,0">
+        <Grid Margin="15,0">
             <Grid.RowDefinitions>
-                <RowDefinition Height="84" />
+                <RowDefinition Height="62" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -111,33 +173,57 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,18,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="FolderTitle" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="FolderDetails" Margin="0,4,0,0" FontSize="13" Foreground="{StaticResource Muted}"
+                    <TextBlock x:Name="FolderTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="FolderDetails" Margin="0,2,0,0" FontSize="11" Foreground="{StaticResource Muted}"
                                TextTrimming="CharacterEllipsis" />
+                    <DockPanel Margin="0,3,0,0" LastChildFill="True">
+                        <TextBlock x:Name="WorkflowHint" FontSize="11" Foreground="{StaticResource Accent}" />
+                        <TextBlock x:Name="NextAction" Margin="10,0,0,0" FontSize="11" Foreground="{StaticResource Muted}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    </DockPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ComboBox x:Name="FilterPicker" AutomationProperties.Name="筛选照片" Width="145" Height="34"
-                              Margin="0,0,18,0" VerticalContentAlignment="Center" SelectionChanged="OnFilterChanged">
-                        <ComboBoxItem x:Name="AllFilter" />
-                        <ComboBoxItem x:Name="PendingFilter" />
-                        <ComboBoxItem x:Name="KeptFilter" />
-                        <ComboBoxItem x:Name="RejectedFilter" />
-                    </ComboBox>
+                    <ListBox x:Name="FilterPicker" AutomationProperties.Name="筛选照片" Background="#202329" Foreground="#AEB5C0"
+                             BorderThickness="0" Padding="3" Margin="0,0,20,0" SelectionChanged="OnFilterChanged"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="Template"><Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Tab" Padding="10,5" CornerRadius="4" Background="Transparent"><ContentPresenter /></Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#30343B" /></Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Tab" Property="Background" Value="#364963" />
+                                                <Setter Property="Foreground" Value="White" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value></Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBoxItem x:Name="AllFilter" />
+                        <ListBoxItem x:Name="PendingFilter" />
+                        <ListBoxItem x:Name="KeptFilter" />
+                        <ListBoxItem x:Name="RejectedFilter" />
+                    </ListBox>
                     <TextBlock Text="行" Margin="0,0,7,0" VerticalAlignment="Center" />
-                    <ComboBox x:Name="RowPicker" AutomationProperties.Name="网格行数" Width="65" Height="34"
+                    <ComboBox x:Name="RowPicker" AutomationProperties.Name="网格行数" Width="47" Height="29"
                               VerticalContentAlignment="Center" SelectionChanged="OnDensityChanged" />
                     <TextBlock Text="列" Margin="17,0,7,0" VerticalAlignment="Center" />
-                    <ComboBox x:Name="ColumnPicker" AutomationProperties.Name="网格列数" Width="65" Height="34"
+                    <ComboBox x:Name="ColumnPicker" AutomationProperties.Name="网格列数" Width="47" Height="29"
                               VerticalContentAlignment="Center" SelectionChanged="OnDensityChanged" />
                 </StackPanel>
             </Grid>
 
-            <ListBox x:Name="PhotoGrid" Grid.Row="1" Margin="-6,0,-6,10"
+            <ListBox x:Name="PhotoGrid" Grid.Row="1" Margin="-3,0,-3,3"
                      Visibility="Collapsed" Background="Transparent" BorderThickness="0" Padding="0"
                      AutomationProperties.Name="本页照片"
                      SelectionMode="Single" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                     KeyboardNavigation.DirectionalNavigation="Contained" SizeChanged="OnGridSizeChanged"
+                     KeyboardNavigation.DirectionalNavigation="Contained" PreviewMouseWheel="OnGridPreviewMouseWheel" SizeChanged="OnGridSizeChanged"
                      SelectionChanged="OnCurrentTileChanged">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -147,15 +233,15 @@
                 </ListBox.ItemsPanel>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
-                        <Setter Property="Margin" Value="6,0,6,10" />
+                        <Setter Property="Margin" Value="3,0,3,6" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         <Setter Property="VerticalContentAlignment" Value="Stretch" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding File.Name}" />
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Outline" BorderBrush="{StaticResource Line}" BorderThickness="1"
-                                            CornerRadius="5" Background="{StaticResource Paper}">
+                                    <Border x:Name="Outline" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="1"
+                                            CornerRadius="4" Background="{StaticResource Paper}">
                                         <ContentPresenter />
                                     </Border>
                                     <ControlTemplate.Triggers>
@@ -164,6 +250,12 @@
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                            <Setter TargetName="Outline" Property="Background" Value="{StaticResource SelectedPaper}" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Setter TargetName="Outline" Property="BorderBrush" Value="#91BDFF" />
+                                            <Setter TargetName="Outline" Property="BorderThickness" Value="2" />
+                                            <Setter TargetName="Outline" Property="Padding" Value="0" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -176,16 +268,16 @@
                         <Grid x:Name="TileBody">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
-                                <RowDefinition Height="29" />
+                                <RowDefinition Height="24" />
                             </Grid.RowDefinitions>
-                            <Border Background="{StaticResource Surface}" ClipToBounds="True" CornerRadius="4,4,0,0">
+                            <Border Background="#0C0D0F" ClipToBounds="True" CornerRadius="3,3,0,0">
                                 <Grid>
                                     <Grid Background="Transparent" Cursor="Hand"
                                           MouseLeftButtonDown="OnPhotoMouseDown" MouseLeftButtonUp="OnPhotoMouseUp"
                                           LostMouseCapture="OnPhotoCaptureLost">
                                         <TextBlock Text="{Binding Placeholder}" Foreground="{StaticResource Muted}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
-                                        <Image Source="{Binding Image}" Stretch="Uniform" Margin="3"
+                                        <Image Source="{Binding Image}" Stretch="Uniform" Margin="0"
                                                RenderOptions.BitmapScalingMode="HighQuality" />
                                     </Grid>
                                     <Border Background="{StaticResource Paper}" CornerRadius="4"
@@ -199,8 +291,8 @@
                                         <Button Content="✓" AutomationProperties.Name="保留这张" Style="{StaticResource CardAction}"
                                                 Focusable="False" Foreground="{StaticResource Accent}" ToolTip="保留这张"
                                                 Tag="{x:Static library:Decision.Kept}" Click="OnMarkClick" />
-                                        <Button Content="×" AutomationProperties.Name="淘汰这张" Style="{StaticResource CardAction}"
-                                                Focusable="False" Foreground="#9B423B" ToolTip="淘汰这张"
+                                        <Button Content="×" AutomationProperties.Name="标记这张为淘汰" Style="{StaticResource CardAction}"
+                                                Focusable="False" Foreground="#FF9F99" ToolTip="标记这张为淘汰"
                                                 Tag="{x:Static library:Decision.Rejected}" Click="OnMarkClick" />
                                         <Button Content="○" AutomationProperties.Name="这张改回待定" Style="{StaticResource CardAction}"
                                                 Focusable="False" ToolTip="这张改回待定"
@@ -210,11 +302,11 @@
                             </Border>
                             <Border x:Name="CheckedOutline" BorderThickness="2" BorderBrush="{StaticResource Accent}"
                                     Grid.RowSpan="2" CornerRadius="4" IsHitTestVisible="False" Visibility="Collapsed" />
-                            <DockPanel Grid.Row="1" Margin="7,0">
+                            <DockPanel Grid.Row="1" Margin="10,0">
                                 <TextBlock x:Name="DecisionBadge" DockPanel.Dock="Right" Text="{Binding DecisionLabel}"
                                            Margin="4,0,0,0" VerticalAlignment="Center"
                                            Foreground="{StaticResource Muted}" FontSize="12" />
-                                <TextBlock Text="{Binding File.Name}" ToolTip="{Binding File.RelativePath}"
+                                <TextBlock x:Name="FileLabel" Foreground="{StaticResource Ink}" Text="{Binding File.Name}" ToolTip="{Binding File.RelativePath}"
                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" />
                             </DockPanel>
                         </Grid>
@@ -223,11 +315,11 @@
                                 <Setter TargetName="CardActions" Property="Visibility" Value="Visible" />
                             </Trigger>
                             <DataTrigger Binding="{Binding Decision}" Value="{x:Static library:Decision.Kept}">
-                                <Setter TargetName="DecisionBadge" Property="Foreground" Value="{StaticResource Accent}" />
+                                <Setter TargetName="DecisionBadge" Property="Foreground" Value="#78DFB0" />
                                 <Setter TargetName="DecisionBadge" Property="FontWeight" Value="SemiBold" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Decision}" Value="{x:Static library:Decision.Rejected}">
-                                <Setter TargetName="DecisionBadge" Property="Foreground" Value="#9B423B" />
+                                <Setter TargetName="DecisionBadge" Property="Foreground" Value="#FF9F99" />
                                 <Setter TargetName="DecisionBadge" Property="FontWeight" Value="SemiBold" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsChecked}" Value="True">
@@ -239,44 +331,66 @@
             </ListBox>
 
             <StackPanel x:Name="EmptyPanel" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Border HorizontalAlignment="Center" Width="58" Height="58" CornerRadius="8"
-                        Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1">
-                    <Viewbox Width="26" Height="26">
-                        <Path Stroke="{StaticResource Accent}" StrokeThickness="1.45" StrokeLineJoin="Round"
-                              Data="M 2,5 L 7,5 L 10,8 L 22,8 L 22,19 L 2,19 Z" />
-                    </Viewbox>
-                </Border>
-                <TextBlock x:Name="EmptyMessage" Text="打开照片文件夹" FontSize="22" FontWeight="SemiBold"
-                           TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Margin="0,15,0,13" />
-                <TextBlock Text="JPG / JPEG · PNG · BMP · GIF · TIFF" Foreground="{StaticResource Muted}"
-                           TextAlignment="Center" Margin="0,0,0,13" />
-                <Button x:Name="EmptyOpenButton" Style="{StaticResource ToolButton}" HorizontalAlignment="Center"
-                        Content="选择文件夹" Click="OnOpenFolder" />
+                <TextBlock x:Name="EmptyMessage" Text="步骤 1 / 4 · 打开或导入照片" FontSize="25" FontWeight="SemiBold"
+                           TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Margin="0,0,0,24" />
+                <Button x:Name="EmptyOpenButton" Click="OnOpenFolder" Cursor="Hand" AutomationProperties.Name="选择照片文件夹">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Width="440" Height="184">
+                                <Rectangle x:Name="DropZone" Stroke="#515966" StrokeDashArray="5 4" RadiusX="12" RadiusY="12" Fill="#181A1E" />
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <Path Data="M1,8 L1,3 Q1,1 3,1 L13,1 L18,6 L32,6 Q34,6 34,8 L34,25 Q34,27 32,27 L3,27 Q1,27 1,25 Z M1,11 H34"
+                                          Stroke="#93BCF5" StrokeThickness="2" HorizontalAlignment="Center" Margin="0,0,0,18" />
+                                    <TextBlock Foreground="#F5F6F9" Text="拖入照片文件夹，或点击选择" FontSize="16" />
+                                    <TextBlock Foreground="#9DA4AF" Text="Ctrl + O  ·  默认只浏览非 RAW 图片" TextAlignment="Center" Margin="0,8,0,0" />
+                                </StackPanel>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DropZone" Property="Stroke" Value="#8BB8F8" /></Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="DropZone" Property="Stroke" Value="White" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <Button x:Name="ImportFromCard" Content="从读卡器导入…" Click="OnCardImport" Margin="0,14,0,0"
+                        Style="{StaticResource WorkspaceButton}" HorizontalAlignment="Center"
+                        Visibility="{Binding Visibility, ElementName=EmptyOpenButton}" IsEnabled="{Binding IsEnabled, ElementName=CardImportButton}" />
+                <Button x:Name="CancelScan" Content="取消扫描" Visibility="Collapsed" Click="OnCancelScan"
+                        Style="{StaticResource WorkspaceButton}" HorizontalAlignment="Center" />
             </StackPanel>
         </Grid>
     </DockPanel>
-    <DockPanel x:Name="PreviewPanel" Visibility="Collapsed" Background="#181D1D"
+    <DockPanel x:Name="PreviewPanel" PreviewMouseMove="OnPreviewMouseMove" Visibility="Collapsed" Background="#101113"
                KeyboardNavigation.TabNavigation="Cycle">
-        <Border DockPanel.Dock="Top" Background="#252D2C" BorderBrush="#475352" BorderThickness="0,0,0,1">
-            <DockPanel Margin="18,12">
+        <Border x:Name="ViewerHeader" DockPanel.Dock="Top" Background="#1A1C20" BorderBrush="#475352" BorderThickness="0,0,0,1">
+            <DockPanel Margin="14,7">
                 <Button x:Name="ClosePreviewButton" DockPanel.Dock="Left" Content="← 返回网格" Click="OnClosePreview"
-                        Style="{StaticResource ToolButton}" ToolTip="返回网格 (Esc)" />
+                        Style="{StaticResource WorkspaceButton}" ToolTip="返回网格 (Esc)" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="PreviewRawDevelopButton" Content="调色 RAW 原片" Margin="0,0,8,0" Click="OnDevelopRaw"
+                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="打开当前侧照片对应的 RAW 原片" />
+                    <Button x:Name="PreviewDevelopButton" Content="调色…" Margin="0,0,8,0" Click="OnDevelop"
+                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="调色实验 · 调整当前侧的 JPEG 或 RAW" />
+                    <Button x:Name="PreviewPhotoshopButton" Content="Photoshop…" Margin="0,0,8,0" Click="OnPhotoshop"
+                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="用 Photoshop 打开当前侧的 JPG 或对应 RAW" />
                     <Button x:Name="FitPreviewButton" Content="适应窗口" Margin="0,0,8,0" Click="OnFitPreview"
-                            Style="{StaticResource ToolButton}" ToolTip="适应窗口 (F)" />
-                    <Button x:Name="ActualPreviewButton" Content="100%" Click="OnActualPreview"
-                            Style="{StaticResource ToolButton}" ToolTip="一个图片像素对应一个屏幕像素 (1)" />
+                            Style="{StaticResource WorkspaceButton}" ToolTip="适应窗口 (F)" />
+                    <Button x:Name="ActualPreviewButton" Content="1:1 原尺寸" Click="OnActualPreview"
+                            Style="{StaticResource WorkspaceButton}" ToolTip="一个图片像素对应一个屏幕像素；也可双击图片切换 (1)" />
                     <CheckBox x:Name="SyncPreview" Content="同步缩放与平移" Foreground="White" Margin="14,0,0,0"
                               VerticalAlignment="Center" IsChecked="True" Checked="OnSyncPreview" ToolTip="切换同步 (S)"
                               Visibility="Collapsed" />
                 </StackPanel>
                 <TextBlock x:Name="PreviewTitle" Margin="14,0" VerticalAlignment="Center" Foreground="White"
                            FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="PreviewShortcutHint" Margin="4,0,0,0" VerticalAlignment="Center"
+                           Foreground="{StaticResource Muted}" FontSize="11"
+                           Text="P 保留 · X 标记淘汰 · U 待定 · 标记后前进" Visibility="Collapsed" />
             </DockPanel>
         </Border>
-        <DockPanel DockPanel.Dock="Bottom" Margin="14,7">
+        <DockPanel x:Name="ViewerFooter" DockPanel.Dock="Bottom" Margin="14,7">
             <Button x:Name="PreviewUndoButton" DockPanel.Dock="Right" Content="撤销" Click="OnUndoClick"
-                    Style="{StaticResource ToolButton}" ToolTip="撤销 (Ctrl+Z)" />
+                    Style="{StaticResource WorkspaceButton}" ToolTip="撤销 (Ctrl+Z)" />
             <TextBlock x:Name="PreviewMessage" Foreground="#FFC1B0" VerticalAlignment="Center"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
@@ -291,5 +405,17 @@
                                  GotKeyboardFocus="OnPreviewPaneFocused" PreviewMouseDown="OnPreviewPanePressed" />
         </Grid>
     </DockPanel>
+    <Border x:Name="BackupTaskBar" Panel.ZIndex="20" Visibility="Collapsed" Background="#F2F4F8"
+            BorderBrush="#C8D0DC" BorderThickness="1" CornerRadius="5" Padding="12,8"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="18" MinWidth="420">
+        <DockPanel>
+            <Button x:Name="CancelBackupButton" DockPanel.Dock="Right" Content="取消" Click="OnCancelBackup"
+                    Style="{StaticResource WorkspaceButton}" Margin="12,0,0,0" />
+            <StackPanel>
+                <TextBlock x:Name="BackupTaskLabel" Foreground="#1B2029" FontWeight="SemiBold" />
+                <ProgressBar x:Name="BackupTaskProgress" Height="4" Margin="0,7,0,0" Minimum="0" Maximum="1" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
     </Grid>
 </Window>

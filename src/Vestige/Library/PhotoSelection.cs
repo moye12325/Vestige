@@ -1,0 +1,28 @@
+using System.IO;
+
+namespace Vestige.Library;
+
+internal static class PhotoSelection
+{
+    public static PhotoFile? Single(PhotoFile? current, IEnumerable<PhotoFile> checks,
+        PhotoFile? preview = null, PhotoFile? right = null, bool? rightActive = null)
+    {
+        if (right != null) return rightActive switch { true => right, false => preview, null => null };
+        return preview ?? (checks.Take(2).ToArray() switch { [] => current, [var only] => only, _ => null });
+    }
+
+    // Resolve only on an explicit RAW command. Reading the directory does not decode either file.
+    public static PhotoFile RawForDevelop(PhotoFile photo)
+    {
+        if (RawFormats.Supports(Path.GetExtension(photo.FullPath))) return photo;
+        var pair = RawFileAssociations.Find(photo);
+        if (pair.IsAmbiguous) throw new InvalidDataException("有多张同名照片或原片，无法确定配对。请用「文件 → 选择 RAW 调色」指定原片。");
+        if (pair.MatchedRawPath is not { } path)
+            throw new FileNotFoundException("未找到同目录同名 RAW。可用「文件 → 选择 RAW 调色」从其他位置打开。");
+        var info = new FileInfo(path);
+        return new(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
+    }
+
+    public static bool CanDevelop(PhotoFile? photo) => photo != null &&
+        (RawFileAssociations.IsJpeg(Path.GetExtension(photo.FullPath)) || RawFormats.Supports(Path.GetExtension(photo.FullPath)));
+}

@@ -3,7 +3,11 @@ using System.Runtime.InteropServices;
 
 namespace Vestige.Library;
 
-internal sealed record RecycleFileResult(string Path, bool Succeeded, string? Error);
+internal sealed record RecycleFileResult(string Path, bool Succeeded, string? Error)
+{
+    public bool Skipped { get; private init; }
+    public static RecycleFileResult Skip(string path, string reason) => new(path, false, reason) { Skipped = true };
+}
 
 /// <summary>Conservative, recycle-only Shell operations for ordinary files on local fixed drives.</summary>
 internal static class WindowsRecycleBin

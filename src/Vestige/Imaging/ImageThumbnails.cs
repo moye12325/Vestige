@@ -10,7 +10,7 @@ internal sealed record ImagePreview(BitmapSource? Image, int SourceWidth, int So
 internal sealed class ImageThumbnails
 {
     private const long CacheBudget = 64 * 1024 * 1024;
-    private const long MaxActualSizePixels = 72_000_000;
+    internal const long MaxActualSizePixels = 72_000_000;
     private readonly SemaphoreSlim workers = new(3);
     private readonly SemaphoreSlim previewWorkers = new(2);
     private readonly Lock cacheLock = new();
@@ -136,24 +136,7 @@ internal sealed class ImageThumbnails
             bitmap.EndInit();
             bitmap.Freeze();
 
-            Matrix orientationMatrix = orientation switch
-            {
-                2 => new Matrix(-1, 0, 0, 1, 0, 0),
-                3 => new Matrix(-1, 0, 0, -1, 0, 0),
-                4 => new Matrix(1, 0, 0, -1, 0, 0),
-                5 => new Matrix(0, 1, 1, 0, 0, 0),
-                6 => new Matrix(0, 1, -1, 0, 0, 0),
-                7 => new Matrix(0, -1, -1, 0, 0, 0),
-                8 => new Matrix(0, -1, 1, 0, 0, 0),
-                _ => Matrix.Identity
-            };
-            BitmapSource image = bitmap;
-            if (!orientationMatrix.IsIdentity)
-            {
-                var oriented = new TransformedBitmap(bitmap, new MatrixTransform(orientationMatrix));
-                oriented.Freeze();
-                image = oriented;
-            }
+            var image = Orient(bitmap, orientation);
             return new ImagePreview(image, orientedWidth, orientedHeight);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or
@@ -163,7 +146,30 @@ internal sealed class ImageThumbnails
         }
     }
 
-    private static int ReadOrientation(BitmapFrame frame)
+    internal static BitmapSource Orient(BitmapSource bitmap, int orientation)
+    {
+        Matrix orientationMatrix = orientation switch
+        {
+            2 => new Matrix(-1, 0, 0, 1, 0, 0),
+            3 => new Matrix(-1, 0, 0, -1, 0, 0),
+            4 => new Matrix(1, 0, 0, -1, 0, 0),
+            5 => new Matrix(0, 1, 1, 0, 0, 0),
+            6 => new Matrix(0, 1, -1, 0, 0, 0),
+            7 => new Matrix(0, -1, -1, 0, 0, 0),
+            8 => new Matrix(0, -1, 1, 0, 0, 0),
+            _ => Matrix.Identity
+        };
+        BitmapSource image = bitmap;
+        if (!orientationMatrix.IsIdentity)
+        {
+            var oriented = new TransformedBitmap(bitmap, new MatrixTransform(orientationMatrix));
+            oriented.Freeze();
+            image = oriented;
+        }
+        return image;
+    }
+
+    internal static int ReadOrientation(BitmapFrame frame)
     {
         try
         {

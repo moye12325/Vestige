@@ -1,0 +1,786 @@
+<Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.DevelopWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="步骤 3 / 4 · 调色预览 · Ctrl+S 导出副本 · Vestige" Width="1360" Height="870" MinWidth="760" MinHeight="530"
+        WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Background="#202123" Foreground="#F1F1EF"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" Loaded="OnLoaded" Closing="OnClosing" PreviewKeyDown="OnKeyDown">
+    <Window.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="StudioControls.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+        <Style TargetType="ScrollBar" BasedOn="{StaticResource VerticalStudioScroll}" />
+        <Style TargetType="Button">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Background" Value="#393939" />
+            <Setter Property="Foreground" Value="#FAFAFA" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Body" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Body" Property="BorderBrush" Value="#D9EAE4" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="BorderBrush" Value="#ABC1B9" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value="0.7" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value="0.4" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#ECECEB" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Row" Background="Transparent" Padding="8,6" CornerRadius="3">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#3A514C" /></Trigger>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="#515151" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#ECECEB" />
+            <Setter Property="MaxDropDownHeight" Value="310" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="#393939" CornerRadius="4">
+                                            <Path Data="M 0,0 L 4,4 8,0" Stroke="#BFD2CD" StrokeThickness="1.4"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Border x:Name="Outline" BorderThickness="1" CornerRadius="4" IsHitTestVisible="False">
+                                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  Margin="7,2,20,2" VerticalAlignment="Center" />
+                            </Border>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                                <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Background="#303030" BorderBrush="#585858" BorderThickness="1" CornerRadius="4" Padding="3">
+                                    <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#D9EAE4" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#ABC1B9" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <LinearGradientBrush x:Key="Warmth" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Offset="0" Color="#729AD2" /><GradientStop Offset="0.5" Color="#878787" /><GradientStop Offset="1" Color="#E6BB75" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="TintBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Offset="0" Color="#73B68A" /><GradientStop Offset="0.5" Color="#878787" /><GradientStop Offset="1" Color="#CF89B7" />
+        </LinearGradientBrush>
+        <Style TargetType="Slider">
+            <Setter Property="Background" Value="#818181" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Height="19" Background="Transparent">
+                            <Border Height="2" Margin="7,0" Background="{TemplateBinding Background}" CornerRadius="1" />
+                            <Border Width="1" Height="7" Background="#BEBEBE" />
+                            <Track x:Name="PART_Track">
+                                <Track.Thumb>
+                                    <Thumb Width="16" Cursor="SizeWE">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Grid Background="Transparent">
+                                                    <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,0 H10 V7 L5,11 L0,7 Z" Fill="#D7D9DC" Stroke="#191A1C" StrokeLineJoin="Round" />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                            <Border x:Name="FocusRing" Margin="-3,0" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="BorderBrush" Value="#90B7AE" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Minimum" Value="-100" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+            <Setter Property="TickFrequency" Value="1" />
+            <Setter Property="Margin" Value="0,3,0,9" />
+            <Setter Property="ToolTip" Value="双击归零，方向键微调" />
+            <EventSetter Event="ValueChanged" Handler="OnAdjust" />
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnDragStart" />
+            <EventSetter Event="PreviewMouseMove" Handler="OnDragMove" />
+            <EventSetter Event="LostMouseCapture" Handler="OnDragEnd" />
+            <EventSetter Event="MouseLeave" Handler="OnDragLeave" />
+            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnDragEnd" />
+        </Style>
+        <Style TargetType="Expander">
+            <Setter Property="Foreground" Value="#ECEDEF" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <StackPanel>
+                            <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                          Content="{TemplateBinding Header}" Cursor="Hand" Foreground="#E7E7EA">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="#303135" Padding="10,8" BorderBrush="#17181B" BorderThickness="0,1,0,0">
+                                            <DockPanel>
+                                                <Path x:Name="Arrow" VerticalAlignment="Center" Fill="#BCC1C8" Margin="0,0,8,0" Data="M0,0 L6,4 L0,8 Z" />
+                                                <ContentPresenter />
+                                            </DockPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Data" Value="M0,0 L8,0 L4,6 Z" /></Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Fill" Value="White" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="PanelContent" Margin="10,7,10,8" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="False"><Setter TargetName="PanelContent" Property="Visibility" Value="Collapsed" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Preset" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="4,3" />
+            <Setter Property="MinHeight" Value="26" />
+        </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Background="#1A1B1D" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="14,8">
+                <CheckBox x:Name="SideBySide" Content="前后对照" Foreground="White" VerticalAlignment="Center" Margin="0,0,4,0"
+                          IsEnabled="{Binding IsEnabled, ElementName=Compare}" Checked="OnCompare" Unchecked="OnCompare" ToolTip="前后对照，点击右侧布局按钮切换。Tab 收放侧栏，Shift+Tab 同时收放胶片条。" />
+                <Button x:Name="CompareLayout" Content="左右" Style="{StaticResource Preset}" IsEnabled="{Binding IsEnabled, ElementName=Compare}"
+                        Click="OnCompareLayout" ToolTip="切换左右 (Y)、上下 (Alt+Y)、分屏 (Shift+Y)" />
+                <CheckBox x:Name="Compare" Content="查看原图" IsEnabled="False" Foreground="White" VerticalAlignment="Center"
+                          Margin="8,0,20,0" Checked="OnCompare" Unchecked="OnCompare" ToolTip="切换原图与调整效果 (\)" />
+                <Button x:Name="AutoTone" Content="自动调色" Margin="0,0,8,0" Background="#305481" Click="OnAutoTone"
+                        ToolTip="根据原图调整全局明暗与色彩，保留白平衡和局部蒙版 (Ctrl+U)" IsEnabled="False" />
+                <Button x:Name="UndoButton" Content="撤销" ToolTip="Ctrl+Z" Click="OnUndo" IsEnabled="False" />
+                <Button x:Name="RedoButton" Content="重做" ToolTip="Ctrl+Y" Click="OnRedo" Margin="6,0" IsEnabled="False" />
+                <Button x:Name="ResetButton" Content="重置" Click="OnReset" IsEnabled="False" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,18,0">
+                <Image Source="/Vestige;component/Assets/Vestige.ico" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="修改照片" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,0,0" />
+                <Border Width="1" Height="16" Background="#47494D" Margin="16,0,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="ArchiveStatus" DockPanel.Dock="Right" Foreground="#ADB7C5" FontSize="12" VerticalAlignment="Center" Margin="4,0,10,0" />
+            <TextBlock x:Name="PhotoLabel" Foreground="#CCCCCC" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="16,9">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="CancelButton" Margin="0,0,8,0" Content="取消保存" Visibility="Collapsed" />
+                <Button x:Name="RevealFolder" Margin="0,0,8,0" Content="打开目录" Visibility="Collapsed" />
+                <CheckBox x:Name="JpegOutput" Content="JPEG（有损）" VerticalAlignment="Center" ToolTip="默认 PNG 无损编码。勾选后使用 8 位 JPEG，质量 95。" />
+                <Button x:Name="ChooseFolder" Margin="4,0,8,0" Content="目录…" />
+                <Button x:Name="ExportButton" Content="保存副本" ToolTip="全尺寸保存到所选目录 (Ctrl+S)，默认 PNG" Foreground="#F5F8FF" Background="#315FA1" FontWeight="SemiBold"
+                        Click="OnExport" IsEnabled="False" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <TextBlock x:Name="Status" Text="正在准备预览…" Foreground="#D2D2D2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="SaveStatus" Visibility="Collapsed" Foreground="#B4D2FF" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </DockPanel>
+        <DockPanel x:Name="Filmstrip" DockPanel.Dock="Bottom" Height="84" Background="#1A1B1D" Visibility="Collapsed" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Left" Width="134" VerticalAlignment="Center" Margin="6,0,8,0">
+                <TextBlock x:Name="FilmPosition" HorizontalAlignment="Center" Foreground="#DFE2E7" Margin="0,0,0,6" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button x:Name="PreviousDevelop" Content="←" ToolTip="上一张 (Page Up)" Click="OnFilmStep" />
+                    <Button x:Name="NextDevelop" Content="→" Margin="5,0,0,0" ToolTip="下一张 (Page Down)" Click="OnFilmStep" />
+                </StackPanel>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Width="116" VerticalAlignment="Center" Margin="8,0,12,0">
+                <Button x:Name="CopyDevelop" Content="复制调整" Click="OnCopyDevelop" ToolTip="复制全局光色和效果，不复制裁切和局部蒙版 (Ctrl+Shift+C)" />
+                <Button x:Name="PasteDevelop" Content="粘贴调整" Click="OnPasteDevelop" Margin="0,4,0,0" ToolTip="应用到当前照片，保留本图的构图和蒙版 (Ctrl+Shift+V)" />
+            </StackPanel>
+            <Button DockPanel.Dock="Right" x:Name="BatchDevelop" Click="OnBatchDevelop" Margin="4,0,0,0" VerticalAlignment="Center"
+                    Content="批量处理…" ToolTip="选择多张照片，同步指定调整或导出 PNG / JPEG" />
+            <StackPanel x:Name="FilmItems" Orientation="Horizontal" SizeChanged="OnFilmSizeChanged" ClipToBounds="True" />
+        </DockPanel>
+        <ScrollViewer x:Name="LibraryPanel" DockPanel.Dock="Left" Width="216" Background="#27282A"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      IsEnabled="{Binding IsEnabled, ElementName=Adjustments}">
+            <StackPanel>
+                <Expander Header="导航器" IsExpanded="True">
+                    <StackPanel>
+                        <UniformGrid Columns="3" Margin="0,0,0,4">
+                            <Button x:Name="FitZoom" Style="{StaticResource Preset}" Content="适屏" Click="OnDetailZoom" />
+                            <Button x:Name="ActualZoom" Style="{StaticResource Preset}" Content="100%" Click="OnDetailZoom" ToolTip="Z · 原尺寸查看" />
+                            <Button x:Name="DoubleZoom" Style="{StaticResource Preset}" Content="200%" Click="OnDetailZoom" />
+                        </UniformGrid>
+                        <Grid x:Name="NavigatorMap" Height="138" Background="#151517" Cursor="Hand" SizeChanged="OnMapSize"
+                              MouseLeftButtonDown="OnMapDown" MouseMove="OnMapDrag" MouseLeftButtonUp="OnMapUp" ToolTip="点击或拖动定位到照片细节">
+                            <Image x:Name="NavigatorImage" Source="{Binding Source, ElementName=Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <Canvas IsHitTestVisible="False">
+                                <Border x:Name="NavigatorRect" Visibility="Collapsed" BorderBrush="White" BorderThickness="1" Background="#22FFFFFF">
+                                    <Border BorderThickness="1" BorderBrush="#A0000000" />
+                                </Border>
+                            </Canvas>
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+                <Expander Header="预设" IsExpanded="True">
+                    <StackPanel>
+                        <Button Style="{StaticResource Preset}" Tag="portrait" Content="人像  ·  柔光" Click="OnPreset" />
+                        <Button Style="{StaticResource Preset}" Tag="landscape" Content="风光  ·  鲜明" Click="OnPreset" />
+                        <Button Style="{StaticResource Preset}" Tag="street" Content="街拍  ·  冷调" Click="OnPreset" />
+                        <Button Style="{StaticResource Preset}" Tag="mono" Content="黑白  ·  高反差" Click="OnPreset" />
+                    </StackPanel>
+                </Expander>
+                <Expander Header="快照" IsExpanded="True">
+                    <StackPanel>
+                        <Button x:Name="NewSnapshot" Content="＋  创建快照" Click="OnSnapshot" ToolTip="保留当前调整，每张最多 20 个快照" />
+                        <StackPanel x:Name="Snapshots" />
+                    </StackPanel>
+                </Expander>
+                <Expander Header="历史记录" IsExpanded="True">
+                    <ListBox x:Name="EditHistory" SelectionChanged="OnHistory" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" MaxHeight="260" Foreground="#D5D7DB" FontSize="12">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Template"><Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Line" Padding="6,5" Background="Transparent"><ContentPresenter /></Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="#3D3E41" /></Trigger>
+                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Line" Property="Background" Value="#425876" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value></Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+        <DockPanel DockPanel.Dock="Right" Background="#28292B" Width="304" x:Name="Adjustments" IsEnabled="False">
+            <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="8,6">
+                <Button Content="载入配方…" Click="OnLoadRecipe" Margin="3,0" />
+                <Button Content="另存配方…" Click="OnSaveRecipe" Margin="3,0" />
+            </UniformGrid>
+            <Expander x:Name="HistogramPanel" DockPanel.Dock="Top" Header="直方图" IsExpanded="True" Margin="4,0">
+                    <StackPanel>
+                    <Border Background="#191919" CornerRadius="2" Padding="5,3">
+                        <Viewbox Height="102" Stretch="Fill">
+                            <Grid x:Name="HistogramPlot" Width="256" Height="100" Background="Transparent" Focusable="True"
+                                  AutomationProperties.Name="交互式 RGB 直方图；拖动色调区调整，方向键微调，双击归零"
+                                  MouseLeftButtonDown="OnHistogramDown" MouseMove="OnHistogramMove"
+                                  MouseLeftButtonUp="OnHistogramUp" LostMouseCapture="OnHistogramLostCapture"
+                                  KeyDown="OnHistogramKeyDown">
+                                <Grid.RowDefinitions><RowDefinition Height="80" /><RowDefinition Height="20" /></Grid.RowDefinitions>
+                                <Grid Grid.Row="0" ClipToBounds="True">
+                                    <UniformGrid Columns="5" IsHitTestVisible="False">
+                                        <Border x:Name="BlacksZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="ShadowsZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="ExposureZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="HighlightsZone" BorderBrush="#333333" BorderThickness="0,0,1,0" />
+                                        <Border x:Name="WhitesZone" />
+                                    </UniformGrid>
+                                    <Path Stroke="#474747" StrokeThickness="0.5" Data="M64,0 V80 M128,0 V80 M192,0 V80" IsHitTestVisible="False" />
+                                    <Polygon x:Name="Red" Fill="#70F58180" IsHitTestVisible="False" />
+                                    <Polygon x:Name="Green" Fill="#7081D69D" IsHitTestVisible="False" />
+                                    <Polygon x:Name="Blue" Fill="#7081AEF4" IsHitTestVisible="False" />
+                                </Grid>
+                                <UniformGrid Grid.Row="1" Columns="5" IsHitTestVisible="False" TextElement.FontSize="10" TextElement.Foreground="#B9B9B9">
+                                    <TextBlock Text="黑位" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="阴影" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="曝光" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="高光" TextAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="白位" TextAlignment="Center" VerticalAlignment="Center" />
+                                </UniformGrid>
+                            </Grid>
+                        </Viewbox>
+                    </Border>
+                    <DockPanel Margin="0,8,0,0" ToolTip="只统计当前预览中 RGB 同为 0 或同为 255 的像素。绘制、显示蒙版和裁切时暂停叠色，导出不含提示。">
+                        <CheckBox x:Name="ShowClipping" Content="溢出  J" Checked="OnClipping" Unchecked="OnClipping"
+                                  Foreground="#EEEEEE" VerticalContentAlignment="Center" />
+                        <UniformGrid Columns="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="BlackPixels" Foreground="#89B8FF" FontSize="12" TextAlignment="Right" />
+                            <TextBlock x:Name="WhitePixels" Foreground="#FF929B" FontSize="12" TextAlignment="Right" />
+                        </UniformGrid>
+                    </DockPanel>
+                    <TextBlock x:Name="CameraInfo" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="#C4C7CB" />
+                    </StackPanel>
+            </Expander>
+            <ScrollViewer x:Name="AdjustmentsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="4,0,4,4">
+                    <DockPanel Margin="10,6,10,4">
+                        <Button DockPanel.Dock="Right" x:Name="RemoveLayer" Content="移除" Padding="9,2" Margin="6,0,0,0"
+                                Click="OnRemoveLayer" Visibility="Collapsed" ToolTip="移除当前局部调整，可撤销" />
+                        <ComboBox x:Name="LayerPicker" VerticalContentAlignment="Center" MinHeight="30" Padding="6,4"
+                                  AutomationProperties.Name="当前调色范围" SelectionChanged="OnPickLayer" />
+                    </DockPanel>
+                    <UniformGrid x:Name="MaskTools" Columns="3" Margin="10,0,10,4">
+                        <Button x:Name="AddLinear" Content="＋ 渐变" Padding="4,2" Margin="0,0,3,0" Click="OnDrawTool" ToolTip="从透明处拖向完全生效处" />
+                        <Button x:Name="AddRadial" Content="＋ 径向" Padding="4,2" Margin="3,0" Click="OnDrawTool" ToolTip="从对角拖出椭圆范围" />
+                        <Button x:Name="AddBrush" Content="＋ 画笔" Padding="4,2" Margin="3,0,0,0" Click="OnDrawTool" ToolTip="新建画笔图层，可多次落笔" />
+                    </UniformGrid>
+                    <StackPanel x:Name="LocalPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                        <DockPanel Margin="0,2,0,8">
+                            <CheckBox x:Name="ShowMask" Content="显示蒙版" Foreground="#F2B1AC" Checked="OnShowMask" Unchecked="OnShowMask" ToolTip="红色表示作用区域，快捷键 O" />
+                            <CheckBox x:Name="LayerInvert" Content="反转" Margin="15,0,0,0" Foreground="White" Checked="OnLayerSwitch" Unchecked="OnLayerSwitch" />
+                            <CheckBox x:Name="LayerVisible" Content="启用" HorizontalAlignment="Right" Foreground="White" Checked="OnLayerSwitch" Unchecked="OnLayerSwitch" />
+                        </DockPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="46" /><ColumnDefinition /><ColumnDefinition Width="49" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="28" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <TextBlock Text="强度" VerticalAlignment="Center" />
+                            <Slider x:Name="LayerStrength" Grid.Column="1" Minimum="0" Value="100" Margin="0" ToolTip="局部调整强度，双击恢复 100%" AutomationProperties.Name="图层强度" />
+                            <TextBlock x:Name="StrengthValue" Grid.Column="2" Foreground="#BCDACC" VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="Consolas" />
+                            <TextBlock Grid.Row="1" Text="羽化" VerticalAlignment="Center" />
+                            <Slider x:Name="LayerFeather" Grid.Row="1" Grid.Column="1" Minimum="0" Margin="0" ToolTip="控制过渡边缘，双击恢复默认" AutomationProperties.Name="蒙版羽化" />
+                            <TextBlock Grid.Row="1" x:Name="FeatherValue" Grid.Column="2" Foreground="#BCDACC" VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="Consolas" />
+                            <Grid x:Name="BrushPanel" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed" Margin="0,3,0,0">
+                                <DockPanel>
+                                    <Button x:Name="ContinueBrush" DockPanel.Dock="Right" Content="补画" Padding="6,1" Margin="8,0,0,0" Click="OnDrawTool" ToolTip="在当前图层继续落笔" />
+                                    <TextBlock Text="半径" VerticalAlignment="Center" Width="46" />
+                                    <TextBlock x:Name="RadiusValue" DockPanel.Dock="Right" Foreground="#BCDACC" VerticalAlignment="Center" FontFamily="Consolas" />
+                                    <Slider x:Name="BrushSize" Minimum="1" Maximum="250" Margin="0,0,8,0" Value="40" ToolTip="相对整图短边，当前画笔图层共用半径" AutomationProperties.Name="画笔半径" />
+                                </DockPanel>
+                            </Grid>
+                        </Grid>
+                    </StackPanel>
+                    <Expander Header="基本" IsExpanded="True">
+                    <StackPanel>
+                        <DockPanel Margin="0,3,0,7">
+                            <CheckBox x:Name="Monochrome" Foreground="White" Content="黑白" Click="OnMonochrome" />
+                            <Button Content="自动调色" ToolTip="调整全图 (Ctrl+U)" HorizontalAlignment="Right" Click="OnAutoTone" MinHeight="23" Padding="10,2" />
+                        </DockPanel>
+                        <UniformGrid Columns="3" x:Name="BalanceTools" Margin="0,0,0,4">
+                            <Button x:Name="PickBalance" Content="吸管  W" Style="{StaticResource Preset}" Click="OnBalance" ToolTip="在画面中点选中性灰，Esc 退出" />
+                            <Button x:Name="AutoBalance" Content="自动白平衡" Style="{StaticResource Preset}" Click="OnBalance" ToolTip="Ctrl+Shift+U" />
+                            <Button x:Name="ResetBalance" Content="原始白平衡" Style="{StaticResource Preset}" Click="OnBalance" />
+                        </UniformGrid>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="色温" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="TemperatureValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Temperature" Margin="0" AutomationProperties.Name="色温" Background="{StaticResource Warmth}" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="色调" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="TintValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Tint" Margin="0" AutomationProperties.Name="色调" Background="{StaticResource TintBrush}" />
+                        </DockPanel>
+                        <Separator Margin="0,6" Background="#47484B" />
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="曝光" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="ExposureValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="58" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Exposure" Margin="0" AutomationProperties.Name="曝光" Minimum="-300" Maximum="300" SmallChange="5" LargeChange="25" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="对比度" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="ContrastValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Contrast" Margin="0" AutomationProperties.Name="对比度" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="高光" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="HighlightsValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Highlights" Margin="0" AutomationProperties.Name="高光" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="阴影" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="ShadowsValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Shadows" Margin="0" AutomationProperties.Name="阴影" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="白色色阶" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="WhitesValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Whites" Margin="0" AutomationProperties.Name="白色色阶" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="黑色色阶" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="BlacksValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Blacks" Margin="0" AutomationProperties.Name="黑色色阶" />
+                        </DockPanel>
+                        <Separator Margin="0,6" Background="#47484B" />
+                        <StackPanel x:Name="PresenceTools" ToolTipService.ShowOnDisabled="True">
+                            <DockPanel Height="25">
+                                <TextBlock Width="57" Text="纹理" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Texture, StringFormat=F0}" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                <Slider x:Name="Texture" Margin="0" AutomationProperties.Name="纹理" />
+                            </DockPanel>
+                            <DockPanel Height="25">
+                                <TextBlock Width="57" Text="清晰度" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Clarity, StringFormat=F0}" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                <Slider x:Name="Clarity" Margin="0" AutomationProperties.Name="清晰度" />
+                            </DockPanel>
+                            <DockPanel Height="25">
+                                <TextBlock Width="57" Text="去朦胧" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Dehaze, StringFormat=F0}" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                <Slider x:Name="Dehaze" Margin="0" AutomationProperties.Name="去朦胧" />
+                            </DockPanel>
+                        </StackPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="自然饱和" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="VibranceValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Vibrance" Margin="0" AutomationProperties.Name="自然饱和" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="饱和度" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="SaturationValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="Saturation" Margin="0" AutomationProperties.Name="饱和度" />
+                        </DockPanel>
+                    </StackPanel>
+                    </Expander>
+                    <Expander x:Name="CurveSection" Header="色调曲线" IsExpanded="True" Expanded="OnCurveExpanded">
+                    <StackPanel>
+                        <ListBox x:Name="CurveChannels" Background="Transparent" BorderThickness="0" SelectionChanged="OnCurveChannel"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="色调曲线模式">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Foreground" Value="#EBEBEB" />
+                                    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Tab" Padding="0,4" CornerRadius="3" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" /></Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#43464C" /></Trigger>
+                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="#505866" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate></Setter.Value></Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBoxItem>参数</ListBoxItem><ListBoxItem>RGB</ListBoxItem>
+                            <ListBoxItem Foreground="#FF9994">红</ListBoxItem><ListBoxItem Foreground="#94E5AB">绿</ListBoxItem><ListBoxItem Foreground="#98BBFF">蓝</ListBoxItem>
+                        </ListBox>
+                        <Border BorderBrush="#54565A" BorderThickness="1" HorizontalAlignment="Center" Margin="0,5,0,0">
+                            <Canvas Width="248" Height="248" Background="#191A1C" x:Name="CurvePlot" Cursor="SizeNS" Focusable="True"
+                                    RequestBringIntoView="OnRevealCurve" AutomationProperties.Name="色调曲线画布" KeyDown="OnKnotKey" MouseRightButtonDown="OnRemoveKnot"
+                                    MouseLeftButtonDown="OnCurvePress" MouseMove="OnCurveMove" MouseLeftButtonUp="OnCurveEnd"
+                                    MouseLeave="OnCurveLeave" LostMouseCapture="OnCurveEnd">
+                                <Path Stroke="#404247" SnapsToDevicePixels="True" Data="M62,0 V248 M124,0 V248 M186,0 V248 M0,62 H248 M0,124 H248 M0,186 H248" />
+                                <Path Stroke="#797B80" StrokeDashArray="3,4" Data="M0,248 L248,0" />
+                                <Polyline x:Name="CurveLine" Stroke="#F5F6FA" StrokeThickness="1.5" StrokeLineJoin="Round" />
+                                <Canvas x:Name="KnotMarkers" IsHitTestVisible="False" />
+                                <Ellipse x:Name="KnotHover" IsHitTestVisible="False" Visibility="Collapsed" Width="16" Height="16" Stroke="#B0FFFFFF" />
+                                <Border x:Name="CurveHint" IsHitTestVisible="False" Visibility="Collapsed" Canvas.Left="7" Canvas.Top="7"
+                                        Background="#E0282A2E" CornerRadius="3" Padding="7,3">
+                                    <TextBlock x:Name="CurveReadout" FontSize="12" Foreground="White" />
+                                </Border>
+                            </Canvas>
+                        </Border>
+                        <Rectangle Height="4" Width="248" Margin="0,5,0,0">
+                            <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Offset="0" Color="#060606" /><GradientStop Offset="1" Color="White" />
+                            </LinearGradientBrush></Rectangle.Fill>
+                        </Rectangle>
+                        <Grid Height="18" Width="248" TextBlock.FontSize="11" TextBlock.Foreground="#ABAFB5">
+                            <TextBlock Text="黑色" /><TextBlock Text="阴影" Margin="51,0,0,0" />
+                            <TextBlock Text="中间调" HorizontalAlignment="Center" /><TextBlock Text="高光" HorizontalAlignment="Right" Margin="0,0,51,0" />
+                            <TextBlock Text="白色" HorizontalAlignment="Right" />
+                        </Grid>
+                        <DockPanel x:Name="PointPanel" Visibility="Collapsed" Margin="0,0,0,2">
+                            <Button x:Name="ResetCurve" DockPanel.Dock="Right" Content="复位通道" MinHeight="22" Padding="7,2" Click="OnResetCurve" />
+                            <TextBlock x:Name="PointValues" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                        </DockPanel>
+                        <TextBlock Text="Shift 慢调   ·   方向键微调   ·   双击或拖出删点" FontSize="11" Foreground="#B9BEC6" Margin="0"
+                                   Visibility="{Binding Visibility, ElementName=PointPanel}" />
+                        <StackPanel x:Name="ParametricPanel">
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="高光" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="CurveHighlightsValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="CurveHighlights" Margin="0" AutomationProperties.Name="高光" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="亮色调" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="CurveLightsValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="CurveLights" Margin="0" AutomationProperties.Name="亮色调" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="暗色调" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="CurveDarksValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="CurveDarks" Margin="0" AutomationProperties.Name="暗色调" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="阴影" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="CurveShadowsValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="CurveShadows" Margin="0" AutomationProperties.Name="阴影" />
+                        </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                    </Expander>
+                    <Expander Header="混色器  ·  HSL" IsExpanded="True">
+                    <StackPanel>
+                        <ListBox x:Name="BandPicker" BorderThickness="0" Background="Transparent" Margin="0,0,0,8" AutomationProperties.Name="目标颜色"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnBandChanged">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="8" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Template"><Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border Background="Transparent" Padding="2,4" Cursor="Hand">
+                                                <Ellipse x:Name="Swatch" Width="20" Height="20" Fill="{TemplateBinding Background}" StrokeThickness="2" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Swatch" Property="Stroke" Value="#808080" /></Trigger>
+                                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Swatch" Property="Stroke" Value="White" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value></Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBoxItem Background="#E65852" ToolTip="红" AutomationProperties.Name="红" />
+                            <ListBoxItem Background="#E89340" ToolTip="橙" AutomationProperties.Name="橙" />
+                            <ListBoxItem Background="#E6D949" ToolTip="黄" AutomationProperties.Name="黄" />
+                            <ListBoxItem Background="#70B857" ToolTip="绿" AutomationProperties.Name="绿" />
+                            <ListBoxItem Background="#36BEBD" ToolTip="青" AutomationProperties.Name="青" />
+                            <ListBoxItem Background="#438EE7" ToolTip="蓝" AutomationProperties.Name="蓝" />
+                            <ListBoxItem Background="#9368DF" ToolTip="紫" AutomationProperties.Name="紫" />
+                            <ListBoxItem Background="#D854B1" ToolTip="洋红" AutomationProperties.Name="洋红" />
+                        </ListBox>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="色相" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="BandHueValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="BandHue" Margin="0" AutomationProperties.Name="色相" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="饱和度" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="BandSaturationValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="BandSaturation" Margin="0" AutomationProperties.Name="饱和度" />
+                        </DockPanel>
+                        <DockPanel Height="25">
+                            <TextBlock Width="57" Text="明亮度" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                            <TextBlock x:Name="BandLuminanceValue" DockPanel.Dock="Right" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                            <Slider x:Name="BandLuminance" Margin="0" AutomationProperties.Name="明亮度" />
+                        </DockPanel>
+                    </StackPanel>
+                    </Expander>
+                    <StackPanel x:Name="FinishTools" ToolTipService.ShowOnDisabled="True">
+                        <Expander x:Name="GradingPanel" Header="颜色分级  ·  全局" IsExpanded="True">
+                            <StackPanel>
+                                <UniformGrid Columns="3" Margin="0,5,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="阴影" HorizontalAlignment="Center" Foreground="#D2D3D6" />
+                                        <Viewbox Margin="3,7,3,2">
+                                            <Canvas x:Name="ShadowWheel" Width="100" Height="100" Focusable="True" Cursor="Cross"
+                                                    AutomationProperties.Name="阴影色轮" ToolTip="拖动选择色相和饱和度，方向键微调，双击归零">
+                                                <Ellipse Width="100" Height="100" />
+                                                <Ellipse Width="12" Height="12" Stroke="Black" StrokeThickness="4" />
+                                                <Ellipse Width="12" Height="12" Stroke="White" StrokeThickness="2" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <Slider x:Name="ShadowLift" Margin="3,0" AutomationProperties.Name="阴影明亮度" />
+                                        <TextBlock x:Name="ShadowReadout" FontSize="11" HorizontalAlignment="Center" Foreground="#CACBCD" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="中间调" HorizontalAlignment="Center" Foreground="#D2D3D6" />
+                                        <Viewbox Margin="3,7,3,2">
+                                            <Canvas x:Name="MidWheel" Width="100" Height="100" Focusable="True" Cursor="Cross"
+                                                    AutomationProperties.Name="中间调色轮" ToolTip="拖动选择色相和饱和度，方向键微调，双击归零">
+                                                <Ellipse Width="100" Height="100" />
+                                                <Ellipse Width="12" Height="12" Stroke="Black" StrokeThickness="4" />
+                                                <Ellipse Width="12" Height="12" Stroke="White" StrokeThickness="2" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <Slider x:Name="MidLift" Margin="3,0" AutomationProperties.Name="中间调明亮度" />
+                                        <TextBlock x:Name="MidReadout" FontSize="11" HorizontalAlignment="Center" Foreground="#CACBCD" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="高光" HorizontalAlignment="Center" Foreground="#D2D3D6" />
+                                        <Viewbox Margin="3,7,3,2">
+                                            <Canvas x:Name="HighlightWheel" Width="100" Height="100" Focusable="True" Cursor="Cross"
+                                                    AutomationProperties.Name="高光色轮" ToolTip="拖动选择色相和饱和度，方向键微调，双击归零">
+                                                <Ellipse Width="100" Height="100" />
+                                                <Ellipse Width="12" Height="12" Stroke="Black" StrokeThickness="4" />
+                                                <Ellipse Width="12" Height="12" Stroke="White" StrokeThickness="2" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <Slider x:Name="HighlightLift" Margin="3,0" AutomationProperties.Name="高光明亮度" />
+                                        <TextBlock x:Name="HighlightReadout" FontSize="11" HorizontalAlignment="Center" Foreground="#CACBCD" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <DockPanel Height="26" Margin="0,6,0,0">
+                                    <TextBlock Width="52" Text="平衡" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=GradeBalance, StringFormat=F0}" TextAlignment="Right"
+                                               VerticalAlignment="Center" Width="32" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="GradeBalance" Margin="0" AutomationProperties.Name="颜色分级平衡" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="细节  ·  全局" IsExpanded="True">
+                            <StackPanel>
+                                <DockPanel Height="26">
+                                    <TextBlock Width="72" Text="锐化" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Sharpen, StringFormat=F0}" TextAlignment="Right"
+                                               VerticalAlignment="Center" Width="30" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="Sharpen" Minimum="0" Margin="0" AutomationProperties.Name="锐化" />
+                                </DockPanel>
+                                <DockPanel Height="26">
+                                    <TextBlock Width="72" Text="明度降噪" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Denoise, StringFormat=F0}" TextAlignment="Right"
+                                               VerticalAlignment="Center" Width="30" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="Denoise" Minimum="0" Margin="0" AutomationProperties.Name="明度降噪" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="镜头校正  ·  手动" IsExpanded="True">
+                            <StackPanel ToolTip="调整径向畸变和红蓝通道的倍率色差，自动收边。建议先校正镜头，再画蒙版。">
+                                <DockPanel Height="25">
+                                    <TextBlock Width="65" Text="扭曲度" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Distortion, StringFormat=F0}" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="Distortion" Margin="0" AutomationProperties.Name="扭曲度" />
+                                </DockPanel>
+                                <DockPanel Height="25">
+                                    <TextBlock Width="65" Text="红色偏移" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=RedShift, StringFormat=F0}" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="RedShift" Margin="0" AutomationProperties.Name="红色偏移" />
+                                </DockPanel>
+                                <DockPanel Height="25">
+                                    <TextBlock Width="65" Text="蓝色偏移" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=BlueShift, StringFormat=F0}" TextAlignment="Right" VerticalAlignment="Center" Width="37" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="BlueShift" Margin="0" AutomationProperties.Name="蓝色偏移" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="效果  ·  全局" IsExpanded="True">
+                            <StackPanel>
+                                <DockPanel Height="26">
+                                    <TextBlock Width="72" Text="裁剪后暗角" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Vignette, StringFormat=F0}" TextAlignment="Right"
+                                               VerticalAlignment="Center" Width="30" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="Vignette" Minimum="-100" Margin="0" AutomationProperties.Name="裁剪后暗角" />
+                                </DockPanel>
+                                <DockPanel Height="26">
+                                    <TextBlock Width="72" Text="颗粒" VerticalAlignment="Center" Foreground="#D2D3D6" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=Grain, StringFormat=F0}" TextAlignment="Right"
+                                               VerticalAlignment="Center" Width="30" Foreground="#EDF0F5" FontFamily="Consolas" />
+                                    <Slider x:Name="Grain" Minimum="0" Margin="0" AutomationProperties.Name="颗粒" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+        <DockPanel Background="#101113">
+            <Grid DockPanel.Dock="Bottom" Margin="8,0,8,12">
+                <WrapPanel x:Name="CropTools" HorizontalAlignment="Center" IsEnabled="False">
+                    <CheckBox x:Name="CropMode" Content="框选" Foreground="White" VerticalAlignment="Center"
+                              Checked="OnCropMode" Unchecked="OnCropMode" ToolTip="R 开始框选，Esc 取消" Margin="4,0,10,0" />
+                    <ComboBox x:Name="CropRatio" SelectedIndex="0" Width="69" VerticalContentAlignment="Center"
+                              AutomationProperties.Name="裁切宽高比" SelectionChanged="OnCropRatio" Margin="0,3,6,3">
+                        <ComboBoxItem Content="自由" /><ComboBoxItem Content="1 : 1" /><ComboBoxItem Content="3 : 2" />
+                        <ComboBoxItem Content="2 : 3" /><ComboBoxItem Content="4 : 5" /><ComboBoxItem Content="5 : 4" />
+                        <ComboBoxItem Content="16 : 9" /><ComboBoxItem Content="9 : 16" />
+                    </ComboBox>
+                    <Button x:Name="CenterCrop" Content="居中裁切" Padding="8,5" Click="OnCenterCrop" Margin="0,2,6,2" IsEnabled="False" />
+                    <Button x:Name="RotateButton" Content="右转 90°" Padding="8,5" Click="OnRotate" Margin="0,2,6,2" />
+                    <Button x:Name="ClearCrop" Content="取消裁切" Padding="8,5" Click="OnClearCrop" Margin="0,2,0,2" />
+                </WrapPanel>
+                <Button x:Name="FinishMask" Content="完成绘制  Esc" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Padding="14,4" Visibility="Collapsed" Click="OnFinishMask" />
+            </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="BeforeColumn" Width="0" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="BeforeRow" Height="0" />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
+                <Grid Margin="20" x:Name="BeforePane" Visibility="Collapsed" Panel.ZIndex="1" Background="#101113"
+                      Cursor="{Binding Cursor, ElementName=Viewport}" MouseLeftButtonDown="OnBeforeDown" PreviewMouseWheel="OnDetailWheel">
+                    <Image x:Name="BeforeImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                           Visibility="{Binding Visibility, ElementName=Preview}" />
+                    <Canvas ClipToBounds="True" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=DetailCanvas}">
+                        <Image x:Name="BeforeFastDetail" Stretch="Fill" Source="{Binding Source, ElementName=BeforeImage}" />
+                        <Image x:Name="BeforeDetail" Stretch="Fill" SnapsToDevicePixels="True" />
+                    </Canvas>
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#C0171717" CornerRadius="3" Margin="8" Padding="10,4">
+                        <TextBlock Text="调整前" />
+                    </Border>
+                </Grid>
+                <Grid Grid.Column="1" Grid.Row="1" Margin="20" x:Name="Viewport" Focusable="True" KeyboardNavigation.IsTabStop="False" Background="Transparent" SizeChanged="OnViewportSize"
+                      MouseLeftButtonDown="OnPhotoDown" MouseMove="OnPhotoMove" MouseLeftButtonUp="OnPhotoUp"
+                      MouseLeave="OnPhotoLeave" PreviewMouseWheel="OnDetailWheel" LostMouseCapture="OnPhotoLostCapture">
+                    <Image x:Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Canvas x:Name="DetailCanvas" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed">
+                        <Image x:Name="FastDetail" Stretch="Fill" Source="{Binding Source, ElementName=Preview}" />
+                        <Image x:Name="DetailImage" Stretch="Fill" SnapsToDevicePixels="True" />
+                    </Canvas>
+                    <Border x:Name="AfterBadge" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#C0171717" CornerRadius="3" Margin="8" Padding="10,4"
+                            Visibility="{Binding Visibility, ElementName=BeforePane}" IsHitTestVisible="False">
+                        <TextBlock Text="调整后" />
+                    </Border>
+                    <TextBlock x:Name="DetailLabel" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Left"
+                               VerticalAlignment="Bottom" Margin="8" Padding="9,4" Background="#CC171717" Foreground="White" />
+                    <Image x:Name="ClipOverlay" IsHitTestVisible="False" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image x:Name="MaskOverlay" IsHitTestVisible="False" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    <Canvas x:Name="MaskGuide" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
+                        <Polyline x:Name="BrushStroke" Stroke="#70FF3A5B" StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path x:Name="GuideShadow" Stroke="#99000000" StrokeThickness="4" />
+                        <Path x:Name="GuideShape" Stroke="White" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Canvas>
+                    <Canvas x:Name="CropOverlay" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
+                        <Path x:Name="CropShade" Fill="#8A000000" />
+                        <Border x:Name="SelectionBox" BorderBrush="White" BorderThickness="1">
+                            <UniformGrid Rows="3" Columns="3">
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,0,1" />
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,1" />
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,0,1" />
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,0" />
+                                <Border BorderBrush="#8FFFFFFF" BorderThickness="0,0,1,0" />
+                            </UniformGrid>
+                        </Border>
+                    </Canvas>
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Top" Background="#C0171717" CornerRadius="3" Margin="8" Padding="10,4"
+                            x:Name="OriginalLabel" Visibility="Collapsed">
+                        <TextBlock Text="原图" />
+                    </Border>
+                </Grid>
+                <Canvas Grid.Column="1" Grid.Row="1" Margin="20" Panel.ZIndex="2" x:Name="DividerLayer" Visibility="Collapsed">
+                    <Thumb x:Name="CompareDivider" Width="18" Height="{Binding ActualHeight, ElementName=DividerLayer}" Cursor="SizeWE"
+                           ToolTip="拖动分界线，双击居中" DragDelta="OnDividerDrag" MouseDoubleClick="OnDividerReset" Focusable="False">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Grid Background="Transparent">
+                                    <Border Width="1" Background="#F2FFFFFF" />
+                                    <Border Width="16" Height="36" CornerRadius="8" Background="#E6222325" BorderBrush="White" BorderThickness="1">
+                                        <TextBlock Text="↔" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" />
+                                    </Border>
+                                </Grid>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                </Canvas>
+            </Grid>
+        </DockPanel>
+    </DockPanel>
+</Window>

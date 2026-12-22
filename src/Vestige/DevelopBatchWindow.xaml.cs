@@ -1,0 +1,192 @@
+using System.ComponentModel;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Microsoft.Win32;
+using Vestige.Imaging;
+using Vestige.Library;
+
+namespace Vestige;
+
+public partial class DevelopBatchWindow : Window
+{
+    private readonly DevelopBatch batch;
+    private readonly PhotoFile source;
+    private readonly DevelopSettings settings;
+    private readonly Func<PhotoFile, string?> expectedKey;
+    private CancellationTokenSource? running;
+    private PhotoBatch? activeBatch;
+    private bool activeSync;
+    private string? activeDirectory;
+    private readonly PhotoTaskStore taskStore = new();
+    private readonly Dictionary<string, string> contentDigests = new(StringComparer.OrdinalIgnoreCase);
+    private string? taskId;
+    private string? taskPayload;
+    internal HashSet<PhotoFile> Synced { get; } = [];
+
+    internal DevelopBatchWindow(DevelopArchive archive, PhotoFile source, DevelopSettings settings,
+        IEnumerable<PhotoFile> film, Func<PhotoFile, string?> expectedKey)
+    {
+        this.source = source;
+        this.settings = settings;
+        this.expectedKey = expectedKey;
+        batch = new(archive);
+        InitializeComponent();
+        SourceLabel.Text = $"当前照片    {source.RelativePath}";
+        Targets.ItemsSource = film.Where(x => !string.Equals(x.FullPath, source.FullPath, StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (CheckBox box in Groups.Children) { box.Checked += OnSelection; box.Unchecked += OnSelection; }
+        UpdateCounts();
+    }
+
+    private SyncGroup SelectedGroups => Groups.Children.OfType<CheckBox>().Where(box => box.IsChecked == true)
+        .Aggregate((SyncGroup)0, (flags, box) => flags | Enum.Parse<SyncGroup>((string)box.Tag));
+
+    private void OnSelection(object sender, RoutedEventArgs e) => UpdateCounts();
+    private void UpdateCounts()
+    {
+        int count = Targets.SelectedItems.Count;
+        Count.Text = $"已选 {count} / {Targets.Items.Count}";
+        Sync.IsEnabled = count > 0 && SelectedGroups != 0;
+        Sync.Content = $"同步到 {count} 张照片";
+        if (IncludeSource.IsChecked == true) count++;
+        Export.IsEnabled = count > 0;
+        Export.Content = $"导出 {count} 张到文件夹…";
+    }
+
+    private void OnClear(object sender, RoutedEventArgs e) => Targets.UnselectAll();
+    private void OnJpegs(object sender, RoutedEventArgs e)
+    {
+        Targets.UnselectAll();
+        foreach (PhotoFile photo in Targets.Items)
+            if (RawFileAssociations.IsJpeg(Path.GetExtension(photo.FullPath))) Targets.SelectedItems.Add(photo);
+    }
+
+    private async void OnSync(object sender, RoutedEventArgs e) => await RunAsync(null);
+    private async void OnExport(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = ProcessedLibrarySettings.Local.Root };
+        if (picker.ShowDialog(this) == true)
+        {
+            ProcessedLibrarySettings.Local.SetRoot(picker.FolderName);
+            await RunAsync(ProcessedLibrarySettings.Local.Root);
+        }
+    }
+
+    private void PersistTask()
+    {
+        if (taskId == null || activeBatch == null) return;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var items = activeBatch.Snapshot().Select(item => new PhotoTaskItem(
+            item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
+            item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
+            item.Output?.Path, item.Error, item.Output?.Warning, contentDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
+        taskStore.Save(new(taskId, activeSync ? "批量调色同步" : "批量调色导出", activeDirectory,
+            taskPayload ?? "", now, now, items));
+    }
+
+    internal async Task RunAsync(string? directory)
+    {
+        if (running != null) return;
+        if (activeBatch == null)
+        {
+            var groups = SelectedGroups;
+            activeSync = directory == null;
+            bool jpeg = JpegOutput.IsChecked == true;
+            if (activeSync && groups == 0) return;
+            var selected = Targets.SelectedItems.Cast<PhotoFile>().ToList();
+            if (!activeSync && IncludeSource.IsChecked == true) selected.Insert(0, source);
+            if (selected.Count == 0) return;
+            activeDirectory = directory;
+            taskId = Guid.NewGuid().ToString("N");
+            taskPayload = JsonSerializer.Serialize(new { Sync = activeSync, Groups = (int)groups, Jpeg = jpeg,
+                Settings = Convert.ToBase64String(DevelopRecipe.Encode(settings)), Source = source.FullPath });
+            activeBatch = new PhotoBatch(selected, async (photo, _, token) =>
+            {
+                string digest = await PhotoTaskFingerprint.ComputeAsync(photo.FullPath, token);
+                if (contentDigests.TryGetValue(photo.FullPath, out string? expected) &&
+                    !string.Equals(expected, digest, StringComparison.Ordinal))
+                    throw new IOException("源文件内容已变化，请重新选择照片后再处理。");
+                contentDigests[photo.FullPath] = digest;
+                PersistTask();
+                if (activeSync)
+                {
+                    await batch.SyncAsync(photo, settings, groups, token, expectedKey(photo));
+                    Synced.Add(photo);
+                    return new BatchOutput();
+                }
+                using var stageProgress = new DispatcherProgressCoalescer<string>(Dispatcher,
+                    stage => Report.Text = $"正在整理成片   {photo.Name} · {stage}");
+                var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true,
+                    progress: stageProgress.Report);
+                return new BatchOutput(result);
+            });
+            PersistTask();
+        }
+
+        using var request = new CancellationTokenSource();
+        running = request;
+        var operation = activeBatch;
+        Inputs.IsEnabled = false;
+        ContinueButton.Visibility = Visibility.Collapsed;
+        Failures.Visibility = Visibility.Collapsed;
+        Dismiss.Content = "取消";
+        Progress.Visibility = Visibility.Visible;
+        Progress.Maximum = operation.Remaining;
+        Progress.Value = 0;
+        string action = activeSync ? "同步" : "整理成片";
+        try
+        {
+            await operation.RunWithProgressAsync(request.Token, action, activeDirectory, progress =>
+            {
+                Progress.Maximum = Math.Max(1, progress.Total);
+                Progress.Value = progress.Completed;
+                if (progress.CurrentFile != null)
+                    Report.Text = $"正在{action}   {progress.Completed + 1} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
+                if (progress.Phase == "项目已完成") PersistTask();
+            });
+        }
+        finally
+        {
+            running = null;
+            Progress.Visibility = Visibility.Hidden;
+            Dismiss.Content = "关闭";
+            PersistTask();
+            Report.Text = operation.Summary(activeSync, request.IsCancellationRequested) +
+                (!activeSync && activeDirectory != null ? $"    输出目录 {activeDirectory}" : "");
+            Failures.ItemsSource = operation.Rows;
+            Failures.Visibility = operation.Remaining > 0 || operation.Failed > 0 || operation.Warnings > 0 || operation.Skipped > 0
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (operation.Remaining > 0)
+            {
+                ContinueButton.Content = $"继续未完成的 {operation.Remaining} 张";
+                ContinueButton.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                if (taskId != null) taskStore.Remove(taskId);
+                activeBatch = null;
+                activeDirectory = null;
+                taskId = null;
+                taskPayload = null;
+                Inputs.IsEnabled = true;
+            }
+        }
+    }
+
+    private async void OnContinue(object sender, RoutedEventArgs e) => await RunAsync(activeDirectory);
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { e.Handled = true; Close(); }
+    }
+    private void OnDismiss(object sender, RoutedEventArgs e) => Close();
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (running == null) return;
+        e.Cancel = true;
+        running.Cancel();
+        Report.Text = "正在取消，保留已完成的照片…";
+    }
+}

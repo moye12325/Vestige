@@ -320,7 +320,10 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
             command.CommandText = name switch
             {
                 "review.db" => "INSERT OR IGNORE INTO review_position(folder,rows,columns,filter,page,image,include_raw) SELECT folder,rows,columns,filter,page,image,include_raw FROM imported.review_position; INSERT OR IGNORE INTO review_decision(folder,image,bytes,modified,decision) SELECT folder,image,bytes,modified,decision FROM imported.review_decision;",
-                "develop.db" => "INSERT INTO develop_history(id,revision,payload,source_path,digest) SELECT i.id,i.revision,i.payload,i.source_path,i.digest FROM imported.develop_history i WHERE NOT EXISTS(SELECT 1 FROM develop_history d WHERE d.id=i.id OR (i.digest IS NOT NULL AND d.digest=i.digest));",
+                // History identity includes both the normalized source path and content digest.
+                // Equal bytes at different paths are distinct photos and must remain separate;
+                // only an exact identity collision should preserve the local history.
+                "develop.db" => "INSERT INTO develop_history(id,revision,payload,source_path,digest) SELECT i.id,i.revision,i.payload,i.source_path,i.digest FROM imported.develop_history i WHERE NOT EXISTS(SELECT 1 FROM develop_history d WHERE d.id=i.id);",
                 _ => "INSERT OR IGNORE INTO processed_outputs(source_path,input_path,output_path,kind,created_at) SELECT source_path,input_path,output_path,kind,created_at FROM imported.processed_outputs;"
             };
             command.ExecuteNonQuery(); transaction.Commit();

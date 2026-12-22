@@ -103,6 +103,46 @@ public sealed class VestigeBackupTests
     }
 
     [TestMethod]
+    public void MergeRestoresDevelopHistoryByPathAndDigestWithoutCollapsingEqualContent()
+    {
+        using var sourceWs = new BackupWorkspace();
+        using var targetWs = new BackupWorkspace();
+        string sourceDir = Path.Combine(sourceWs.Root, "data"), targetDir = Path.Combine(targetWs.Root, "data");
+        Directory.CreateDirectory(sourceDir);
+        Directory.CreateDirectory(targetDir);
+        string photoDir = Path.Combine(sourceWs.Root, "photos");
+        Directory.CreateDirectory(photoDir);
+        string firstPhoto = Path.Combine(photoDir, "first.jpg");
+        string secondPhoto = Path.Combine(photoDir, "second.jpg");
+        const string digest = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+        var sourceArchive = new DevelopArchive(Path.Combine(sourceDir, "develop.db"));
+        var first = new DevelopSession();
+        first.Set(new DevelopSettings(31));
+        var second = new DevelopSession();
+        second.Set(new DevelopSettings(62));
+        sourceArchive.Save(DevelopArchive.Key(firstPhoto, digest), 0, first.Capture([]), firstPhoto, digest);
+        sourceArchive.Save(DevelopArchive.Key(secondPhoto, digest), 0, second.Capture([]), secondPhoto, digest);
+        string archive = Path.Combine(sourceWs.Root, "transfer.vbackup");
+        new VestigeBackup(sourceDir).Create(archive);
+
+        var localArchive = new DevelopArchive(Path.Combine(targetDir, "develop.db"));
+        var localFirst = new DevelopSession();
+        localFirst.Set(new DevelopSettings(88));
+        localArchive.Save(DevelopArchive.Key(firstPhoto, digest), 0, localFirst.Capture([]), firstPhoto, digest);
+
+        var result = new VestigeBackup(targetDir).RestoreDetailed(archive, merge: true);
+        var restoredArchive = new DevelopArchive(Path.Combine(targetDir, "develop.db"));
+
+        Assert.AreEqual(88, restoredArchive.Load(DevelopArchive.Key(firstPhoto, digest), firstPhoto, digest)!.State.Current.Exposure,
+            "An exact path+digest conflict should retain the local edit history.");
+        Assert.AreEqual(62, restoredArchive.Load(DevelopArchive.Key(secondPhoto, digest), secondPhoto, digest)!.State.Current.Exposure,
+            "Identical content at a different path must remain a distinct history entry.");
+        var component = result.Components.Single(item => item.Name == "develop.db");
+        Assert.AreEqual(1L, component.Added);
+        Assert.AreEqual(1L, component.Conflicts);
+    }
+
+    [TestMethod]
     public void ReplaceRestoresTheBackupSnapshotAndRejectsModifiedArchive()
     {
         using var sourceWs = new BackupWorkspace();

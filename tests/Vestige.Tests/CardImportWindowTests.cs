@@ -27,6 +27,7 @@ public sealed class CardImportWindowTests
             Assert.IsFalse(window.ReviewButton.IsEnabled);
             StringAssert.Contains(window.CopyButton.Content.ToString()!, "重试");
             StringAssert.Contains(window.Summary.Text, "冲突 2");
+            StringAssert.Contains(window.Summary.Text, "跳过 2");
             Assert.IsFalse(File.Exists(sample.Target("day/a.NEF")), "同组 JPG 内容不一致时不能发布 RAW。");
             CollectionAssert.AreEqual(new byte[] { 6, 6, 6 }, File.ReadAllBytes(obstacle));
             File.Move(obstacle, obstacle + ".saved");
@@ -56,6 +57,7 @@ public sealed class CardImportWindowTests
             Assert.IsTrue(window.CopyButton.IsEnabled);
             Assert.IsFalse(window.ReviewButton.IsEnabled);
             StringAssert.Contains(window.Summary.Text, "取消");
+            StringAssert.Contains(window.Summary.Text, "未处理 1");
             Assert.IsEmpty(Directory.GetFiles(sample.Output, "*.tmp"));
             await window.CopyAsync();
             Assert.IsTrue(window.ReviewButton.IsEnabled);

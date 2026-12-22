@@ -102,11 +102,15 @@ public partial class CardImportWindow : Window
             int copied = Count(CardImportStatus.Copied), existing = Count(CardImportStatus.Verified);
             int deferred = Count(CardImportStatus.Deferred);
             bool cancelled = result.Cancelled || token.IsCancellationRequested;
+            int pending = deferred + Math.Max(0, current.Files.Count - result.Items.Count);
+            var taskSummary = new TaskSummary("读卡器导入", current.Files.Count,
+                copied + existing, Count(CardImportStatus.Conflict), Count(CardImportStatus.Failed),
+                pending, cancelled, current.Destination);
             ReviewButton.IsEnabled = result.Complete && !cancelled;
-            Summary.Text = (cancelled ? "已取消 · " : ReviewButton.IsEnabled ? "导入完成 · " : "未完成 · ") +
-                $"已核对 {copied + existing} / {current.Files.Count}    新复制 {copied}    已有 {existing}    " +
-                $"冲突 {Count(CardImportStatus.Conflict)}    失败 {Count(CardImportStatus.Failed)}" +
-                (deferred > 0 ? $"    未写入 {deferred}" : "");
+            Summary.Text = (ReviewButton.IsEnabled ? "导入完成 · " : cancelled ? "" : "未完成 · ") +
+                $"已核对 {copied + existing} / {current.Files.Count}    " + taskSummary.Describe() +
+                $"    新复制 {copied}    已有 {existing}    " +
+                $"冲突 {Count(CardImportStatus.Conflict)}    失败 {Count(CardImportStatus.Failed)}";
             var rows = result.Items.OrderByDescending(i => i.Status).Select(i => $"{i.RelativePath}    {i.Message}")
                 .Concat(current.Files.Skip(result.Items.Count).Select(f => $"{f.RelativePath}    未核对"));
             FileList.ItemsSource = (result.Error == null ? rows : rows.Prepend(result.Error)).ToArray();

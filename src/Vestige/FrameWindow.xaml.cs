@@ -38,6 +38,7 @@ public partial class FrameWindow : Window
     private PhotoBatch? frameBatch;
     private readonly PhotoTaskStore taskStore;
     private readonly Dictionary<string, string> contentDigests = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> plannedOutputs = new(StringComparer.OrdinalIgnoreCase);
     private string? taskId;
     private string? taskPayload;
 
@@ -421,7 +422,8 @@ public partial class FrameWindow : Window
         var items = frameBatch.Snapshot().Select(item => new PhotoTaskItem(
             item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
             item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
-            item.Output?.Path, item.Error, item.Output?.Warning, contentDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
+            item.Output?.Path ?? plannedOutputs.GetValueOrDefault(item.File.FullPath), item.Error, item.Output?.Warning,
+            contentDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
         taskStore.Save(new(taskId, "批量装裱导出", FolderLabel.Text, taskPayload ?? "", now, now, items));
     }
 
@@ -453,6 +455,7 @@ public partial class FrameWindow : Window
             var paths = await Task.Run(() => batch.ToDictionary(file => file,
                 file => FrameExport.ManagedDestination(file, folder, jpeg)));
             var conflicts = FrameExport.ConflictingPaths(paths.Values);
+            foreach (var pair in paths) if (!conflicts.Contains(pair.Value)) plannedOutputs[pair.Key.FullPath] = pair.Value;
             var batchStyle = StyleOptions();
             taskId = Guid.NewGuid().ToString("N");
             taskPayload = JsonSerializer.Serialize(new
@@ -471,9 +474,11 @@ public partial class FrameWindow : Window
                     throw new IOException("源文件内容已变化，请重新选择照片后再装裱。");
                 contentDigests[file.FullPath] = digest;
                 PersistFrameTask();
+                string targetPath = plannedOutputs.GetValueOrDefault(file.FullPath) ?? paths[file];
                 var result = await save.SaveAsync(folder, file.FullPath, ProcessedKind.Frame,
-                    Path.GetFileName(paths[file]), (target, cancellation) => FrameExport.SaveToAsync(file,
-                        batchStyle with { Number = number }, target, cancellation, previewDigests.GetValueOrDefault(file)), token);
+                    Path.GetFileName(targetPath), (target, cancellation) => FrameExport.SaveToAsync(file,
+                        batchStyle with { Number = number }, target, cancellation, previewDigests.GetValueOrDefault(file)), token,
+                    targetPath);
                 return new BatchOutput(result.Path, result.Warning);
             }, file => conflicts.Contains(paths[file]));
             PersistFrameTask();

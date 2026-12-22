@@ -40,6 +40,7 @@ internal sealed class ManagedPhotoSave
         string target = preferredPath == null
             ? await Task.Run(() => PlanTarget(root, sourcePath, kind, name, library), token)
             : Path.GetFullPath(preferredPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         string saved = await write(target, token);
         string? warning = RegisterPublished(sourcePath, saved, kind);
         return new(saved, warning);

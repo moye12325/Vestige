@@ -85,7 +85,7 @@ preview.3 发布时没有真实相机 JPG/RAW 样本。此后的开发版抽样�
 - [ ] EXIF 拍摄时间排序、WebP/HEIC、MTP/PTP 相机直连按后续需求评估。
 - [x] [调色预览](docs/调色与局部编辑实验.md)支持 JPEG、显式选择 RAW、点曲线、颜色分级、构图、局部蒙版、本机历史、配方、批量同步和 PNG / JPEG 导出。
 - [ ] 评估镜头配置、专业色彩管理、16 位 TIFF 输出和 PSD 互操作。
-- [ ] 确定 Vestige 自身代码许可证；第三方许可不替代项目授权。
+- [x] Vestige 自身代码采用 MIT，根目录 `LICENSE` 随 Windows publish 包分发；第三方组件仍按各自许可分发，LibRaw 采用 CDDL 1.0 路径。
 
 ## 装裱与边框水印（preview.5）
 

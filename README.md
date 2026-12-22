@@ -102,7 +102,7 @@ Windows workflow 在 PR/main 构建、手动打包和标签发布前运行测试
 
 已用实拍副本做过[审片与交接](docs/实拍审片验收.md)、[装裱导出](docs/实拍装裱验收.md)和[性能抽样](docs/实拍性能验收.md)。多机型与压缩变体、色彩、长时内存、物理读卡器、外部软件及干净 Windows 仍需验证。recycle-only 回收路径已通过包含约 1 TB 文件保留场景的测试，不作真实使用性能承诺。
 
-RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含的 LibRaw 202502 快照另有 LGPL 2.1／CDDL 1.0 双许可。本项目对该 LibRaw 组件选择 CDDL 1.0 分发路径，许可原文、固定版本源码和分发材料见 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md)。这些第三方许可不授予 Vestige 自身代码许可证；**项目代码许可证仍待确定**。项目已配置将声明和 `third-party-licenses/` 原文复制到 publish；CI 自动下载、校验两份固定源码并放入 ZIP 的 `third-party-sources/`。下载和运行方法见[发行说明](docs/releases/v0.1.0-preview.7.md)。
+Vestige 自身代码采用 [MIT License](LICENSE)，并随 Windows publish 包在根目录提供 `LICENSE`。RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含的 LibRaw 202502 快照另有 LGPL 2.1／CDDL 1.0 双许可。本项目对该 LibRaw 组件选择 CDDL 1.0 分发路径；第三方组件继续按各自许可分发，其原文、固定版本源码和分发材料见 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md)。CI 自动下载、校验两份固定源码并放入 ZIP 的 `third-party-sources/`。下载和运行方法见[发行说明](docs/releases/v0.1.0-preview.7.md)。
 
 ## 阅读顺序
 

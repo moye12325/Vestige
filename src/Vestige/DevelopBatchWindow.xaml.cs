@@ -93,6 +93,8 @@ public partial class DevelopBatchWindow : Window
         if (running != null) return;
         if (activeBatch == null)
         {
+            contentDigests.Clear();
+            plannedOutputs.Clear();
             var groups = SelectedGroups;
             activeSync = directory == null;
             bool jpeg = JpegOutput.IsChecked == true;

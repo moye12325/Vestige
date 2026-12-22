@@ -27,7 +27,6 @@ internal sealed partial class CardImportPlan
             throw new IOException("源卡与目标位置重叠，请在电脑上另选目录。");
 
         Scan(token);
-        if (sources.Count == 0) throw new IOException("所选范围没有普通文件，请核对源目录。");
         Files = Array.AsReadOnly(sources.Select(f => f.Photo).ToArray());
         TotalBytes = Files.Sum(f => f.Length);
     }

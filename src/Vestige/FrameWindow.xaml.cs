@@ -441,6 +441,8 @@ public partial class FrameWindow : Window
             return;
         }
         frameBatch = null;
+        contentDigests.Clear();
+        plannedOutputs.Clear();
         Editor.Visibility = Visibility.Collapsed;
         ExportPanel.Visibility = Visibility.Visible;
         FolderLabel.Text = folder;

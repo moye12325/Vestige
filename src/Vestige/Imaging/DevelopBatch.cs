@@ -69,7 +69,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
 
     public async Task<string> ExportAsync(PhotoFile file, string directory, CancellationToken token,
         string? expectedKey = null, bool jpeg = false, bool managed = false, Action<string>? warning = null,
-        Action<string>? progress = null, string? preferredOutputPath = null)
+        Action<string>? progress = null, string? preferredOutputPath = null, ProcessedLibrary? library = null)
     {
         var (digest, raw) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
@@ -88,7 +88,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
             string path = Path.Combine(directory, DevelopExport.Name(file, jpeg));
             return await Write(path, token);
         }
-        var result = await new ManagedPhotoSave(ProcessedLibrary.Local).SaveAsync(directory, file.FullPath, ProcessedKind.Develop,
+        var result = await new ManagedPhotoSave(library ?? ProcessedLibrary.Local).SaveAsync(directory, file.FullPath, ProcessedKind.Develop,
             DevelopExport.Name(file, jpeg), Write, token, preferredOutputPath);
         if (result.Warning is { } message) warning?.Invoke(message);
         return result.Path;

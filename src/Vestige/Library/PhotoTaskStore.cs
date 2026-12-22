@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Security.Cryptography;
 using Vestige.Imaging;
 
 namespace Vestige.Library;
@@ -12,7 +13,8 @@ internal sealed record PhotoTaskItem(
     string Status,
     string? OutputPath = null,
     string? Error = null,
-    string? Warning = null);
+    string? Warning = null,
+    string? SourceDigest = null);
 
 internal sealed record PhotoTaskRecord(
     string Id,
@@ -98,6 +100,25 @@ internal sealed class PhotoTaskStore(string directory)
     }
 }
 
+internal static class PhotoTaskFingerprint
+{
+    internal static async Task<string> ComputeAsync(string path, CancellationToken token)
+    {
+        var before = new FileInfo(path);
+        before.Refresh();
+        if (!before.Exists) throw new FileNotFoundException("源文件不存在。", path);
+        long length = before.Length, modified = before.LastWriteTimeUtc.Ticks;
+        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        string digest = Convert.ToHexString(await SHA256.HashDataAsync(input, token));
+        var after = new FileInfo(path);
+        after.Refresh();
+        if (!after.Exists || after.Length != length || after.LastWriteTimeUtc.Ticks != modified)
+            throw new IOException("计算任务摘要期间源文件发生变化。");
+        return digest;
+    }
+}
+
 internal static class PhotoTaskRecovery
 {
     internal static PhotoBatch Rebuild(PhotoTaskRecord task,
@@ -132,10 +153,12 @@ internal static class PhotoTaskRecovery
 
     internal static PhotoTaskRecord Capture(PhotoTaskRecord task, PhotoBatch batch)
     {
+        var sourceDigests = task.Items.ToDictionary(item => item.FullPath, item => item.SourceDigest,
+            StringComparer.OrdinalIgnoreCase);
         var items = batch.Snapshot().Select(item => new PhotoTaskItem(
             item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
             item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
-            item.Output?.Path, item.Error, item.Output?.Warning)).ToArray();
+            item.Output?.Path, item.Error, item.Output?.Warning, sourceDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
         return task with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
     }
 
@@ -191,13 +214,32 @@ internal static class PhotoTaskRecovery
         }
         else throw new InvalidDataException($"不支持恢复此类任务：{task.Operation}");
 
-        PhotoBatch recovered = Rebuild(task, process);
+        PhotoTaskRecord durableTask = task;
+        Func<PhotoFile, int, CancellationToken, Task<BatchOutput>> operation = process;
+        process = async (file, number, cancellation) =>
+        {
+            string digest = await PhotoTaskFingerprint.ComputeAsync(file.FullPath, cancellation);
+            string? expected = durableTask.Items.Single(item =>
+                string.Equals(item.FullPath, file.FullPath, StringComparison.OrdinalIgnoreCase)).SourceDigest;
+            if (expected != null && !string.Equals(expected, digest, StringComparison.Ordinal))
+                throw new IOException("源文件内容在任务中断后发生变化，已停止处理此项。");
+            if (expected == null)
+            {
+                var items = durableTask.Items.Select(item => string.Equals(item.FullPath, file.FullPath,
+                    StringComparison.OrdinalIgnoreCase) ? item with { SourceDigest = digest } : item).ToArray();
+                durableTask = durableTask with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
+                store.Save(durableTask);
+            }
+            return await operation(file, number, cancellation);
+        };
+
+        PhotoBatch recovered = Rebuild(durableTask, process);
         await recovered.RunWithProgressAsync(token, task.Operation, task.OutputDirectory, update =>
         {
-            if (update.Phase == "项目已完成") store.Save(Capture(task, recovered));
+            if (update.Phase == "项目已完成") store.Save(Capture(durableTask, recovered));
             progress(update);
         });
-        store.Save(Capture(task, recovered));
+        store.Save(Capture(durableTask, recovered));
         return recovered;
     }
 }

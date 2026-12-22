@@ -37,6 +37,7 @@ public partial class FrameWindow : Window
     private readonly SinglePhotoSave single;
     private PhotoBatch? frameBatch;
     private readonly PhotoTaskStore taskStore;
+    private readonly Dictionary<string, string> contentDigests = new(StringComparer.OrdinalIgnoreCase);
     private string? taskId;
     private string? taskPayload;
 
@@ -420,7 +421,7 @@ public partial class FrameWindow : Window
         var items = frameBatch.Snapshot().Select(item => new PhotoTaskItem(
             item.File.RelativePath, item.File.FullPath, item.File.Length, item.File.ModifiedTicks,
             item.Skipped ? "skipped" : item.Output != null ? "succeeded" : item.Error != null ? "failed" : "pending",
-            item.Output?.Path, item.Error, item.Output?.Warning)).ToArray();
+            item.Output?.Path, item.Error, item.Output?.Warning, contentDigests.GetValueOrDefault(item.File.FullPath))).ToArray();
         taskStore.Save(new(taskId, "批量装裱导出", FolderLabel.Text, taskPayload ?? "", now, now, items));
     }
 
@@ -464,6 +465,12 @@ public partial class FrameWindow : Window
             var save = new ManagedPhotoSave(ProcessedLibrary.Local);
             frameBatch = new PhotoBatch(batch, async (file, number, token) =>
             {
+                string digest = await PhotoTaskFingerprint.ComputeAsync(file.FullPath, token);
+                if (contentDigests.TryGetValue(file.FullPath, out string? expectedDigest) &&
+                    !string.Equals(expectedDigest, digest, StringComparison.Ordinal))
+                    throw new IOException("源文件内容已变化，请重新选择照片后再装裱。");
+                contentDigests[file.FullPath] = digest;
+                PersistFrameTask();
                 var result = await save.SaveAsync(folder, file.FullPath, ProcessedKind.Frame,
                     Path.GetFileName(paths[file]), (target, cancellation) => FrameExport.SaveToAsync(file,
                         batchStyle with { Number = number }, target, cancellation, previewDigests.GetValueOrDefault(file)), token);

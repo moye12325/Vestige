@@ -199,4 +199,75 @@ public sealed class PhotoTaskStoreTests
         Assert.AreEqual(Path.GetFullPath(output), registered.OutputPath);
         Assert.IsEmpty(store.LoadPending());
     }
+
+    [TestMethod]
+    public async Task RecoveryRegistersPublishedFramingOutputWithoutWritingItAgain()
+    {
+        using var ws = new TestWorkspace();
+        string source = ws.CreateFile("shoot/source.jpg");
+        string output = ws.CreateFile("Finished/source-装裱.png");
+        byte[] publishedBytes = File.ReadAllBytes(output);
+        string digest = await PhotoTaskFingerprint.ComputeAsync(source, CancellationToken.None);
+        var info = new FileInfo(source);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        var task = new PhotoTaskRecord("published-frame", "批量装裱导出", Path.Combine(ws.Root, "Finished"),
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Jpeg = false,
+                Style = new FrameStyle(),
+                Folder = Path.Combine(ws.Root, "Finished")
+            }), now, now,
+            [new("source.jpg", source, info.Length, info.LastWriteTimeUtc.Ticks, "pending",
+                OutputPath: output, SourceDigest: digest)]);
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        store.Save(task);
+
+        PhotoBatch resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, CancellationToken.None, library);
+
+        Assert.AreEqual(1, resumed.Succeeded);
+        Assert.AreEqual(0, resumed.Failed);
+        CollectionAssert.AreEqual(publishedBytes, File.ReadAllBytes(output));
+        var registered = library.Search(null, ProcessedKind.Frame).Single();
+        Assert.AreEqual(Path.GetFullPath(source), registered.SourcePath);
+        Assert.AreEqual(Path.GetFullPath(output), registered.OutputPath);
+        Assert.IsEmpty(library.Search(null, ProcessedKind.Develop));
+        Assert.IsEmpty(store.LoadPending());
+    }
+
+    [TestMethod]
+    public async Task RecoveryDoesNotRegisterOrOverwritePublishedFrameWhenSourceDigestChanged()
+    {
+        using var ws = new TestWorkspace();
+        string source = ws.CreateFile("shoot/source.jpg");
+        string output = ws.CreateFile("Finished/source-装裱.png");
+        byte[] publishedBytes = File.ReadAllBytes(output);
+        DateTime modified = File.GetLastWriteTimeUtc(source);
+        string digest = await PhotoTaskFingerprint.ComputeAsync(source, CancellationToken.None);
+        File.WriteAllBytes(source, [7, 6, 5]);
+        File.SetLastWriteTimeUtc(source, modified);
+        var info = new FileInfo(source);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        var task = new PhotoTaskRecord("changed-frame", "批量装裱导出", Path.Combine(ws.Root, "Finished"),
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Jpeg = false,
+                Style = new FrameStyle(),
+                Folder = Path.Combine(ws.Root, "Finished")
+            }), now, now,
+            [new("source.jpg", source, info.Length, info.LastWriteTimeUtc.Ticks, "pending",
+                OutputPath: output, SourceDigest: digest)]);
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        store.Save(task);
+
+        PhotoBatch resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, CancellationToken.None, library);
+
+        Assert.AreEqual(0, resumed.Succeeded);
+        Assert.AreEqual(1, resumed.Failed);
+        CollectionAssert.AreEqual(publishedBytes, File.ReadAllBytes(output));
+        Assert.IsEmpty(library.Search(null, ProcessedKind.Frame));
+        Assert.HasCount(1, store.LoadPending());
+        StringAssert.Contains(resumed.Rows.Single(), "源文件内容在任务中断后发生变化");
+    }
 }

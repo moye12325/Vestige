@@ -28,7 +28,13 @@
 
 ---
 
-## 当前基线
+## 续做记录（2026-12-23）
+
+- 以本文件为准。`57d0c30` 已包含 Task 1–5 的实现和文档；Task 4 的勾选来自 `preview8-roadmap` 未提交的记录。主工作区早期副本未反映这些进度。
+- Task 5 已核对当前版本、文档和 GitHub issue 状态（#14–#19、#21 开放，#20 已关闭）。Task 6 的本地结果和限制见[发行说明](../../releases/v0.1.0-preview.8.md#本地验证2026-12-23)。
+- 下一步：用正式 Windows workflow 验证候选提交，确认发布后再推送标签 `v0.1.0-preview.8`，核对标签构建、Release 附件和校验值。不以开发机本地包代替正式附件。Task 7–10 的实拍和干净机器验收尚未完成。
+
+## 计划起点（2026-12-22，非当前状态）
 
 - `docs/releases/current.txt` 指向 `v0.1.0-preview.7`。
 - `main` 与 `origin/main` 同步；Release 测试为 1028 通过、1 跳过、0 失败。
@@ -112,12 +118,13 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 
 **Files:**
 - Create: `LICENSE`
-- Update after the decision: `README.md`, `THIRD-PARTY-NOTICES.md` only if the project-level statement needs clarification.
+- Modify: `README.md`, `TODO.md`, `src/Vestige/Vestige.csproj`
+- Update `THIRD-PARTY-NOTICES.md` only if the project-level statement needs clarification.
 
 - [x] 项目维护者已选择 MIT，并确认为 `Kane`，年份为 2026。
-- [ ] 若项目决定暂不开放源代码，暂停创建开源 `LICENSE`，并把 README 与发行说明的授权表述改为准确状态。
-- [ ] 将选定许可原文写入根目录 `LICENSE`，并明确第三方组件继续按各自许可分发。
-- [ ] 保持 LibRaw CDDL 1.0 源码、版权、通知和获取路径在 `THIRD-PARTY-NOTICES.md` 中独立完整。
+- [x] 项目决定开放源代码，因此不采用暂不开放源代码的备选路径。
+- [x] 将选定许可原文写入根目录 `LICENSE`，并把它复制到 Windows publish 包根目录；明确第三方组件继续按各自许可分发。
+- [x] 保持 LibRaw CDDL 1.0 源码、版权、通知和获取路径在 `THIRD-PARTY-NOTICES.md` 中独立完整。
 
 **Verification:** Review `LICENSE`, `THIRD-PARTY-NOTICES.md`, the package contents and README language together; no dependency license is described as Vestige's project license.
 
@@ -129,11 +136,11 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 - Modify: `README.md`, `TODO.md`, `docs/需求对齐分析.md`, `docs/第一版产品需求.md`, `docs/使用手册.md`
 - Verify: `tools/check-release-docs.py`
 
-- [ ] 仅将 `docs/releases/current.txt` 设为 `v0.1.0-preview.8`，并创建标题完全匹配的发行说明。
-- [ ] 更新 README、TODO、需求分析、产品需求和使用手册中的当前版本链接及更新时间；保留历史发行说明原文。
-- [ ] 在发布说明里分别列出已发布能力、实验能力、尚未验证的 RAW 型号/压缩方式以及现场验收限制。
-- [ ] 更新 #14–#21 的 issue 状态时，只描述已经合入并验证的行为；#18/#19 的局部改动不能写成整体完成。
-- [ ] 运行版本一致性脚本，不修改 GitHub Actions 或版本配置，除非检查明确发现可重复的自动化缺口。
+- [x] 仅将 `docs/releases/current.txt` 设为 `v0.1.0-preview.8`，并创建标题完全匹配的发行说明。
+- [x] 更新 README、TODO、需求分析、产品需求和使用手册中的当前版本链接及更新时间；保留历史发行说明原文。
+- [x] 在发布说明里分别列出已发布能力、实验能力、尚未验证的 RAW 型号/压缩方式以及现场验收限制。
+- [x] 更新 #14–#21 的 issue 状态时，只描述已经合入并验证的行为；#18/#19 的局部改动不能写成整体完成。
+- [x] 运行版本一致性脚本，不修改 GitHub Actions 或版本配置，除非检查明确发现可重复的自动化缺口。
 
 **Verification:**
 
@@ -145,10 +152,10 @@ Expected: `Release documentation matches docs/releases/current.txt`.
 
 ### Task 6：执行 Preview.8 发布门槛
 
-- [ ] Release build 成功。
-- [ ] 完整 Release 测试通过，记录通过、跳过和失败数。
-- [ ] `tools/check-release-docs.py`、Windows package verification 和 `git diff --check` 通过。
-- [ ] 发行说明只记入实际跑过的命令和环境；不把实拍 RAW 或干净 Windows 结果从模板推断为通过。
+- [x] Release build 成功。
+- [x] 完整 Release 测试通过，记录通过、跳过和失败数。
+- [x] `tools/check-release-docs.py`、Windows package verification 和 `git diff --check` 通过。
+- [x] 发行说明只记入实际跑过的命令和环境；不把实拍 RAW 或干净 Windows 结果从模板推断为通过。
 - [ ] 将标签命名为 `v0.1.0-preview.8`；RC 保留到第二阶段验收后再单独决定。
 
 **Verification:**
@@ -245,4 +252,3 @@ git diff --check
 3. Task 6 通过后发布 Preview.8，不宣称 RC。
 4. Task 7 建样本基线；Task 8 做内嵌预览可行性测试；Task 9 和 Task 10 在有样本/机器时并行验收。
 5. 所有 RC 门槛满足后再发布 RC；Task 11–12 进入 v0.2 backlog，逐项实现。
-

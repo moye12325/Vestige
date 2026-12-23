@@ -1,12 +1,12 @@
 # Vestige
 
-文档更新：2026-12-22。当前预览版 `v0.1.0-preview.8` 的发行说明见 [此处](docs/releases/v0.1.0-preview.8.md)；最终发布验收尚未完成。
+文档更新：2026-12-23。当前预览版 `v0.1.0-preview.8` 的发行说明见 [此处](docs/releases/v0.1.0-preview.8.md)；实拍 RAW 与干净 Windows 验收尚未完成。
 
 Vestige 是面向 Windows x64 的本地选片工具，采用 .NET 10、WPF 和 SQLite。
 
 现有普通图片审片功能继续保留：JPG/JPEG、PNG、BMP、GIF、TIFF 的网格浏览，单张或批量标记待定／保留／淘汰，撤销、状态筛选、关闭后继续，以及单图和双图对比、100% 查看。GIF 和多页 TIFF 分别显示首帧和首页。
 
-**[Vestige v0.1.0-preview.8](docs/releases/v0.1.0-preview.8.md)** 汇总当前预览能力及本轮导入和任务恢复修复。该版本仍在发布准备中；调色、RAW 显影、装裱和签名工作区属于实验能力。
+**[Vestige v0.1.0-preview.8](docs/releases/v0.1.0-preview.8.md)** 汇总当前预览能力及本轮导入和任务恢复修复。调色、RAW 显影、装裱和签名工作区属于实验能力。
 
 **[使用手册](docs/使用手册.md)** 随开发版内置，按 `F1` 离线查阅。下文介绍当前开发分支；发行版范围与已知限制见对应版本说明。
 
@@ -80,9 +80,9 @@ RAW-only 和 PNG 等其他受支持图片的淘汰项可以单独确认后移入
 
 ## 下载与开发
 
-当前预览版 `v0.1.0-preview.8` 尚在发布准备中；最终验收通过后，计划在 [GitHub Releases](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.8) 提供 `Vestige-v0.1.0-preview.8-win-x64.zip` 和同名 `.sha256`。发布范围及限制见[发行说明](docs/releases/v0.1.0-preview.8.md)。
+当前预览版 `v0.1.0-preview.8` 的下载入口为 [GitHub Releases](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.8)，请下载 `Vestige-v0.1.0-preview.8-win-x64.zip` 和同名 `.sha256`。发布范围及限制见[发行说明](docs/releases/v0.1.0-preview.8.md)。
 
-**便携包运行环境：** Windows x64，完整解压后直接运行 `Vestige.exe`。Preview.8 预期随包提供 .NET 运行时和 RAW 所需的官方 Microsoft Visual C++ x64 CRT；附件可用性以最终发布验收为准。不要只复制 EXE，也不要从系统目录补 DLL。CRT 来自 GitHub runner 的 Visual Studio 官方 REDIST 目录，构建时核对 Microsoft 签名和 x64 架构，文件版本与 SHA-256 保存在包内 `vc-runtime-manifest.json`。从源码开发 RAW 功能仍需本机具有兼容的 Visual C++ 运行库。
+**便携包运行环境：** Windows x64，完整解压后直接运行 `Vestige.exe`。Preview.8 随包提供 .NET 运行时和 RAW 所需的官方 Microsoft Visual C++ x64 CRT。不要只复制 EXE，也不要从系统目录补 DLL。CRT 来自 GitHub runner 的 Visual Studio 官方 REDIST 目录，构建时核对 Microsoft 签名和 x64 架构，文件版本与 SHA-256 保存在包内 `vc-runtime-manifest.json`。从源码开发 RAW 功能仍需本机具有兼容的 Visual C++ 运行库。
 
 在 Windows 安装 .NET 10 SDK：
 

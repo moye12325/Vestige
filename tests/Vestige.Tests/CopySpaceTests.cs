@@ -180,7 +180,7 @@ public sealed class CopySpaceTests
             }
             finally { resume.Set(); }
             await copy;
-            Assert.Contains("冲突 1", window.Summary.Text);
+            Assert.Contains("跳过 1", window.Summary.Text);
             Assert.Contains("请勿拔卡", window.Status.Text);
             Assert.IsTrue(window.CopyButton.IsEnabled);
             Assert.IsFalse(window.SpaceHint.IsVisible);

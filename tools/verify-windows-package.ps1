@@ -7,7 +7,7 @@ $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
 New-Item -ItemType Directory -Path $ReportDirectory -Force | Out-Null
 $reports = (Resolve-Path -LiteralPath $ReportDirectory).Path
 $required = @('Vestige.exe', 'coreclr.dll', 'e_sqlite3.dll', 'HurlbertVisionLab.LibRawWrapperCore.dll', 'Ijwhost.dll',
-    'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'vc-runtime-manifest.json', 'THIRD-PARTY-NOTICES.md')
+    'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'vc-runtime-manifest.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md')
 foreach ($name in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $package $name) -PathType Leaf)) {
         throw "Missing packaged dependency: $name"

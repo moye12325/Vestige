@@ -342,14 +342,21 @@ public sealed class ReviewUiTests
                     Invoke(window, "SetActivePreview", left);
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
                     Assert.IsTrue(develop.IsEnabled);
-                    await Until(() => Field<object?>(left, "request") is null && Field<object?>(right, "request") is null);
                     var panes = new[] { left, right };
                     ImageSource?[] Sources(string name) => panes.Select(pane => ((Image)pane.FindName(name)).Source).ToArray();
+                    async Task WaitForPreviews()
+                    {
+                        // A fit decode can finish before layout schedules the final viewport-sized reload.
+                        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                        await Until(() => panes.All(pane => !Field<DispatcherTimer>(pane, "resizeTimer").IsEnabled &&
+                            Field<object?>(pane, "request") is null));
+                    }
                     async Task Zoom(bool actual)
                     {
                         foreach (var pane in panes) pane.SetZoom(actual);
-                        await Until(() => panes.All(pane => Field<object?>(pane, "request") is null));
+                        await WaitForPreviews();
                     }
+                    await WaitForPreviews();
                     var fits = Sources("FitImage");
                     Assert.IsTrue(fits.All(image => image is not null));
                     await Zoom(true);

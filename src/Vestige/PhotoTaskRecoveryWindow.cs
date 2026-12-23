@@ -163,7 +163,7 @@ internal sealed class PhotoTaskRecoveryWindow : Window
                 progress.Value = update.Completed;
                 status.Text = update.CurrentFile == null ? update.Phase :
                     $"{update.Phase} · {update.Completed + 1}/{update.Total} · {Path.GetFileName(update.CurrentFile)}";
-            }, request.Token);
+            }, request.Token, ProcessedLibrary.Local);
             status.Text = batch.Summary(task.Operation == "批量调色同步", request.IsCancellationRequested);
             if (batch.Remaining == 0) store.Remove(task.Id);
         }

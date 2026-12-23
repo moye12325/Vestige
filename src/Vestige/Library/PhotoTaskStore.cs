@@ -169,6 +169,7 @@ internal static class PhotoTaskRecovery
     internal static async Task<PhotoBatch> ResumeAsync(PhotoTaskRecord task, PhotoTaskStore store,
         Action<TaskProgress> progress, CancellationToken token, ProcessedLibrary? library = null)
     {
+        library ??= ProcessedLibrary.Local;
         using JsonDocument payload = JsonDocument.Parse(task.Payload);
         JsonElement root = payload.RootElement;
         Func<PhotoFile, int, CancellationToken, string?, Task<BatchOutput>> process;
@@ -188,7 +189,7 @@ internal static class PhotoTaskRecovery
                     return new BatchOutput();
                 }
                 string output = await batch.ExportAsync(file, task.OutputDirectory!, cancellation,
-                    jpeg: jpeg, managed: true, preferredOutputPath: preferredOutputPath);
+                    jpeg: jpeg, managed: true, preferredOutputPath: preferredOutputPath, library: library);
                 return new BatchOutput(output);
             };
         }
@@ -206,7 +207,7 @@ internal static class PhotoTaskRecovery
             }
             string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
                 ?? throw new InvalidDataException("装裱任务缺少输出目录。");
-            var save = new ManagedPhotoSave(ProcessedLibrary.Local);
+            var save = new ManagedPhotoSave(library);
             process = async (file, number, cancellation, preferredOutputPath) =>
             {
                 string name = Path.GetFileName(preferredOutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg));

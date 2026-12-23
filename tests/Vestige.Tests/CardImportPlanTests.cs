@@ -55,7 +55,7 @@ public sealed class CardImportPlanTests
     public void EmptyAndCancelledScansCannotClaimSuccess()
     {
         using var sample = new CardSample();
-        Assert.Throws<IOException>(() => sample.Prepare());
+        Assert.IsEmpty(sample.Prepare().Files);
         sample.Add("a.raw");
         Assert.Throws<OperationCanceledException>(() => CardImportPlan.Prepare(sample.Card, sample.Output, new(true)));
     }

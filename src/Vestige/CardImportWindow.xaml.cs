@@ -63,7 +63,7 @@ public partial class CardImportWindow : Window
             }, token);
             token.ThrowIfCancellationRequested();
             plan = scanned;
-            Summary.Text = $"共 {plan.Files.Count:N0} 个文件";
+            Summary.Text = plan.Files.Count == 0 ? "没有可导入文件。" : $"共 {plan.Files.Count:N0} 个文件";
             SpaceHint.DataContext = space;
             FileList.ItemsSource = rows;
             Status.Text = space.Insufficient
@@ -106,15 +106,14 @@ public partial class CardImportWindow : Window
             var taskSummary = new TaskSummary("读卡器导入", current.Files.Count,
                 copied + existing, Count(CardImportStatus.Conflict), Count(CardImportStatus.Failed),
                 pending, cancelled, current.Destination);
-            ReviewButton.IsEnabled = result.Complete && !cancelled;
-            Summary.Text = (ReviewButton.IsEnabled ? "导入完成 · " : cancelled ? "" : "未完成 · ") +
-                $"已核对 {copied + existing} / {current.Files.Count}    " + taskSummary.Describe() +
-                $"    新复制 {copied}    已有 {existing}    " +
-                $"冲突 {Count(CardImportStatus.Conflict)}    失败 {Count(CardImportStatus.Failed)}";
+            ReviewButton.IsEnabled = current.Files.Count > 0 && result.Complete && !cancelled;
+            Summary.Text = current.Files.Count == 0 ? "没有可导入文件。" :
+                (ReviewButton.IsEnabled ? "导入完成 · " : cancelled ? "" : "未完成 · ") +
+                $"已核对 {copied + existing} / {current.Files.Count}    {taskSummary.Describe()}    新复制 {copied}    已有 {existing}";
             var rows = result.Items.OrderByDescending(i => i.Status).Select(i => $"{i.RelativePath}    {i.Message}")
                 .Concat(current.Files.Skip(result.Items.Count).Select(f => $"{f.RelativePath}    未核对"));
             FileList.ItemsSource = (result.Error == null ? rows : rows.Prepend(result.Error)).ToArray();
-            FileList.ScrollIntoView(FileList.Items[0]);
+            if (FileList.Items.Count > 0) FileList.ScrollIntoView(FileList.Items[0]);
             CopyButton.Content = ReviewButton.IsEnabled ? "重新核对" : "重新核对并重试";
             if (!ReviewButton.IsEnabled && !cancelled)
             {

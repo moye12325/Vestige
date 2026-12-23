@@ -236,6 +236,41 @@ public sealed class PhotoTaskStoreTests
     }
 
     [TestMethod]
+    public async Task RecoveryRecreatesReservedMissingFramingOutputAndRegistersIt()
+    {
+        using var ws = new TestWorkspace();
+        string source = FramingTests.Sample(ws, "shoot/source.jpg").FullPath;
+        string output = Path.Combine(ws.Root, "Finished", "source-装裱.png");
+        string digest = await PhotoTaskFingerprint.ComputeAsync(source, CancellationToken.None);
+        var info = new FileInfo(source);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        var task = new PhotoTaskRecord("missing-frame", "批量装裱导出", Path.Combine(ws.Root, "Finished"),
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Jpeg = false,
+                Style = new FrameStyle(),
+                Folder = Path.Combine(ws.Root, "Finished")
+            }), now, now,
+            [new("source.jpg", source, info.Length, info.LastWriteTimeUtc.Ticks, "pending",
+                OutputPath: output, SourceDigest: digest)]);
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        store.Save(task);
+
+        PhotoBatch resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, CancellationToken.None, library);
+
+        Assert.AreEqual(1, resumed.Succeeded);
+        Assert.AreEqual(0, resumed.Failed);
+        Assert.IsTrue(File.Exists(output));
+        Assert.IsGreaterThan(0L, new FileInfo(output).Length);
+        var registered = library.Search(null, ProcessedKind.Frame).Single();
+        Assert.AreEqual(Path.GetFullPath(source), registered.SourcePath);
+        Assert.AreEqual(Path.GetFullPath(output), registered.OutputPath);
+        Assert.IsEmpty(library.Search(null, ProcessedKind.Develop));
+        Assert.IsEmpty(store.LoadPending());
+    }
+
+    [TestMethod]
     public async Task RecoveryDoesNotRegisterOrOverwritePublishedFrameWhenSourceDigestChanged()
     {
         using var ws = new TestWorkspace();

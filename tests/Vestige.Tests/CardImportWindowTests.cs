@@ -11,6 +11,21 @@ namespace Vestige.Tests;
 public sealed class CardImportWindowTests
 {
     [TestMethod]
+    public void EmptySourceScansAndCopiesWithoutOfferingReview()
+    {
+        Run(async (sample, window) =>
+        {
+            await window.ScanAsync(sample.Card, sample.Output);
+            StringAssert.Contains(window.Summary.Text, "没有可导入文件");
+            Assert.IsTrue(window.CopyButton.IsEnabled);
+            await window.CopyAsync();
+            StringAssert.Contains(window.Summary.Text, "没有可导入文件");
+            Assert.IsFalse(window.ReviewButton.IsEnabled);
+            Assert.IsNull(window.ReviewDestination);
+        });
+    }
+
+    [TestMethod]
     public void ReviewOfferedOnlyAfterFullVerificationAndWorksAfterSimulatedRemoval()
     {
         Run(async (sample, window) =>
@@ -25,9 +40,12 @@ public sealed class CardImportWindowTests
             Assert.IsTrue(window.CopyButton.IsEnabled);
             await window.CopyAsync();
             Assert.IsFalse(window.ReviewButton.IsEnabled);
-            StringAssert.Contains(window.CopyButton.Content.ToString()!, "重试");
-            StringAssert.Contains(window.Summary.Text, "冲突 2");
+            StringAssert.Contains(window.Summary.Text, "成功 0");
             StringAssert.Contains(window.Summary.Text, "跳过 2");
+            StringAssert.Contains(window.Summary.Text, "失败 0");
+            StringAssert.Contains(window.Summary.Text, "未处理 0");
+            StringAssert.Contains(window.Summary.Text, sample.Output);
+            StringAssert.Contains(window.CopyButton.Content.ToString()!, "重试");
             Assert.IsFalse(File.Exists(sample.Target("day/a.NEF")), "同组 JPG 内容不一致时不能发布 RAW。");
             CollectionAssert.AreEqual(new byte[] { 6, 6, 6 }, File.ReadAllBytes(obstacle));
             File.Move(obstacle, obstacle + ".saved");

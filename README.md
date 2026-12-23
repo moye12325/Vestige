@@ -96,7 +96,7 @@ dotnet build src/Vestige/Vestige.csproj --configuration Release
 
 Windows workflow 在 PR/main 构建、手动打包和标签发布前运行测试，打包流程生成便携 ZIP 与 SHA-256 并检查解压启动。每次 PR/main、手动和标签构建都执行实际打包及解压验收：RAW 缩略图／预览／完整分辨率解码、SQLite 读写、合成整卡复制与重试、配对 DNG 自动调色和 16 位 PNG 装裱逐像素回读、签名 PNG、装裱 JPEG 回读、临时文件清理、依赖实际加载路径、缺失 CRT 拒绝及应用隐藏启动。未通过不上传软件包或发布。已抽样检查实拍副本，干净 Windows 人工验收仍待完成。
 
-发布时以 [current.txt](docs/releases/current.txt) 记录的标签为准。准备新版本时同步更新发行说明、下载链接、功能清单、产品需求和需求对齐分析，运行 `python -X utf8 tools/check-release-docs.py`。CI 在打包前检查这些引用及发布标签。开发版与 CI 构建不冒用发行版号，按 F1 可查看本机版本。
+发布时以 [current.txt](docs/releases/current.txt) 记录的标签为准。准备新版本时同步更新发行说明、下载链接、功能清单、产品需求、需求对齐分析和手册的版本链接与更新日期，运行 `python -X utf8 tools/check-release-docs.py`。CI 在打包前检查这些引用及发布标签。开发版与 CI 构建不冒用发行版号，按 F1 可查看本机版本。
 
 ## 验证范围与依赖许可
 

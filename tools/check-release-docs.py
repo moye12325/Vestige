@@ -1,4 +1,5 @@
 """Check current release references without rewriting historical release notes."""
+from datetime import date
 import os
 import re
 import sys
@@ -22,6 +23,18 @@ def check():
     notes = f"docs/releases/{version}.md"
     if not (ROOT / notes).is_file() or read(notes).split("\n", 1)[0].strip() != f"# Vestige {version}":
         yield f"Missing release notes or incorrect heading: {notes}"
+
+    manual = read("docs/使用手册.md")
+    header = re.findall(
+        r"^文档更新：(\d{4}-\d{2}-\d{2})。当前预览文档：(\[[^\]\n]+\]\([^)\n]+\))", manual, re.MULTILINE
+    )
+    if len(header) != 1 or header[0][1] != f"[{version}]({notes.removeprefix('docs/')})":
+        yield f"docs/使用手册.md: expected one dated release reference to {version}"
+    else:
+        try:
+            date.fromisoformat(header[0][0])
+        except ValueError:
+            yield "docs/使用手册.md: invalid update date"
 
     # Only check current-version statements, not previous baselines or feature history.
     for path, prefix in [

@@ -13,9 +13,12 @@
 
 | 编号 | 品牌/机型 | 扩展名 | 压缩/位深 | 尺寸 | 样本 hash | 来源/许可 | 状态 |
 |---|---|---|---|---:|---|---|---|
-| RAW-001 | 待补 | 待补 | 待补 | 待补 | 待补 | 待补 | 未测试 |
-| RAW-002 | 待补 | 待补 | 待补 | 待补 | 待补 | 待补 | 未测试 |
-| RAW-003 | 待补 | 待补 | 待补 | 待补 | 待补 | 待补 | 未测试 |
+| RAW-001 | Sony / 待定 | — | — | — | — | 待确认 | 缺授权样本，全部阶段未测 |
+| RAW-002 | Canon / 待定 | — | — | — | — | 待确认 | 缺授权样本，全部阶段未测 |
+| RAW-003 | Nikon / 待定 | — | — | — | — | 待确认 | 缺授权样本，全部阶段未测 |
+| RAW-004 | Fujifilm / 待定 | — | — | — | — | 待确认 | 缺授权样本，全部阶段未测 |
+
+以上为采集目标，不是已取得的素材。DNG 单列格式，不计为品牌。[早期审片抽样](../实拍审片验收.md)未给出本矩阵需要的逐样本机型、压缩方式和授权记录，不计入本轮覆盖。
 
 建议至少覆盖 Sony、Canon、Nikon、Fujifilm、Panasonic、Olympus/OM System、Leica 中可合法取得的样本，并覆盖无压缩、无损压缩、有损压缩和不同尺寸。
 
@@ -54,6 +57,22 @@
 - 深阴影噪声/偏色：
 - 方向和元数据：
 - 是否修改原片：
+
+## 内嵌预览接口实验（2026-12-23，不计入实拍）
+
+Windows 10 x64，SDK 10.0.405。检查 [固定源码](../../THIRD-PARTY-NOTICES.md) `b9493d2` 的 `LibRawWrapper/inc/native/LibRawProcessor.h`，用发布目录中的 wrapper 1.0.2.3 运行独立探针。`GetThumbnailBitmap()` 会尝试 `UnpackThumbnail()`；JPEG 分支通过原生内存流、`BitmapCacheOption.None` 返回帧，故在释放处理器前执行 `CopyPixels`，不直接缓存返回帧。
+
+以 `tools/generate-smoke-dng.py` 的 128×96 CFA 为基底，在副本的第二个 TIFF IFD 放入 64×48 JPEG（压缩标记 7）；损坏副本仅保留 JPEG 前 20 字节，其余置零。对每份只读打开，调用 `Open`、读取 `ThumbnailItems`、尝试 `GetThumbnailBitmap()` 和像素回读；随后用独立流和新处理器执行 `Unpack`、`DcrawProcess`、`GetProcessedBitmap` 和像素回读。
+
+| 合成输入 | ThumbnailItems.Length | 预览结果 | 独立完整解码 |
+|---|---:|---|---|
+| 无附加 JPEG | 1 | `null` | 128×96 |
+| 有效 JPEG | 1 | 64×48，像素可读 | 128×96 |
+| 损坏 JPEG | 1 | `FileFormatException` | 128×96 |
+
+三份输入各自的 SHA-256 前后不变，完整解码像素缓冲区的 SHA-256 均为 `125eb643ec92c47610e8fab19d632ebb0eda2b7f298972b0272be6891dd85b0e`。条目数不能判断预览可用性。实拍对照时记录预览格式、尺寸、方向、色彩、首屏耗时、失败率和回退结果；不能因为预览失败就跳过整张 RAW，取消操作则不再启动完整解码。
+
+未修改产品。网格和初看入口是 `RawImageDecoder`，不是调色用的 `RawDevelopDecoder`。实拍对照前不启用快速路径，100%、Auto 和导出继续完整解码。
 
 ## 发布判定
 

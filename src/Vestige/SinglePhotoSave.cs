@@ -18,7 +18,7 @@ internal sealed class SinglePhotoSave
     private readonly ProcessedLibrarySettings settings = ProcessedLibrarySettings.Local;
     private CancellationTokenSource? request;
     private bool closing;
-    private string? savedFolder;
+    internal FileInfo? SavedFile { get; private set; }
     internal bool Running => request != null;
     internal string Folder { get; private set; }
 
@@ -37,12 +37,15 @@ internal sealed class SinglePhotoSave
             if (dialog.ShowDialog(owner) != true) return;
             settings.SetRoot(dialog.FolderName);
             choose.ToolTip = Folder = settings.Root;
+            SavedFile = null;
             reveal.Visibility = Visibility.Collapsed;
+            refresh();
             Notify($"成片根目录已设为 {Folder}");
         };
         cancel.Click += (_, _) => request?.Cancel();
         reveal.Click += (_, _) =>
         {
+            var savedFolder = SavedFile?.DirectoryName;
             if (savedFolder == null) return;
             try { Process.Start(new ProcessStartInfo(savedFolder) { UseShellExecute = true, Verb = "open" }); }
             catch (Exception ex) { Notify($"未能打开 {savedFolder} · {ex.Message}"); }
@@ -70,6 +73,7 @@ internal sealed class SinglePhotoSave
         if (Running) return;
         using var operation = new CancellationTokenSource();
         request = operation;
+        SavedFile = null;
         reveal.Visibility = Visibility.Collapsed;
         cancel.Visibility = Visibility.Visible;
         refresh();
@@ -81,8 +85,7 @@ internal sealed class SinglePhotoSave
             string? warning = null;
             if (exactPath != null)
             {
-                path = exactPath;
-                await write(path, token);
+                path = await write(exactPath, token);
             }
             else if (sourcePath != null && kind.HasValue)
             {
@@ -93,9 +96,11 @@ internal sealed class SinglePhotoSave
             else
             {
                 path = await Task.Run(() => PhotoExport.AvailablePath(folder, name), token);
-                await write(path, token);
+                path = await write(path, token);
             }
-            savedFolder = Path.GetDirectoryName(path);
+            // Snapshot metadata at publication, not when the user later requests framing.
+            SavedFile = new FileInfo(path);
+            SavedFile.Refresh();
             reveal.Visibility = Visibility.Visible;
             string message = $"已保存 {dimensions}  {Path.GetFileName(path)}";
             if (warning != null) message += "；" + warning;

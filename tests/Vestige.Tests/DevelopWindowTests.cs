@@ -1,9 +1,11 @@
 using System.Runtime.ExceptionServices;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Windows.Input;
 using Vestige.Imaging;
+using Vestige.Library;
 
 namespace Vestige.Tests;
 
@@ -11,6 +13,191 @@ namespace Vestige.Tests;
 [DoNotParallelize]
 public sealed class DevelopWindowTests
 {
+    [STATestMethod]
+    public void SavedPathFollowsPublishedVersionAndExplicitDestination() => WithEditor(async (window, source, ws) =>
+    {
+        Assert.IsNull(window.SavedPath);
+        await window.ExportAsync();
+        var first = ProcessedLibrary.Local.Search(source.FullPath, ProcessedKind.Develop).Single().OutputPath;
+        Assert.AreEqual(first, window.SavedPath);
+        var original = File.ReadAllBytes(first);
+        window.Exposure.Value = 50;
+        await Ready(window);
+        await window.ExportAsync();
+        var second = ProcessedLibrary.Local.Search(source.FullPath, ProcessedKind.Develop).Single(x => x.OutputPath != first).OutputPath;
+        Assert.AreEqual(second, window.SavedPath);
+        CollectionAssert.AreNotEqual(original, File.ReadAllBytes(second));
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(first));
+        string exact = Path.Combine(ws.Root, "自选.jpg");
+        await window.ExportAsync(exact);
+        Assert.AreEqual(exact, window.SavedPath);
+        Assert.IsTrue(File.Exists(exact));
+    });
+
+    [STATestMethod]
+    public void FrameActionNeverReusesACancelledOrFailedExport() => WithEditor(async (window, _, ws) =>
+    {
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+        string exact = Path.Combine(ws.Root, "已保存.png");
+        await window.ExportAsync(exact);
+        Assert.IsTrue(window.FrameSaved.IsVisible);
+        Assert.IsTrue(window.RevealFolder.IsVisible);
+        string cancelled = Path.Combine(ws.Root, "取消.png");
+        var saving = window.ExportAsync(cancelled);
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+        Assert.IsTrue(window.Adjustments.IsEnabled);
+        window.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await saving;
+        Assert.IsFalse(File.Exists(cancelled));
+        Assert.IsEmpty(Directory.EnumerateFiles(ws.Root, "*.tmp"));
+        Assert.IsNull(window.SavedPath);
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+        await window.ExportAsync();
+        Assert.IsTrue(window.FrameSaved.IsVisible);
+        await window.ExportAsync(exact);
+        StringAssert.Contains(window.SaveStatus.Text, "同名");
+        Assert.IsNull(window.SavedPath);
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+    });
+
+    [STATestMethod]
+    public void FrameActionShowsTheSavedFileAndItsOrigin() => WithEditor(async (window, _, ws) =>
+    {
+        string exact = Path.Combine(ws.Root, "直达.jpg");
+        await window.ExportAsync(exact);
+        await WithFrame(window, frame =>
+        {
+            Assert.AreEqual(Path.GetFileName(exact), frame.FileLabel.Text);
+            Assert.AreEqual(exact, frame.FileLabel.ToolTip);
+            Assert.IsTrue(frame.DevelopOrigin.IsVisible);
+            return Task.CompletedTask;
+        });
+        Assert.IsTrue(window.IsVisible);
+    });
+
+    [STATestMethod]
+    public void FrameActionRejectsMissingReplacedAndLockedOutput() => WithEditor(async (window, source, ws) =>
+    {
+        foreach (var kind in new[] { "删除", "替换", "占用" })
+        {
+            string path = Path.Combine(ws.Root, kind + ".jpg");
+            await window.ExportAsync(path);
+            Assert.IsTrue(window.FrameSaved.IsVisible);
+            if (kind == "删除") File.Delete(path);
+            if (kind == "替换") File.Copy(source.FullPath, path, true);
+            using var locked = kind == "占用" ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+            bool opened = false;
+            var guard = window.Dispatcher.InvokeAsync(() =>
+            {
+                foreach (var unexpected in window.OwnedWindows.OfType<FrameWindow>().ToArray())
+                {
+                    opened = true;
+                    unexpected.Close();
+                }
+            }, DispatcherPriority.ApplicationIdle);
+            window.FrameSaved.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await guard;
+            Assert.IsFalse(opened, kind);
+            Assert.IsFalse(window.FrameSaved.IsVisible);
+            Assert.IsTrue(window.IsVisible);
+            StringAssert.Contains(window.SaveStatus.Text, "无法装裱");
+        }
+    });
+
+    [STATestMethod]
+    public void FramingSecondRawExportPreservesPixelsAndSourceChain() => WithEditor(async (window, source, _) =>
+    {
+        var hash = SHA256.HashData(File.ReadAllBytes(source.FullPath));
+        var library = ProcessedLibrary.Local;
+        window.ExportButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Ready(window);
+        var first = library.Search(source.FullPath, ProcessedKind.Develop).Single().OutputPath;
+        window.Exposure.Value = 40;
+        await Ready(window);
+        window.ExportButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.IsTrue(window.Adjustments.IsEnabled);
+        window.Exposure.Value = -40;
+        await Ready(window);
+        var second = library.Search(source.FullPath, ProcessedKind.Develop).Single(x => x.OutputPath != first).OutputPath;
+        CollectionAssert.AreNotEqual(File.ReadAllBytes(first), File.ReadAllBytes(second));
+        await WithFrame(window, async frame =>
+        {
+            Assert.AreEqual(second, frame.FileLabel.ToolTip);
+            Assert.AreEqual(Path.GetFileName(second), frame.FileLabel.Text);
+            frame.SaveOne.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; !frame.SaveActions.IsEnabled && i < 500; i++) await Task.Delay(10);
+            Assert.IsTrue(frame.RevealFolder.IsVisible, frame.SaveStatus.Text);
+            var result = library.Search(null, ProcessedKind.Frame).Single();
+            Assert.AreEqual(source.FullPath, result.SourcePath);
+            Assert.AreEqual(second, result.InputPath);
+            LosslessExportTests.AssertFramedRgb48(second, result.OutputPath, frame.BorderSlider.Value);
+        });
+        CollectionAssert.AreEqual(hash, SHA256.HashData(File.ReadAllBytes(source.FullPath)));
+    }, raw: true);
+
+    private static async Task WithFrame(DevelopWindow window, Func<FrameWindow, Task> check)
+    {
+        // The modal dialog pumps the dispatcher's queue until we close it.
+        var visit = window.Dispatcher.InvokeAsync(async () =>
+        {
+            var frame = window.OwnedWindows.OfType<FrameWindow>().Single();
+            try
+            {
+                for (int i = 0; !frame.SaveOne.IsEnabled && i < 500; i++) await Task.Delay(10);
+                Assert.IsTrue(frame.SaveOne.IsEnabled, frame.PreviewMessage.Text);
+                await check(frame);
+            }
+            finally { frame.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        window.FrameSaved.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await visit.Task.Unwrap();
+    }
+
+    private static async Task Ready(DevelopWindow window)
+    {
+        for (int i = 0; !window.ExportButton.IsEnabled && i < 500; i++) await Task.Delay(10);
+        Assert.IsTrue(window.ExportButton.IsEnabled, window.Status.Text);
+    }
+
+    private static void WithEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check, bool raw = false)
+    {
+        using var ws = new TestWorkspace();
+        var library = ProcessedLibrary.Local;
+        var settings = ProcessedLibrarySettings.Local;
+        var frame = new DispatcherFrame();
+        Exception? failure = null;
+        Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+        {
+            DevelopWindow? window = null;
+            try
+            {
+                ProcessedLibrary.Local = new(ws.DatabasePath);
+                ProcessedLibrarySettings.Local = new(Path.Combine(ws.Root, "settings.json"), Path.Combine(ws.Root, "outputs"));
+                var source = FramingTests.Sample(ws, ramp: true);
+                if (raw)
+                {
+                    SyntheticDng.Write(Path.ChangeExtension(source.FullPath, ".dng"));
+                    source = PhotoSelection.RawForDevelop(source);
+                }
+                window = new DevelopWindow(source) { ShowActivated = false, ShowInTaskbar = false,
+                    WindowStartupLocation = WindowStartupLocation.Manual, Left = -12000, Top = -12000 };
+                window.Show();
+                await Ready(window);
+                await check(window, source, ws);
+            }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                window?.Close();
+                ProcessedLibrary.Local = library;
+                ProcessedLibrarySettings.Local = settings;
+                frame.Continue = false;
+            }
+        });
+        Dispatcher.PushFrame(frame);
+        if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
     [TestMethod]
     public void LatestPreviewWinsAndHistoryComparisonAndExportStayInSync()
     {
@@ -208,6 +395,7 @@ public sealed class DevelopWindowTests
                     await saving;
                     await Ready();
                     StringAssert.Contains(window.PhotoLabel.Text, other.Name);
+                    Assert.IsFalse(window.FrameSaved.IsVisible);
                     var saved = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(square),
                         System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
                     Assert.AreEqual(400, saved.PixelWidth);
@@ -215,6 +403,7 @@ public sealed class DevelopWindowTests
                     Click(window.PreviousDevelop);
                     await Ready();
                     StringAssert.Contains(window.SaveStatus.Text, "400 × 400");
+                    Assert.IsFalse(window.FrameSaved.IsVisible);
                     Click(window.ClearCrop);
                     await Ready();
                     StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");

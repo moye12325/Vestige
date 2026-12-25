@@ -42,6 +42,11 @@ public partial class FrameWindow : Window
     private string? taskId;
     private string? taskPayload;
 
+    internal FrameWindow(PhotoFile developed) : this([developed])
+    {
+        DevelopOrigin.Visibility = Visibility.Visible;
+    }
+
     internal FrameWindow(PhotoFile[] inputs, int skipped = 0, string? presetPath = null, PhotoTaskStore? taskStore = null)
     {
         files = inputs;
@@ -91,6 +96,7 @@ public partial class FrameWindow : Window
         var chosen = MainWindow.ChooseFrameFiles(this, Path.GetDirectoryName(files[index].FullPath));
         if (chosen.Length == 0) return;
         previewDigests.Clear();
+        DevelopOrigin.Visibility = Visibility.Collapsed;
         files = chosen;
         index = skipped = 0;
         LoadPhoto();

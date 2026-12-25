@@ -248,9 +248,15 @@ git diff --check
 
 **T11.1 · 先用回归测试固定保存结果。** 在 `tests/Vestige.Tests/DevelopWindowTests.cs` 中用隔离目录保存两个不同版本，验证拿到第二次的实际路径；分别覆盖显式指定路径和成片库自动避让同名文件。`DevelopWindow.ExportAsync` 经 `SinglePhotoSave.RunAsync` 调用 `Library/ManagedPhotoSave.cs`，后者已有 `ManagedSaveResult.Path`。在 `src/Vestige/SinglePhotoSave.cs` 暴露本次成功结果，不能从状态文本、目录或预期文件名推导。区分写入失败与文件已保存但索引登记警告，后者保留警告。
 
+验证（2026-12-25）：`SavedPathFollowsPublishedVersionAndExplicitDestination` 对照隔离成片索引确认第二版路径、首版内容不变及显式 JPEG 输出；连同成片库回归 13 项通过。
+
 **T11.2 · 接通调色出口。** 在 `src/Vestige/DevelopWindow.xaml` 和 `DevelopWindow.xaml.cs` 添加按钮。保存开始即清除旧目标，落盘后才可点击；取消、失败或切换输入后不出现陈旧路径。保存中继续编辑不影响已提交的设置快照。测试「成功 → 再次保存 → 取消 / 冲突」不会串用旧结果。
 
+验证（2026-12-25）：`FrameActionNeverReusesACancelledOrFailedExport` 和切图回归覆盖保存中隐藏、取消清理、同名失败以及切走再返回，调色窗口与交互共 20 项通过。
+
 **T11.3 · 直接交接成片。** 点击时复核文件仍可读且支持装裱；不可用时保留调色窗口并提示。参照 `src/Vestige/MainWindow.Framing.cs` 构造单个 `PhotoFile`，不要复用主窗口勾选集合或弹出选图器。通过 `FrameWindow.xaml.cs` 和 `FrameWindow.xaml` 显示输入文件名与调色来源；普通装裱入口保持原行为。
+
+验证（2026-12-25）：`FrameActionShowsTheSavedFileAndItsOrigin` 打开真实装裱窗口核对 JPEG 名称、路径与来源；`FrameActionRejectsMissingReplacedAndLockedOutput` 验证删除、大小或修改时间变化及独占锁定时留在调色页。只复核元数据与可读性，不做保存到点击之间的全文件哈希比对。
 
 **T11.4 · 验证整条路径。** 用 WPF 集成测试触发保存和按钮，断言装裱的输入路径等于最终输出路径。复用 `LosslessExportTests.cs` 的 16 位 PNG 主体像素比较，校验原片 SHA-256 不变；用 `ProcessedLibraryTests.cs` 核对版本和来源链。测试隔离成片索引、任务记录，检查取消清理、同名保护、保存中继续编辑和源文件失效。更新[使用手册](../../使用手册.md)，注明适用版本。
 
@@ -258,6 +264,8 @@ git diff --check
 dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter "FullyQualifiedName~DevelopWindowTests|FullyQualifiedName~DevelopLayerInteractionTests|FullyQualifiedName~LosslessExportTests|FullyQualifiedName~ProcessedLibraryTests"
 dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 ```
+
+验证（2026-12-25，开发版未发布）：`FramingSecondRawExportPreservesPixelsAndSourceChain` 经实际按钮连续保存两版，第二次写入期间继续改曝光，装裱读取索引中的第二版而非当前预览。校验装裱记录的原片、输入与输出路径，`AssertFramedRgb48` 逐字节比较完整矩形照片区域，原始合成 DNG 的 SHA-256 不变。以上 Release 专项 46 通过、0 失败、0 跳过；全量 1035 通过、0 失败、1 跳过（`ReparseFileAndAncestorAreRejectedWithoutNativeCalls`）。NU1900：NuGet 漏洞数据请求 SSL 失败。此结果不替代多品牌实机验收。
 
 ### Task 12：按价值拆分选片和装裱候选
 

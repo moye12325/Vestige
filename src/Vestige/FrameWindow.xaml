@@ -119,6 +119,7 @@
                 <Image Source="/Vestige;component/Assets/Vestige.png" Width="30" Height="30" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock FontSize="20" FontWeight="SemiBold" Text="装裱" VerticalAlignment="Center" />
                 <Button Style="{DynamicResource WorkspaceButton}" DockPanel.Dock="Right" Content="另选照片…" Click="OnChoose" />
+                <TextBlock x:Name="DevelopOrigin" Text="调色成片" Visibility="Collapsed" Margin="20,0,0,0" VerticalAlignment="Center" />
                 <TextBlock x:Name="FileLabel" Foreground="{DynamicResource Muted}" Margin="20,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
             <Grid Grid.Row="1">

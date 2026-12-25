@@ -29,7 +29,7 @@
                 <TextBlock x:Name="Report" Text="点选目标照片。RAW 需单独选择。" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0" Foreground="#BCC6D5" />
             </DockPanel>
             <ListBox x:Name="Failures" Visibility="Collapsed" MaxHeight="72" Background="#181B20" Foreground="#FFBAAE" BorderThickness="0"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" />
         </StackPanel>
         <Grid x:Name="Inputs">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="344" /></Grid.ColumnDefinitions>

@@ -519,8 +519,8 @@ public partial class FrameWindow : Window
             {
                 BatchProgress.Maximum = Math.Max(1, progress.Total);
                 BatchProgress.Value = progress.Completed;
-                if (progress.CurrentFile != null)
-                    ProgressLabel.Text = $"正在另存 {progress.Completed + 1} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
+                if (!request.IsCancellationRequested && progress.CurrentFile != null)
+                    ProgressLabel.Text = $"正在另存 {progress.CurrentNumber} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
                 if (progress.Phase == "项目已完成") PersistFrameTask();
             });
         }
@@ -529,7 +529,7 @@ public partial class FrameWindow : Window
             export = null;
             BatchProgress.Visibility = Visibility.Collapsed;
             PersistFrameTask();
-            ProgressLabel.Text = batch.Summary(false, request.IsCancellationRequested) + $"    输出目录 {FolderLabel.Text}";
+            ProgressLabel.Text = batch.Summary(false, request.IsCancellationRequested, FolderLabel.Text);
             ExportList.ItemsSource = batch.Rows;
             BackButton.Content = "返回装裱";
             BackButton.IsEnabled = true;

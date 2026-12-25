@@ -129,10 +129,15 @@ public partial class DevelopBatchWindow : Window
                     return new BatchOutput();
                 }
                 using var stageProgress = new DispatcherProgressCoalescer<string>(Dispatcher,
-                    stage => Report.Text = $"正在整理成片   {photo.Name} · {stage}");
+                    stage =>
+                    {
+                        if (!token.IsCancellationRequested)
+                            Report.Text = $"{stage}   {Progress.Value + 1} / {Progress.Maximum}    {photo.Name}";
+                    });
+                string? warning = null;
                 var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true,
-                    progress: stageProgress.Report, preferredOutputPath: target);
-                return new BatchOutput(result);
+                    warning: message => warning = message, progress: stageProgress.Report, preferredOutputPath: target);
+                return new BatchOutput(result, warning);
             });
             PersistTask();
         }
@@ -154,8 +159,8 @@ public partial class DevelopBatchWindow : Window
             {
                 Progress.Maximum = Math.Max(1, progress.Total);
                 Progress.Value = progress.Completed;
-                if (progress.CurrentFile != null)
-                    Report.Text = $"正在{action}   {progress.Completed + 1} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
+                if (!request.IsCancellationRequested && progress.CurrentFile != null)
+                    Report.Text = $"正在{action}   {progress.CurrentNumber} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
                 if (progress.Phase == "项目已完成") PersistTask();
             });
         }
@@ -165,8 +170,7 @@ public partial class DevelopBatchWindow : Window
             Progress.Visibility = Visibility.Hidden;
             Dismiss.Content = "关闭";
             PersistTask();
-            Report.Text = operation.Summary(activeSync, request.IsCancellationRequested) +
-                (!activeSync && activeDirectory != null ? $"    输出目录 {activeDirectory}" : "");
+            Report.Text = operation.Summary(activeSync, request.IsCancellationRequested, activeDirectory);
             Failures.ItemsSource = operation.Rows;
             Failures.Visibility = operation.Remaining > 0 || operation.Failed > 0 || operation.Warnings > 0 || operation.Skipped > 0
                 ? Visibility.Visible : Visibility.Collapsed;

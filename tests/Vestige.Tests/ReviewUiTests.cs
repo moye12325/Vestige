@@ -946,10 +946,14 @@ public sealed class ReviewUiTests
             Assert.IsFalse(File.Exists(FrameExport.ManagedDestination(selected[1], cancelled.Root)));
             Assert.IsEmpty(Directory.EnumerateFiles(cancelled.Root, "*.tmp"));
             StringAssert.Contains(((TextBlock)frame.FindName("ProgressLabel")).Text, "已取消");
+            StringAssert.Contains(frame.ProgressLabel.Text, cancelled.Root);
+            StringAssert.Contains(frame.ProgressLabel.Text, "未处理");
             Assert.AreEqual(Visibility.Visible, frame.StartButton.Visibility);
             StringAssert.Contains(frame.StartButton.Content.ToString()!, "继续");
             await (Task)Invoke(frame, "ExportAsync")!;
             Assert.AreEqual(Visibility.Collapsed, frame.StartButton.Visibility);
+            StringAssert.Contains(frame.ProgressLabel.Text, "已保存 2 张");
+            StringAssert.Contains(frame.ProgressLabel.Text, cancelled.Root);
             Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(second, cancelled.Root)));
             Assert.HasCount(2, Directory.GetFiles(cancelled.Root, "*.png", SearchOption.AllDirectories));
             await (Task)Invoke(frame, "PrepareAsync", selected, inputs.Root)!;

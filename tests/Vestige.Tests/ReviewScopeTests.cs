@@ -13,6 +13,33 @@ namespace Vestige.Tests;
 public sealed class ReviewScopeTests
 {
     [STATestMethod]
+    public void HiddenChecksCannotSilentlyEditOrChangeMarksUntilAllAreShown()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            Click(window.KeepButton);
+            Check(window, 0);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Rejected;
+            Assert.IsFalse(window.DevelopToolbarButton.IsEnabled);
+            Assert.IsFalse(window.RawDevelopToolbarButton.IsEnabled);
+            Assert.IsFalse(window.PhotoshopButton.IsEnabled);
+            Assert.IsFalse(window.FrameButton.IsEnabled);
+            StringAssert.Contains(window.NextAction.Text, "筛选外");
+            Click(window.ShowAllButton);
+            Assert.IsTrue(window.DevelopToolbarButton.IsEnabled);
+            Check(window, 1);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Kept;
+            Click(window.RejectButton);
+            StringAssert.Contains(window.ReviewMessage.Text, "筛选外");
+            Assert.AreEqual(Decision.Kept, store.Load(root).Decisions.Single().Value);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.All;
+            Click(window.RejectButton);
+            Assert.HasCount(2, store.Load(root).Decisions);
+            Assert.IsTrue(store.Load(root).Decisions.Values.All(d => d == Decision.Rejected));
+        });
+    }
+
+    [STATestMethod]
     public void FilteredChecksIncludeOtherPagesAndHiddenItemsButUndoOnlyActualChanges()
     {
         WithReview((window, store, root, files) =>

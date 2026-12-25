@@ -21,8 +21,8 @@ public partial class MainWindow
         var target = EditorTarget;
         UpdateWorkflowHint(target);
         // Workspace is disabled underneath the preview; use the active target, not inherited IsEnabled.
-        bool canDevelop = PhotoSelection.CanDevelop(target);
-        bool canSend = PhotoshopHandoff.JpegTarget(target) != null;
+        bool canDevelop = !HiddenGridChecks && PhotoSelection.CanDevelop(target);
+        bool canSend = !HiddenGridChecks && PhotoshopHandoff.JpegTarget(target) != null;
         PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = canSend;
         DevelopToolbarButton.IsEnabled = DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = canDevelop;
         PreviewRawDevelopButton.IsEnabled = RawDevelopToolbarButton.IsEnabled = canDevelop;
@@ -47,19 +47,19 @@ public partial class MainWindow
 
     private void OnDevelop(object sender, RoutedEventArgs e)
     {
-        if (EditorTarget is { } photo && PhotoSelection.CanDevelop(photo)) new DevelopWindow(photo, photos, DevelopArchive.Local) { Owner = this }.ShowDialog();
+        if (!HiddenGridChecks && EditorTarget is { } photo && PhotoSelection.CanDevelop(photo)) new DevelopWindow(photo, photos, DevelopArchive.Local) { Owner = this }.ShowDialog();
     }
 
     private async void OnDevelopRaw(object sender, RoutedEventArgs e)
     {
-        if (!CanOpenEditor) return;
+        if (!CanOpenEditor || HiddenGridChecks) return;
         if (EditorTarget is not { } target) { OnOpenRawDevelop(sender, e); return; }
         if (!PhotoSelection.CanDevelop(target)) return;
         RawDevelopToolbarButton.IsEnabled = PreviewRawDevelopButton.IsEnabled = false;
         try
         {
             var photo = await Task.Run(() => PhotoSelection.RawForDevelop(target));
-            if (!IsVisible || target != EditorTarget) return;
+            if (!IsVisible || HiddenGridChecks || target != EditorTarget) return;
             new DevelopWindow(photo, archive: DevelopArchive.Local) { Owner = this }.ShowDialog();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
@@ -90,7 +90,7 @@ public partial class MainWindow
 
     private void OnPhotoshop(object sender, RoutedEventArgs e)
     {
-        if (PhotoshopHandoff.JpegTarget(EditorTarget) is not { } photo) return;
+        if (HiddenGridChecks || PhotoshopHandoff.JpegTarget(EditorTarget) is not { } photo) return;
         showingPhotoshop = true;
         try
         {

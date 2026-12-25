@@ -144,6 +144,11 @@ public partial class MainWindow
         UpdateScope();
     }
 
+    private bool OutsideFilter(PhotoIdentity id) => filter != ReviewFilter.All &&
+        decisions.GetValueOrDefault(id) != DecisionForFilter(filter);
+
+    private bool HiddenGridChecks => previewTile == null && checkedPhotos.Any(OutsideFilter);
+
     private void UpdateScope()
     {
         int count = checkedPhotos.Count;
@@ -152,8 +157,7 @@ public partial class MainWindow
         if (count > 0)
         {
             var expected = DecisionForFilter(filter);
-            int hidden = filter == ReviewFilter.All ? 0 :
-                checkedPhotos.Count(id => decisions.GetValueOrDefault(id) != expected);
+            int hidden = checkedPhotos.Count(OutsideFilter);
             // Preview can change a decision before the underlying filtered grid is rebuilt.
             int onPage = tiles.Count(t => t.IsChecked && (filter == ReviewFilter.All || t.Decision == expected));
             int otherPages = count - hidden - onPage;
@@ -182,6 +186,13 @@ public partial class MainWindow
 
         WorkflowHint.Text = "步骤 2 / 4 · 审片照片";
         WorkflowHint.ToolTip = "从「处理」进入调色或装裱，在编辑窗口按 Ctrl+S 保存副本。";
+        if (HiddenGridChecks)
+        {
+            string scope = checkedPhotos.Count == 1 ? $"勾选：{target?.RelativePath}" :
+                checkedPhotos.Count == 2 ? "可按 C 对比" : "批量标记";
+            NextAction.Text = $"有筛选外勾选，请切回全部或取消勾选 · {scope}";
+            return;
+        }
         NextAction.Text = photos.Length == 0 ? "点「查看全部照片」恢复网格" :
             activeReviewFolder == null ? "重新打开文件夹以恢复标记" :
             checkedPhotos.Count == 2 ? "按 C 对比两张照片 · P / X / U 批量标记" :
@@ -206,7 +217,7 @@ public partial class MainWindow
         bool available = !recycling && scanRequest is null;
         OpenButton.IsEnabled = !recycling;
         OpenImageButton.IsEnabled = !recycling;
-        FrameButton.IsEnabled = available;
+        FrameButton.IsEnabled = available && !HiddenGridChecks;
         CardImportButton.IsEnabled = CanCardImport;
         KeptRawButton.IsEnabled = CanKeptRaw;
         UpdatePhotoshopControls();
@@ -275,6 +286,11 @@ public partial class MainWindow
             if (targets.Length > 0)
                 SetReviewMessage($"所选 {targets.Length:N0} 张已是“{DecisionLabel(decision)}”，无需更改。", false);
             return single is not null;
+        }
+        if (single == null && changes.Any(c => OutsideFilter(c.Photo)))
+        {
+            SetReviewMessage("未更改任何标记：本次会改动筛选外的勾选照片。请切回全部核对，或取消勾选后重选。");
+            return false;
         }
         if (!SaveDecisions(changes))
             return false;

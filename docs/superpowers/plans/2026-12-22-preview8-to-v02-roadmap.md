@@ -168,7 +168,7 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 - [x] [#66](https://github.com/moye12325/Vestige/issues/66) P0 · 后续保存目标、选择器和提示一致；取消不改、在途任务不改，覆盖装裱。
 - [x] [#67](https://github.com/moye12325/Vestige/issues/67) P1 · 身份与决定未变时保留安全撤销；不可用或隐藏时有提示，不误写替换文件。
 - [x] [#68](https://github.com/moye12325/Vestige/issues/68) P1 · 支持明确保留的独立 RAW；说明范围、去重、保留冲突和原片保护。
-- [ ] [#69](https://github.com/moye12325/Vestige/issues/69) P1 · 保留跨筛选勾选，执行前明确范围或阻止隐藏目标，支持返回和取消。
+- [x] [#69](https://github.com/moye12325/Vestige/issues/69) P1 · 保留跨筛选勾选，执行前明确范围或阻止隐藏目标，支持返回和取消。
 - [ ] [#70](https://github.com/moye12325/Vestige/issues/70) P1 · 明确当前修改未导出、装裱使用上次副本；沿用实际落盘路径，不重复渲染。
 - [ ] [#71](https://github.com/moye12325/Vestige/issues/71) P2 · 可按相对目录安全交接；不覆盖、不越界，预览与结果一致。
 - [ ] [#72](https://github.com/moye12325/Vestige/issues/72) P2 · 显示可辨来源与完整路径提示，切图同步刷新。

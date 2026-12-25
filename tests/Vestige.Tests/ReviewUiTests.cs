@@ -443,12 +443,29 @@ public sealed class ReviewUiTests
                     var develop = (Button)window.FindName("PreviewDevelopButton");
                     Assert.AreEqual("1:1 原尺寸", ((Button)window.FindName("ActualPreviewButton")).Content);
                     bool leftJpeg = Field<PhotoFile[]>(window, "allPhotos")[0].FullPath == jpg;
+                    void CheckInputHints(bool jpegActive)
+                    {
+                        var active = jpegActive ? jpg : raw;
+                        Assert.AreEqual(active, develop.ToolTip);
+                        StringAssert.Contains(window.PreviewRawDevelopButton.ToolTip.ToString()!, active);
+                        StringAssert.Contains(window.PreviewRawDevelopButton.ToolTip.ToString()!, jpegActive ? "配对 RAW：photo.dng" : "RAW 原片");
+                        if (jpegActive)
+                        {
+                            StringAssert.Contains(send.ToolTip.ToString()!, jpg);
+                            StringAssert.Contains(send.ToolTip.ToString()!, "photo.dng");
+                        }
+                        else
+                            Assert.DoesNotContain(jpg, send.ToolTip.ToString()!);
+                    }
+                    CheckInputHints(leftJpeg);
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
                     Assert.IsTrue(develop.IsEnabled);
                     Invoke(window, "SetActivePreview", right);
+                    CheckInputHints(!leftJpeg);
                     Assert.AreEqual(!leftJpeg, send.IsEnabled);
                     Assert.IsTrue(develop.IsEnabled);
                     Invoke(window, "SetActivePreview", left);
+                    CheckInputHints(leftJpeg);
                     Assert.AreEqual(leftJpeg, send.IsEnabled);
                     Assert.IsTrue(develop.IsEnabled);
                     var panes = new[] { left, right };

@@ -20,16 +20,24 @@ public partial class MainWindow
     {
         var target = EditorTarget;
         UpdateWorkflowHint(target);
-        PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = PhotoshopHandoff.JpegTarget(target) != null;
-        DevelopToolbarButton.IsEnabled = PhotoSelection.CanDevelop(target);
-        DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);
-        PreviewRawDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);
-        RawDevelopToolbarButton.IsEnabled = PhotoSelection.CanDevelop(target);
+        // Workspace is disabled underneath the preview; use the active target, not inherited IsEnabled.
+        bool canDevelop = PhotoSelection.CanDevelop(target);
+        bool canSend = PhotoshopHandoff.JpegTarget(target) != null;
+        PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = canSend;
+        DevelopToolbarButton.IsEnabled = DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = canDevelop;
+        PreviewRawDevelopButton.IsEnabled = RawDevelopToolbarButton.IsEnabled = canDevelop;
         string input = target?.RelativePath.Replace("_", "__") ?? "请选择一张照片";
         DevelopButton.Header = $"调色 · {input}";
-        DevelopToolbarButton.ToolTip = DevelopToolbarButton.IsEnabled ? target!.FullPath : "请只选择一张 JPEG 或 RAW";
+        string pairing = target is null ? "" : rawPairs.Describe(target);
+        DevelopToolbarButton.ToolTip = PreviewDevelopButton.ToolTip = canDevelop
+            ? target!.FullPath : "请只选择一张 JPEG 或 RAW";
         RawDevelopToolbarButton.Header = target == null ? "调色 RAW 原片" :
-            $"调色 RAW 原片 · {input} · {rawPairs.Describe(target).Replace("_", "__")}";
+            $"调色 RAW 原片 · {input} · {pairing.Replace("_", "__")}";
+        string sourceHint = $"{target?.FullPath}\n扫描提示：{pairing}";
+        PreviewRawDevelopButton.ToolTip = canDevelop
+            ? $"{sourceHint}\n从 JPEG 打开时会重新核对 RAW 配对。" : "请只选择一张 JPEG 或 RAW";
+        PreviewPhotoshopButton.ToolTip = canSend
+            ? $"{sourceHint}\n在确认窗口选择实际交接文件。" : "请只选择一张 JPEG";
         PhotoshopButton.Header = $"用 Photoshop 打开 · {input}";
         int frameCount = checkedPhotos.Count(photo => FramePhoto.Supports(photo.Path));
         FrameButton.Header = frameCount > 0 ? $"装裱 · 可装裱 {frameCount:N0} / {checkedPhotos.Count:N0} 张" :

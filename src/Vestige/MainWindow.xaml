@@ -362,6 +362,9 @@
             <StackPanel x:Name="EmptyPanel" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock x:Name="EmptyMessage" Text="步骤 1 / 4 · 打开或导入照片" FontSize="25" FontWeight="SemiBold"
                            TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Margin="0,0,0,24" />
+                <Button x:Name="ShowAllButton" Content="查看全部照片" Click="OnShowAll" Visibility="Collapsed"
+                        HorizontalAlignment="Center" Style="{StaticResource WorkspaceButton}"
+                        ToolTip="只切换筛选，保留勾选、排序和标记" />
                 <Button x:Name="EmptyOpenButton" Click="OnOpenFolder" Cursor="Hand" AutomationProperties.Name="选择照片文件夹">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">

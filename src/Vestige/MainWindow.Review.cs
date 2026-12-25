@@ -109,6 +109,14 @@ public partial class MainWindow
         _ => Decision.Pending
     };
 
+    private void OnShowAll(object sender, RoutedEventArgs e)
+    {
+        if (recycling || scanRequest is not null)
+            return;
+        FilterPicker.SelectedIndex = (int)ReviewFilter.All;
+        FocusCurrentTile();
+    }
+
     private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
     {
         if (recycling || scanRequest is not null || settingReviewControls || ReviewBar.Visibility != Visibility.Visible || FilterPicker.SelectedIndex < 0)
@@ -140,8 +148,20 @@ public partial class MainWindow
     {
         int count = checkedPhotos.Count;
         CheckedCount.Text = count > 0 ? $"操作范围：已勾选 {count:N0} 张" : CurrentTile != null ? "范围：当前照片" : "暂无照片";
-        int offPage = count - tiles.Count(t => t.IsChecked);
-        string prefix = offPage > 0 ? $"{offPage:N0} 张不在本页 · " : "";
+        string prefix = "";
+        if (count > 0)
+        {
+            var expected = DecisionForFilter(filter);
+            int hidden = filter == ReviewFilter.All ? 0 :
+                checkedPhotos.Count(id => decisions.GetValueOrDefault(id) != expected);
+            // Preview can change a decision before the underlying filtered grid is rebuilt.
+            int onPage = tiles.Count(t => t.IsChecked && (filter == ReviewFilter.All || t.Decision == expected));
+            int otherPages = count - hidden - onPage;
+            if (hidden > 0)
+                prefix = $"{count - onPage:N0} 张不在本页（其他页 {otherPages:N0} 张，筛选外 {hidden:N0} 张） · ";
+            else if (otherPages > 0)
+                prefix = $"其他页 {otherPages:N0} 张 · ";
+        }
         var file = CurrentTile?.File;
         string pair = file == null ? "" : rawPairs.Describe(file);
         FocusLabel.Text = prefix + (file == null ? "当前筛选为空" : $"焦点：{file.RelativePath}") +
@@ -158,6 +178,9 @@ public partial class MainWindow
         KeptRawButton.IsEnabled = CanKeptRaw;
         UpdatePhotoshopControls();
         EmptyOpenButton.IsEnabled = !recycling;
+        ShowAllButton.Visibility = ReviewBar.Visibility == Visibility.Visible && filter != ReviewFilter.All &&
+            allPhotos.Length > 0 && photos.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowAllButton.IsEnabled = available;
         RawModeCheckBox.IsEnabled = available;
         FilterPicker.IsEnabled = available;
         SortPicker.IsEnabled = available && sortRequest is null && allPhotos.Length > 0;
@@ -306,7 +329,7 @@ public partial class MainWindow
             if (undoneIndex >= 0)
                 SelectPhotoInGrid(undoneIndex, restoreGridFocus);
         }
-        SetReviewMessage("已撤销最近一次标记。", false);
+        SetReviewMessage(reverse.Length == 1 ? "已撤销最近一次标记。" : $"已撤销最近一次标记，共 {reverse.Length:N0} 张。", false);
     }
 
     private bool SaveDecisions(DecisionChange[] changes)

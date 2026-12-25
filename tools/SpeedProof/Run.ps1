@@ -1,5 +1,5 @@
 # Run in a fresh PowerShell process. Never pass source paths on a command line.
-param([switch]$SelfTest)
+param([switch]$SelfTest, [switch]$ReviewScale)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $source = $env:SPEEDPROOF_SOURCE
@@ -20,7 +20,9 @@ try {
     Assert-LocalDirectory $root
     $work = $root.FullName
     $stage = 'input'
-    if (!$SelfTest -and [string]::IsNullOrWhiteSpace($source)) { throw 'input' }
+    if ($SelfTest -and $ReviewScale) { throw 'input' }
+    $synthetic = $SelfTest -or $ReviewScale
+    if (!$synthetic -and [string]::IsNullOrWhiteSpace($source)) { throw 'input' }
     $stage = 'build'
     $env:TEMP = $env:TMP = $env:DOTNET_CLI_HOME = $env:NUGET_HTTP_CACHE_PATH = $work
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = $env:DOTNET_NOLOGO = $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE = '1'
@@ -56,22 +58,24 @@ try {
         throw 'build'
     }
     $stage = 'runtime'
-    if (!$SelfTest) { $env:SPEEDPROOF_SOURCE = $source }
+    if (!$synthetic) { $env:SPEEDPROOF_SOURCE = $source }
     $options = @()
     if ($SelfTest) { $options += 'synthetic' }
+    if ($ReviewScale) { $options += 'review' }
 
     $output = & $dotnet "$work/tools/SpeedProof/bin/Release/net10.0-windows/Vestige.Tests.dll" @options 2>&1
     $result = $LASTEXITCODE
     # Do not forward application logs, paths, stack traces or unexpected text.
     $allowed = @(
-        '^FAIL (input|scan|sample|runtime|integrity|thumb|cache|pages|fit|actual|pressure|zoom|memory|stats)$',
+        '^FAIL (input|scan|sample|runtime|integrity|thumb|cache|pages|fit|actual|pressure|zoom|memory|stats|sort|cancel|mark|undo|filter|store)$',
         '^PASS sample jpeg=\d+ count=\d+$',
         '^PASS integrity count=\d+$',
         '^PASS cache hits=\d+ checks=\d+$',
         '^PASS zoom fit=\d+ actual=\d+$',
+        '^PASS review pages=182 marked=1087 undo=22$',
         '^PASS pages count=\d+ reused=\d+$',
         '^PASS pressure budget_kib=\d+ used_kib=\d+ entries=\d+ evicted=1$',
-        '^TIME (thumb|reuse|initial|immediate|forward|back|fit|fitRepeat|actual|actualRepeat|zoomOut|zoomIn) n=\d+ p50_us=\d+\.\d+ p95_us=\d+\.\d+ max_us=\d+\.\d+$',
+        '^TIME (thumb|reuse|initial|immediate|forward|back|fit|fitRepeat|actual|actualRepeat|zoomOut|zoomIn|earliest|latest|cancel|next|mark|undo|reapply|pending|kept|restore|exifSort) n=\d+ p50_us=\d+\.\d+ p95_us=\d+\.\d+ max_us=\d+\.\d+$',
         '^MEM (baseline|thumb|pages|fit|actual|pressure|zoom|collected) ws_mib=\d+ private_mib=\d+ managed_mib=\d+ peak_ws_mib=\d+$'
     ) -join '|'
     if (!$output) { throw 'output' }
@@ -79,7 +83,8 @@ try {
         if ($line -isnot [string] -or $line -cnotmatch $allowed) { throw 'output' }
         $line
     }
-    $exitCode = if ($result -eq 0 -and $output -ccontains 'PASS integrity count=24') { 0 } else { 1 }
+    $count = if ($ReviewScale) { 1087 } else { 24 }
+    $exitCode = if ($result -eq 0 -and $output -ccontains "PASS integrity count=$count") { 0 } else { 1 }
 } catch { "FAIL $stage" }
 finally {
     $env:SPEEDPROOF_SOURCE = $null

@@ -52,9 +52,10 @@ public partial class DevelopBatchWindow : Window
         Count.Text = $"已选 {count} / {Targets.Items.Count}";
         Sync.IsEnabled = count > 0 && SelectedGroups != 0;
         Sync.Content = $"同步到 {count} 张照片";
-        if (IncludeSource.IsChecked == true) count++;
+        bool includeCurrent = IncludeSource.IsChecked == true;
+        if (includeCurrent) count++;
         Export.IsEnabled = count > 0;
-        Export.Content = $"导出 {count} 张到文件夹…";
+        Export.Content = includeCurrent ? $"导出 {count} 张（含当前照片）…" : $"导出 {count} 张到文件夹…";
     }
 
     private void OnClear(object sender, RoutedEventArgs e) => Targets.UnselectAll();

@@ -74,6 +74,19 @@ public sealed class PhotoBatchTests
     }
 
     [TestMethod]
+    public async Task ProgressLabelsNeverAdvanceToTheNextPhotoOnCompletion()
+    {
+        var batch = new PhotoBatch([FileAt(1), FileAt(2)],
+            (file, _, _) => Task.FromResult(new BatchOutput(file.Name)));
+        var events = new List<TaskProgress>();
+        await batch.RunWithProgressAsync(default, "导出", "output", events.Add);
+        CollectionAssert.AreEqual(new[] { 1, 1, 2, 2 }, events.Where(e => e.CurrentFile != null)
+            .Select(e => e.CurrentNumber).ToArray());
+        StringAssert.Contains(batch.Summary(false, false, "output"), "输出目录 output");
+        Assert.DoesNotContain("输出目录", batch.Summary(true, false, "output"));
+    }
+
+    [TestMethod]
     public async Task SnapshotCanRestoreCompletedItems()
     {
         var batch = new PhotoBatch([FileAt(1), FileAt(2)],

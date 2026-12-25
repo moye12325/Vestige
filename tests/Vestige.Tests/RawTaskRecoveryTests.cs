@@ -69,7 +69,7 @@ public sealed class RawTaskRecoveryTests
         Assert.AreEqual(items[0].FullPath, first.SourcePath);
         Assert.AreEqual(first.OutputPath, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Single());
         var bytes = File.ReadAllBytes(first.OutputPath);
-        Assert.IsTrue(bytes.Length > 0);
+        Assert.IsNotEmpty(bytes);
 
         var resumedCatalog = new ProcessedLibrary(libraryPath);
         var resumedEvents = new List<TaskProgress>();

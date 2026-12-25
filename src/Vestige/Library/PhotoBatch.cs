@@ -58,11 +58,12 @@ internal sealed class PhotoBatch
         }
     }
 
-    public string Summary(bool sync, bool cancelled) =>
+    public string Summary(bool sync, bool cancelled, string? outputDirectory = null) =>
         (cancelled && Remaining > 0 ? "已取消 · " : "") +
         $"{(sync ? "已同步" : "已保存")} {Succeeded} 张 · {(sync ? "同步失败" : "未保存")} {Failed} 张 · 未处理 {Pending} 张" +
         (Skipped > 0 ? $" · 跳过 {Skipped} 张" : "") +
-        (Warnings > 0 ? $" · 其中 {Warnings} 张已保存但索引登记失败" : "");
+        (Warnings > 0 ? $" · 其中 {Warnings} 张已保存但索引登记失败" : "") +
+        (!sync && !string.IsNullOrWhiteSpace(outputDirectory) ? $"    输出目录 {outputDirectory}" : "");
 
     internal TaskSummary GetSummary(string operation, bool cancelled, string? outputDirectory = null) =>
         new(operation, items.Length, Succeeded, Skipped, Failed, Pending, cancelled, outputDirectory);
@@ -73,7 +74,7 @@ internal sealed class PhotoBatch
             if (item.Phase == "处理中" && item.CurrentFile != null)
             {
                 var photo = items.First(i => string.Equals(i.File.FullPath, item.CurrentFile, StringComparison.OrdinalIgnoreCase)).File;
-                progress(item.Completed + 1, item.Total, photo);
+                progress(item.CurrentNumber, item.Total, photo);
             }
         });
 

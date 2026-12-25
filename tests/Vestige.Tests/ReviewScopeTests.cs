@@ -16,7 +16,7 @@ public sealed class ReviewScopeTests
     [DataRow((int)Decision.Kept)]
     [DataRow((int)Decision.Rejected)]
     [DataRow((int)Decision.Pending)]
-    public void RepeatedSingleGridMarkAdvancesWithoutAddingUndo(int mark)
+    public void RepeatedSingleGridShortcutAdvancesWithoutAddingUndo(int mark)
     {
         WithReview((window, store, root, files) =>
         {
@@ -34,6 +34,14 @@ public sealed class ReviewScopeTests
                 window.PhotoGrid.SelectedIndex = 5;
             }
             Click(button);
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_05.jpg");
+            var key = (Decision)mark switch
+            {
+                Decision.Kept => Key.P,
+                Decision.Rejected => Key.X,
+                _ => Key.U
+            };
+            Press(window, key);
             StringAssert.Contains(window.FocusLabel.Text, "DSC_06.jpg");
             StringAssert.Contains(window.ReviewMessage.Text, "无需更改");
             if ((Decision)mark != Decision.Pending) Click(window.UndoButton);
@@ -41,7 +49,7 @@ public sealed class ReviewScopeTests
             Assert.IsEmpty(store.Load(root).Decisions);
             Check(window, 0);
             var focus = window.PhotoGrid.SelectedIndex;
-            Click(window.PendingButton);
+            Press(window, Key.U);
             Assert.AreEqual(focus, window.PhotoGrid.SelectedIndex);
         });
     }
@@ -287,31 +295,32 @@ public sealed class ReviewScopeTests
     {
         WithReview((window, store, root, files) =>
         {
-            void Press(Key key)
-            {
-                var e = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), Environment.TickCount, key)
-                    { RoutedEvent = UIElement.PreviewKeyDownEvent };
-                window.PhotoGrid.RaiseEvent(e);
-                Assert.IsTrue(e.Handled, key.ToString());
-            }
             Check(window, 0);
-            Press(Key.PageDown);
+            Press(window, Key.PageDown);
             StringAssert.Contains(window.FocusLabel.Text, "DSC_06.jpg");
             Check(window, 0);
-            Press(Key.PageUp);
+            Press(window, Key.PageUp);
             StringAssert.Contains(window.FocusLabel.Text, "DSC_00.jpg");
-            Press(Key.P);
+            Press(window, Key.P);
             Assert.AreEqual(Decision.Kept, store.Load(root).Decisions[files[6]]);
-            Press(Key.X);
+            Press(window, Key.X);
             Assert.AreEqual(Decision.Rejected, store.Load(root).Decisions[files[0]]);
-            Press(Key.U);
+            Press(window, Key.U);
             Assert.IsEmpty(store.Load(root).Decisions);
-            Press(Key.C);
+            Press(window, Key.C);
             Assert.AreEqual(Visibility.Visible, window.PreviewPanel.Visibility);
             Assert.AreEqual(Visibility.Visible, window.RightPreview.Visibility);
-            Press(Key.Escape);
+            Press(window, Key.Escape);
             Assert.AreEqual(Visibility.Collapsed, window.PreviewPanel.Visibility);
         });
+    }
+
+    private static void Press(MainWindow window, Key key)
+    {
+        var e = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), Environment.TickCount, key)
+            { RoutedEvent = UIElement.PreviewKeyDownEvent };
+        window.PhotoGrid.RaiseEvent(e);
+        Assert.IsTrue(e.Handled, key.ToString());
     }
 
     private static void WithReview(Action<MainWindow, ReviewStore, string, PhotoIdentity[]> test)

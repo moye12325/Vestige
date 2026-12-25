@@ -264,7 +264,10 @@ public partial class MainWindow
         Mark(decision, button.DataContext as PhotoTile);
     }
 
-    private bool Mark(Decision decision, PhotoTile? single = null)
+    private bool Mark(Decision decision, PhotoTile? single = null) =>
+        ApplyMark(decision, single, advanceIfUnchanged: false);
+
+    private bool ApplyMark(Decision decision, PhotoTile? single, bool advanceIfUnchanged)
     {
         if (recycling || scanRequest is not null || activeReviewFolder == null || (single == null && tiles.Length == 0))
             return false;
@@ -283,7 +286,7 @@ public partial class MainWindow
             .Select(tile => new DecisionChange(PhotoIdentity.From(tile.File), tile.Decision, decision)).ToArray();
         if (changes.Length == 0)
         {
-            if (advanceInGrid && targets.Length == 1)
+            if (advanceIfUnchanged && advanceInGrid && targets.Length == 1)
                 AdvanceGridFocusAfterMark(markedIndex);
             if (targets.Length > 0)
                 SetReviewMessage($"所选 {targets.Length:N0} 张已是“{DecisionLabel(decision)}”，无需更改。", false);
@@ -465,9 +468,13 @@ public partial class MainWindow
                 MoveCurrentTile(e.Key);
                 break;
             case Key.C when CompareButton.IsEnabled: OpenComparison(); break;
-            case Key.P: Mark(Decision.Kept); break;
-            case Key.X: Mark(Decision.Rejected); break;
-            case Key.U: Mark(Decision.Pending); break;
+            case Key.P or Key.X or Key.U:
+                if (!e.IsRepeat)
+                {
+                    var decision = e.Key == Key.P ? Decision.Kept : e.Key == Key.X ? Decision.Rejected : Decision.Pending;
+                    ApplyMark(decision, null, advanceIfUnchanged: true);
+                }
+                break;
             default: return;
         }
         e.Handled = true;

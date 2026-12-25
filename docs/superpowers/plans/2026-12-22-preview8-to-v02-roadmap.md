@@ -161,7 +161,7 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 
 - [ ] 对照[已有运行记录](../../验收/长任务进度与续做.md)，分开重复签名单测和全套回归。记录 `W. Li / Seal / 5` 每次的失败位置、环境和顺序；仅在定位可复现原因后修正，保留逐像素一致性断言。
 
-##### 拍摄后操作走查回归（开发版，详见[证据](../../验收/拍摄后操作走查.md)）
+#### 拍摄后操作走查回归（开发版，详见[证据](../../验收/拍摄后操作走查.md)）
 
 - [x] [#64](https://github.com/moye12325/Vestige/issues/64) P0 · 说明、分类数量和逐项路径一致；待定 RAW 显式确认，保留保护、执行前复核和取消不变。
 - [x] [#65](https://github.com/moye12325/Vestige/issues/65) P0 · 滚动、排序、重开及变密度后前后翻页连续；覆盖首尾与末页不足。
@@ -172,9 +172,9 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 - [x] [#70](https://github.com/moye12325/Vestige/issues/70) P1 · 明确当前修改未导出、装裱使用上次副本；沿用实际落盘路径，不重复渲染。
 - [x] [#71](https://github.com/moye12325/Vestige/issues/71) P2 · 可按相对目录安全交接；不覆盖、不越界，预览与结果一致。
 - [x] [#72](https://github.com/moye12325/Vestige/issues/72) P2 · 显示可辨来源与完整路径提示，切图同步刷新。
-- [x] [#73](https://github.com/moye12325/Vestige/issues/73) P2 · 单张重复标记连续前进，不重复写入、不增加撤销；批量和对比不误跳。
+- [x] [#73](https://github.com/moye12325/Vestige/issues/73) P2 · 单张重复按快捷键前进，重复点击按钮不跳；不增加撤销，批量和对比不误跳。
 
-### 隔离备份与路径迁移（#18）
+#### 隔离备份与路径迁移（#18）
 
 - [x] 在独立的源库与目标库之间导出、检查、合并和覆盖，重开核对审片决定、RAW 偏好、调色配方与快照、装裱预设和成片索引；验证安全备份可用及中途失败回滚。见[隔离核对](../../验收/备份恢复与跨路径核对.md)。
 - [x] 用合成照片复制到不同目录，核对路径绑定与唯一摘要候选，验证确认期间增加同内容历史时不会误迁移。记录独立配方文件、照片和成片的备份边界。

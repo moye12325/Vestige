@@ -11,7 +11,11 @@ internal sealed record TaskProgress(
     int Failed,
     int Pending,
     bool IsCancelling = false,
-    string? OutputDirectory = null);
+    string? OutputDirectory = null)
+{
+    // A completion event already includes the current file in Completed.
+    internal int CurrentNumber => CurrentFile == null || Phase == "项目已完成" ? Completed : Completed + 1;
+}
 
 internal sealed record TaskSummary(
     string Operation,

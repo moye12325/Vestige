@@ -36,6 +36,8 @@ public sealed class DiskFullTests
         Console.WriteLine($"Attempted writes: {string.Join(", ", attempts)}; {string.Join(" | ", result.Items.Select(r => r.Message))}");
         Assert.IsFalse(result.Complete);
         Assert.IsFalse(result.Cancelled);
+        Assert.AreEqual(new TaskSummary("读卡器导入", 6, 2, 1, 1, 2, false, s.Output),
+            result.GetSummary(plan.Files.Count, plan.Destination));
         Assert.AreEqual(CardImportStatus.Copied, result.Items[0].Status);
         Assert.AreEqual(CardImportStatus.Verified, result.Items[4].Status);
         Assert.AreEqual(CardImportStatus.Conflict, result.Items[5].Status);
@@ -55,6 +57,8 @@ public sealed class DiskFullTests
         File.Move(s.Target("f.bin"), s.Target("saved.bin"));
         var retry = plan.Copy();
         Assert.IsTrue(retry.Complete, retry.Error);
+        Assert.AreEqual(new TaskSummary("读卡器导入", 6, 6, 0, 0, 0, false, s.Output),
+            retry.GetSummary(plan.Files.Count, plan.Destination));
         Assert.AreEqual(2, retry.Items.Count(r => r.Status == CardImportStatus.Verified));
         Assert.IsTrue(Directory.Exists(s.Target("empty")));
         CollectionAssert.AreEqual(Payload(), File.ReadAllBytes(s.Target("b.bin")));

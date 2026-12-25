@@ -36,6 +36,7 @@ public partial class DevelopBatchWindow : Window
         batch = new(archive);
         InitializeComponent();
         SourceLabel.Text = $"当前照片    {source.RelativePath}";
+        SourceLabel.ToolTip = IncludeSource.ToolTip = source.FullPath;
         Targets.ItemsSource = film.Where(x => !string.Equals(x.FullPath, source.FullPath, StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (CheckBox box in Groups.Children) { box.Checked += OnSelection; box.Unchecked += OnSelection; }
         UpdateCounts();

@@ -43,10 +43,11 @@
                          AutomationProperties.Name="目标照片" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
+                            <Setter Property="ToolTip" Value="{Binding FullPath}" />
                             <Setter Property="Template"><Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Border x:Name="Tile" Background="Transparent" Padding="9,0" CornerRadius="4" BorderThickness="1" Margin="2,1">
-                                        <CheckBox ToolTip="{Binding RelativePath}" Focusable="False" IsHitTestVisible="False"
+                                        <CheckBox Focusable="False" IsHitTestVisible="False"
                                                   IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}">
                                             <TextBlock Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
                                         </CheckBox>

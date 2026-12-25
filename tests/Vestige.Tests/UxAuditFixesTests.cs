@@ -163,6 +163,9 @@ public sealed class UxAuditFixesTests
             var textBlock = FindVisualChild<TextBlock>(container);
             Assert.IsNotNull(textBlock);
             Assert.AreEqual("IMG_2026_0002.jpg", textBlock.Text);
+            Assert.AreEqual(target.FullPath, container.ToolTip, "The selectable row must expose the actual input, not its non-interactive checkbox.");
+            Assert.AreEqual(source.FullPath, window.SourceLabel.ToolTip);
+            Assert.AreEqual(source.FullPath, window.IncludeSource.ToolTip);
 
             // Default window size must show Export button inside the right ScrollViewer without scrolling.
             var scroll = FindVisualChild<ScrollViewer>(window.Inputs);

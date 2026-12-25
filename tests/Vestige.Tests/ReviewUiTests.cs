@@ -45,6 +45,21 @@ public sealed class ReviewUiTests
     }
 
     [TestMethod]
+    public void KeptRawMenuAcceptsStandaloneSelectionOnlyInRawMode() => WithReview(async (window, workspace) =>
+    {
+        SyntheticDng.Write(Path.Combine(workspace.Root, "only.dng"));
+        await Open(window, workspace.Root);
+        Assert.IsFalse(window.KeptRawButton.IsEnabled);
+        window.RawModeCheckBox.IsChecked = true;
+        window.RawModeCheckBox.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => Field<object?>(window, "scanRequest") is null);
+        Invoke(window, "Mark", Decision.Kept, null);
+        Assert.IsTrue(window.KeptRawButton.IsEnabled);
+        Invoke(window, "UndoMark");
+        Assert.IsFalse(window.KeptRawButton.IsEnabled);
+    });
+
+    [TestMethod]
     public void RawSwitchRetainsUndoButBlocksHiddenAndReplacedPhotos() => WithReview(async (window, workspace) =>
     {
         ReviewSortTests.Jpeg(workspace, "a.jpg", null);

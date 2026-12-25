@@ -12,6 +12,7 @@ namespace Vestige;
 public partial class KeptRawWindow : Window
 {
     private readonly string root;
+    private readonly IReadOnlySet<PhotoIdentity>? windowKept;
     private readonly IReadOnlyList<PhotoFile> photos;
     private readonly Func<ReviewSnapshot> loadReview;
     private CancellationTokenSource? work;
@@ -19,9 +20,11 @@ public partial class KeptRawWindow : Window
     private string? destination;
     private int remaining;
 
-    internal KeptRawWindow(string root, IReadOnlyList<PhotoFile> photos, Func<ReviewSnapshot> loadReview)
+    internal KeptRawWindow(string root, IReadOnlyList<PhotoFile> photos, Func<ReviewSnapshot> loadReview,
+        IReadOnlySet<PhotoIdentity>? windowKept = null)
     {
         this.root = root;
+        this.windowKept = windowKept;
         this.photos = photos;
         this.loadReview = loadReview;
         InitializeComponent();
@@ -53,7 +56,7 @@ public partial class KeptRawWindow : Window
         {
             var (reviewed, space) = await Task.Run(() =>
             {
-                var prepared = KeptRawPlan.Prepare(root, photos, loadReview(), folder, token);
+                var prepared = KeptRawPlan.Prepare(root, photos, loadReview(), folder, token, windowKept);
                 return (prepared, CopySpace.ForRaw(prepared, token));
             }, token);
             token.ThrowIfCancellationRequested();
@@ -132,15 +135,16 @@ public partial class KeptRawWindow : Window
             $"已核对 {results.Count - remaining}   失败 {results.Count(r => r.Status == KeptRawResultStatus.Failed)}   取消 {results.Count(r => r.Status == KeptRawResultStatus.Cancelled)}";
         int deferred = results.Count(r => r.Status == KeptRawResultStatus.Deferred);
         if (deferred > 0) totals += $"   未写入 {deferred}";
-        Summary.Text = $"保留 JPG {entries.Count}   {totals}   缺失 {Count(KeptRawStatus.Missing)}   歧义 {Count(KeptRawStatus.Ambiguous)}   冲突 {Count(KeptRawStatus.Conflict)}   其他跳过 {Count(KeptRawStatus.Blocked)}";
+        int direct = entries.Count(e => e.Direct);
+        Summary.Text = $"保留 JPG {entries.Count - direct}   直接保留 RAW {direct}   {totals}   缺失 {Count(KeptRawStatus.Missing)}   歧义 {Count(KeptRawStatus.Ambiguous)}   冲突 {Count(KeptRawStatus.Conflict)}   其他跳过 {Count(KeptRawStatus.Blocked)}";
         var outcomes = results.ToDictionary(r => r.Entry);
         var text = new StringBuilder();
         foreach (var entry in entries)
         {
             text.AppendLine(outcomes.TryGetValue(entry, out var result) ? result.Message :
                 entry.Status == KeptRawStatus.Ready ? entry.Message : "跳过 · " + entry.Message);
-            text.AppendLine("JPG   " + entry.Image.FullPath);
-            if (entry.Raw != null) text.AppendLine("RAW  " + entry.Raw.Photo.FullPath);
+            text.AppendLine((entry.Direct ? "直接保留 RAW   " : "JPG   ") + entry.Image.FullPath);
+            if (!entry.Direct && entry.Raw != null) text.AppendLine("RAW  " + entry.Raw.Photo.FullPath);
             if (entry.Target != null) text.AppendLine("目标  " + entry.Target);
             text.AppendLine();
         }

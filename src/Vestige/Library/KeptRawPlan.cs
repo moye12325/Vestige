@@ -6,7 +6,10 @@ namespace Vestige.Library;
 internal enum KeptRawStatus { Ready, Missing, Ambiguous, Conflict, Blocked }
 
 internal sealed record KeptRawEntry(PhotoFile Image, KeptRawStatus Status, string Message,
-    Source? Jpeg = null, Source? Raw = null, string? Target = null, Decision RawDecision = Decision.Pending);
+    Source? Jpeg = null, Source? Raw = null, string? Target = null, Decision RawDecision = Decision.Pending)
+{
+    public bool Direct => RawFormats.Supports(Path.GetExtension(Image.FullPath));
+}
 
 internal sealed partial class KeptRawPlan
 {
@@ -24,11 +27,12 @@ internal sealed partial class KeptRawPlan
         Entries = entries.AsReadOnly();
     }
 
-    public static bool IsKeptJpeg(PhotoFile image, Decision decision) =>
-        decision == Decision.Kept && RawFileAssociations.IsJpeg(Path.GetExtension(image.FullPath));
+    public static bool IsKeptInput(PhotoFile image, Decision decision) =>
+        decision == Decision.Kept && (RawFileAssociations.IsJpeg(Path.GetExtension(image.FullPath)) ||
+            RawFormats.Supports(Path.GetExtension(image.FullPath)));
 
     public static KeptRawPlan Prepare(string folder, IReadOnlyList<PhotoFile> photos, ReviewSnapshot review,
-        string destination, CancellationToken token = default)
+        string destination, CancellationToken token = default, IReadOnlySet<PhotoIdentity>? windowKept = null)
     {
         token.ThrowIfCancellationRequested();
         string root = Path.GetFullPath(folder);
@@ -42,7 +46,8 @@ internal sealed partial class KeptRawPlan
         foreach (var image in photos)
         {
             token.ThrowIfCancellationRequested();
-            if (!IsKeptJpeg(image, review.Decisions.GetValueOrDefault(PhotoIdentity.From(image)))) continue;
+            var identity = PhotoIdentity.From(image);
+            if (windowKept?.Contains(identity) == false || !IsKeptInput(image, review.Decisions.GetValueOrDefault(identity))) continue;
             try
             {
                 ValidatePath(root, image);
@@ -69,13 +74,28 @@ internal sealed partial class KeptRawPlan
                 entries.AddRange(group.Select(image => new KeptRawEntry(image, KeptRawStatus.Blocked, error.Message)));
                 continue;
             }
-            foreach (var image in group)
+            // A kept JPEG owns its entire pairing check, even if the companion is also kept.
+            var keptStems = group.Where(p => RawFileAssociations.IsJpeg(Path.GetExtension(p.Name)))
+                .Select(p => Path.GetFileNameWithoutExtension(p.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var image in group.Distinct())
             {
                 token.ThrowIfCancellationRequested();
                 try
                 {
                     var matches = index[Path.GetFileNameWithoutExtension(image.Name)].ToArray();
-                    entries.Add(Review(root, image, matches, review, catalog, destination, token));
+                    if (RawFormats.Supports(Path.GetExtension(image.Name)))
+                    {
+                        if (keptStems.Contains(Path.GetFileNameWithoutExtension(image.Name))) continue;
+                        if (matches.Length != 1 || matches[0].FullName != image.FullPath || matches[0].Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        {
+                            entries.Add(new(image, KeptRawStatus.Blocked, "不是独立 RAW，请核对同名文件与 JPG 保留标记。\n" + Paths(matches)));
+                            continue;
+                        }
+                        var raw = Snapshot(root, image.FullPath);
+                        if (raw.Photo != image) throw new IOException("RAW 身份已变化，请重新扫描。");
+                        entries.Add(CheckTarget(image, null, raw, Decision.Kept, destination, token));
+                    }
+                    else entries.Add(Review(root, image, matches, review, catalog, destination, token));
                 }
                 catch (Exception error) when (IsFileError(error))
                 {
@@ -126,6 +146,12 @@ internal sealed partial class KeptRawPlan
             return new(image, KeptRawStatus.Blocked, "RAW 身份已变化，请重新扫描。", jpeg, raw);
         var mark = review.Decisions.GetValueOrDefault(PhotoIdentity.From(raw.Photo));
         if (mark == Decision.Rejected) return new(image, KeptRawStatus.Blocked, "RAW 已标记淘汰，请复查决定。", jpeg, raw);
+        return CheckTarget(image, jpeg, raw, mark, destination, token);
+    }
+
+    private static KeptRawEntry CheckTarget(PhotoFile image, Source? jpeg, Source raw, Decision mark,
+        string destination, CancellationToken token)
+    {
         string target = Path.Combine(destination, raw.Photo.Name);
         if (Exists(target)) return new(image, KeptRawStatus.Conflict, "目标已存在，不覆盖。", jpeg, raw, target);
         if (TargetJpeg(target, token) is { } other)

@@ -39,6 +39,40 @@ internal sealed class KeptRawSample : IDisposable
 public sealed class KeptRawTests
 {
     [TestMethod]
+    public void StandaloneKeptRawIsVerifiedAndDoubleMarkedPairIsCopiedOnlyOnce()
+    {
+        using var sample = new KeptRawSample();
+        var solo = sample.Add("solo.dng", bytes: [4, 5, 6]);
+        var pair = sample.Pair("both");
+        sample.Marks.Decisions[PhotoIdentity.From(pair)] = Decision.Kept;
+        sample.Add("skip.cr3", Decision.Pending);
+        var plan = sample.Prepare();
+        Assert.HasCount(2, plan.Entries);
+        Assert.AreEqual(2, plan.ReadyCount);
+        Assert.IsEmpty(Directory.GetFiles(sample.Output));
+        Assert.IsTrue(plan.Copy(() => sample.Marks).All(r => r.Status == KeptRawResultStatus.Copied));
+        CollectionAssert.AreEqual(File.ReadAllBytes(solo.FullPath), File.ReadAllBytes(Path.Combine(sample.Output, solo.Name)));
+        Assert.AreEqual(0, sample.Prepare().ReadyCount);
+    }
+
+    [TestMethod]
+    [DataRow("mark")]
+    [DataRow("file")]
+    [DataRow("jpeg")]
+    public void StandaloneRawRechecksDecisionIdentityAndPairingBeforePublication(string change)
+    {
+        using var sample = new KeptRawSample();
+        var raw = sample.Add("solo.dng");
+        var plan = sample.Prepare();
+        Assert.AreEqual(1, plan.ReadyCount);
+        if (change == "mark") sample.Marks.Decisions[PhotoIdentity.From(raw)] = Decision.Rejected;
+        if (change == "file") File.AppendAllText(raw.FullPath, "changed");
+        if (change == "jpeg") sample.Add("solo.jpg", Decision.Pending);
+        Assert.AreEqual(KeptRawResultStatus.Failed, plan.Copy(() => sample.Marks).Single().Status);
+        Assert.IsEmpty(Directory.GetFiles(sample.Output));
+    }
+
+    [TestMethod]
     public void TenKeptJpegsHaveEightUniquePairsOneMissingAndOneAmbiguousWithoutRawMode()
     {
         using var sample = new KeptRawSample();

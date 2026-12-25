@@ -224,6 +224,25 @@ public sealed class ProcessedLibraryTests
         Assert.Contains(expected, FrameExport.ManagedConflicts([photo], root, library: library));
     }
 
+    [TestMethod]
+    public void FramePreflightChecksPhotoStemsWithinEachDestinationFolder()
+    {
+        using var ws = new TestWorkspace();
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        var photos = new[] { @"A\IMG_01.JPG", @"B\IMG_01.JPG", @"A\two.jpg", @"A\same.jpg", @"A\same.JPEG" }
+            .Select(name => FramingTests.Sample(ws, name)).ToArray();
+        string root = Path.Combine(ws.Root, "output");
+        string Target(int index) => FrameExport.ManagedDestination(photos[index], root, library: library);
+        Directory.CreateDirectory(Path.GetDirectoryName(Target(0))!);
+        File.WriteAllBytes(Path.ChangeExtension(Target(0), ".JPEG"), [1]);
+        File.WriteAllBytes(Path.ChangeExtension(Target(2), ".dNg"), [2]);
+        Directory.CreateDirectory(Path.GetDirectoryName(Target(1))!);
+        File.WriteAllText(Path.ChangeExtension(Target(1), ".txt"), "notes");
+        Assert.AreEqual(Target(3), Target(4));
+        CollectionAssert.AreEquivalent(new[] { Target(0), Target(2), Target(3) },
+            FrameExport.ManagedConflicts(photos, root, library: library).ToArray());
+    }
+
     private sealed class ProcessedWorkspace : IDisposable
     {
         internal string Root { get; } = Path.Combine(Path.GetTempPath(), "Vestige-ProcessedTests", Guid.NewGuid().ToString("N"));

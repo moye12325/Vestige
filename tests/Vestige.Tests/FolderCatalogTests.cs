@@ -111,6 +111,57 @@ public sealed class FolderCatalogTests
         Assert.AreEqual("RAW 原片", pairs.Describe(photos.Single(p => p.Name == "photo.arw")));
     }
 
+    [TestMethod]
+    public void PartialScanSeparatesFailedDirectoriesAndFilesFromDeliberateExclusions()
+    {
+        workspace.CreateFile(@"visible\photo.jpg");
+        workspace.CreateFile(@"visible\photo.arw");
+        workspace.CreateFile("notes.txt");
+        Directory.CreateDirectory(Path.Combine(workspace.Root, "unreadable"));
+        Directory.CreateDirectory(Path.Combine(workspace.Root, "gone"));
+        var pairs = new RawPairIndex();
+        IEnumerable<FileSystemInfo> Entries(DirectoryInfo directory)
+        {
+            if (directory.Name == "unreadable") throw new UnauthorizedAccessException();
+            if (directory.Name == "gone") throw new DirectoryNotFoundException();
+            foreach (var entry in directory.EnumerateFileSystemInfos()) yield return entry;
+            if (directory.FullName == workspace.Root)
+                yield return new FileInfo(Path.Combine(directory.FullName, "missing.jpg"));
+        }
+
+        var result = FolderCatalog.Scan(workspace.Root, default, false, pairs, null, Entries);
+        Assert.AreEqual(@"visible\photo.jpg", result.Photos.Single().RelativePath);
+        Assert.AreEqual(1, pairs.RawCount);
+        Assert.AreEqual("配对 RAW：photo.arw", pairs.Describe(result.Photos.Single()));
+        Assert.AreEqual(2, result.FailedDirectories);
+        Assert.AreEqual(1, result.FailedFiles);
+        StringAssert.Contains(result.FailureSummary, "2 个子目录");
+        StringAssert.Contains(result.FailureSummary, "1 个文件");
+        Assert.DoesNotContain(workspace.Root, result.FailureSummary);
+    }
+
+    [TestMethod]
+    public void RootFailureAndCancellationNeverBecomePartialSuccess()
+    {
+        Directory.CreateDirectory(Path.Combine(workspace.Root, "nested"));
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => FolderCatalog.Scan(workspace.Root, default,
+            false, null, null, _ => throw new UnauthorizedAccessException()));
+        Assert.ThrowsExactly<OperationCanceledException>(() => FolderCatalog.Scan(workspace.Root, default,
+            false, null, null, directory => directory.Name == "nested"
+                ? throw new OperationCanceledException() : directory.EnumerateFileSystemInfos()));
+    }
+
+    [TestMethod]
+    public void CleanScanDoesNotLabelHiddenRawOrUnsupportedFilesAsFailures()
+    {
+        workspace.CreateFile("only.nef");
+        workspace.CreateFile("note.txt");
+        var result = FolderCatalog.Scan(workspace.Root, default, false, new RawPairIndex(), null);
+        Assert.IsEmpty(result.Photos);
+        Assert.AreEqual("", result.FailureSummary);
+    }
+
+
     private sealed class CancelOnProgress(CancellationTokenSource scan) : IProgress<int>
     {
         public int Checked { get; private set; }

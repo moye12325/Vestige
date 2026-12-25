@@ -254,20 +254,23 @@ public partial class MainWindow : Window
                 if (ReferenceEquals(request, scanRequest) && !request.IsCancellationRequested)
                     EmptyMessage.Text = $"正在扫描 · 已检查 {count:N0} 个文件";
             });
-            PhotoFile[] result = await Task.Run(
-                () => FolderCatalog.Read(requestedFolder, request.Token, scanIncludesRaw, pairs, progress), request.Token);
+            var scan = await Task.Run(
+                () => FolderCatalog.Scan(requestedFolder, request.Token, scanIncludesRaw, pairs, progress), request.Token);
+            PhotoFile[] result = scan.Photos;
             request.Token.ThrowIfCancellationRequested();
             rawPairs = pairs;
             int beforeScan = checkedPhotos.Count;
             if (beforeScan > 0) checkedPhotos.IntersectWith(result.Select(PhotoIdentity.From));
-            FolderDetails.Text = $"{result.Length:N0} 张 · RAW {pairs.RawCount:N0} 个{(includeRaw ? "（独立标记）" : "（未显示）")} · {folder}";
+            string warning = scan.FailureSummary.Length == 0 ? "" : scan.FailureSummary + " · ";
+            FolderDetails.ToolTip = warning + requestedFolder;
+            FolderDetails.Text = $"{warning}{result.Length:N0} 张 · RAW {pairs.RawCount:N0} 个{(includeRaw ? "（独立标记）" : "（未显示）")} · {folder}";
             StartReview(requestedFolder, result, snapshot, selectedImage, duration);
             if (beforeScan > checkedPhotos.Count && snapshot != null)
                 SetReviewMessage($"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。");
             if (result.Length == 0)
-                EmptyMessage.Text = !includeRaw && pairs.RawCount > 0
+                EmptyMessage.Text = warning + (!includeRaw && pairs.RawCount > 0
                     ? $"发现 {pairs.RawCount:N0} 个 RAW，开启「审查 RAW」即可浏览并独立标记。"
-                    : "此文件夹没有找到支持的图片";
+                    : "此文件夹没有找到支持的图片");
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {

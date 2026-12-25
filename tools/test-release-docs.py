@@ -1,0 +1,42 @@
+"""Exercise the release gate without editing the checkout or creating a tag."""
+import os
+from pathlib import Path
+import re
+import runpy
+import unittest
+from unittest.mock import patch
+
+
+class ReleaseDocumentationTests(unittest.TestCase):
+    def setUp(self):
+        checker = runpy.run_path(str(Path(__file__).with_name("check-release-docs.py")))
+        self.check = checker["check"]
+        self.read = checker["read"]
+        self.version = self.read("docs/releases/current.txt").strip()
+
+    def test_current_checkout_and_tag(self):
+        with patch.dict(os.environ, GITHUB_REF_TYPE="tag", GITHUB_REF_NAME=self.version):
+            self.assertEqual([], list(self.check()))
+        with patch.dict(os.environ, GITHUB_REF_TYPE="tag", GITHUB_REF_NAME="v0.0.0-wrong"):
+            self.assertTrue(any("does not match" in error for error in self.check()))
+
+    def test_dated_headers_reject_drift_even_when_all_other_references_match(self):
+        for path in ("README.md", "docs/使用手册.md"):
+            text = self.read(path)
+            header = next(line for line in text.splitlines() if line.startswith("文档更新："))
+            for case, replacement in {
+                "missing": "",
+                "invalid date": re.sub(r"\d{4}-\d{2}-\d{2}", "2026-02-30", header),
+                "stale version": header.replace(self.version, "v0.0.0-stale", 1),
+                "wrong link": header.replace(self.version + ".md", "wrong.md"),
+                "duplicate": header + "\n" + header,
+            }.items():
+                def read(candidate):
+                    return text.replace(header, replacement) if candidate == path else self.read(candidate)
+
+                with self.subTest(path=path, case=case), patch.dict(self.check.__globals__, read=read):
+                    self.assertTrue(any(error.startswith(path + ":") for error in self.check()))
+
+
+if __name__ == "__main__":
+    unittest.main()

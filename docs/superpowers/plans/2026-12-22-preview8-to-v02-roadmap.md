@@ -199,6 +199,12 @@ python -X utf8 tools/check-release-docs.py
 
 Expected: `Release documentation matches docs/releases/current.txt`.
 
+#### 发布后文档复核（#21）
+
+- [x] 按 `current.txt` 逐项对照 README、TODO、产品需求、需求对齐分析、离线手册与 Preview.8 发行说明，区分已发布、实验、未发布和待验收，见[核对表](../../验收/发布与开发版文档核对.md)。
+- [x] 复现 README 页首版本、日期、链接及重复说明的漏检；与手册共用校验，运行 `python -X utf8 tools/test-release-docs.py` 验证正反例，不修改历史发行说明或标签。
+- [ ] 下次候选发布时按实际合入范围重新核对上述文档、下载文件名、发布标签和包内手册；不在本次改动中发布。
+
 ### Task 6：执行 Preview.8 发布门槛
 
 - [x] Release build 成功。

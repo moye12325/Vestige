@@ -24,17 +24,22 @@ def check():
     if not (ROOT / notes).is_file() or read(notes).split("\n", 1)[0].strip() != f"# Vestige {version}":
         yield f"Missing release notes or incorrect heading: {notes}"
 
-    manual = read("docs/使用手册.md")
-    header = re.findall(
-        r"^文档更新：(\d{4}-\d{2}-\d{2})。当前预览文档：(\[[^\]\n]+\]\([^)\n]+\))", manual, re.MULTILINE
-    )
-    if len(header) != 1 or header[0][1] != f"[{version}]({notes.removeprefix('docs/')})":
-        yield f"docs/使用手册.md: expected one dated release reference to {version}"
-    else:
+    for path, label, link in [
+        ("README.md", "当前预览版：", notes),
+        ("docs/使用手册.md", "当前预览文档：", notes.removeprefix("docs/")),
+    ]:
+        headers = [line for line in read(path).splitlines() if line.startswith("文档更新：")]
+        if len(headers) != 1:
+            yield f"{path}: expected one dated release reference to {version}"
+            continue
+        header = re.match(r"^文档更新：(\d{4}-\d{2}-\d{2})。(.*)$", headers[0])
+        if not header or not header[2].startswith(f"{label}[{version}]({link})"):
+            yield f"{path}: expected dated release reference to {version} ({link})"
+            continue
         try:
-            date.fromisoformat(header[0][0])
+            date.fromisoformat(header[1])
         except ValueError:
-            yield "docs/使用手册.md: invalid update date"
+            yield f"{path}: invalid update date"
 
     # Only check current-version statements, not previous baselines or feature history.
     for path, prefix in [

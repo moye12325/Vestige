@@ -191,6 +191,7 @@ public partial class MainWindow : Window
                 new(decisions))
             : null;
         FlushReviewPosition();
+        CancelReviewSort();
         scanRequest?.Cancel();
         pageRequest?.Cancel();
         ClosePreview(restoreGrid: false);
@@ -198,6 +199,7 @@ public partial class MainWindow : Window
         resizeTimer.Stop();
         activeReviewFolder = null;
         allPhotos = [];
+        timeOrderedPhotos = null;
         decisions = [];
         undo.Clear();
         photos = [];
@@ -534,6 +536,12 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && sortRequest != null)
+        {
+            CancelReviewSort();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && scanRequest != null)
         {
             scanRequest.Cancel();
@@ -563,7 +571,7 @@ public partial class MainWindow : Window
             await ChooseImageAsync();
         }
         else if ((e.Key is Key.PageUp or Key.PageDown) && !FilterPicker.IsKeyboardFocusWithin &&
-            !RowPicker.IsKeyboardFocusWithin && !ColumnPicker.IsKeyboardFocusWithin)
+            !RowPicker.IsKeyboardFocusWithin && !ColumnPicker.IsKeyboardFocusWithin && !SortPicker.IsKeyboardFocusWithin)
         {
             e.Handled = true;
             ChangePage(e.Key == Key.PageUp ? -1 : 1);
@@ -583,6 +591,7 @@ public partial class MainWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         resizeTimer.Stop();
+        CancelReviewSort();
         scanRequest?.Cancel();
         pageRequest?.Cancel();
         ClosePreview(restoreGrid: false);

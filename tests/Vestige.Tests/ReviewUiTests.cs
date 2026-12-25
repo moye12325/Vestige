@@ -14,6 +14,98 @@ namespace Vestige.Tests;
 public sealed class ReviewUiTests
 {
     [TestMethod]
+    public void CaptureOrderFollowsCurrentPhotoPreservesReviewAndRejectsStaleResults()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+            {
+                MainWindow? window = null;
+                using var workspace = new TestWorkspace();
+                using var next = new TestWorkspace();
+                try
+                {
+                    for (int i = 0; i < 10; i++)
+                        ReviewSortTests.Jpeg(workspace, $"{i}.jpg", $"2026:12:01 10:00:{10 - i:00}");
+                    ReviewSortTests.Jpeg(next, "other.jpg", null);
+                    var store = new ReviewStore(workspace.DatabasePath);
+                    var files = FolderCatalog.Read(workspace.Root, default);
+                    Assert.IsTrue(store.SaveDecisions(workspace.Root, files.Take(8).Select(f =>
+                        new DecisionChange(PhotoIdentity.From(f), Decision.Pending, Decision.Kept)).ToArray()));
+                    window = new MainWindow(null, store, _ => [])
+                        { ShowActivated = false, WindowState = WindowState.Minimized };
+                    window.Show();
+                    await Open(window, workspace.Root);
+                    var picker = window.FindName("SortPicker") as ComboBox;
+                    Assert.IsNotNull(picker);
+                    Assert.AreEqual(0, picker.SelectedIndex);
+                    var cancel = (Button)window.FindName("CancelSort");
+                    PhotoFile[] Visible() => Field<PhotoFile[]>(window, "photos");
+                    HashSet<PhotoIdentity> Checked() => Field<HashSet<PhotoIdentity>>(window, "checkedPhotos");
+                    void Select(int index) => Invoke(window, "SelectPhotoInGrid", index, false);
+                    void CheckCurrent() => Invoke(window, "SetTileChecked", window.PhotoGrid.SelectedItem, true);
+                    async Task Sort(int index)
+                    {
+                        picker.SelectedIndex = index;
+                        await Until(() => cancel.Visibility == Visibility.Collapsed);
+                        Assert.AreEqual(index, picker.SelectedIndex);
+                    }
+
+                    Select(8);
+                    window.KeepButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.FilterPicker.SelectedIndex = (int)ReviewFilter.Kept;
+                    Assert.HasCount(9, Visible());
+                    CheckCurrent();
+                    Select(8);
+                    CheckCurrent();
+                    await Sort(1);
+                    CollectionAssert.AreEqual(files.Take(9).Reverse().ToArray(), Visible());
+                    CollectionAssert.AreEqual(files, Field<PhotoFile[]>(window, "allPhotos"));
+                    Assert.AreEqual((int)ReviewFilter.Kept, window.FilterPicker.SelectedIndex);
+                    StringAssert.Contains(window.FocusLabel.Text, "8.jpg");
+                    Assert.AreEqual(0, Field<int>(window, "startIndex"));
+                    Assert.IsTrue(Checked().SetEquals([PhotoIdentity.From(files[0]), PhotoIdentity.From(files[8])]));
+                    Assert.AreEqual(9d, window.ReviewProgress.Value);
+                    await Sort(2);
+                    CollectionAssert.AreEqual(files.Take(9).ToArray(), Visible());
+                    StringAssert.Contains(window.FocusLabel.Text, "8.jpg");
+                    window.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.HasCount(8, Visible());
+                    Assert.AreEqual(8d, window.ReviewProgress.Value);
+                    await Sort(1);
+                    var before = Visible();
+                    picker.SelectedIndex = 2;
+                    Assert.AreEqual(Visibility.Visible, cancel.Visibility);
+                    cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Until(() => cancel.Visibility == Visibility.Collapsed);
+                    Assert.AreEqual(1, picker.SelectedIndex);
+                    Assert.AreSame(before, Visible());
+                    await Sort(0);
+                    CollectionAssert.AreEqual(files.Take(8).ToArray(), Visible());
+                    picker.SelectedIndex = 1;
+                    await Open(window, next.Root);
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Assert.AreEqual(0, picker.SelectedIndex);
+                    Assert.AreEqual(Visibility.Collapsed, cancel.Visibility);
+                    Assert.AreEqual("other.jpg", Visible().Single().Name);
+                }
+                catch (Exception error) { failure = error; }
+                finally
+                {
+                    window?.Close();
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
+            });
+            Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    [TestMethod]
     public void StartupPathOpensPhotoParentAndReportsUnsupportedOrMissingPaths()
     {
         Exception? failure = null;

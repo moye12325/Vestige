@@ -192,6 +192,7 @@ public partial class MainWindow
     {
         if (recycling || scanRequest is not null)
             return;
+        CancelReviewSort();
         lastPhotoClick = null;
         previewTile = tile;
         rightPreviewTile = right;
@@ -246,7 +247,7 @@ public partial class MainWindow
 
     private void ReconcilePreviewFilter(string? anchor)
     {
-        var updated = allPhotos.Where(file => GetDecision(file) == DecisionForFilter(filter)).ToArray();
+        var updated = ReviewPhotos.Where(file => GetDecision(file) == DecisionForFilter(filter)).ToArray();
         if (photos.SequenceEqual(updated))
             return;
 

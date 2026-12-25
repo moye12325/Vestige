@@ -131,9 +131,21 @@
                 Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
             <StackPanel Margin="16,5,16,7">
                 <DockPanel Margin="0,0,0,4">
-                    <TextBlock x:Name="CheckedCount" DockPanel.Dock="Left" Margin="0,0,14,0" FontWeight="SemiBold"
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                        <Button x:Name="CancelSort" Content="取消排序" Visibility="Collapsed" Click="OnCancelSort"
+                                Style="{StaticResource WorkspaceButton}" ToolTip="取消排序 (Esc)" Margin="0,0,8,0" />
+                        <TextBlock Text="排序" VerticalAlignment="Center" Margin="0,0,7,0" />
+                        <ComboBox x:Name="SortPicker" AutomationProperties.Name="审片排序" Width="168" Height="29"
+                                  VerticalContentAlignment="Center" SelectionChanged="OnSortChanged"
+                                  ToolTip="按 JPEG 相机显示时间排序，不换算时区；时间未知和其他格式始终排在最后。">
+                            <ComboBoxItem Content="相对路径" />
+                            <ComboBoxItem Content="拍摄时间 · 最早优先" />
+                            <ComboBoxItem Content="拍摄时间 · 最新优先" />
+                        </ComboBox>
+                    </StackPanel>
+                    <TextBlock x:Name="CheckedCount" VerticalAlignment="Center" DockPanel.Dock="Left" Margin="0,0,14,0" FontWeight="SemiBold"
                                AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock x:Name="FocusLabel" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"
+                    <TextBlock x:Name="FocusLabel" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                 </DockPanel>
                 <DockPanel>

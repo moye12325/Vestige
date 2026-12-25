@@ -269,11 +269,11 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 
 ### Task 12：按价值拆分选片和装裱候选
 
-- [ ] [#53](https://github.com/moye12325/Vestige/issues/53) EXIF 拍摄时间排序（审片）。
+- [x] [#53](https://github.com/moye12325/Vestige/issues/53) EXIF 拍摄时间排序（审片，开发版未发布）。
   - [x] T12.1 核对现状，列出时区选择、排序示例和验收条件。仅完成评估，见下方样例。
   - [x] T12.2 2026-12-25 用户确认方案 A，首版只读取 JPEG，已立项 #53。
   - [x] T12.3 已实现 JPEG 时间读取与排序，默认扫描未改，路径模式不读取 EXIF。
-  - [ ] T12.4 接入审片界面，验证筛选、跨页定位、勾选、撤销、取消和切换文件夹；同步手册和需求，跑 Release 全量回归。
+  - [x] T12.4 已接入审片界面，验证筛选、跨页定位、勾选、撤销、取消和切换文件夹；已同步手册和需求并跑 Release 全量回归。
 - [ ] 将 WebP 与 HEIC 分开评估：先验证 Windows 解码依赖、授权/分发、方向、色彩、缩略图和全尺寸路径，再分别决定是否创建实现 issue。
 - [ ] 通过高 DPI 和不同显示缩放实测决定是否增加字号/缩放偏好；区分系统 DPI 适配缺陷与用户偏好需求。
 - [ ] 为装裱预设分享定义版本化格式、输入路径约束、签名/字体资产边界和导入失败行为，再开发导入/导出。
@@ -290,7 +290,7 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 - **A · 按相机显示时间（已选）**：乙 → 丙 → 甲。适合同一现场、相机时钟已对齐但偏移记录不一致的情况。跨时区旅行时不一定反映实际先后。
 - **B · 优先按实际时刻（不采用）**：甲（02:00 UTC）→ 乙（07:30 UTC）→ 丙。带有效偏移的先排；缺失或无效偏移的单列其后，组内按相机时间排。跨时区更准确，但同一场拍摄可能被拆成两组。
 
-**验收样例（预期，不是测试结果）。** 一次排序对整个目录使用同一规则，不因筛选或比较对象不同而切换算法。最新优先只反转组内时间，未知组始终最后，同刻与未知组内固定按现有相对路径升序（`OrdinalIgnoreCase`，再 `Ordinal`）。
+**验收样例（预期，实测结果见下）。** 一次排序对整个目录使用同一规则，不因筛选或比较对象不同而切换算法。最新优先只反转组内时间，未知组始终最后，同刻与未知组内固定按现有相对路径升序（`OrdinalIgnoreCase`，再 `Ordinal`）。
 
 | 场景 | 输入 | 预期 |
 | --- | --- | --- |
@@ -315,6 +315,18 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --no-restore --f
 
 验证（2026-12-25）：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~ReviewSortTests|FullyQualifiedName~FolderCatalogTests"` 27 通过、0 失败、0 跳过。4 项新增回归在仅返回输入的占位实现上均失败。隔离 JPEG 覆盖跨日与混合偏移、亚秒、同名、锁定、删除、损坏、缺失、输入不变与取消；注入读取计数验证路径模式及非 JPEG 不读取时间。NU1900 未获取漏洞数据。
 
+#### T12.4 审片排序验收
+
+2026-12-25 开发版未发布。`MainWindow.Sort.cs` 为审片另存排序结果，保留扫描清单供批处理使用。`CaptureOrderFollowsCurrentPhotoPreservesReviewAndRejectsStaleResults` 在未接入时因无下拉框失败；接入后使用真实 WPF 窗口与隔离数据，在「保留」筛选下跨页勾选、正反排序、按照片定位并撤销，核对取消和换目录不会替换原列表或新目录。见[使用手册](../../使用手册.md#审片与比较)。
+
+```powershell
+dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~ReviewSortTests|FullyQualifiedName~ReviewUiTests|FullyQualifiedName~FolderCatalogTests|FullyQualifiedName~ReviewBoundaryTests|FullyQualifiedName~CaptureMetadataTests"
+dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
+```
+
+- 专项 82 通过、0 失败、0 跳过。全量首轮 1036 通过、4 失败、1 跳过，涉及导入提示、曲线和签名等；`CopySpaceTests`、`DevelopGestureTests`、`SignatureOverviewTests` 单独合跑 52 通过。第二轮全量 1039 通过、1 失败（`LatestPreviewWinsAndHistoryComparisonAndExportStayInSync` 蒙版断言）、1 跳过。
+- 未修改代码或放宽断言，第三轮全量 1040 通过、0 失败、1 跳过。跳过 `ReparseFileAndAncestorAreRejectedWithoutNativeCalls`（无符号链接权限）；NU1900 未获取漏洞数据。前两轮不稳定原因未定。合成文件和自动化不能替代 #14 的千张实拍连续初筛。
+
 ## 明确不做
 
 - 不建设全盘图库目录、索引服务或类似 Lightroom Catalog 的后台管理。
@@ -325,4 +337,4 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --no-restore --f
 
 1. Task 1–6 已随 Preview.8 完成。不要重复推送标签或把旧快照当作新待办。
 2. 验收线：Task 7 提供真实样本给 Task 8、9；盲评规则可先确定。Task 10 只依赖正式包与实机条件，可独立进行。按上方门槛决定 RC，Task 8 的产品化不是前提。
-3. 功能线：允许在独立分支提前开发和测试 Task 11，不改变已发布的 Preview.8 或降低 RC 门槛。Task 12 中 #53 已立项，其他候选单独评估和排期。
+3. 功能线：允许在独立分支提前开发和测试 Task 11，不改变已发布的 Preview.8 或降低 RC 门槛。Task 12 中 #53 已实现，其他候选单独评估和排期。

@@ -9,6 +9,19 @@ internal sealed record CardImportItem(string RelativePath, CardImportStatus Stat
 internal sealed record CardImportProgress(string RelativePath, int Index, long Bytes, long Total);
 internal sealed record CardImportResult(IReadOnlyList<CardImportItem> Items, bool Cancelled, string? Error, bool DiskFull = false)
 {
+    internal int Copied => Items.Count(item => item.Status == CardImportStatus.Copied);
+    internal int Verified => Items.Count(item => item.Status == CardImportStatus.Verified);
+
+    internal TaskSummary GetSummary(int total, string destination, bool cancellationRequested = false)
+    {
+        int skipped = Items.Count(item => item.Status == CardImportStatus.Conflict);
+        int failed = Items.Count(item => item.Status == CardImportStatus.Failed);
+        // Deferred files have rows, but cancellation can also leave files without a row.
+        int pending = Items.Count(item => item.Status == CardImportStatus.Deferred) + Math.Max(0, total - Items.Count);
+        return new("读卡器导入", total, Copied + Verified, skipped, failed, pending,
+            Cancelled || cancellationRequested, destination);
+    }
+
     public bool Complete => !DiskFull && !Cancelled && Error == null && Items.Count > 0 &&
         Items.All(i => i.Status is CardImportStatus.Copied or CardImportStatus.Verified);
 }

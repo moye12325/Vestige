@@ -90,7 +90,7 @@ public partial class CardImportWindow : Window
                     p.Index - 1, current.Files.Count, 0, 0, 0,
                     Math.Max(0, current.Files.Count - p.Index + 1));
                 ProgressBar.Value = (taskProgress.Completed + fraction) / Math.Max(1, taskProgress.Total);
-                Status.Text = $"{taskProgress.Completed + 1:N0} / {taskProgress.Total:N0}    {taskProgress.CurrentFile}    {fraction:P0}";
+                Status.Text = $"{taskProgress.Phase}    {taskProgress.CurrentNumber:N0} / {taskProgress.Total:N0}    {taskProgress.CurrentFile}    {fraction:P0}";
             });
             var result = await Task.Run(() => current.Copy(token, p =>
             {
@@ -98,18 +98,12 @@ public partial class CardImportWindow : Window
                 timer.Restart();
                 ((IProgress<CardImportProgress>)progress).Report(p);
             }));
-            int Count(CardImportStatus state) => result.Items.Count(i => i.Status == state);
-            int copied = Count(CardImportStatus.Copied), existing = Count(CardImportStatus.Verified);
-            int deferred = Count(CardImportStatus.Deferred);
-            bool cancelled = result.Cancelled || token.IsCancellationRequested;
-            int pending = deferred + Math.Max(0, current.Files.Count - result.Items.Count);
-            var taskSummary = new TaskSummary("读卡器导入", current.Files.Count,
-                copied + existing, Count(CardImportStatus.Conflict), Count(CardImportStatus.Failed),
-                pending, cancelled, current.Destination);
+            var taskSummary = result.GetSummary(current.Files.Count, current.Destination, token.IsCancellationRequested);
+            bool cancelled = taskSummary.Cancelled;
             ReviewButton.IsEnabled = current.Files.Count > 0 && result.Complete && !cancelled;
             Summary.Text = current.Files.Count == 0 ? "没有可导入文件。" :
                 (ReviewButton.IsEnabled ? "导入完成 · " : cancelled ? "" : "未完成 · ") +
-                $"已核对 {copied + existing} / {current.Files.Count}    {taskSummary.Describe()}    新复制 {copied}    已有 {existing}";
+                $"已核对 {taskSummary.Succeeded} / {taskSummary.Total}    {taskSummary.Describe()}    新复制 {result.Copied}    已有 {result.Verified}";
             var rows = result.Items.OrderByDescending(i => i.Status).Select(i => $"{i.RelativePath}    {i.Message}")
                 .Concat(current.Files.Skip(result.Items.Count).Select(f => $"{f.RelativePath}    未核对"));
             FileList.ItemsSource = (result.Error == null ? rows : rows.Prepend(result.Error)).ToArray();

@@ -76,9 +76,18 @@ public sealed class CardImportWindowTests
             Assert.IsFalse(window.ReviewButton.IsEnabled);
             StringAssert.Contains(window.Summary.Text, "取消");
             StringAssert.Contains(window.Summary.Text, "未处理 1");
+            StringAssert.Contains(window.Summary.Text, sample.Output);
+            StringAssert.Contains(window.Summary.Text, "失败 0");
+            StringAssert.Contains(window.CopyButton.Content.ToString()!, "重试");
             Assert.IsEmpty(Directory.GetFiles(sample.Output, "*.tmp"));
             await window.CopyAsync();
             Assert.IsTrue(window.ReviewButton.IsEnabled);
+            StringAssert.Contains(window.Summary.Text, "成功 1");
+            StringAssert.Contains(window.Summary.Text, sample.Output);
+            await window.CopyAsync();
+            StringAssert.Contains(window.Summary.Text, "新复制 0");
+            StringAssert.Contains(window.Summary.Text, "已有 1");
+            StringAssert.Contains(window.Summary.Text, "未处理 0");
             await window.ScanAsync(sample.Card, sample.Card);
             Assert.IsFalse(window.ReviewButton.IsEnabled);
             Assert.IsFalse(window.CopyButton.IsEnabled);

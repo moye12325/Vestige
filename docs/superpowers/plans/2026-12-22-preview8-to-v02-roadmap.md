@@ -165,7 +165,7 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 
 - [x] [#64](https://github.com/moye12325/Vestige/issues/64) P0 · 说明、分类数量和逐项路径一致；待定 RAW 显式确认，保留保护、执行前复核和取消不变。
 - [x] [#65](https://github.com/moye12325/Vestige/issues/65) P0 · 滚动、排序、重开及变密度后前后翻页连续；覆盖首尾与末页不足。
-- [ ] [#66](https://github.com/moye12325/Vestige/issues/66) P0 · 后续保存目标、选择器和提示一致；取消不改、在途任务不改，覆盖装裱。
+- [x] [#66](https://github.com/moye12325/Vestige/issues/66) P0 · 后续保存目标、选择器和提示一致；取消不改、在途任务不改，覆盖装裱。
 - [ ] [#67](https://github.com/moye12325/Vestige/issues/67) P1 · 身份与决定未变时保留安全撤销；不可用或隐藏时有提示，不误写替换文件。
 - [ ] [#68](https://github.com/moye12325/Vestige/issues/68) P1 · 支持明确保留的独立 RAW；说明范围、去重、保留冲突和原片保护。
 - [ ] [#69](https://github.com/moye12325/Vestige/issues/69) P1 · 保留跨筛选勾选，执行前明确范围或阻止隐藏目标，支持返回和取消。

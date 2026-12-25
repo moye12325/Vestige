@@ -14,6 +14,30 @@ namespace Vestige.Tests;
 public sealed class DevelopWindowTests
 {
     [STATestMethod]
+    public void AlreadyOpenEditorsFollowRootChangesButDoNotRedirectAnActiveSave() => WithEditor(async (window, _, ws) =>
+    {
+        var settings = ProcessedLibrarySettings.Local;
+        string original = settings.Root, next = Path.Combine(ws.Root, "other");
+        var first = window.ExportAsync();
+        settings.SetRoot(next);
+        await first;
+        StringAssert.StartsWith(window.SavedPath!, original + Path.DirectorySeparatorChar);
+        Assert.AreEqual(next, window.ChooseFolder.ToolTip);
+        await window.ExportAsync();
+        StringAssert.StartsWith(window.SavedPath!, next + Path.DirectorySeparatorChar);
+        await WithFrame(window, frame =>
+        {
+            Assert.AreEqual(next, frame.ChooseFolder.ToolTip);
+            settings.SetRoot(original);
+            Assert.AreEqual(original, frame.ChooseFolder.ToolTip);
+            return Task.CompletedTask;
+        });
+        Assert.AreEqual(original, window.ChooseFolder.ToolTip);
+        await window.ExportAsync();
+        StringAssert.StartsWith(window.SavedPath!, original + Path.DirectorySeparatorChar);
+    });
+
+    [STATestMethod]
     public void SavedPathFollowsPublishedVersionAndExplicitDestination() => WithEditor(async (window, source, ws) =>
     {
         Assert.IsNull(window.SavedPath);

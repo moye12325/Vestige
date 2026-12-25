@@ -56,6 +56,8 @@ internal sealed class ProcessedLibrarySettings
         }
     }
 
+    internal event Action<string>? RootChanged;
+
     internal void SetRoot(string root)
     {
         using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(path)!);
@@ -73,6 +75,7 @@ internal sealed class ProcessedLibrarySettings
             }
             finally { if (File.Exists(pending)) File.Delete(pending); }
         }
+        RootChanged?.Invoke(full);
     }
 }
 

@@ -31,6 +31,9 @@ internal sealed class RejectedReviewOperation
         Diagnostics = [.. SkippedGroups, .. Unsupported];
     }
 
+    public bool HasPendingCompanion(RejectedReviewGroup group) => group.Raw is { } raw &&
+        confirmedDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(raw)) != Decision.Rejected;
+
     public static RejectedReviewOperation Prepare(string folder, IReadOnlyList<PhotoFile> photos, ReviewSnapshot snapshot)
     {
         var groups = new List<RejectedReviewGroup>();

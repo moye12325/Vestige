@@ -75,7 +75,7 @@ public partial class DevelopWindow
     private void ShowArchiveStatus(string? error = null)
     {
         error ??= currentPhoto.ArchiveError;
-        ArchiveStatus.Text = error != null ? "未保存 · 另存配方" : currentPhoto.Revision > 0 ? "已保存到本机" : "本机自动保存";
+        ArchiveStatus.Text = error != null ? "未保存 · 另存配方" : currentPhoto.Revision > 0 ? "编辑历史已存本机" : "自动保存编辑历史";
         ArchiveStatus.ToolTip = error ?? "在本机保存调整、撤销记录和快照。移动照片后只在唯一匹配且确认后迁移。";
     }
 
@@ -89,7 +89,7 @@ public partial class DevelopWindow
         archiveDelay.Stop();
         if (pendingWrite == null && !NeedsWrite()) { ShowArchiveStatus(); return; }
         if (currentPhoto.ArchiveError != null) { ShowArchiveStatus(); return; }
-        ArchiveStatus.Text = "正在保存…";
+        ArchiveStatus.Text = "正在保存编辑历史…";
         archiveDelay.Start();
     }
 

@@ -14,6 +14,34 @@ namespace Vestige.Tests;
 public sealed class DevelopWindowTests
 {
     [STATestMethod]
+    public void FrameActionIdentifiesLastCopyUntilSettingsMatchAgain() => WithEditor(async (window, _, ws) =>
+    {
+        var save = window.ExportAsync();
+        window.Exposure.Value = 80;
+        await save;
+        await Ready(window);
+        var path = window.SavedPath;
+        Assert.AreEqual("装裱上次副本", window.FrameSaved.Content);
+        StringAssert.Contains(window.SaveStatus.Text, "当前修改尚未导出");
+        await WithFrame(window, frame =>
+        {
+            Assert.AreEqual(path, frame.FileLabel.ToolTip);
+            return Task.CompletedTask;
+        });
+        window.Exposure.Value = 0;
+        await Ready(window);
+        Assert.AreEqual("直接去装裱", window.FrameSaved.Content);
+        Assert.DoesNotContain("尚未导出", window.SaveStatus.Text);
+        window.Exposure.Value = 100;
+        await Ready(window);
+        StringAssert.Contains(window.SaveStatus.Text, "当前修改尚未导出");
+        await window.ExportAsync();
+        Assert.AreNotEqual(path, window.SavedPath);
+        Assert.AreEqual("直接去装裱", window.FrameSaved.Content);
+        Assert.DoesNotContain("尚未导出", window.SaveStatus.Text);
+    });
+
+    [STATestMethod]
     public void AlreadyOpenEditorsFollowRootChangesButDoNotRedirectAnActiveSave() => WithEditor(async (window, _, ws) =>
     {
         var settings = ProcessedLibrarySettings.Local;

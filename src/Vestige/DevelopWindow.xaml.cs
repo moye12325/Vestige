@@ -19,7 +19,7 @@ public partial class DevelopWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? render;
     private readonly SinglePhotoSave single;
-    private bool savedForCurrentPhoto;
+    private DevelopSettings? exportedSettings;
     private bool syncing, closed;
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
@@ -148,6 +148,10 @@ public partial class DevelopWindow : Window
         ShowMask.IsEnabled = enabled && Compare.IsChecked != true;
         FrameSaved.Visibility = SavedPath == null ? Visibility.Collapsed : Visibility.Visible;
         FrameSaved.ToolTip = SavedPath;
+        bool stale = SavedPath != null && session.Current != exportedSettings;
+        FrameSaved.Content = stale ? "装裱上次副本" : "直接去装裱";
+        if (SavedPath != null)
+            SaveStatus.Text = (stale ? "当前修改尚未导出 · 上次副本：" : "") + single.SavedMessage;
         ChooseFolder.IsEnabled = JpegOutput.IsEnabled = !single.Running;
         ExportButton.IsEnabled = !single.Running && CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
     }
@@ -648,11 +652,11 @@ public partial class DevelopWindow : Window
 
     private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
 
-    internal string? SavedPath => savedForCurrentPhoto ? single.SavedFile?.FullName : null;
+    internal string? SavedPath => exportedSettings != null ? single.SavedFile?.FullName : null;
 
     private void OnFrameSaved(object sender, RoutedEventArgs e)
     {
-        if (!savedForCurrentPhoto || single.SavedFile is not { } info) return;
+        if (exportedSettings == null || single.SavedFile is not { } info) return;
         PhotoFile input;
         try
         {
@@ -663,7 +667,7 @@ public partial class DevelopWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            savedForCurrentPhoto = false;
+            exportedSettings = null;
             UpdateButtons();
             SaveStatus.Text = $"无法装裱，请检查成片或重新保存 · {ex.Message}；{SaveStatus.Text}";
             SaveStatus.ToolTip = $"{info.FullName}\n{SaveStatus.Text}";
@@ -681,7 +685,7 @@ public partial class DevelopWindow : Window
         var digest = sourceDigest;
         int width = sourceWidth, height = sourceHeight;
         string name = path == null ? DevelopExport.Name(photo, JpegOutput.IsChecked == true) : Path.GetFileName(path);
-        savedForCurrentPhoto = true;
+        exportedSettings = settings;
         return single.RunAsync(single.Folder, name, (target, token) => decoder != null
             ? DevelopExport.SaveRawAsync(decoder, settings, target, width, height, token)
             : DevelopExport.SaveAsync(photo, settings, target, token, digest), Dimensions(settings.Crop), path, photo.FullPath, ProcessedKind.Develop);

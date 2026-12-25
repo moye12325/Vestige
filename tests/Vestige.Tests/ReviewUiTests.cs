@@ -67,6 +67,22 @@ public sealed class ReviewUiTests
                     Assert.AreEqual(0, Field<int>(window, "startIndex"));
                     Assert.IsTrue(Checked().SetEquals([PhotoIdentity.From(files[0]), PhotoIdentity.From(files[8])]));
                     Assert.AreEqual(9d, window.ReviewProgress.Value);
+
+                    window.FilterPicker.SelectedIndex = (int)ReviewFilter.Rejected;
+                    var showAll = window.FindName("ShowAllButton") as Button;
+                    Assert.IsNotNull(showAll);
+                    Assert.AreEqual(Visibility.Visible, showAll.Visibility);
+                    Assert.IsFalse(window.KeepButton.IsEnabled);
+                    Assert.IsTrue(showAll.IsEnabled);
+                    showAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.AreEqual((int)ReviewFilter.All, window.FilterPicker.SelectedIndex);
+                    Assert.AreEqual(Visibility.Collapsed, showAll.Visibility);
+                    CollectionAssert.AreEqual(files.Reverse().ToArray(), Visible());
+                    Assert.AreEqual(1, picker.SelectedIndex);
+                    Assert.IsTrue(Checked().SetEquals([PhotoIdentity.From(files[0]), PhotoIdentity.From(files[8])]));
+                    Assert.IsTrue(window.UndoButton.IsEnabled);
+                    Assert.IsTrue(window.KeepButton.IsEnabled);
+                    window.FilterPicker.SelectedIndex = (int)ReviewFilter.Kept;
                     await Sort(2);
                     CollectionAssert.AreEqual(files.Take(9).ToArray(), Visible());
                     StringAssert.Contains(window.FocusLabel.Text, "8.jpg");
@@ -198,6 +214,7 @@ public sealed class ReviewUiTests
                     cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     await scan;
                     StringAssert.Contains(window.EmptyMessage.Text, "已取消");
+                    Assert.AreEqual(Visibility.Collapsed, ((Button)window.FindName("ShowAllButton")).Visibility);
                     Assert.AreEqual(Visibility.Collapsed, cancel.Visibility);
                     await Open(window, workspace.Root);
                     await Until(() => Field<object?>(window, "scanRequest") is null);
@@ -487,6 +504,7 @@ public sealed class ReviewUiTests
                     Assert.AreEqual(Visibility.Collapsed, ((FrameworkElement)window.FindName("PageControls")).Visibility);
                     Assert.IsFalse(checkBox.IsChecked);
                     StringAssert.Contains(window.EmptyMessage.Text, "1 个 RAW");
+                    Assert.AreEqual(Visibility.Collapsed, ((Button)window.FindName("ShowAllButton")).Visibility);
                     Assert.IsTrue(checkBox.IsEnabled);
                     checkBox.IsChecked = true;
                     checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

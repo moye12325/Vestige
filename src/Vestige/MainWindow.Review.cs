@@ -109,6 +109,14 @@ public partial class MainWindow
         _ => Decision.Pending
     };
 
+    private void OnShowAll(object sender, RoutedEventArgs e)
+    {
+        if (recycling || scanRequest is not null)
+            return;
+        FilterPicker.SelectedIndex = (int)ReviewFilter.All;
+        FocusCurrentTile();
+    }
+
     private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
     {
         if (recycling || scanRequest is not null || settingReviewControls || ReviewBar.Visibility != Visibility.Visible || FilterPicker.SelectedIndex < 0)
@@ -170,6 +178,9 @@ public partial class MainWindow
         KeptRawButton.IsEnabled = CanKeptRaw;
         UpdatePhotoshopControls();
         EmptyOpenButton.IsEnabled = !recycling;
+        ShowAllButton.Visibility = ReviewBar.Visibility == Visibility.Visible && filter != ReviewFilter.All &&
+            allPhotos.Length > 0 && photos.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowAllButton.IsEnabled = available;
         RawModeCheckBox.IsEnabled = available;
         FilterPicker.IsEnabled = available;
         SortPicker.IsEnabled = available && sortRequest is null && allPhotos.Length > 0;

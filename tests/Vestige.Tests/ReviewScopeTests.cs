@@ -41,7 +41,7 @@ public sealed class ReviewScopeTests
             StringAssert.Contains(window.FocusLabel.Text, "筛选外 1 张");
             Click(window.ClearChecksButton);
             Assert.AreEqual("范围：当前照片", window.CheckedCount.Text);
-            Assert.IsFalse(window.FocusLabel.Text.Contains("不在本页"));
+            Assert.DoesNotContain("不在本页", window.FocusLabel.Text);
         });
     }
 
@@ -66,7 +66,7 @@ public sealed class ReviewScopeTests
             CollectionAssert.AreEquivalent(files, decisions.Keys.ToArray());
             Assert.IsTrue(decisions.Values.All(value => value == Decision.Rejected));
             Click(window.UndoButton);
-            Assert.AreEqual(0, store.Load(root).Decisions.Count);
+            Assert.IsEmpty(store.Load(root).Decisions);
             Assert.IsFalse(window.UndoButton.IsEnabled);
         });
     }
@@ -85,6 +85,29 @@ public sealed class ReviewScopeTests
             Assert.IsFalse(window.UndoButton.IsEnabled);
             Assert.AreEqual(0, window.ReviewProgress.Value);
             Assert.AreEqual(new KeyValuePair<PhotoIdentity, Decision>(files[7], Decision.Rejected), store.Load(root).Decisions.Single());
+        });
+    }
+
+    [STATestMethod]
+    public void LastMatchingMarkOffersRecoveryButEmptyDirectoryDoesNot()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            var showAll = window.FindName("ShowAllButton") as Button;
+            Assert.IsNotNull(showAll);
+            Assert.AreEqual(Visibility.Collapsed, showAll.Visibility);
+            Click(window.KeepButton);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Kept;
+            Click(window.PendingButton);
+            Assert.AreEqual(Visibility.Visible, showAll.Visibility);
+            Assert.AreEqual(0, window.PhotoGrid.Items.Count);
+            Click(window.UndoButton);
+            Assert.AreEqual(Visibility.Collapsed, showAll.Visibility);
+            Assert.AreEqual(1, window.PhotoGrid.Items.Count);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Rejected;
+            Assert.AreEqual(Visibility.Visible, showAll.Visibility);
+            Invoke(window, "StartReview", root, Array.Empty<PhotoFile>(), store.Load(root), null, Stopwatch.StartNew());
+            Assert.AreEqual(Visibility.Collapsed, showAll.Visibility);
         });
     }
 

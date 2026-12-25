@@ -13,6 +13,40 @@ namespace Vestige.Tests;
 public sealed class ReviewScopeTests
 {
     [STATestMethod]
+    [DataRow((int)Decision.Kept)]
+    [DataRow((int)Decision.Rejected)]
+    [DataRow((int)Decision.Pending)]
+    public void RepeatedSingleGridMarkAdvancesWithoutAddingUndo(int mark)
+    {
+        WithReview((window, store, root, files) =>
+        {
+            var button = (Decision)mark switch
+            {
+                Decision.Kept => window.KeepButton,
+                Decision.Rejected => window.RejectButton,
+                _ => window.PendingButton
+            };
+            window.PhotoGrid.SelectedIndex = 5;
+            if ((Decision)mark != Decision.Pending)
+            {
+                Click(button);
+                Click(window.PreviousButton);
+                window.PhotoGrid.SelectedIndex = 5;
+            }
+            Click(button);
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_06.jpg");
+            StringAssert.Contains(window.ReviewMessage.Text, "无需更改");
+            if ((Decision)mark != Decision.Pending) Click(window.UndoButton);
+            Assert.IsFalse(window.UndoButton.IsEnabled);
+            Assert.IsEmpty(store.Load(root).Decisions);
+            Check(window, 0);
+            var focus = window.PhotoGrid.SelectedIndex;
+            Click(window.PendingButton);
+            Assert.AreEqual(focus, window.PhotoGrid.SelectedIndex);
+        });
+    }
+
+    [STATestMethod]
     public void HiddenChecksCannotSilentlyEditOrChangeMarksUntilAllAreShown()
     {
         WithReview((window, store, root, files) =>

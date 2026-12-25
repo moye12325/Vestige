@@ -283,6 +283,8 @@ public partial class MainWindow
             .Select(tile => new DecisionChange(PhotoIdentity.From(tile.File), tile.Decision, decision)).ToArray();
         if (changes.Length == 0)
         {
+            if (advanceInGrid && targets.Length == 1)
+                AdvanceGridFocusAfterMark(markedIndex);
             if (targets.Length > 0)
                 SetReviewMessage($"所选 {targets.Length:N0} 张已是“{DecisionLabel(decision)}”，无需更改。", false);
             return single is not null;

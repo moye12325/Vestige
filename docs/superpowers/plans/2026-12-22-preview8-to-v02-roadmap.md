@@ -272,7 +272,7 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 - [ ] [#53](https://github.com/moye12325/Vestige/issues/53) EXIF 拍摄时间排序（审片）。
   - [x] T12.1 核对现状，列出时区选择、排序示例和验收条件。仅完成评估，见下方样例。
   - [x] T12.2 2026-12-25 用户确认方案 A，首版只读取 JPEG，已立项 #53。
-  - [ ] T12.3 先用下表编写顺序与元数据回归，再实现读取与排序；验证默认扫描不增加元数据读取。
+  - [x] T12.3 已实现 JPEG 时间读取与排序，默认扫描未改，路径模式不读取 EXIF。
   - [ ] T12.4 接入审片界面，验证筛选、跨页定位、勾选、撤销、取消和切换文件夹；同步手册和需求，跑 Release 全量回归。
 - [ ] 将 WebP 与 HEIC 分开评估：先验证 Windows 解码依赖、授权/分发、方向、色彩、缩略图和全尺寸路径，再分别决定是否创建实现 issue。
 - [ ] 通过高 DPI 和不同显示缩放实测决定是否增加字号/缩放偏好；区分系统 DPI 适配缺陷与用户偏好需求。
@@ -312,6 +312,8 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --no-restore --f
 
 - T12.3：`tests/Vestige.Tests/ReviewSortTests.cs` 用临时 JPEG 写入 EXIF，先验证例表、锁定、取消及路径排序不读元数据，再在 `src/Vestige/Library/ReviewSort.cs` 实现。每张 JPEG 只读取一次排序键，不改 `PhotoFile` 身份，不使用装裱日期回退。运行 Release `ReviewSortTests` 与 `FolderCatalogTests`。
 - T12.4：`ReviewUiTests.cs` 先覆盖真实下拉框、勾选、撤销、定位与取消，再在 `MainWindow.xaml` 和审片相关分部类接入。后台操作在副本排序，完成时按当前照片重新筛选，取消或切换目录丢弃结果；重新打开目录默认路径排序，不写数据库偏好。同步 `docs/使用手册.md` 和 `docs/需求对齐分析.md`，运行审片专项、全量 Release 与版本检查。每步测试和交接同提交。
+
+验证（2026-12-25）：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~ReviewSortTests|FullyQualifiedName~FolderCatalogTests"` 27 通过、0 失败、0 跳过。4 项新增回归在仅返回输入的占位实现上均失败。隔离 JPEG 覆盖跨日与混合偏移、亚秒、同名、锁定、删除、损坏、缺失、输入不变与取消；注入读取计数验证路径模式及非 JPEG 不读取时间。NU1900 未获取漏洞数据。
 
 ## 明确不做
 

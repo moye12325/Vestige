@@ -6,7 +6,7 @@
 
 **2026-12-25 更新 · Preview.8 已发布，尚不满足 RC 条件。** 当前处于实机验收阶段。**#49 单张调色 → 装裱** 已实现并通过本地自动化，未发布，不重打 Preview.8。
 
-- **下一项开发：** T12.3 · [#53](https://github.com/moye12325/Vestige/issues/53) 先按[方案 A](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#t121-审片排序样例)写 JPEG 拍摄时间与稳定排序回归，再实现。
+- **下一项开发：** T12.4 · [#53](https://github.com/moye12325/Vestige/issues/53) 将已验证的时间排序接入审片，先覆盖定位、勾选、撤销和取消。
 - **下一项验收：** 有授权 RAW 就从 T7 登记首个样本；有干净 Windows 和读卡器就从 T10 开始。T9 的评分规则可先确认。两条线互不阻塞。
 - **接手规则：** 先读 [AGENTS.md](AGENTS.md)。本页记录当前状态和下一步；[实施路线图](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md)记录方案和分步验收，T 编号对应其中的 Task。每完成一个可验证步骤立即回写，不等整项结束。
 
@@ -55,7 +55,7 @@
 - [ ] [#53](https://github.com/moye12325/Vestige/issues/53) EXIF 拍摄时间排序：在审片时按拍摄先后查看多机位照片，默认路径顺序不变。
   - [x] T12.1 已核对扫描、元数据与审片定位，整理[时区取舍和验收样例](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#t121-审片排序样例)。
   - [x] T12.2 已确认方案 A：按相机显示时间混排，首版只读取 JPEG，已立项 #53。
-  - [ ] T12.3 先写回归再实现读取与排序，覆盖缺失、无效、混合偏移、连拍及多机位同名。
+  - [x] T12.3 已实现 JPEG 原始拍摄时间读取与排序，覆盖缺失、无效、混合偏移、连拍及多机位同名。
   - [ ] T12.4 接入审片，验证筛选、跨页定位、勾选、撤销与取消；同步手册和需求，跑全量回归。
 - 其他[候选方案](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#task-12按价值拆分选片和装裱候选)：WebP 与 HEIC 分开验证依赖和色彩、高 DPI 与字号偏好、装裱预设分享的格式与资产边界。暂不立项。
 
@@ -72,6 +72,7 @@
 | 2026-12-25 | [PR #51](https://github.com/moye12325/Vestige/pull/51) 已合入；[main 首轮检查](https://github.com/moye12325/Vestige/actions/runs/51707665596/attempts/1) 签名重复渲染测试 `W. Li / Seal / 5` 像素不一致；本地签名与装裱专项连续 3 轮各 9 通过，见[同提交复跑](https://github.com/moye12325/Vestige/actions/runs/51707665596/attempts/2)。 | 若复现，保留渲染差异并独立排查，不放宽断言。 |
 | 2026-12-25 | T12.1 [排序样例与基线命令](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#t121-审片排序样例)：现有扫描、元数据和审片 Release 测试 77 通过、0 失败、0 跳过；NU1900 未获取漏洞数据。不是新功能验收。 | T12.2 待确认相机显示时间或实际时刻优先，以及首版是否只读取 JPEG。 |
 | 2026-12-25 | T12.2 已确认方案 A；`gh issue view 53` 核对 [#53](https://github.com/moye12325/Vestige/issues/53) 范围与验收条件。 | T12.3 先写带混合偏移、同刻和未知日期的回归。 |
+| 2026-12-25 | T12.3 · #53 `ReviewSortTests` 新增 4 项先失败，完成实现后与 `FolderCatalogTests` 合计 Release 27 通过、0 失败、0 跳过。 | T12.4 先测审片下拉框，尚未接入 UI。 |
 
 ## 已交付能力与历史验收
 

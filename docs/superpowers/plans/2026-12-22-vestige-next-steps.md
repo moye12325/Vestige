@@ -1,6 +1,6 @@
 # Vestige Next Steps Implementation Plan
 
-> **For agentic workers:** Use superpowers:executing-plans to work through this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 历史计划，保留当时的检查方法，不再作为执行队列。接手先看 [TODO](../../../TODO.md) 和 [Preview.8 到 v0.2 实施计划](2026-12-22-preview8-to-v02-roadmap.md)。
 
 **Goal:** Close the outstanding release and field-validation gaps, then sequence data reliability, long-task usability, and automatic-adjustment work.
 

@@ -1,6 +1,8 @@
 # 干净 Windows、低磁盘空间和异常恢复验收
 
-截至 2026-12-23，本轮缺少未安装开发环境的 Windows 机器、最终发行包和已授权的实体卡测试副本。以下均未进行现场验收。开发机合成检查单独见[本地验证](../releases/v0.1.0-preview.8.md#本地验证2026-12-23)。
+2026-12-25 核对：[Preview.8 正式附件](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.8) 已发布。还缺干净 Windows 机器与授权实体卡副本，以下现场步骤未验收。开发机合成检查单独见[本地验证](../releases/v0.1.0-preview.8.md#本地验证2026-12-23)。
+
+先在测试机下载 ZIP 与 `.sha256`，用 `Get-FileHash -Algorithm SHA256 .\Vestige-v0.1.0-preview.8-win-x64.zip` 与[发布记录](../superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#task-6执行-preview8-发布门槛)及校验文件核对。下表填实测值，不预填预期结果。每完成一项记录结果，并同步 [TODO 的 T10](../../TODO.md)。
 
 ## 测试环境
 

@@ -2,6 +2,9 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Vestige.Library;
 
 namespace Vestige.Tests;
@@ -108,6 +111,145 @@ public sealed class ReviewScopeTests
             Assert.AreEqual(Visibility.Visible, showAll.Visibility);
             Invoke(window, "StartReview", root, Array.Empty<PhotoFile>(), store.Load(root), null, Stopwatch.StartNew());
             Assert.AreEqual(Visibility.Collapsed, showAll.Visibility);
+        });
+    }
+
+    [STATestMethod]
+    public void NextActionTracksCurrentDecisionAndRealEditorTargetRatherThanGlobalProgress()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            StringAssert.Contains(window.NextAction.Text, "P 保留");
+            Click(window.KeepButton);
+            // Auto-advance lands on a pending photo; the previous decision is not a reason to edit this one.
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_01.jpg");
+            StringAssert.Contains(window.NextAction.Text, "P 保留");
+            window.PhotoGrid.SelectedIndex = 0;
+            StringAssert.Contains(window.NextAction.Text, "调色");
+            StringAssert.Contains(window.NextAction.Text, "装裱");
+            StringAssert.Contains(window.NextAction.Text, "Ctrl+S");
+            Check(window, 0);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Pending;
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_01.jpg");
+            StringAssert.Contains(window.NextAction.Text, "勾选");
+            StringAssert.Contains(window.NextAction.Text, "DSC_00.jpg");
+            StringAssert.Contains(window.DevelopButton.Header.ToString()!, "DSC__00.jpg");
+            Check(window, 0);
+            StringAssert.Contains(window.NextAction.Text, "C 对比");
+            Assert.IsFalse(window.DevelopToolbarButton.IsEnabled);
+            Check(window, 1);
+            StringAssert.Contains(window.NextAction.Text, "批量标记");
+            Click(window.ClearChecksButton);
+            StringAssert.Contains(window.NextAction.Text, "P 保留");
+            Click(window.RejectButton);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Rejected;
+            StringAssert.Contains(window.NextAction.Text, "复查淘汰项");
+        });
+    }
+
+    [STATestMethod]
+    public void ReviewShortcutGuideIsVisibleWithGridAndDoesNotInviteMarkingEmptyResults()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            var guide = window.FindName("ReviewShortcuts") as TextBlock;
+            Assert.IsNotNull(guide);
+            Assert.IsTrue(guide.IsVisible);
+            foreach (string key in new[] { "方向键", "空格", "Enter", "C", "Ctrl+Z", "Page Up", "Page Down" })
+                StringAssert.Contains(guide.Text, key);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Kept;
+            Assert.IsFalse(guide.IsVisible);
+            Click(window.ShowAllButton);
+            Assert.IsTrue(guide.IsVisible);
+        });
+    }
+
+
+    [STATestMethod]
+    public void WorkflowFitsMinimumWidthWithFiltersAndShortcuts()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            window.FolderHeader.Visibility = Visibility.Visible;
+            Click(window.KeepButton);
+            window.PhotoGrid.SelectedIndex = 0;
+            window.UpdateLayout();
+            Assert.IsGreaterThanOrEqualTo(260d, window.NextAction.ActualWidth);
+            Assert.IsGreaterThan(100d, window.PhotoGrid.ActualHeight);
+            Assert.IsGreaterThan(0d, window.ReviewShortcuts.ActualHeight);
+        });
+    }
+
+    [STATestMethod]
+    public void ProcessingMenuAndGuidanceMatchPngAndBrowseOnlyTargets()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            var bitmap = BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgr24, null, new byte[12], 6);
+            void Save(string name, BitmapEncoder encoder)
+            {
+                using var stream = File.Create(Path.Combine(root, name));
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                encoder.Save(stream);
+            }
+            Save("a.png", new PngBitmapEncoder());
+            Save("b.bmp", new BmpBitmapEncoder());
+            var photos = FolderCatalog.Read(root, default).Take(2).ToArray();
+            var decisions = photos.ToDictionary(PhotoIdentity.From, _ => Decision.Kept);
+            Invoke(window, "StartReview", root, photos, new ReviewSnapshot(null, decisions), null, Stopwatch.StartNew());
+            Assert.IsFalse(window.DevelopToolbarButton.IsEnabled);
+            StringAssert.Contains(window.NextAction.Text, "装裱");
+            Assert.DoesNotContain("调色", window.NextAction.Text);
+            StringAssert.Contains(window.FrameButton.Header.ToString()!, "a.png");
+            window.PhotoGrid.SelectedIndex = 1;
+            Assert.IsFalse(window.DevelopButton.IsEnabled);
+            Assert.DoesNotContain("装裱", window.NextAction.Text);
+            Assert.DoesNotContain("调色", window.NextAction.Text);
+            StringAssert.Contains(window.FrameButton.Header.ToString()!, "另选");
+            var process = ItemsControl.ItemsControlFromItemContainer(window.FrameButton) as MenuItem;
+            Assert.IsNotNull(process);
+            StringAssert.Contains(process.Header.ToString()!, "处理");
+            Assert.IsTrue(process.Items.Contains(window.DevelopButton));
+            var file = ItemsControl.ItemsControlFromItemContainer(window.CardImportButton) as MenuItem;
+            Assert.IsNotNull(file);
+            StringAssert.Contains(file.Header.ToString()!, "文件");
+            Assert.IsTrue(file.Items.Contains(window.BackupReviewButton));
+            Assert.IsTrue(file.Items.Contains(window.RestoreReviewButton));
+            Assert.IsTrue(file.Items.Contains(window.ProcessedLibraryButton));
+        });
+    }
+
+    [STATestMethod]
+    public void RoutedReviewShortcutsChangePageMarkAndCompareCheckedPhotos()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            void Press(Key key)
+            {
+                var e = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), Environment.TickCount, key)
+                    { RoutedEvent = UIElement.PreviewKeyDownEvent };
+                window.PhotoGrid.RaiseEvent(e);
+                Assert.IsTrue(e.Handled, key.ToString());
+            }
+            Check(window, 0);
+            Press(Key.PageDown);
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_06.jpg");
+            Check(window, 0);
+            Press(Key.PageUp);
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_00.jpg");
+            Press(Key.P);
+            Assert.AreEqual(Decision.Kept, store.Load(root).Decisions[files[6]]);
+            Press(Key.X);
+            Assert.AreEqual(Decision.Rejected, store.Load(root).Decisions[files[0]]);
+            Press(Key.U);
+            Assert.IsEmpty(store.Load(root).Decisions);
+            Press(Key.C);
+            Assert.AreEqual(Visibility.Visible, window.PreviewPanel.Visibility);
+            Assert.AreEqual(Visibility.Visible, window.RightPreview.Visibility);
+            Press(Key.Escape);
+            Assert.AreEqual(Visibility.Collapsed, window.PreviewPanel.Visibility);
         });
     }
 

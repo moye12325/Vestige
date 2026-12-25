@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Data.Sqlite;
 using Vestige.Library;
+using Vestige.Imaging;
 
 namespace Vestige;
 
@@ -168,6 +169,39 @@ public partial class MainWindow
             (pair.Length > 0 ? " · " + pair : "");
     }
 
+    private void UpdateWorkflowHint(PhotoFile? target)
+    {
+        if (recycling || scanRequest is not null || previewTile is not null || ReviewBar.Visibility != Visibility.Visible)
+            return;
+        if (allPhotos.Length == 0)
+        {
+            WorkflowHint.Text = "步骤 1 / 4 · 打开或导入照片";
+            WorkflowHint.ToolTip = null;
+            NextAction.Text = !includeRaw && rawPairs.RawCount > 0 ? "开启「审查 RAW」" : "Ctrl+O 打开其他文件夹";
+            return;
+        }
+
+        WorkflowHint.Text = "步骤 2 / 4 · 审片照片";
+        WorkflowHint.ToolTip = "从「处理」进入调色或装裱，在编辑窗口按 Ctrl+S 保存副本。";
+        NextAction.Text = photos.Length == 0 ? "点「查看全部照片」恢复网格" :
+            activeReviewFolder == null ? "重新打开文件夹以恢复标记" :
+            checkedPhotos.Count == 2 ? "按 C 对比两张照片 · P / X / U 批量标记" :
+            checkedPhotos.Count > 2 ? "P / X / U 批量标记 · 只勾选一张可单独处理" :
+            target is null ? "" :
+            (checkedPhotos.Count == 1 ? $"已勾选：{target.RelativePath} · " : "") + SinglePhotoHint(target);
+    }
+
+    private string SinglePhotoHint(PhotoFile target) => GetDecision(target) switch
+    {
+        Decision.Pending => "P 保留 · X 标记淘汰 · U 待定",
+        Decision.Rejected => "U 恢复待定 · 复查淘汰项针对整个目录",
+        _ when PhotoSelection.CanDevelop(target) && FramePhoto.Supports(target.FullPath) =>
+            "处理 → 调色或装裱 · 在编辑窗口按 Ctrl+S 保存副本",
+        _ when PhotoSelection.CanDevelop(target) => "处理 → 调色 · 按 Ctrl+S 保存副本后可装裱",
+        _ when FramePhoto.Supports(target.FullPath) => "处理 → 装裱 · 在装裱窗口按 Ctrl+S 保存副本",
+        _ => "已保留 · 继续审片或切换到「待定」"
+    };
+
     private void UpdateReviewControls()
     {
         bool available = !recycling && scanRequest is null;
@@ -193,16 +227,7 @@ public partial class MainWindow
         NextButton.IsEnabled = available && startIndex < MaximumGridStart;
         int checkedCount = checkedPhotos.Count;
         UpdateScope();
-        if (available && ReviewBar.Visibility == Visibility.Visible)
-        {
-            WorkflowHint.Text = "步骤 2 / 4 · 审片照片";
-            WorkflowHint.ToolTip = "从「处理」进入调色或装裱，在编辑窗口按 Ctrl+S 保存副本。";
-            NextAction.Text = allPhotos.Length == 0 ? "" : photos.Length == 0 ? "切回「全部」查看照片" :
-                activeReviewFolder == null ? "重新打开文件夹以恢复标记" :
-                checkedCount == 2 ? "按 C 对比两张照片" : checkedCount > 1 ? "P / X / U 批量标记" :
-                filter == ReviewFilter.Rejected ? "复查淘汰项，确认后才移动文件" :
-                ReviewProgress.Value > 0 && DevelopButton.IsEnabled ? "处理 → 调色 · 在调色窗口按 Ctrl+S 保存" : "双击看大图 · P 保留 · X 标记淘汰";
-        }
+        ReviewShortcuts.Visibility = tiles.Length > 0 && activeReviewFolder != null ? Visibility.Visible : Visibility.Collapsed;
         CompareButton.IsEnabled = available && checkedCount == 2;
         ClearChecksButton.Visibility = checkedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
         MarkButtons.IsEnabled = available && (tiles.Length > 0 || checkedCount > 0);

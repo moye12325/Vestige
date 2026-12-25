@@ -168,6 +168,9 @@
                                 Style="{StaticResource WorkspaceButton}" Click="OnClearChecks" Visibility="Collapsed" />
                     </StackPanel>
                 </DockPanel>
+                <TextBlock x:Name="ReviewShortcuts" Margin="0,5,0,0" FontSize="12" Foreground="{StaticResource Muted}"
+                           TextWrapping="Wrap" Visibility="Collapsed"
+                           Text="网格快捷键：方向键定位 · 空格勾选 · Enter 看大图 · 勾选两张按 C 对比 · Page Up / Page Down 翻页 · Ctrl+Z 撤销" />
                 <TextBlock x:Name="ReviewMessage" Margin="0,4,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Visibility="Collapsed"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="#FF9F99"
@@ -182,6 +185,10 @@
             </Grid.RowDefinitions>
 
             <Grid x:Name="FolderHeader" Visibility="Collapsed" Margin="0,8,0,10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -190,11 +197,6 @@
                     <TextBlock x:Name="FolderTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="FolderDetails" Margin="0,2,0,0" FontSize="11" Foreground="{StaticResource Muted}"
                                TextTrimming="CharacterEllipsis" />
-                    <DockPanel Margin="0,3,0,0" LastChildFill="True">
-                        <TextBlock x:Name="WorkflowHint" FontSize="11" Foreground="{StaticResource Accent}" />
-                        <TextBlock x:Name="NextAction" Margin="10,0,0,0" FontSize="11" Foreground="{StaticResource Muted}"
-                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                    </DockPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <ListBox x:Name="FilterPicker" AutomationProperties.Name="筛选照片" Background="#202329" Foreground="#AEB5C0"
@@ -243,6 +245,11 @@
                     <ComboBox x:Name="ColumnPicker" AutomationProperties.Name="网格列数" Width="47" Height="29"
                               VerticalContentAlignment="Center" SelectionChanged="OnDensityChanged" />
                 </StackPanel>
+                <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,3,0,0" LastChildFill="True">
+                    <TextBlock x:Name="WorkflowHint" FontSize="11" Foreground="{StaticResource Accent}" />
+                    <TextBlock x:Name="NextAction" Margin="10,0,0,0" FontSize="11" Foreground="{StaticResource Muted}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </DockPanel>
             </Grid>
 
             <ListBox x:Name="PhotoGrid" Grid.Row="1" Margin="-3,0,-3,3"

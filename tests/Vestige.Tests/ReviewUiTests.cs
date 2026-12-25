@@ -504,6 +504,8 @@ public sealed class ReviewUiTests
                     Assert.AreEqual(Visibility.Collapsed, ((FrameworkElement)window.FindName("PageControls")).Visibility);
                     Assert.IsFalse(checkBox.IsChecked);
                     StringAssert.Contains(window.EmptyMessage.Text, "1 个 RAW");
+                    StringAssert.Contains(window.WorkflowHint.Text, "步骤 1");
+                    StringAssert.Contains(window.NextAction.Text, "审查 RAW");
                     Assert.AreEqual(Visibility.Collapsed, ((Button)window.FindName("ShowAllButton")).Visibility);
                     Assert.IsTrue(checkBox.IsEnabled);
                     checkBox.IsChecked = true;
@@ -512,6 +514,11 @@ public sealed class ReviewUiTests
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
                     Assert.AreEqual(Visibility.Visible, ((FrameworkElement)window.FindName("PageControls")).Visibility);
 
+                    Invoke(window, "Mark", Decision.Kept, null);
+                    StringAssert.Contains(window.WorkflowHint.Text, "步骤 2");
+                    StringAssert.Contains(window.NextAction.Text, "保存副本后可装裱");
+                    Assert.IsTrue(window.DevelopButton.IsEnabled);
+                    StringAssert.Contains(window.FrameButton.Header.ToString()!, "另选");
                     Invoke(window, "Mark", Decision.Rejected, null);
                     Assert.IsTrue(window.RecycleRejectedButton.IsEnabled);
                     StringAssert.Contains(window.ReviewMessage.Text, "未移动");

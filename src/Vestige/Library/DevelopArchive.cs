@@ -114,7 +114,12 @@ internal sealed class DevelopArchive(string databasePath)
             WHERE id=$oldKey
               AND digest=$digest
               AND revision=$revision
-              AND NOT EXISTS (SELECT 1 FROM develop_history WHERE id=$newKey);
+              AND source_path IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM develop_history WHERE id=$newKey)
+              AND NOT EXISTS (
+                  SELECT 1 FROM develop_history
+                  WHERE digest=$digest AND source_path IS NOT NULL AND id<>$oldKey
+              );
             """;
         command.Parameters.AddWithValue("$oldKey", oldKey);
         command.Parameters.AddWithValue("$newKey", newKey);
@@ -122,7 +127,7 @@ internal sealed class DevelopArchive(string databasePath)
         command.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
         command.Parameters.AddWithValue("$digest", digest);
         if (command.ExecuteNonQuery() != 1)
-            throw new IOException("调色历史迁移失败：目标文件已有记录，或原历史已被其他窗口修改。");
+            throw new IOException("调色历史未迁移：目标已有记录、原历史已变化或同内容历史不再唯一。请重新打开照片核对。");
         transaction.Commit();
     }
 

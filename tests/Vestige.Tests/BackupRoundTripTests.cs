@@ -98,6 +98,76 @@ public sealed class BackupRoundTripTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
+    public void RestoredHistoryMustStillBeUniqueWhenMigrationIsConfirmed(bool competingHistory)
+    {
+        using var source = new TestWorkspace();
+        using var target = new TestWorkspace();
+        var original = new Library(source);
+        var local = new Library(target);
+        var photo = FramingTests.Sample(source);
+        string digest = FramePhoto.Load(photo, 64).SourceDigest!;
+        string key = DevelopArchive.Key(photo.FullPath, digest);
+        var session = new DevelopSession();
+        session.Set(new DevelopSettings(31));
+        original.History.Save(key, 0, session.Capture([new DevelopSettings(17)]), photo.FullPath, digest);
+        original.Reviews.SavePosition(source.Root, new(2, 2, ReviewFilter.All, 0, photo.Name, true));
+        Assert.IsTrue(original.Reviews.SaveDecisions(source.Root, [new(PhotoIdentity.From(photo), Decision.Pending, Decision.Kept)]));
+        original.Outputs.Register(photo.FullPath, Path.Combine(source.Root, "成片.png"), ProcessedKind.Develop);
+        string archive = Path.Combine(source.Root, "transfer.vbackup");
+        original.Backup.Create(archive);
+        local.Backup.Restore(archive, merge: true);
+
+        File.Copy(photo.FullPath, Path.Combine(target.Root, photo.Name));
+        var copy = FolderCatalog.Read(target.Root, default).Single();
+        Assert.AreEqual(PhotoIdentity.From(photo), PhotoIdentity.From(copy));
+        string copyDigest = FramePhoto.Load(copy, 64).SourceDigest!;
+        Assert.AreEqual(digest, copyDigest);
+        string newKey = DevelopArchive.Key(copy.FullPath, copyDigest);
+        var history = local.History;
+        Assert.IsNull(history.Load(newKey, copy.FullPath, copyDigest));
+        var candidate = history.FindByDigest(copyDigest).Single();
+        Assert.AreEqual(photo.FullPath, candidate.SourcePath);
+        Assert.AreEqual(31, history.Load(key)!.State.Current.Exposure);
+        void Confirm() => history.Migrate(candidate.Key, candidate.Revision, newKey, copy.FullPath, copyDigest);
+
+        if (competingHistory)
+        {
+            // A second window saves another copy while the confirmation prompt is open.
+            string other = Path.Combine(target.Root, "同内容.jpg");
+            File.Copy(photo.FullPath, other);
+            string otherKey = DevelopArchive.Key(other, digest);
+            session.Set(new DevelopSettings(62));
+            local.History.Save(otherKey, 0, session.Capture([]), other, digest);
+            Assert.Throws<IOException>(Confirm);
+            Assert.HasCount(2, history.FindByDigest(digest));
+            Assert.AreEqual(31, history.Load(key)!.State.Current.Exposure);
+            Assert.AreEqual(62, history.Load(otherKey)!.State.Current.Exposure);
+            Assert.IsNull(history.Load(newKey));
+        }
+        else
+        {
+            Confirm();
+            Assert.IsNull(history.Load(key));
+            var moved = local.History.Load(newKey, copy.FullPath, copyDigest)!.State;
+            Assert.AreEqual(31, moved.Current.Exposure);
+            Assert.AreEqual(17, moved.Snapshots.Single().Exposure);
+            Assert.AreEqual(copy.FullPath, history.FindByDigest(digest).Single().SourcePath);
+        }
+
+        var oldReview = local.Reviews.Load(source.Root);
+        Assert.IsTrue(oldReview.Position!.IncludeRaw);
+        Assert.AreEqual(Decision.Kept, oldReview.Decisions[PhotoIdentity.From(photo)]);
+        var newReview = local.Reviews.Load(target.Root);
+        Assert.IsNull(newReview.Position);
+        Assert.IsEmpty(newReview.Decisions);
+        Assert.AreEqual(photo.FullPath, local.Outputs.Search(null, null).Single().SourcePath);
+        Assert.AreEqual(digest, FramePhoto.Load(photo, 64).SourceDigest);
+        Assert.AreEqual(digest, FramePhoto.Load(copy, 64).SourceDigest);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
     public void LateFailureRollsBackDatabaseSettingsAndPresets(bool merge)
     {
         using var source = new TestWorkspace();

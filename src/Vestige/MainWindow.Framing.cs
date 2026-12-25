@@ -8,18 +8,19 @@ namespace Vestige;
 
 public partial class MainWindow
 {
-    private PhotoFile[] FramingSelection()
+    internal (PhotoFile[] Files, int Skipped) FramingInputs()
     {
         var selected = allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))).ToArray();
-        return selected.Length == 0 && CurrentTile is { } current ? [current.File] : selected;
+        if (selected.Length == 0 && CurrentTile is { } current) selected = [current.File];
+        var files = selected.Where(file => FramePhoto.Supports(file.FullPath)).ToArray();
+        // If none can be framed the user chooses a fresh set, with no prior skips.
+        return (files, files.Length == 0 ? 0 : selected.Length - files.Length);
     }
 
     private void OnFrame(object sender, RoutedEventArgs e)
     {
         if (recycling || scanRequest is not null) return;
-        var selection = FramingSelection();
-        var files = selection.Where(file => FramePhoto.Supports(file.FullPath)).ToArray();
-        int skipped = files.Length == 0 ? 0 : selection.Length - files.Length;
+        var (files, skipped) = FramingInputs();
         if (files.Length == 0) files = ChooseFrameFiles(this, folder);
         if (files.Length > 0) new FrameWindow(files, skipped) { Owner = this }.ShowDialog();
     }

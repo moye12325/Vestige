@@ -114,7 +114,7 @@ Vestige 自身代码采用 [MIT License](LICENSE)，并随 Windows publish 包�
 | 最新需求、当前交付范围和未来工作 | [第一版产品需求](docs/第一版产品需求.md) |
 | 装裱打样、边框水印和批量导出 | [装裱设计与参考作品](docs/装裱设计与参考作品.md) |
 | 当前实现与需求的偏差 | [需求对齐分析](docs/需求对齐分析.md) |
-| 已完成项、待办和发布条件 | [功能清单](TODO.md) |
+| 当前进度、下一步和发布条件 | [TODO 与交接记录](TODO.md) · [Agent 协作规则](AGENTS.md) |
 | 当前预览版 | [v0.1.0-preview.8](docs/releases/v0.1.0-preview.8.md) |
 | 审片备份 | [备份与迁移手册](docs/wiki/备份与迁移.md) |
 | 依赖出处、许可和源码获取 | [第三方声明](THIRD-PARTY-NOTICES.md) |

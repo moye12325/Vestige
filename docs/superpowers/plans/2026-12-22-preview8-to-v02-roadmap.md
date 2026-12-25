@@ -1,6 +1,6 @@
 # Vestige Preview.8 到 v0.2 路线实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 先读 [AGENTS.md](../../../AGENTS.md) 和 [TODO 当前进度](../../../TODO.md)。本文件保留任务编号、技术方案和分步验收；每完成一步同步回写 TODO。旧日期记录是历史快照，不是待执行指令。
 
 **Goal:** 收口现有可靠性和文档缺口，完成真实 RAW 与干净 Windows 验收，再基于实拍证据决定 RC 和 v0.2 的高频工作流功能。
 
@@ -14,7 +14,7 @@
 - 批量恢复继续核对源文件内容，并且已经发布的输出不能被重复写入或错误登记。
 - 真实 RAW 样本必须有存储和测试许可；每个结论区分格式识别、解码成功、性能和主观画质。
 - 合成 CFA DNG 只验证运行路径，不替代相机样本兼容验收。
-- Preview.8 与 RC 是两个发布门槛；未经 #29 和 #30 现场记录，不把 Preview.8 标为 RC。
+- Preview.8 与 RC 是两个发布门槛；缺少 #29、#30 现场记录或 #32 评测结果时，不把 Preview.8 标为 RC。
 - LibRaw 的 CDDL 1.0 分发路径与 Vestige 自身许可证分别记录，不从依赖许可证推导项目许可证。
 - RAW 内嵌 JPEG 预览缺失、损坏或方向信息异常时，必须能回退到现有 LibRaw 路径。
 - 第三阶段功能保持独立、可撤销或可回退，不扩展为全盘图库或图层合成产品。
@@ -28,13 +28,24 @@
 
 ---
 
+## 2026-12-25 工作区核对（历史快照）
+
+本轮同步后、写入本次文档前，六个 worktree 的已跟踪文件均与 `origin/main` 的 `96bed86` 一致。没有找到尚待合并的 #49 实现。以下只用于追溯，接手时以当前 Git 状态和 TODO 为准，不要求复建这些目录。
+
+| 当时的工作区 | 已合入的工作或用途 |
+| --- | --- |
+| `main` | `7aac959` 修复 7 项 UX 问题；`2e85a0e`、`e2c1ec0`、`2c4da06` 分别带入 #18、#48、#19 的补丁，旧分支虽有不同提交号，补丁等价。 |
+| `preview8-roadmap` | `a12fc18` 空卡与摘要、`65b748a` 恢复一致性；后续 UX 核对、MIT 和发布文档至 `57d0c30`。 |
+| `bowhead` | `eb09e91` 至 `667c81a` 补发布校验、现场模板、下载说明及延迟加载测试，已随 PR #50 合入。之后的现场验收分支尚无新增结果。 |
+| `scup`、`medusa`、`brittlestar` | 分别用于续做路线、核查发布和本轮接手，当时均无独立未合入的业务改动。 |
+
 ## 续做记录（2026-12-23）
 
-- 以本文件为准。`57d0c30` 已包含 Task 1–5 的实现和文档；Task 4 的勾选来自 `preview8-roadmap` 未提交的记录。主工作区早期副本未反映这些进度。
+- `57d0c30` 已包含 Task 1–5 的实现和文档；Task 4 的勾选来自 `preview8-roadmap` 未提交的记录。主工作区早期副本未反映这些进度。
 - Task 5 已核对当前版本、文档和 GitHub issue 状态（#14–#19、#21 开放，#20 已关闭）。Task 6 的本地结果和限制见[发行说明](../../releases/v0.1.0-preview.8.md#本地验证2026-12-23)。
 - `3e5fc5b` 补齐手册版本、日期和包根目录 `LICENSE` 检查。已用错误版本、缺失/非法日期及移除许可的临时副本复验拒绝路径。
 - 第二阶段准备：[Task 7–8 样本目标与接口实验](../../验收/真实RAW验收矩阵.md)、[Task 9 盲评草案](../../自动调色评测.md)、[Task 10 现场清单](../../验收/干净Windows与异常恢复验收.md)。合成探针不算实拍，评分规则待确认。
-- 下一步：用正式 Windows workflow 验证候选提交，确认发布后再推送标签 `v0.1.0-preview.8`，核对标签构建、Release 附件和校验值。不以开发机本地包代替正式附件。Task 7–10 的实拍和干净机器验收尚未完成。
+- 发布结果已补录在 Task 6。Task 7–10 需要独立的实拍和干净机器证据，不从发布成功推断。
 
 ## 计划起点（2026-12-22，非当前状态）
 
@@ -57,7 +68,7 @@
 - `tools/check-release-docs.py`：检查当前版本引用与发行说明一致性。
 - `README.md`、`TODO.md`、`docs/需求对齐分析.md`、`docs/第一版产品需求.md`、`docs/使用手册.md`：公开状态、产品边界和适用版本。
 - `docs/验收/真实RAW验收矩阵.md`、`docs/自动调色评测.md`、`docs/验收/干净Windows与异常恢复验收.md`：现场证据记录。
-- `src/Vestige/Imaging/RawDevelopDecoder.cs`、`tests/Vestige.Tests/RawDevelopDecoderTests.cs`：RAW 预览与显影路径。
+- `src/Vestige/Imaging/RawImageDecoder.cs`：网格与初看；`src/Vestige/Imaging/RawDevelopDecoder.cs`：调色显影。
 - `src/Vestige/Imaging/DevelopAuto.cs`、`tests/Vestige.Tests/DevelopAssistantTests.cs`：自动调色算法与回归测试。
 
 ## 第一阶段：质量收口与 Preview.8
@@ -158,7 +169,12 @@ Expected: `Release documentation matches docs/releases/current.txt`.
 - [x] 完整 Release 测试通过，记录通过、跳过和失败数。
 - [x] `tools/check-release-docs.py`、Windows package verification 和 `git diff --check` 通过。
 - [x] 发行说明只记入实际跑过的命令和环境；不把实拍 RAW 或干净 Windows 结果从模板推断为通过。
-- [ ] 将标签命名为 `v0.1.0-preview.8`；RC 保留到第二阶段验收后再单独决定。
+- [x] `v0.1.0-preview.8` 已作为预发布版本发布；RC 仍须独立验收。
+
+**发布记录（2026-12-25 复核）：** 2026-12-23 21:40（北京时间）[PR #50](https://github.com/moye12325/Vestige/pull/50) 合入 `96bed86`。[主分支构建](https://github.com/moye12325/Vestige/actions/runs/51346295848)及[标签构建与发布](https://github.com/moye12325/Vestige/actions/runs/51348734234)成功，21:57 发布 [GitHub Pre-release](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.8)。
+
+- 附件 `Vestige-v0.1.0-preview.8-win-x64.zip`（69,105,517 字节）和同名 `.sha256`。校验文件与 GitHub ZIP 摘要一致：`4e3789a22fd637741dd31bbd8b484266e3c085d13723e357c1b743351d1addbd`。这是发布侧核对；T10 仍要对下载到测试机的 ZIP 计算哈希。
+- 2026-12-25 在 `96bed86` 运行下方 Release 测试：1030 通过、0 失败、1 跳过（`ReparseFileAndAncestorAreRejectedWithoutNativeCalls`）。NU1900：NuGet 漏洞数据未取得。版本检查和差异检查通过；不计入现场验收。
 
 **Verification:**
 
@@ -186,9 +202,8 @@ git diff --check
 ### Task 8：先验证 RAW 内嵌 JPEG 预览可行性
 
 **Files:**
-- Inspect first: `src/Vestige/Imaging/RawDevelopDecoder.cs` and the pinned wrapper source documented in `THIRD-PARTY-NOTICES.md`.
-- Modify only after the API spike proves feasibility: `src/Vestige/Imaging/RawDevelopDecoder.cs` and `tests/Vestige.Tests/RawDevelopDecoderTests.cs`.
-- Create a separate GitHub issue for product implementation if the spike passes.
+- 从 `src/Vestige/Imaging/RawImageDecoder.cs` 和 `THIRD-PARTY-NOTICES.md` 指定的 wrapper 源码核对浏览路径；不要把调色用的 `RawDevelopDecoder` 改成内嵌预览。
+- [x] 用合成 DNG 验证无 JPEG、正常 JPEG 和损坏 JPEG 三种情况，见[探针记录](../../验收/真实RAW验收矩阵.md)。只证明接口行为，不启用产品快速路径。
 
 - [ ] 用 #29 的授权样本确认 wrapper 是否提供可用的内嵌预览 API；记录无内嵌预览、预览损坏、方向和色彩配置不同的样本。
 - [ ] 对同一批真实文件比较当前 LibRaw 首屏耗时与内嵌预览提取耗时，并记录加载失败比例和预览尺寸。
@@ -229,9 +244,20 @@ git diff --check
 
 ### Task 11：调色保存后直接继续装裱
 
-- [ ] 在调色保存成功且输出文件落盘后提供“直接去装裱”入口，携带刚保存的输出路径进入装裱窗口。
-- [ ] 装裱窗口显示输入文件名及其为调色成片的来源；取消或保存失败时不打开错误目标。
-- [ ] 为单张调色到装裱增加端到端 UI/集成测试，验证 16-bit PNG 主体像素仍正确且原片哈希不变。
+[#49](https://github.com/moye12325/Vestige/issues/49) 从 #14 拆出。只接通「单张调色导出成功 → 用户点击直接去装裱 → 装裱读取这次成片」，保留原有打开目录、继续编辑和手动选图路径。批量、外部编辑器和自动打开窗口不在范围内。完成状态逐项记在 [TODO 的 T11.1–T11.4](../../../TODO.md)。
+
+**T11.1 · 先用回归测试固定保存结果。** 在 `tests/Vestige.Tests/DevelopWindowTests.cs` 中用隔离目录保存两个不同版本，验证拿到第二次的实际路径；分别覆盖显式指定路径和成片库自动避让同名文件。`DevelopWindow.ExportAsync` 经 `SinglePhotoSave.RunAsync` 调用 `Library/ManagedPhotoSave.cs`，后者已有 `ManagedSaveResult.Path`。在 `src/Vestige/SinglePhotoSave.cs` 暴露本次成功结果，不能从状态文本、目录或预期文件名推导。区分写入失败与文件已保存但索引登记警告，后者保留警告。
+
+**T11.2 · 接通调色出口。** 在 `src/Vestige/DevelopWindow.xaml` 和 `DevelopWindow.xaml.cs` 添加按钮。保存开始即清除旧目标，落盘后才可点击；取消、失败或切换输入后不出现陈旧路径。保存中继续编辑不影响已提交的设置快照。测试「成功 → 再次保存 → 取消 / 冲突」不会串用旧结果。
+
+**T11.3 · 直接交接成片。** 点击时复核文件仍可读且支持装裱；不可用时保留调色窗口并提示。参照 `src/Vestige/MainWindow.Framing.cs` 构造单个 `PhotoFile`，不要复用主窗口勾选集合或弹出选图器。通过 `FrameWindow.xaml.cs` 和 `FrameWindow.xaml` 显示输入文件名与调色来源；普通装裱入口保持原行为。
+
+**T11.4 · 验证整条路径。** 用 WPF 集成测试触发保存和按钮，断言装裱的输入路径等于最终输出路径。复用 `LosslessExportTests.cs` 的 16 位 PNG 主体像素比较，校验原片 SHA-256 不变；用 `ProcessedLibraryTests.cs` 核对版本和来源链。测试隔离成片索引、任务记录，检查取消清理、同名保护、保存中继续编辑和源文件失效。更新[使用手册](../../使用手册.md)，注明适用版本。
+
+```powershell
+dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter "FullyQualifiedName~DevelopWindowTests|FullyQualifiedName~DevelopLayerInteractionTests|FullyQualifiedName~LosslessExportTests|FullyQualifiedName~ProcessedLibraryTests"
+dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
+```
 
 ### Task 12：按价值拆分选片和装裱候选
 
@@ -249,8 +275,6 @@ git diff --check
 
 ## 执行顺序
 
-1. Task 1、Task 2 完成代码与测试收口。
-2. Task 3 审核 #14–#20；Task 4 取得许可证决定；Task 5 同步 Preview.8 文档。
-3. Task 6 通过后发布 Preview.8，不宣称 RC。
-4. Task 7 建样本基线；Task 8 做内嵌预览可行性测试；Task 9 和 Task 10 在有样本/机器时并行验收。
-5. 所有 RC 门槛满足后再发布 RC；Task 11–12 进入 v0.2 backlog，逐项实现。
+1. Task 1–6 已随 Preview.8 完成。不要重复推送标签或把旧快照当作新待办。
+2. 验收线：Task 7 提供真实样本给 Task 8、9；盲评规则可先确定。Task 10 只依赖正式包与实机条件，可独立进行。按上方门槛决定 RC，Task 8 的产品化不是前提。
+3. 功能线：允许在独立分支提前开发和测试 Task 11，不改变已发布的 Preview.8 或降低 RC 门槛。Task 12 保持候选，单独评估和排期。

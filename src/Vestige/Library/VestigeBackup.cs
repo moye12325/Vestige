@@ -22,10 +22,12 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
 
     internal sealed record Progress(string Operation, string Phase, string? Component, int Completed, int Total);
     internal sealed record RestoreComponent(string Name, long Incoming, long Existing, long Added, long Conflicts);
-    internal sealed record RestoreResult(string SafetyArchive, IReadOnlyList<RestoreComponent> Components)
+    internal sealed record RestoreResult(string SafetyArchive, IReadOnlyList<RestoreComponent> Components, bool Merged)
     {
         internal string Describe() => string.Join(Environment.NewLine,
-            Components.Select(item => $"{item.Name}：导入 {item.Added:N0}，冲突/保留 {item.Conflicts:N0}"));
+            Components.Select(item => Merged
+                ? $"{item.Name}：导入 {item.Added:N0}，冲突/保留 {item.Conflicts:N0}"
+                : $"{item.Name}：导入 {item.Added:N0}，替换本机 {item.Existing:N0}"));
     }
 
     internal static VestigeBackup Local { get; } = new(Path.Combine(
@@ -189,7 +191,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
                         File.Copy(incoming, current, overwrite: true);
                     long after = File.Exists(current) ? CountRecords(name, current) : 0;
                     long added = merge ? Math.Max(0, after - existing) : incomingRecords;
-                    long conflicts = merge ? Math.Max(0, incomingRecords - added) : existing;
+                    long conflicts = merge ? Math.Max(0, incomingRecords - added) : 0;
                     summaries.Add(new(name, incomingRecords, existing, added, conflicts));
                     completed++;
                     progress?.Invoke(new("恢复", "已完成", name, completed, total));
@@ -210,7 +212,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
                 throw;
             }
             progress?.Invoke(new("恢复", "恢复完成", null, total, total));
-            return new(safety, summaries);
+            return new(safety, summaries, merge);
         }
         finally { Directory.Delete(stage, recursive: true); }
     }

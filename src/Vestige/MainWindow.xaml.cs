@@ -336,7 +336,9 @@ public partial class MainWindow : Window
         int selected = anchor.HasValue && anchor.Value >= startIndex && anchor.Value < startIndex + tiles.Length
             ? anchor.Value - startIndex : 0;
         PhotoGrid.SelectedIndex = Math.Clamp(selected, 0, tiles.Length - 1);
-        PageNumber.Text = $"{page + 1} / {PageCount}";
+        PageNumber.Text = startIndex % PageSize == 0 || startIndex == MaximumGridStart
+            ? $"{page + 1} / {PageCount}"
+            : $"{startIndex + 1}–{startIndex + tiles.Length} 张";
         PageControls.Visibility = Visibility.Visible;
         PreviousButton.IsEnabled = startIndex > 0;
         NextButton.IsEnabled = startIndex < MaximumGridStart;
@@ -502,9 +504,9 @@ public partial class MainWindow : Window
             return;
         if (delta < 0 && startIndex == 0 || delta > 0 && startIndex >= MaximumGridStart)
             return;
-        int target = Math.Clamp(page + delta, 0, Math.Max(0, PageCount - 1));
+        // Sorting, restoring focus and wheel scrolling can start between page boundaries.
         bool restoreFocus = PhotoGrid.IsKeyboardFocusWithin;
-        ShowPage(target);
+        ShowStartIndex(startIndex + delta * PageSize);
         if (restoreFocus &&
             PhotoGrid.ItemContainerGenerator.ContainerFromIndex(PhotoGrid.SelectedIndex) is System.Windows.Controls.ListBoxItem item)
             item.Focus();

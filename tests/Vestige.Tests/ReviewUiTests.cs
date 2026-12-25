@@ -13,6 +13,74 @@ namespace Vestige.Tests;
 [TestClass, DoNotParallelize]
 public sealed class ReviewUiTests
 {
+    private static void WithReview(Func<MainWindow, TestWorkspace, Task> exercise)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+            {
+                using var workspace = new TestWorkspace();
+                MainWindow? window = null;
+                try
+                {
+                    window = new MainWindow(null, new ReviewStore(workspace.DatabasePath), _ => [])
+                        { ShowActivated = false, WindowState = WindowState.Minimized };
+                    window.Show();
+                    await exercise(window, workspace);
+                }
+                catch (Exception error) { failure = error; }
+                finally
+                {
+                    window?.Close();
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
+            });
+            Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    [TestMethod]
+    public void PagesStayContiguousAfterSortReopenWheelAndDensityChanges() => WithReview(async (window, workspace) =>
+    {
+        for (int i = 0; i < 16; i++)
+            ReviewSortTests.Jpeg(workspace, $"{i:00}.jpg", $"2026:12:01 10:00:{16 - i:00}");
+        await Open(window, workspace.Root);
+        Invoke(window, "SelectPhotoInGrid", 12, false);
+        window.SortPicker.SelectedIndex = 1;
+        await Until(() => window.CancelSort.Visibility == Visibility.Collapsed);
+        int Start() => Field<int>(window, "startIndex");
+        void Move(int delta, int expected)
+        {
+            Invoke(window, "ChangePage", delta);
+            Assert.AreEqual(expected, Start());
+        }
+        Assert.AreEqual(3, Start());
+        Move(1, 9);
+        Move(-1, 3);
+        Move(-1, 0);
+        var grid = window.PhotoGrid;
+        grid.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+            Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid });
+        Assert.AreEqual(3, Start());
+        Move(1, 9);
+        Move(1, 12);
+        Assert.IsFalse(window.NextButton.IsEnabled);
+        Move(-1, 6);
+        Invoke(window, "SelectPhotoInGrid", 8, false);
+        await Open(window, workspace.Root);
+        Assert.AreEqual(6, Start()); // restored 07.jpg under path ordering
+        window.ColumnPicker.SelectedItem = 2;
+        Assert.AreEqual(6, Start());
+        Move(1, 10);
+        Move(1, 12);
+        Assert.IsFalse(window.NextButton.IsEnabled);
+    });
+
     [TestMethod]
     public void CaptureOrderFollowsCurrentPhotoPreservesReviewAndRejectsStaleResults()
     {

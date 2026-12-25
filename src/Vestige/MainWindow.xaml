@@ -117,7 +117,7 @@
                         <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"
                               StrokeLineJoin="Round" Data="M 6,1 L 1,6 L 6,11" />
                     </Button>
-                    <TextBlock x:Name="PageNumber" Width="88" TextAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="PageNumber" MinWidth="88" TextAlignment="Center" VerticalAlignment="Center" />
                     <Button x:Name="NextButton" AutomationProperties.Name="下一页" ToolTip="下一页 (Page Down)"
                             Style="{StaticResource WorkspaceButton}" Width="36" Padding="0" IsEnabled="False" Click="OnNext">
                         <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"

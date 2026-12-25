@@ -39,7 +39,7 @@ internal sealed class PhotoBatch
     public int Succeeded => items.Count(i => i.Output != null);
     public int Skipped => items.Count(i => i.Skip);
     public int Warnings => items.Count(i => i.Output?.Warning != null);
-    public int Failed => items.Count(i => i.Error != null);
+    public int Failed => items.Count(i => i.NeedsWork && i.Error != null);
     public int Remaining => items.Count(i => i.NeedsWork);
     public int Pending => Remaining - Failed;
     public string[] Rows => items.Select(i => i.Describe()).ToArray();
@@ -61,11 +61,11 @@ internal sealed class PhotoBatch
     public string Summary(bool sync, bool cancelled) =>
         (cancelled && Remaining > 0 ? "已取消 · " : "") +
         $"{(sync ? "已同步" : "已保存")} {Succeeded} 张 · {(sync ? "同步失败" : "未保存")} {Failed} 张 · 未处理 {Pending} 张" +
-        (Skipped > 0 ? $" · 冲突跳过 {Skipped} 张" : "") +
+        (Skipped > 0 ? $" · 跳过 {Skipped} 张" : "") +
         (Warnings > 0 ? $" · 其中 {Warnings} 张已保存但索引登记失败" : "");
 
     internal TaskSummary GetSummary(string operation, bool cancelled, string? outputDirectory = null) =>
-        new(operation, Succeeded + Failed + Pending, Succeeded, Skipped, Failed, Pending, cancelled, outputDirectory);
+        new(operation, items.Length, Succeeded, Skipped, Failed, Pending, cancelled, outputDirectory);
 
     public Task RunAsync(CancellationToken token, Action<int, int, PhotoFile> progress) =>
         RunWithProgressAsync(token, "批量处理", null, item =>
@@ -81,6 +81,7 @@ internal sealed class PhotoBatch
         Action<TaskProgress> progress)
     {
         var remaining = items.Where(i => i.NeedsWork).ToArray();
+        int completed = 0;
         for (int index = 0; index < remaining.Length && !token.IsCancellationRequested; index++)
         {
             var item = remaining[index];
@@ -94,11 +95,12 @@ internal sealed class PhotoBatch
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
             catch (Exception error) { item.Error = error.Message; }
-            progress(new(operation, "项目已完成", item.File.FullPath, index + 1, remaining.Length,
+            completed++;
+            progress(new(operation, "项目已完成", item.File.FullPath, completed, remaining.Length,
                 Succeeded, Skipped, Failed, Pending, token.IsCancellationRequested, outputDirectory));
         }
         progress(new(operation, token.IsCancellationRequested ? "已取消" : "已完成", null,
-            remaining.Length - Remaining, remaining.Length, Succeeded, Skipped, Failed, Pending,
+            completed, remaining.Length, Succeeded, Skipped, Failed, Pending,
             token.IsCancellationRequested, outputDirectory));
     }
 }

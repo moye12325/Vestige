@@ -48,6 +48,32 @@ public sealed class PhotoBatchTests
     }
 
     [TestMethod]
+    public async Task CancelledRoundCountsFailedAttemptButDoesNotCountTheInterruptedItem()
+    {
+        using var request = new CancellationTokenSource();
+        var batch = new PhotoBatch(Enumerable.Range(1, 5).Select(FileAt), (photo, index, token) =>
+        {
+            if (index == 2) throw new IOException("无法解码");
+            if (index == 3)
+            {
+                request.Cancel();
+                token.ThrowIfCancellationRequested();
+            }
+            return Task.FromResult(new BatchOutput(photo.Name));
+        }, photo => photo.Name == "4.jpg");
+        var events = new List<TaskProgress>();
+        await batch.RunWithProgressAsync(request.Token, "导出", null, events.Add);
+
+        var last = events[^1];
+        Assert.AreEqual("已取消", last.Phase);
+        Assert.AreEqual(2, last.Completed);
+        Assert.AreEqual(4, last.Total);
+        Assert.AreEqual(3, batch.Remaining);
+        Assert.AreEqual(new TaskSummary("导出", 5, 1, 1, 1, 2, true), batch.GetSummary("导出", true));
+        Assert.IsTrue(events.Zip(events.Skip(1)).All(pair => pair.First.Completed <= pair.Second.Completed));
+    }
+
+    [TestMethod]
     public async Task SnapshotCanRestoreCompletedItems()
     {
         var batch = new PhotoBatch([FileAt(1), FileAt(2)],

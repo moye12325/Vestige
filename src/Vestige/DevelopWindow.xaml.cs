@@ -648,23 +648,28 @@ public partial class DevelopWindow : Window
 
     private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
 
-    internal string? SavedPath => savedForCurrentPhoto ? single.SavedPath : null;
+    internal string? SavedPath => savedForCurrentPhoto ? single.SavedFile?.FullName : null;
 
     private void OnFrameSaved(object sender, RoutedEventArgs e)
     {
-        if (SavedPath is not { } path) return;
+        if (!savedForCurrentPhoto || single.SavedFile is not { } info) return;
         PhotoFile input;
         try
         {
-            var info = new FileInfo(path);
+            if (!FramePhoto.Supports(info.FullName)) throw new IOException("仅支持 JPG、JPEG 和 PNG 成片。");
+            using var stream = File.OpenRead(info.FullName);
             input = new(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
+            FramePhoto.Verify(input);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SaveStatus.Text = $"无法装裱已保存的成片 · {ex.Message}";
+            savedForCurrentPhoto = false;
+            UpdateButtons();
+            SaveStatus.Text = $"无法装裱，请检查成片或重新保存 · {ex.Message}；{SaveStatus.Text}";
+            SaveStatus.ToolTip = $"{info.FullName}\n{SaveStatus.Text}";
             return;
         }
-        new FrameWindow([input]) { Owner = this }.ShowDialog();
+        new FrameWindow(developed: input) { Owner = this }.ShowDialog();
     }
 
     internal Task ExportAsync(string? path = null)

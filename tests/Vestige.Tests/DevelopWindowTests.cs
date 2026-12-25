@@ -59,6 +59,68 @@ public sealed class DevelopWindowTests
         Assert.IsFalse(window.FrameSaved.IsVisible);
     });
 
+    [STATestMethod]
+    public void FrameActionShowsTheSavedFileAndItsOrigin() => WithEditor(async (window, _, ws) =>
+    {
+        string exact = Path.Combine(ws.Root, "直达.jpg");
+        await window.ExportAsync(exact);
+        await WithFrame(window, frame =>
+        {
+            Assert.AreEqual(Path.GetFileName(exact), frame.FileLabel.Text);
+            Assert.AreEqual(exact, frame.FileLabel.ToolTip);
+            Assert.IsTrue(frame.DevelopOrigin.IsVisible);
+            return Task.CompletedTask;
+        });
+        Assert.IsTrue(window.IsVisible);
+    });
+
+    [STATestMethod]
+    public void FrameActionRejectsMissingReplacedAndLockedOutput() => WithEditor(async (window, source, ws) =>
+    {
+        foreach (var kind in new[] { "删除", "替换", "占用" })
+        {
+            string path = Path.Combine(ws.Root, kind + ".jpg");
+            await window.ExportAsync(path);
+            Assert.IsTrue(window.FrameSaved.IsVisible);
+            if (kind == "删除") File.Delete(path);
+            if (kind == "替换") File.Copy(source.FullPath, path, true);
+            using var locked = kind == "占用" ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+            bool opened = false;
+            var guard = window.Dispatcher.InvokeAsync(() =>
+            {
+                foreach (var unexpected in window.OwnedWindows.OfType<FrameWindow>().ToArray())
+                {
+                    opened = true;
+                    unexpected.Close();
+                }
+            }, DispatcherPriority.ApplicationIdle);
+            window.FrameSaved.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await guard;
+            Assert.IsFalse(opened, kind);
+            Assert.IsFalse(window.FrameSaved.IsVisible);
+            Assert.IsTrue(window.IsVisible);
+            StringAssert.Contains(window.SaveStatus.Text, "无法装裱");
+        }
+    });
+
+    private static async Task WithFrame(DevelopWindow window, Func<FrameWindow, Task> check)
+    {
+        // The modal dialog pumps the dispatcher's queue until we close it.
+        var visit = window.Dispatcher.InvokeAsync(async () =>
+        {
+            var frame = window.OwnedWindows.OfType<FrameWindow>().Single();
+            try
+            {
+                for (int i = 0; !frame.SaveOne.IsEnabled && i < 500; i++) await Task.Delay(10);
+                Assert.IsTrue(frame.SaveOne.IsEnabled, frame.PreviewMessage.Text);
+                await check(frame);
+            }
+            finally { frame.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        window.FrameSaved.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await visit.Task.Unwrap();
+    }
+
     private static async Task Ready(DevelopWindow window)
     {
         for (int i = 0; !window.ExportButton.IsEnabled && i < 500; i++) await Task.Delay(10);

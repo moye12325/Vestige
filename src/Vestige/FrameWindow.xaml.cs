@@ -460,9 +460,11 @@ public partial class FrameWindow : Window
         StartButton.IsEnabled = BackButton.IsEnabled = false;
         try
         {
-            var paths = await Task.Run(() => batch.ToDictionary(file => file,
-                file => FrameExport.ManagedDestination(file, folder, jpeg)));
-            var conflicts = FrameExport.ConflictingPaths(paths.Values);
+            var (paths, conflicts) = await Task.Run(() =>
+            {
+                var destinations = batch.ToDictionary(file => file, file => FrameExport.ManagedDestination(file, folder, jpeg));
+                return (destinations, FrameExport.ConflictingPaths(destinations.Values));
+            });
             foreach (var pair in paths) if (!conflicts.Contains(pair.Value)) plannedOutputs[pair.Key.FullPath] = pair.Value;
             var batchStyle = StyleOptions();
             taskId = Guid.NewGuid().ToString("N");

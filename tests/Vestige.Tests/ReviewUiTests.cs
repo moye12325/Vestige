@@ -503,6 +503,9 @@ public sealed class ReviewUiTests
                         Invoke(window, "SetTileChecked", tile, true);
                     Invoke(window, "UpdateReviewControls");
                     StringAssert.Contains(window.FrameButton.Header.ToString()!, "可装裱 1 / 2 张");
+                    var mixedInputs = window.FramingInputs();
+                    Assert.AreEqual(jpg, mixedInputs.Files.Single().FullPath);
+                    Assert.AreEqual(1, mixedInputs.Skipped);
                     checkBox.IsChecked = false;
                     checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     await Until(() => Field<object?>(window, "scanRequest") is null);
@@ -536,6 +539,9 @@ public sealed class ReviewUiTests
                     StringAssert.Contains(window.NextAction.Text, "保存副本后可装裱");
                     Assert.IsTrue(window.DevelopButton.IsEnabled);
                     StringAssert.Contains(window.FrameButton.Header.ToString()!, "另选");
+                    var rawInputs = window.FramingInputs();
+                    Assert.IsEmpty(rawInputs.Files);
+                    Assert.AreEqual(0, rawInputs.Skipped);
                     Invoke(window, "Mark", Decision.Rejected, null);
                     Assert.IsTrue(window.RecycleRejectedButton.IsEnabled);
                     StringAssert.Contains(window.ReviewMessage.Text, "未移动");
@@ -692,8 +698,9 @@ public sealed class ReviewUiTests
         await Open(main, inputs.Root);
         foreach (var tile in Field<Array>(main, "tiles"))
             Invoke(main, "SetTileChecked", tile, true);
-        var selected = (PhotoFile[])Invoke(main, "FramingSelection")!;
-        Assert.HasCount(2, selected);
+        var (selected, skipped) = main.FramingInputs();
+        Assert.AreEqual(0, skipped);
+        CollectionAssert.AreEqual(new[] { first, second }, selected);
         var frame = new FrameWindow(selected, presetPath: Path.Combine(inputs.Root, "presets.json"),
             taskStore: new PhotoTaskStore(Path.Combine(inputs.Root, "tasks")))
             { ShowActivated = false, WindowState = WindowState.Minimized };
@@ -937,6 +944,27 @@ public sealed class ReviewUiTests
             await (Task)Invoke(frame, "PrepareAsync", new[] { second }, single.Root)!;
             Assert.AreEqual(Visibility.Collapsed, frame.ExportPanel.Visibility, "A single save must stay in the editor");
             Assert.IsTrue(File.Exists(FrameExport.ManagedDestination(second, single.Root)));
+            using var mixed = new TestWorkspace();
+            string existing = Path.ChangeExtension(FrameExport.ManagedDestination(first, mixed.Root), ".JPEG");
+            Directory.CreateDirectory(Path.GetDirectoryName(existing)!);
+            File.WriteAllBytes(existing, [2, 4, 6]);
+            await (Task)Invoke(frame, "PrepareAsync", selected, mixed.Root)!;
+            StringAssert.Contains(frame.ExportList.Items[0].ToString()!, $"冲突，跳过    {first.FullPath}");
+            StringAssert.Contains(frame.ExportList.Items[1].ToString()!, $"待另存    {second.FullPath}");
+            var planned = new PhotoTaskStore(Path.Combine(inputs.Root, "tasks")).LoadPending().Single();
+            Assert.AreEqual("skipped", planned.Items.Single(x => x.FullPath == first.FullPath).Status);
+            Assert.AreEqual("pending", planned.Items.Single(x => x.FullPath == second.FullPath).Status);
+            await (Task)Invoke(frame, "ExportAsync")!;
+            StringAssert.Contains(frame.ProgressLabel.Text, "已保存 1 张");
+            StringAssert.Contains(frame.ProgressLabel.Text, "跳过 1 张");
+            CollectionAssert.AreEqual(new byte[] { 2, 4, 6 }, File.ReadAllBytes(existing));
+            Assert.IsFalse(File.Exists(FrameExport.ManagedDestination(first, mixed.Root)));
+            string published = FrameExport.ManagedDestination(second, mixed.Root);
+            Assert.IsTrue(File.Exists(published));
+            var indexed = ProcessedLibrary.Local.Search(mixed.Root, ProcessedKind.Frame).Single();
+            Assert.AreEqual(second.FullPath, indexed.InputPath);
+            Assert.AreEqual(published, indexed.OutputPath);
+            Assert.IsEmpty(new PhotoTaskStore(Path.Combine(inputs.Root, "tasks")).LoadPending());
             using var cancelled = new TestWorkspace();
             await (Task)Invoke(frame, "PrepareAsync", selected, cancelled.Root)!;
             Assert.IsTrue(((Button)frame.FindName("StartButton")).IsEnabled);

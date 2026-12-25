@@ -26,7 +26,7 @@
                     <Button x:Name="ContinueButton" Content="继续未完成项" Click="OnContinue" Visibility="Collapsed" Margin="0,0,8,0" />
                     <Button x:Name="Dismiss" Content="关闭" Click="OnDismiss" Width="78" />
                 </StackPanel>
-                <TextBlock x:Name="Report" Text="点选目标照片。RAW 需单独选择。" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0" Foreground="#BCC6D5" />
+                <TextBlock x:Name="Report" Text="只处理所选文件，不自动加入同名 RAW。" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0" Foreground="#BCC6D5" />
             </DockPanel>
             <ListBox x:Name="Failures" Visibility="Collapsed" MaxHeight="72" Background="#181B20" Foreground="#FFBAAE" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto" />
@@ -36,17 +36,18 @@
             <DockPanel Margin="0,0,20,0">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                     <Button Content="清空" DockPanel.Dock="Right" Click="OnClear" />
-                    <Button x:Name="Jpegs" Content="仅选全部 JPG" DockPanel.Dock="Right" Margin="0,0,6,0" Click="OnJpegs" />
+                    <Button x:Name="Jpegs" Content="仅选 JPG 目标" DockPanel.Dock="Right" Margin="0,0,6,0" Click="OnJpegs" />
                     <TextBlock x:Name="Count" VerticalAlignment="Center" Foreground="#AFCDFF" />
                 </DockPanel>
                 <ListBox x:Name="Targets" SelectionMode="Multiple" SelectionChanged="OnSelection" BorderThickness="0" Background="#1E2126"
                          AutomationProperties.Name="目标照片" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
+                            <Setter Property="ToolTip" Value="{Binding FullPath}" />
                             <Setter Property="Template"><Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Border x:Name="Tile" Background="Transparent" Padding="9,0" CornerRadius="4" BorderThickness="1" Margin="2,1">
-                                        <CheckBox ToolTip="{Binding RelativePath}" Focusable="False" IsHitTestVisible="False"
+                                        <CheckBox Focusable="False" IsHitTestVisible="False"
                                                   IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}">
                                             <TextBlock Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
                                         </CheckBox>
@@ -80,7 +81,7 @@
                     <Border Height="1" Background="#30353D" Margin="0,14" />
                     <TextBlock Text="导出各自的修改版" FontSize="15" FontWeight="SemiBold" />
                     <CheckBox x:Name="IncludeSource" Content="同时导出当前照片" Checked="OnSelection" Unchecked="OnSelection" />
-                    <TextBlock Text="使用各图现有调整。默认全尺寸 PNG 无损编码，跳过同名冲突。" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,6" />
+                    <TextBlock x:Name="ExportHint" Text="使用各图现有调整。默认全尺寸 PNG 无损编码，同名时自动编号。" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,6" />
                     <CheckBox x:Name="JpegOutput" Content="改用 JPEG（8 位有损，质量 95）" />
                     <Button x:Name="Export" Click="OnExport" Margin="0,4,0,0" />
                 </StackPanel>

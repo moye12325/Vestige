@@ -31,10 +31,16 @@ internal static class FrameExport
     internal static HashSet<string> ConflictingPaths(IEnumerable<string> paths)
     {
         var conflicts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in paths)
+        // Publish protects the whole photo stem. Check each destination directory once,
+        // including all inputs in a duplicate group, before reserving any of them.
+        foreach (var folder in paths.GroupBy(path => Path.GetDirectoryName(path)!, StringComparer.OrdinalIgnoreCase))
         {
-            if (!seen.Add(path) || File.Exists(path)) conflicts.Add(path);
+            var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Directory.Exists(folder.Key))
+                foreach (string path in Directory.EnumerateFiles(folder.Key))
+                    if (PhotoExport.IsPhoto(path)) existing.Add(Path.GetFileNameWithoutExtension(path));
+            foreach (var group in folder.GroupBy(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase))
+                if (existing.Contains(group.Key) || group.Count() > 1) conflicts.UnionWith(group);
         }
         return conflicts;
     }

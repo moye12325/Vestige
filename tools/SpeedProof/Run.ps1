@@ -45,6 +45,7 @@ try {
     }
     $docs = [IO.Directory]::CreateDirectory("$work/docs")
     Copy-Item -LiteralPath "$repo/docs/使用手册.md" -Destination $docs.FullName
+    Copy-Item -LiteralPath "$repo/LICENSE" -Destination $work
     Copy-Item -LiteralPath "$repo/THIRD-PARTY-NOTICES.md" -Destination $work
     '<configuration><packageSources><clear /></packageSources></configuration>' | Set-Content -LiteralPath "$work/NuGet.Config"
     $project = "$work/tools/SpeedProof/SpeedProof.csproj"

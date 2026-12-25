@@ -33,6 +33,32 @@ public sealed class DevelopWindowTests
         Assert.IsTrue(File.Exists(exact));
     });
 
+    [STATestMethod]
+    public void FrameActionNeverReusesACancelledOrFailedExport() => WithEditor(async (window, _, ws) =>
+    {
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+        string exact = Path.Combine(ws.Root, "已保存.png");
+        await window.ExportAsync(exact);
+        Assert.IsTrue(window.FrameSaved.IsVisible);
+        Assert.IsTrue(window.RevealFolder.IsVisible);
+        string cancelled = Path.Combine(ws.Root, "取消.png");
+        var saving = window.ExportAsync(cancelled);
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+        Assert.IsTrue(window.Adjustments.IsEnabled);
+        window.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await saving;
+        Assert.IsFalse(File.Exists(cancelled));
+        Assert.IsEmpty(Directory.EnumerateFiles(ws.Root, "*.tmp"));
+        Assert.IsNull(window.SavedPath);
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+        await window.ExportAsync();
+        Assert.IsTrue(window.FrameSaved.IsVisible);
+        await window.ExportAsync(exact);
+        StringAssert.Contains(window.SaveStatus.Text, "同名");
+        Assert.IsNull(window.SavedPath);
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+    });
+
     private static async Task Ready(DevelopWindow window)
     {
         for (int i = 0; !window.ExportButton.IsEnabled && i < 500; i++) await Task.Delay(10);
@@ -270,6 +296,7 @@ public sealed class DevelopWindowTests
                     await saving;
                     await Ready();
                     StringAssert.Contains(window.PhotoLabel.Text, other.Name);
+                    Assert.IsFalse(window.FrameSaved.IsVisible);
                     var saved = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(square),
                         System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
                     Assert.AreEqual(400, saved.PixelWidth);
@@ -277,6 +304,7 @@ public sealed class DevelopWindowTests
                     Click(window.PreviousDevelop);
                     await Ready();
                     StringAssert.Contains(window.SaveStatus.Text, "400 × 400");
+                    Assert.IsFalse(window.FrameSaved.IsVisible);
                     Click(window.ClearCrop);
                     await Ready();
                     StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");

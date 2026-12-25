@@ -123,6 +123,7 @@ public partial class DevelopWindow
         raw = null;
         rawInput = null;
         sourceDigest = null;
+        savedForCurrentPhoto = false; // A pending save may finish after switching away and back.
         file = film[filmIndex = index];
         if (!visited.TryGetValue(file, out var state)) visited.Add(file, state = new());
         currentPhoto = state;

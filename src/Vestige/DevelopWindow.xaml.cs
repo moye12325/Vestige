@@ -19,6 +19,7 @@ public partial class DevelopWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? render;
     private readonly SinglePhotoSave single;
+    private bool savedForCurrentPhoto;
     private bool syncing, closed;
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
@@ -145,6 +146,8 @@ public partial class DevelopWindow : Window
         ContinueBrush.IsEnabled = CropTools.IsEnabled;
         BalanceTools.IsEnabled = CropTools.IsEnabled && SelectedLayer == null;
         ShowMask.IsEnabled = enabled && Compare.IsChecked != true;
+        FrameSaved.Visibility = SavedPath == null ? Visibility.Collapsed : Visibility.Visible;
+        FrameSaved.ToolTip = SavedPath;
         ChooseFolder.IsEnabled = JpegOutput.IsEnabled = !single.Running;
         ExportButton.IsEnabled = !single.Running && CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
     }
@@ -645,7 +648,24 @@ public partial class DevelopWindow : Window
 
     private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
 
-    internal string? SavedPath => single.SavedPath;
+    internal string? SavedPath => savedForCurrentPhoto ? single.SavedPath : null;
+
+    private void OnFrameSaved(object sender, RoutedEventArgs e)
+    {
+        if (SavedPath is not { } path) return;
+        PhotoFile input;
+        try
+        {
+            var info = new FileInfo(path);
+            input = new(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SaveStatus.Text = $"无法装裱已保存的成片 · {ex.Message}";
+            return;
+        }
+        new FrameWindow([input]) { Owner = this }.ShowDialog();
+    }
 
     internal Task ExportAsync(string? path = null)
     {
@@ -656,6 +676,7 @@ public partial class DevelopWindow : Window
         var digest = sourceDigest;
         int width = sourceWidth, height = sourceHeight;
         string name = path == null ? DevelopExport.Name(photo, JpegOutput.IsChecked == true) : Path.GetFileName(path);
+        savedForCurrentPhoto = true;
         return single.RunAsync(single.Folder, name, (target, token) => decoder != null
             ? DevelopExport.SaveRawAsync(decoder, settings, target, width, height, token)
             : DevelopExport.SaveAsync(photo, settings, target, token, digest), Dimensions(settings.Crop), path, photo.FullPath, ProcessedKind.Develop);

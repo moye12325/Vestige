@@ -157,13 +157,14 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         status.Text = "正在恢复任务…";
         try
         {
-            PhotoBatch batch = await PhotoTaskRecovery.ResumeAsync(task, store, update =>
+            using var updates = new DispatcherProgressCoalescer<TaskProgress>(Dispatcher, update =>
             {
                 progress.Maximum = Math.Max(1, update.Total);
                 progress.Value = update.Completed;
                 status.Text = update.CurrentFile == null ? update.Phase :
                     $"{update.Phase} · {update.Completed + 1}/{update.Total} · {Path.GetFileName(update.CurrentFile)}";
-            }, request.Token, ProcessedLibrary.Local);
+            });
+            PhotoBatch batch = await PhotoTaskRecovery.ResumeAsync(task, store, updates.Report, request.Token, ProcessedLibrary.Local);
             status.Text = batch.Summary(task.Operation == "批量调色同步", request.IsCancellationRequested);
             if (batch.Remaining == 0) store.Remove(task.Id);
         }

@@ -248,6 +248,8 @@ git diff --check
 
 **T11.1 · 先用回归测试固定保存结果。** 在 `tests/Vestige.Tests/DevelopWindowTests.cs` 中用隔离目录保存两个不同版本，验证拿到第二次的实际路径；分别覆盖显式指定路径和成片库自动避让同名文件。`DevelopWindow.ExportAsync` 经 `SinglePhotoSave.RunAsync` 调用 `Library/ManagedPhotoSave.cs`，后者已有 `ManagedSaveResult.Path`。在 `src/Vestige/SinglePhotoSave.cs` 暴露本次成功结果，不能从状态文本、目录或预期文件名推导。区分写入失败与文件已保存但索引登记警告，后者保留警告。
 
+验证（2026-12-25）：`SavedPathFollowsPublishedVersionAndExplicitDestination` 对照隔离成片索引确认第二版路径、首版内容不变及显式 JPEG 输出；连同成片库回归 13 项通过。
+
 **T11.2 · 接通调色出口。** 在 `src/Vestige/DevelopWindow.xaml` 和 `DevelopWindow.xaml.cs` 添加按钮。保存开始即清除旧目标，落盘后才可点击；取消、失败或切换输入后不出现陈旧路径。保存中继续编辑不影响已提交的设置快照。测试「成功 → 再次保存 → 取消 / 冲突」不会串用旧结果。
 
 **T11.3 · 直接交接成片。** 点击时复核文件仍可读且支持装裱；不可用时保留调色窗口并提示。参照 `src/Vestige/MainWindow.Framing.cs` 构造单个 `PhotoFile`，不要复用主窗口勾选集合或弹出选图器。通过 `FrameWindow.xaml.cs` 和 `FrameWindow.xaml` 显示输入文件名与调色来源；普通装裱入口保持原行为。

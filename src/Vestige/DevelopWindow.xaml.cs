@@ -645,6 +645,8 @@ public partial class DevelopWindow : Window
 
     private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
 
+    internal string? SavedPath => single.SavedPath;
+
     internal Task ExportAsync(string? path = null)
     {
         if (!ExportButton.IsEnabled) return Task.CompletedTask;

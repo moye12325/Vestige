@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Windows.Input;
 using Vestige.Imaging;
+using Vestige.Library;
 
 namespace Vestige.Tests;
 
@@ -11,6 +12,67 @@ namespace Vestige.Tests;
 [DoNotParallelize]
 public sealed class DevelopWindowTests
 {
+    [STATestMethod]
+    public void SavedPathFollowsPublishedVersionAndExplicitDestination() => WithEditor(async (window, source, ws) =>
+    {
+        Assert.IsNull(window.SavedPath);
+        await window.ExportAsync();
+        var first = ProcessedLibrary.Local.Search(source.FullPath, ProcessedKind.Develop).Single().OutputPath;
+        Assert.AreEqual(first, window.SavedPath);
+        var original = File.ReadAllBytes(first);
+        window.Exposure.Value = 50;
+        await Ready(window);
+        await window.ExportAsync();
+        var second = ProcessedLibrary.Local.Search(source.FullPath, ProcessedKind.Develop).Single(x => x.OutputPath != first).OutputPath;
+        Assert.AreEqual(second, window.SavedPath);
+        CollectionAssert.AreNotEqual(original, File.ReadAllBytes(second));
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(first));
+        string exact = Path.Combine(ws.Root, "自选.jpg");
+        await window.ExportAsync(exact);
+        Assert.AreEqual(exact, window.SavedPath);
+        Assert.IsTrue(File.Exists(exact));
+    });
+
+    private static async Task Ready(DevelopWindow window)
+    {
+        for (int i = 0; !window.ExportButton.IsEnabled && i < 500; i++) await Task.Delay(10);
+        Assert.IsTrue(window.ExportButton.IsEnabled, window.Status.Text);
+    }
+
+    private static void WithEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check)
+    {
+        using var ws = new TestWorkspace();
+        var library = ProcessedLibrary.Local;
+        var settings = ProcessedLibrarySettings.Local;
+        var frame = new DispatcherFrame();
+        Exception? failure = null;
+        Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+        {
+            DevelopWindow? window = null;
+            try
+            {
+                ProcessedLibrary.Local = new(ws.DatabasePath);
+                ProcessedLibrarySettings.Local = new(Path.Combine(ws.Root, "settings.json"), Path.Combine(ws.Root, "outputs"));
+                var source = FramingTests.Sample(ws, ramp: true);
+                window = new DevelopWindow(source) { ShowActivated = false, ShowInTaskbar = false,
+                    WindowStartupLocation = WindowStartupLocation.Manual, Left = -12000, Top = -12000 };
+                window.Show();
+                await Ready(window);
+                await check(window, source, ws);
+            }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                window?.Close();
+                ProcessedLibrary.Local = library;
+                ProcessedLibrarySettings.Local = settings;
+                frame.Continue = false;
+            }
+        });
+        Dispatcher.PushFrame(frame);
+        if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
     [TestMethod]
     public void LatestPreviewWinsAndHistoryComparisonAndExportStayInSync()
     {

@@ -167,11 +167,13 @@ internal static class PhotoTaskRecovery
     }
 
     internal static async Task<PhotoBatch> ResumeAsync(PhotoTaskRecord task, PhotoTaskStore store,
-        Action<TaskProgress> progress, CancellationToken token, ProcessedLibrary? library = null)
+        Action<TaskProgress> progress, CancellationToken token, ProcessedLibrary? library = null,
+        DevelopArchive? archive = null)
     {
         library ??= ProcessedLibrary.Local;
         using JsonDocument payload = JsonDocument.Parse(task.Payload);
         JsonElement root = payload.RootElement;
+        TaskProgress? current = null;
         Func<PhotoFile, int, CancellationToken, string?, Task<BatchOutput>> process;
         if (task.Operation is "批量调色同步" or "批量调色导出")
         {
@@ -180,7 +182,7 @@ internal static class PhotoTaskRecovery
             bool jpeg = root.GetProperty("Jpeg").GetBoolean();
             using var recipe = new MemoryStream(Convert.FromBase64String(root.GetProperty("Settings").GetString()!));
             DevelopSettings settings = DevelopRecipe.Decode(recipe);
-            var batch = new DevelopBatch(DevelopArchive.Local);
+            var batch = new DevelopBatch(archive ?? DevelopArchive.Local);
             process = async (file, _, cancellation, preferredOutputPath) =>
             {
                 if (sync)
@@ -188,9 +190,16 @@ internal static class PhotoTaskRecovery
                     await batch.SyncAsync(file, settings, groups, cancellation);
                     return new BatchOutput();
                 }
+                var itemProgress = current;
+                string? warning = null;
                 string output = await batch.ExportAsync(file, task.OutputDirectory!, cancellation,
-                    jpeg: jpeg, managed: true, preferredOutputPath: preferredOutputPath, library: library);
-                return new BatchOutput(output);
+                    jpeg: jpeg, managed: true, preferredOutputPath: preferredOutputPath, library: library,
+                    warning: message => warning = message,
+                    progress: phase =>
+                    {
+                        if (itemProgress != null) progress(itemProgress with { Phase = phase });
+                    });
+                return new BatchOutput(output, warning);
             };
         }
         else if (task.Operation == "批量装裱导出")
@@ -210,7 +219,7 @@ internal static class PhotoTaskRecovery
             var save = new ManagedPhotoSave(library);
             process = async (file, number, cancellation, preferredOutputPath) =>
             {
-                string name = Path.GetFileName(preferredOutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg));
+                string name = Path.GetFileName(preferredOutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg, library));
                 var result = await save.SaveAsync(directory, file.FullPath, ProcessedKind.Frame, name,
                     (target, saveToken) => FrameExport.SaveToAsync(file, style with { Number = number },
                         target, saveToken), cancellation, preferredOutputPath);
@@ -234,26 +243,19 @@ internal static class PhotoTaskRecovery
             {
                 bool jpeg = root.GetProperty("Jpeg").GetBoolean();
                 target = item.OutputPath ?? ManagedPhotoSave.PlanTarget(task.OutputDirectory!, file.FullPath,
-                    ProcessedKind.Develop, DevelopExport.Name(file, jpeg));
+                    ProcessedKind.Develop, DevelopExport.Name(file, jpeg), library);
             }
             else if (task.Operation == "批量装裱导出" && target == null)
             {
                 bool jpeg = root.GetProperty("Jpeg").GetBoolean();
                 string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
                     ?? throw new InvalidDataException("装裱任务缺少输出目录。");
-                target = item.OutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg);
+                target = item.OutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg, library);
             }
-            if (target != null && item.OutputPath != target)
+            if (item.OutputPath != target || expected == null)
             {
-                var items = durableTask.Items.Select(saved => string.Equals(saved.FullPath, file.FullPath,
-                    StringComparison.OrdinalIgnoreCase) ? saved with { OutputPath = target } : saved).ToArray();
-                durableTask = durableTask with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
-                store.Save(durableTask);
-            }
-            if (expected == null)
-            {
-                var items = durableTask.Items.Select(item => string.Equals(item.FullPath, file.FullPath,
-                    StringComparison.OrdinalIgnoreCase) ? item with { SourceDigest = digest } : item).ToArray();
+                var items = durableTask.Items.Select(saved => saved == item
+                    ? saved with { OutputPath = target, SourceDigest = digest } : saved).ToArray();
                 durableTask = durableTask with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
                 store.Save(durableTask);
             }
@@ -264,7 +266,13 @@ internal static class PhotoTaskRecovery
             process(file, number, cancellation, null));
         await recovered.RunWithProgressAsync(token, task.Operation, task.OutputDirectory, update =>
         {
-            if (update.Phase == "项目已完成") store.Save(Capture(durableTask, recovered));
+            current = update;
+            if (update.Phase == "项目已完成")
+            {
+                // Plan the next output from the latest committed results, not the startup snapshot.
+                durableTask = Capture(durableTask, recovered);
+                store.Save(durableTask);
+            }
             progress(update);
         });
         store.Save(Capture(durableTask, recovered));

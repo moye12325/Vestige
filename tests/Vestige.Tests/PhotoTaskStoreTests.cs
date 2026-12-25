@@ -96,6 +96,11 @@ public sealed class PhotoTaskStoreTests
         Assert.AreEqual(0, processed);
         Assert.AreEqual(1, batch.Succeeded);
         Assert.AreEqual(1, batch.Skipped);
+        Assert.AreEqual(0, batch.Failed, "Skipped source diagnostics are not failures.");
+        Assert.AreEqual(0, batch.Pending);
+        Assert.AreEqual(2, batch.GetSummary("导出", false).Total);
+        StringAssert.Contains(batch.Summary(false, false), "跳过 1 张");
+        Assert.IsFalse(batch.Summary(false, false).Contains("冲突", StringComparison.Ordinal));
         StringAssert.Contains(updated.Items.Single(item => item.FullPath == pendingPath).Error!, "发生变化");
         Assert.AreEqual(Path.Combine(ws.Root, "done.png"), updated.Items.Single(item => item.FullPath == completedPath).OutputPath);
     }

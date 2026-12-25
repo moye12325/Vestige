@@ -9,6 +9,7 @@ public partial class MainWindow
     private async void OnRecycleRejected(object sender, RoutedEventArgs e)
     {
         if (recycling || activeReviewFolder is not { } path) return;
+        CancelReviewSort();
         recycling = true;
         ClosePreview(restoreGrid: false);
         Workspace.IsEnabled = false;

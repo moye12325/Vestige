@@ -35,6 +35,8 @@ public partial class MainWindow
         settingReviewControls = true;
         activeReviewFolder = snapshot is null ? null : path;
         allPhotos = files;
+        reviewOrder = ReviewOrder.Path;
+        SortPicker.SelectedIndex = (int)reviewOrder;
         undo.Clear();
         decisions = snapshot?.Decisions ?? [];
         var position = snapshot?.Position;
@@ -79,8 +81,8 @@ public partial class MainWindow
 
     private void ShowFiltered(string? anchor, int fallbackPage, Stopwatch? opening = null)
     {
-        photos = filter == ReviewFilter.All ? allPhotos :
-            allPhotos.Where(file => GetDecision(file) == DecisionForFilter(filter)).ToArray();
+        photos = filter == ReviewFilter.All ? ReviewPhotos :
+            ReviewPhotos.Where(file => GetDecision(file) == DecisionForFilter(filter)).ToArray();
         if (photos.Length == 0)
         {
             pageRequest?.Cancel();
@@ -158,6 +160,7 @@ public partial class MainWindow
         EmptyOpenButton.IsEnabled = !recycling;
         RawModeCheckBox.IsEnabled = available;
         FilterPicker.IsEnabled = available;
+        SortPicker.IsEnabled = available && sortRequest is null && allPhotos.Length > 0;
         RowPicker.IsEnabled = available;
         ColumnPicker.IsEnabled = available;
         PhotoGrid.IsEnabled = available;
@@ -371,7 +374,7 @@ public partial class MainWindow
             return;
         }
         if (Keyboard.Modifiers != ModifierKeys.None || RawModeCheckBox.IsKeyboardFocusWithin || FilterPicker.IsKeyboardFocusWithin ||
-            RowPicker.IsKeyboardFocusWithin || ColumnPicker.IsKeyboardFocusWithin)
+            RowPicker.IsKeyboardFocusWithin || ColumnPicker.IsKeyboardFocusWithin || SortPicker.IsKeyboardFocusWithin)
             return;
 
         switch (e.Key)

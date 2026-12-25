@@ -39,6 +39,40 @@ internal sealed class KeptRawSample : IDisposable
 public sealed class KeptRawTests
 {
     [TestMethod]
+    public void PreserveFoldersSeparatesDuplicatesAndNeverWritesDuringReview()
+    {
+        using var sample = new KeptRawSample();
+        sample.Pair("a/day/img", [1, 2, 3]);
+        sample.Add("b/day/img.NEF", bytes: [4, 5, 6]);
+        Assert.AreEqual(0, sample.Prepare().ReadyCount);
+        var plan = KeptRawPlan.Prepare(sample.Root, sample.Photos, sample.Marks, sample.Output, preserveFolders: true);
+        Assert.AreEqual(2, plan.ReadyCount);
+        Assert.IsEmpty(Directory.GetFileSystemEntries(sample.Output));
+        Assert.IsTrue(plan.Copy(() => sample.Marks).All(r => r.Status == KeptRawResultStatus.Copied));
+        foreach (var entry in plan.Entries)
+        {
+            Assert.AreEqual(Path.Combine(sample.Output, entry.Raw!.Photo.RelativePath), entry.Target);
+            CollectionAssert.AreEqual(File.ReadAllBytes(entry.Raw.Photo.FullPath), File.ReadAllBytes(entry.Target!));
+        }
+        Assert.AreEqual(0, KeptRawPlan.Prepare(sample.Root, sample.Photos, sample.Marks, sample.Output, preserveFolders: true).ReadyCount);
+    }
+
+    [TestMethod]
+    public void PreserveFoldersRefusesLateTargetJpegAndOccupiedParent()
+    {
+        using var sample = new KeptRawSample();
+        sample.Pair("a/img");
+        sample.Pair("b/img");
+        var plan = KeptRawPlan.Prepare(sample.Root, sample.Photos, sample.Marks, sample.Output, preserveFolders: true);
+        Directory.CreateDirectory(Path.Combine(sample.Output, "a"));
+        File.WriteAllText(Path.Combine(sample.Output, "a", "img.JPG"), "old");
+        File.WriteAllText(Path.Combine(sample.Output, "b"), "not a folder");
+        Assert.AreEqual(2, plan.Copy(() => sample.Marks).Count(r => r.Status == KeptRawResultStatus.Failed));
+        Assert.AreEqual(0, KeptRawPlan.Prepare(sample.Root, sample.Photos, sample.Marks, sample.Output, preserveFolders: true).ReadyCount);
+        Assert.IsEmpty(Directory.GetFiles(sample.Output, "*.NEF", SearchOption.AllDirectories));
+    }
+
+    [TestMethod]
     public void StandaloneKeptRawIsVerifiedAndDoubleMarkedPairIsCopiedOnlyOnce()
     {
         using var sample = new KeptRawSample();

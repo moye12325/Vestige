@@ -45,6 +45,7 @@ public partial class KeptRawWindow : Window
     internal async Task ReviewAsync(string folder)
     {
         if (work != null) return;
+        bool preserveFolders = PreserveFolders.IsChecked == true;
         destination = folder;
         Destination.Text = folder;
         plan = null;
@@ -56,7 +57,7 @@ public partial class KeptRawWindow : Window
         {
             var (reviewed, space) = await Task.Run(() =>
             {
-                var prepared = KeptRawPlan.Prepare(root, photos, loadReview(), folder, token, windowKept);
+                var prepared = KeptRawPlan.Prepare(root, photos, loadReview(), folder, token, windowKept, preserveFolders);
                 return (prepared, CopySpace.ForRaw(prepared, token));
             }, token);
             token.ThrowIfCancellationRequested();
@@ -157,7 +158,7 @@ public partial class KeptRawWindow : Window
         using var request = new CancellationTokenSource();
         work = request;
         SpaceHint.DataContext = null;
-        ChooseButton.IsEnabled = RefreshButton.IsEnabled = ConfirmButton.IsEnabled = false;
+        PreserveFolders.IsEnabled = ChooseButton.IsEnabled = RefreshButton.IsEnabled = ConfirmButton.IsEnabled = false;
         CancelButton.Content = "取消操作";
         ProgressBar.Visibility = Visibility.Visible;
         ProgressBar.IsIndeterminate = true;
@@ -175,7 +176,7 @@ public partial class KeptRawWindow : Window
             work = null;
             ProgressBar.Visibility = Visibility.Collapsed;
             CancelButton.Content = "关闭";
-            ChooseButton.IsEnabled = RefreshButton.IsEnabled = true;
+            PreserveFolders.IsEnabled = ChooseButton.IsEnabled = RefreshButton.IsEnabled = true;
             ConfirmButton.IsEnabled = remaining > 0;
         }
     }

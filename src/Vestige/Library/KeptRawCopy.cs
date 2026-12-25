@@ -96,16 +96,19 @@ internal sealed partial class KeptRawPlan
     private static KeptRawResult VerificationFailure(KeptRawEntry entry, Exception error) =>
         new(entry, KeptRawResultStatus.Failed, "已发布的副本核对失败，重试不会补写或覆盖。" + error.Message, true);
 
-    private void PinPaths(KeptRawFiles paths, KeptRawEntry entry)
+    private void PinPaths(KeptRawFiles paths, KeptRawEntry entry, bool create = false)
     {
         if (paths.PinDirectory(Destination) != destinationId) throw new IOException("目标目录已变化，请重新选择。");
         paths.PinDirectory(Path.GetDirectoryName(entry.Image.FullPath)!);
+        var parent = PinTargetParent(paths, Destination, entry.Target!, create && entry.TargetParent == null);
+        if (parent == null || (entry.TargetParent != null && entry.TargetParent != parent))
+            throw new IOException("目标子目录已变化，请重新复查。");
     }
 
     private void CopyOne(KeptRawEntry entry, Func<ReviewSnapshot> loadReview, CancellationToken token, Action<long> progress)
     {
         using var paths = new KeptRawFiles();
-        PinPaths(paths, entry);
+        PinPaths(paths, entry, create: true);
         using var jpeg = entry.Jpeg == null ? null : OpenVerified(root, entry.Jpeg);
         using var raw = OpenVerified(root, entry.Raw!);
         CheckBeforeWrite();

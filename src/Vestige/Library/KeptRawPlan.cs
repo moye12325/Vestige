@@ -6,7 +6,8 @@ namespace Vestige.Library;
 internal enum KeptRawStatus { Ready, Missing, Ambiguous, Conflict, Blocked }
 
 internal sealed record KeptRawEntry(PhotoFile Image, KeptRawStatus Status, string Message,
-    Source? Jpeg = null, Source? Raw = null, string? Target = null, Decision RawDecision = Decision.Pending)
+    Source? Jpeg = null, Source? Raw = null, string? Target = null, Decision RawDecision = Decision.Pending,
+    FileId? TargetParent = null)
 {
     public bool Direct => RawFormats.Supports(Path.GetExtension(Image.FullPath));
 }
@@ -32,7 +33,8 @@ internal sealed partial class KeptRawPlan
             RawFormats.Supports(Path.GetExtension(image.FullPath)));
 
     public static KeptRawPlan Prepare(string folder, IReadOnlyList<PhotoFile> photos, ReviewSnapshot review,
-        string destination, CancellationToken token = default, IReadOnlySet<PhotoIdentity>? windowKept = null)
+        string destination, CancellationToken token = default, IReadOnlySet<PhotoIdentity>? windowKept = null,
+        bool preserveFolders = false)
     {
         token.ThrowIfCancellationRequested();
         string root = Path.GetFullPath(folder);
@@ -93,9 +95,9 @@ internal sealed partial class KeptRawPlan
                         }
                         var raw = Snapshot(root, image.FullPath);
                         if (raw.Photo != image) throw new IOException("RAW 身份已变化，请重新扫描。");
-                        entries.Add(CheckTarget(image, null, raw, Decision.Kept, destination, token));
+                        entries.Add(CheckTarget(image, null, raw, Decision.Kept, destination, preserveFolders, token));
                     }
-                    else entries.Add(Review(root, image, matches, review, catalog, destination, token));
+                    else entries.Add(Review(root, image, matches, review, catalog, destination, preserveFolders, token));
                 }
                 catch (Exception error) when (IsFileError(error))
                 {
@@ -131,7 +133,7 @@ internal sealed partial class KeptRawPlan
     }
 
     private static KeptRawEntry Review(string root, PhotoFile image, FileInfo[] matches, ReviewSnapshot review,
-        ILookup<string, PhotoFile> catalog, string destination, CancellationToken token)
+        ILookup<string, PhotoFile> catalog, string destination, bool preserveFolders, CancellationToken token)
     {
         var jpeg = Snapshot(root, image.FullPath);
         if (jpeg.Photo != image) return new(image, KeptRawStatus.Blocked, "JPG 身份已变化，请重新扫描。");
@@ -146,17 +148,41 @@ internal sealed partial class KeptRawPlan
             return new(image, KeptRawStatus.Blocked, "RAW 身份已变化，请重新扫描。", jpeg, raw);
         var mark = review.Decisions.GetValueOrDefault(PhotoIdentity.From(raw.Photo));
         if (mark == Decision.Rejected) return new(image, KeptRawStatus.Blocked, "RAW 已标记淘汰，请复查决定。", jpeg, raw);
-        return CheckTarget(image, jpeg, raw, mark, destination, token);
+        return CheckTarget(image, jpeg, raw, mark, destination, preserveFolders, token);
     }
 
     private static KeptRawEntry CheckTarget(PhotoFile image, Source? jpeg, Source raw, Decision mark,
-        string destination, CancellationToken token)
+        string destination, bool preserveFolders, CancellationToken token)
     {
-        string target = Path.Combine(destination, raw.Photo.Name);
-        if (Exists(target)) return new(image, KeptRawStatus.Conflict, "目标已存在，不覆盖。", jpeg, raw, target);
-        if (TargetJpeg(target, token) is { } other)
+        string target = Path.Combine(destination, preserveFolders ? raw.Photo.RelativePath : raw.Photo.Name);
+        using var pins = new KeptRawFiles();
+        var parent = PinTargetParent(pins, destination, target, create: false);
+        if (parent != null && Exists(target)) return new(image, KeptRawStatus.Conflict, "目标已存在，不覆盖。", jpeg, raw, target);
+        if (parent != null && TargetJpeg(target, token) is { } other)
             return new(image, KeptRawStatus.Conflict, PairWarning(other), jpeg, raw, target);
-        return new(image, KeptRawStatus.Ready, "待复制", jpeg, raw, target, mark);
+        return new(image, KeptRawStatus.Ready, "待复制", jpeg, raw, target, mark, parent);
+    }
+
+    // Destination itself is already pinned. Never traverse an unchecked intermediate directory.
+    private static FileId? PinTargetParent(KeptRawFiles pins, string destination, string target, bool create)
+    {
+        string relative = Path.GetRelativePath(destination, target);
+        if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith("..\\", StringComparison.Ordinal) ||
+            !string.Equals(Path.Combine(destination, relative), target, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("交接目标超出所选目录。");
+        string parent = destination;
+        var id = pins.PinDirectory(parent);
+        foreach (string part in Path.GetDirectoryName(relative)!.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            parent = Path.Combine(parent, part);
+            if (!Exists(parent))
+            {
+                if (!create) return null;
+                Directory.CreateDirectory(parent);
+            }
+            id = pins.PinDirectory(parent);
+        }
+        return id;
     }
 
     internal static void EnsureUnpairedTarget(string target, CancellationToken token)

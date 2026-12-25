@@ -190,6 +190,8 @@ public partial class MainWindow : Window
             ? new(new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath, includeRaw),
                 new(decisions))
             : null;
+        var previousUndo = previous != null && string.Equals(path, activeReviewFolder, StringComparison.OrdinalIgnoreCase)
+            ? undo.Reverse().ToArray() : [];
         FlushReviewPosition();
         CancelReviewSort();
         scanRequest?.Cancel();
@@ -265,8 +267,11 @@ public partial class MainWindow : Window
             FolderDetails.ToolTip = warning + requestedFolder;
             FolderDetails.Text = $"{warning}{result.Length:N0} 张 · RAW {pairs.RawCount:N0} 个{(includeRaw ? "（独立标记）" : "（未显示）")} · {folder}";
             StartReview(requestedFolder, result, snapshot, selectedImage, duration);
-            if (beforeScan > checkedPhotos.Count && snapshot != null)
-                SetReviewMessage($"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。");
+            foreach (var changes in previousUndo) undo.Push(changes);
+            string notice = beforeScan > checkedPhotos.Count && snapshot != null
+                ? $"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。" : "";
+            if (undo.TryPeek(out var latest)) notice += UndoWarning(latest);
+            if (notice.Length > 0) SetReviewMessage(notice);
             if (result.Length == 0)
                 EmptyMessage.Text = warning + (!includeRaw && pairs.RawCount > 0
                     ? $"发现 {pairs.RawCount:N0} 个 RAW，开启「审查 RAW」即可浏览并独立标记。"

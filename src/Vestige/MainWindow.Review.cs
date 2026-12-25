@@ -38,7 +38,6 @@ public partial class MainWindow
         allPhotos = files;
         reviewOrder = ReviewOrder.Path;
         SortPicker.SelectedIndex = (int)reviewOrder;
-        undo.Clear();
         decisions = snapshot?.Decisions ?? [];
         var position = snapshot?.Position;
         Rows = Math.Clamp(position?.Rows ?? 2, 1, 5);
@@ -332,12 +331,25 @@ public partial class MainWindow
 
     private void OnUndoClick(object sender, RoutedEventArgs e) => UndoMark();
 
+    private string UndoWarning(DecisionChange[] operation)
+    {
+        if (!includeRaw && operation.Any(c => RawFormats.Supports(Path.GetExtension(c.Photo.Path))))
+            return "最近标记包含隐藏的 RAW，请开启「审查 RAW」后再撤销。";
+        var available = allPhotos.Select(PhotoIdentity.From).ToHashSet();
+        return operation.All(c => available.Contains(c.Photo)) ? "" : "照片已缺失或身份发生变化，不能撤销这次标记。";
+    }
+
     private void UndoMark()
     {
         if (recycling || scanRequest is not null)
             return;
         if (!undo.TryPeek(out var operation))
             return;
+        if (UndoWarning(operation) is { Length: > 0 } warning)
+        {
+            SetReviewMessage(warning);
+            return;
+        }
         var reverse = operation.Select(change => change with { Before = change.After, After = change.Before }).ToArray();
         if (!SaveDecisions(reverse))
             return;

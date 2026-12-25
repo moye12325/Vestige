@@ -45,6 +45,44 @@ public sealed class ReviewUiTests
     }
 
     [TestMethod]
+    public void RawSwitchRetainsUndoButBlocksHiddenAndReplacedPhotos() => WithReview(async (window, workspace) =>
+    {
+        ReviewSortTests.Jpeg(workspace, "a.jpg", null);
+        SyntheticDng.Write(Path.Combine(workspace.Root, "z.dng"));
+        await Open(window, workspace.Root);
+        async Task Switch(bool on)
+        {
+            window.RawModeCheckBox.IsChecked = on;
+            window.RawModeCheckBox.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => Field<object?>(window, "scanRequest") is null);
+        }
+        Invoke(window, "Mark", Decision.Kept, null);
+        await Switch(true);
+        Assert.IsTrue(window.UndoButton.IsEnabled);
+        Invoke(window, "SelectPhotoInGrid", 1, false);
+        Invoke(window, "Mark", Decision.Kept, null);
+        await Switch(false);
+        StringAssert.Contains(window.ReviewMessage.Text, "审查 RAW");
+        Invoke(window, "UndoMark");
+        var store = new ReviewStore(workspace.DatabasePath);
+        Assert.HasCount(2, store.Load(workspace.Root).Decisions);
+        await Switch(true);
+        Invoke(window, "UndoMark");
+        Assert.HasCount(1, store.Load(workspace.Root).Decisions);
+        await Switch(false);
+        Invoke(window, "UndoMark");
+        Assert.IsEmpty(store.Load(workspace.Root).Decisions);
+        Invoke(window, "Mark", Decision.Rejected, null);
+        File.AppendAllText(Path.Combine(workspace.Root, "a.jpg"), "changed");
+        await Switch(true);
+        Invoke(window, "UndoMark");
+        StringAssert.Contains(window.ReviewMessage.Text, "变化");
+        Assert.HasCount(1, store.Load(workspace.Root).Decisions);
+        await Open(window, workspace.Root);
+        Assert.IsFalse(window.UndoButton.IsEnabled);
+    });
+
+    [TestMethod]
     public void PagesStayContiguousAfterSortReopenWheelAndDensityChanges() => WithReview(async (window, workspace) =>
     {
         for (int i = 0; i < 16; i++)

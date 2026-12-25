@@ -17,6 +17,38 @@ internal static partial class Program
         app.Resources = new ResourceDictionary { Source = new Uri("/Vestige;component/DefaultTheme.xaml", UriKind.Relative) };
     }
 
+    static void ArrangeGrid(MainWindow window)
+    {
+        var grid = window.PhotoGrid;
+        grid.Visibility = Visibility.Visible;
+        grid.Margin = new Thickness(0);
+        var dpi = VisualTreeHelper.GetDpi(grid);
+        var size = new Size(3 * (20 + 490 / dpi.DpiScaleX), 2 * (48 + 360 / dpi.DpiScaleY));
+        grid.Measure(size);
+        grid.Arrange(new Rect(size));
+    }
+
+    static async Task WaitForTiles(object[] tiles, Timing timing, long start, long returned)
+    {
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int remaining = 0;
+        void Complete(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != "Image" || --remaining != 0) return;
+            timing.Stop(start);
+            ready.SetResult();
+        }
+        foreach (var tile in tiles)
+        {
+            if (Property<BitmapSource?>(tile, "Image") != null) continue;
+            remaining++;
+            ((INotifyPropertyChanged)tile).PropertyChanged += Complete;
+        }
+        if (remaining == 0) timing.Stop(start, returned);
+        else await ready.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        foreach (var tile in tiles) ((INotifyPropertyChanged)tile).PropertyChanged -= Complete;
+    }
+
     static async Task Pages(PhotoFile[] files, string library, string work)
     {
         stage = "pages";
@@ -33,13 +65,7 @@ internal static partial class Program
             var window = new MainWindow(null, store, _ => throw new InvalidOperationException());
             try
             {
-                var grid = window.PhotoGrid;
-                grid.Visibility = Visibility.Visible;
-                grid.Margin = new Thickness(0);
-                var dpi = VisualTreeHelper.GetDpi(grid);
-                var size = new Size(3 * (20 + 490 / dpi.DpiScaleX), 2 * (48 + 360 / dpi.DpiScaleY));
-                grid.Measure(size);
-                grid.Arrange(new Rect(size));
+                ArrangeGrid(window);
                 var startReview = typeof(MainWindow).GetMethod("StartReview", Private)!;
                 var changePage = typeof(MainWindow).GetMethod("ChangePage", Private)!;
                 var decoder = Field<ImageThumbnails>(window, "thumbnails");
@@ -54,33 +80,17 @@ internal static partial class Program
                     if (direction == 0) Require(before.Count == 0);
                     else if (rapid) Require(!expected.Any(before.ContainsKey));
                     else Require(expected.All(before.ContainsKey));
-                    var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    int remaining = 0;
                     long start = Stopwatch.GetTimestamp();
                     if (direction == 0) startReview.Invoke(window, [library, files, snapshot, null, Stopwatch.StartNew()]);
                     else changePage.Invoke(window, [direction]);
                     // Cached pages can complete synchronously. Misses finish on this same dispatcher.
                     long returned = Stopwatch.GetTimestamp();
                     var tiles = Field<object[]>(window, "tiles");
-                    void Complete(object? sender, PropertyChangedEventArgs e)
-                    {
-                        if (e.PropertyName != "Image" || --remaining != 0) return;
-                        timing.Stop(start);
-                        ready.SetResult();
-                    }
-                    foreach (var tile in tiles)
-                    {
-                        if (Property<BitmapSource?>(tile, "Image") != null) continue;
-                        remaining++;
-                        ((INotifyPropertyChanged)tile).PropertyChanged += Complete;
-                    }
-                    if (remaining == 0) timing.Stop(start, returned);
-                    else await ready.Task.WaitAsync(TimeSpan.FromSeconds(60));
+                    await WaitForTiles(tiles, timing, start, returned);
                     Require(!window.IsVisible && Field<int>(window, "page") == page && tiles.Length == 6);
                     Require(Field<(int, int)>(window, "thumbnailSize") == (512, 384));
                     for (int i = 0; i < tiles.Length; i++)
                     {
-                        ((INotifyPropertyChanged)tiles[i]).PropertyChanged -= Complete;
                         var image = Property<BitmapSource?>(tiles[i], "Image");
                         Require(Property<PhotoFile>(tiles[i], "File") == expected[i] && image is { IsFrozen: true });
                         if (direction == 0 || rapid) continue;

@@ -28,8 +28,8 @@ internal static partial class Program
         {
             try
             {
-                Require(args is [] or ["synthetic"]);
-                await Run(args.Length == 1);
+                Require(args is [] or ["synthetic"] or ["review"]);
+                await Run(args.Length == 1, args is ["review"]);
                 result = 0;
             }
             catch { Console.WriteLine($"FAIL {stage}"); }
@@ -73,34 +73,36 @@ internal static partial class Program
         return Enumerable.Range(0, count).Select(i => files[(int)((long)i * (files.Length - 1) / (count - 1))]).ToArray();
     }
 
-    static async Task Run(bool synthetic)
+    static async Task Run(bool synthetic, bool reviewScale)
     {
         string work = DirectoryPath(Path.GetTempPath());
         Require(char.ToUpperInvariant(work[0]) != 'F' && Path.GetFileName(work).StartsWith("SpeedProof-", StringComparison.Ordinal)
             && AppContext.BaseDirectory.StartsWith(work + "\\", StringComparison.OrdinalIgnoreCase));
         string? source = Environment.GetEnvironmentVariable("SPEEDPROOF_SOURCE");
         Environment.SetEnvironmentVariable("SPEEDPROOF_SOURCE", null);
-        string origin = synthetic ? Fixtures(work) : DirectoryPath(source ?? "");
+        int count = reviewScale ? ReviewCount : Count;
+        string origin = synthetic ? Fixtures(work, reviewScale, count) : DirectoryPath(source ?? "");
         Require(synthetic || char.ToUpperInvariant(origin[0]) != char.ToUpperInvariant(work[0]));
         stage = "scan";
         var inventory = FolderCatalog.Read(origin, default).Where(f => RawFileAssociations.IsJpeg(Path.GetExtension(f.Name))).ToArray();
         stage = "sample";
-        var selected = Sample(inventory, Count);
+        var selected = Sample(inventory, count);
         string library = Directory.CreateDirectory(Path.Combine(work, "copies")).FullName;
-        for (int i = 0; i < Count; i++)
+        for (int i = 0; i < count; i++)
         {
             using var input = Read(origin, selected[i]);
-            using var output = File.Open(Path.Combine(library, $"{i:D3}.jpg"), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            using var output = File.Open(Path.Combine(library, $"{i:D4}.jpg"), FileMode.CreateNew, FileAccess.Write, FileShare.None);
             input.CopyTo(output);
             Require(output.Length == selected[i].Length);
         }
         var files = FolderCatalog.Read(library, default);
-        Require(files.Length == Count && files.Select((f, i) => f.Name == $"{i:D3}.jpg" && f.Length == selected[i].Length).All(ok => ok));
+        Require(files.Length == count && files.Select((f, i) => f.Name == $"{i:D4}.jpg" && f.Length == selected[i].Length).All(ok => ok));
         var digests = files.Select(f => Hash(library, f)).ToArray();
-        Console.WriteLine($"PASS sample jpeg={inventory.Length} count={Count}");
+        Console.WriteLine($"PASS sample jpeg={inventory.Length} count={count}");
         try
         {
-            await Benchmark(files, library, work);
+            if (reviewScale) await ReviewScale(files, library, work);
+            else await Benchmark(files, library, work);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Collect();
             Memory("collected");
@@ -109,23 +111,23 @@ internal static partial class Program
         {
             string previous = stage;
             stage = "integrity";
-            Require(Directory.GetFileSystemEntries(library).Length == Count);
-            for (int i = 0; i < Count; i++)
+            Require(Directory.GetFileSystemEntries(library).Length == count);
+            for (int i = 0; i < count; i++)
             {
                 Require(digests[i].SequenceEqual(Hash(library, files[i])));
                 Require(digests[i].SequenceEqual(Hash(origin, selected[i])));
             }
-            Console.WriteLine($"PASS integrity count={Count}");
+            Console.WriteLine($"PASS integrity count={count}");
             stage = previous;
         }
     }
 
-    static string Fixtures(string work)
+    static string Fixtures(string work, bool reviewScale, int count)
     {
         string dir = Directory.CreateDirectory(Path.Combine(work, "fixtures")).FullName;
-        const int w = 2048, h = 1360;
+        int w = reviewScale ? 640 : 2048, h = reviewScale ? 426 : 1360;
         byte[] pixels = new byte[w * h * 3];
-        for (int n = 0; n < Count; n++)
+        for (int n = 0; n < count; n++)
         {
             for (int i = 0; i < w * h; i++)
             {
@@ -135,9 +137,16 @@ internal static partial class Program
             }
             var metadata = new BitmapMetadata("jpg");
             metadata.SetQuery("/app1/ifd/{ushort=274}", (ushort)(1 + n % 8));
+            if (reviewScale && n < count - 1)
+            {
+                // Two cameras per second; the second block in path order shoots first. Last file has no time.
+                var stamp = new DateTime(2026, 1, 1).AddSeconds(n % PerCamera);
+                metadata.SetQuery("/app1/ifd/exif/{ushort=36867}", stamp.ToString("yyyy:MM:dd HH:mm:ss"));
+                metadata.SetQuery("/app1/ifd/exif/{ushort=37521}", n < PerCamera ? "8" : "2");
+            }
             var encoder = new JpegBitmapEncoder { QualityLevel = 90 };
             encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr24, null, pixels, w * 3), null, metadata, null));
-            using var output = File.Open(Path.Combine(dir, $"{n:D3}.jpg"), FileMode.CreateNew, FileAccess.Write);
+            using var output = File.Open(Path.Combine(dir, $"{n:D4}.jpg"), FileMode.CreateNew, FileAccess.Write);
             encoder.Save(output);
         }
         return dir;

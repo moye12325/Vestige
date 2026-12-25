@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -103,6 +104,37 @@ public sealed class DevelopWindowTests
         }
     });
 
+    [STATestMethod]
+    public void FramingSecondRawExportPreservesPixelsAndSourceChain() => WithEditor(async (window, source, _) =>
+    {
+        var hash = SHA256.HashData(File.ReadAllBytes(source.FullPath));
+        var library = ProcessedLibrary.Local;
+        window.ExportButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Ready(window);
+        var first = library.Search(source.FullPath, ProcessedKind.Develop).Single().OutputPath;
+        window.Exposure.Value = 40;
+        await Ready(window);
+        window.ExportButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.IsTrue(window.Adjustments.IsEnabled);
+        window.Exposure.Value = -40;
+        await Ready(window);
+        var second = library.Search(source.FullPath, ProcessedKind.Develop).Single(x => x.OutputPath != first).OutputPath;
+        CollectionAssert.AreNotEqual(File.ReadAllBytes(first), File.ReadAllBytes(second));
+        await WithFrame(window, async frame =>
+        {
+            Assert.AreEqual(second, frame.FileLabel.ToolTip);
+            Assert.AreEqual(Path.GetFileName(second), frame.FileLabel.Text);
+            frame.SaveOne.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; !frame.SaveActions.IsEnabled && i < 500; i++) await Task.Delay(10);
+            Assert.IsTrue(frame.RevealFolder.IsVisible, frame.SaveStatus.Text);
+            var result = library.Search(null, ProcessedKind.Frame).Single();
+            Assert.AreEqual(source.FullPath, result.SourcePath);
+            Assert.AreEqual(second, result.InputPath);
+            LosslessExportTests.AssertFramedRgb48(second, result.OutputPath, frame.BorderSlider.Value);
+        });
+        CollectionAssert.AreEqual(hash, SHA256.HashData(File.ReadAllBytes(source.FullPath)));
+    }, raw: true);
+
     private static async Task WithFrame(DevelopWindow window, Func<FrameWindow, Task> check)
     {
         // The modal dialog pumps the dispatcher's queue until we close it.
@@ -127,7 +159,7 @@ public sealed class DevelopWindowTests
         Assert.IsTrue(window.ExportButton.IsEnabled, window.Status.Text);
     }
 
-    private static void WithEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check)
+    private static void WithEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check, bool raw = false)
     {
         using var ws = new TestWorkspace();
         var library = ProcessedLibrary.Local;
@@ -142,6 +174,11 @@ public sealed class DevelopWindowTests
                 ProcessedLibrary.Local = new(ws.DatabasePath);
                 ProcessedLibrarySettings.Local = new(Path.Combine(ws.Root, "settings.json"), Path.Combine(ws.Root, "outputs"));
                 var source = FramingTests.Sample(ws, ramp: true);
+                if (raw)
+                {
+                    SyntheticDng.Write(Path.ChangeExtension(source.FullPath, ".dng"));
+                    source = PhotoSelection.RawForDevelop(source);
+                }
                 window = new DevelopWindow(source) { ShowActivated = false, ShowInTaskbar = false,
                     WindowStartupLocation = WindowStartupLocation.Manual, Left = -12000, Top = -12000 };
                 window.Show();

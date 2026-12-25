@@ -265,6 +265,8 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter "FullyQ
 dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 ```
 
+验证（2026-12-25，开发版未发布）：`FramingSecondRawExportPreservesPixelsAndSourceChain` 经实际按钮连续保存两版，第二次写入期间继续改曝光，装裱读取索引中的第二版而非当前预览。校验装裱记录的原片、输入与输出路径，`AssertFramedRgb48` 逐字节比较完整矩形照片区域，原始合成 DNG 的 SHA-256 不变。以上 Release 专项 46 通过、0 失败、0 跳过；全量 1035 通过、0 失败、1 跳过（`ReparseFileAndAncestorAreRejectedWithoutNativeCalls`）。NU1900：NuGet 漏洞数据请求 SSL 失败。此结果不替代多品牌实机验收。
+
 ### Task 12：按价值拆分选片和装裱候选
 
 - [ ] 为 EXIF 拍摄时间排序先定义无 EXIF、时区缺失、同一时间和多机位文件名冲突的排序规则，再实现与测试。

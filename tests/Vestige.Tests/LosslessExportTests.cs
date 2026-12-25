@@ -21,6 +21,19 @@ public sealed class LosslessExportTests
         return pixels;
     }
 
+    internal static void AssertFramedRgb48(string developed, string framed, double borderPercent)
+    {
+        var before = Read(developed);
+        var after = Read(framed);
+        Assert.AreEqual(PixelFormats.Rgb48, before.Format);
+        Assert.AreEqual(PixelFormats.Rgb48, after.Format);
+        int width = before.PixelWidth, height = before.PixelHeight;
+        int border = (int)Math.Round(Math.Min(width, height) * borderPercent / 100);
+        Assert.AreEqual(width + 2 * border, after.PixelWidth);
+        var subject = new CroppedBitmap(after, new System.Windows.Int32Rect(border, border, width, height));
+        CollectionAssert.AreEqual(Pixels(before, PixelFormats.Rgb48), Pixels(subject, PixelFormats.Rgb48));
+    }
+
     [TestMethod]
     public async Task NeutralJpegPngIsPixelExactOrientedAndRepeatable()
     {

@@ -168,6 +168,9 @@
                                 Style="{StaticResource WorkspaceButton}" Click="OnClearChecks" Visibility="Collapsed" />
                     </StackPanel>
                 </DockPanel>
+                <TextBlock x:Name="ReviewShortcuts" Margin="0,5,0,0" FontSize="12" Foreground="{StaticResource Muted}"
+                           TextWrapping="Wrap" Visibility="Collapsed"
+                           Text="网格快捷键：方向键定位 · 空格勾选 · Enter 看大图 · 勾选两张按 C 对比 · Page Up / Page Down 翻页 · Ctrl+Z 撤销" />
                 <TextBlock x:Name="ReviewMessage" Margin="0,4,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Visibility="Collapsed"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="#FF9F99"

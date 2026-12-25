@@ -19,6 +19,7 @@ public partial class MainWindow
     private void UpdatePhotoshopControls()
     {
         var target = EditorTarget;
+        UpdateWorkflowHint(target);
         PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = PhotoshopHandoff.JpegTarget(target) != null;
         DevelopToolbarButton.IsEnabled = PhotoSelection.CanDevelop(target);
         DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = PhotoSelection.CanDevelop(target);

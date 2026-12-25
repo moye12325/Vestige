@@ -111,6 +111,57 @@ public sealed class ReviewScopeTests
         });
     }
 
+    [STATestMethod]
+    public void NextActionTracksCurrentDecisionAndRealEditorTargetRatherThanGlobalProgress()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            StringAssert.Contains(window.NextAction.Text, "P 保留");
+            Click(window.KeepButton);
+            // Auto-advance lands on a pending photo; the previous decision is not a reason to edit this one.
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_01.jpg");
+            StringAssert.Contains(window.NextAction.Text, "P 保留");
+            window.PhotoGrid.SelectedIndex = 0;
+            StringAssert.Contains(window.NextAction.Text, "调色");
+            StringAssert.Contains(window.NextAction.Text, "装裱");
+            StringAssert.Contains(window.NextAction.Text, "Ctrl+S");
+            Check(window, 0);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Pending;
+            StringAssert.Contains(window.FocusLabel.Text, "DSC_01.jpg");
+            StringAssert.Contains(window.NextAction.Text, "勾选");
+            StringAssert.Contains(window.NextAction.Text, "DSC_00.jpg");
+            StringAssert.Contains(window.DevelopButton.Header.ToString()!, "DSC__00.jpg");
+            Check(window, 0);
+            StringAssert.Contains(window.NextAction.Text, "C 对比");
+            Assert.IsFalse(window.DevelopToolbarButton.IsEnabled);
+            Check(window, 1);
+            StringAssert.Contains(window.NextAction.Text, "批量标记");
+            Click(window.ClearChecksButton);
+            StringAssert.Contains(window.NextAction.Text, "P 保留");
+            Click(window.RejectButton);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Rejected;
+            StringAssert.Contains(window.NextAction.Text, "复查淘汰项");
+        });
+    }
+
+    [STATestMethod]
+    public void ReviewShortcutGuideIsVisibleWithGridAndDoesNotInviteMarkingEmptyResults()
+    {
+        WithReview((window, store, root, files) =>
+        {
+            var guide = window.FindName("ReviewShortcuts") as TextBlock;
+            Assert.IsNotNull(guide);
+            Assert.IsTrue(guide.IsVisible);
+            foreach (string key in new[] { "方向键", "空格", "Enter", "C", "Ctrl+Z", "Page Up", "Page Down" })
+                StringAssert.Contains(guide.Text, key);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Kept;
+            Assert.IsFalse(guide.IsVisible);
+            Click(window.ShowAllButton);
+            Assert.IsTrue(guide.IsVisible);
+        });
+    }
+
+
     private static void WithReview(Action<MainWindow, ReviewStore, string, PhotoIdentity[]> test)
     {
         using var workspace = new TestWorkspace();

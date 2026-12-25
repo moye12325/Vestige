@@ -59,7 +59,7 @@
 - [x] [#68](https://github.com/moye12325/Vestige/issues/68) P1 · 支持明确保留的独立 RAW；说明范围、去重、保留冲突和原片保护。
 - [x] [#69](https://github.com/moye12325/Vestige/issues/69) P1 · 保留跨筛选勾选，执行前明确范围或阻止隐藏目标，支持返回和取消。
 - [x] [#70](https://github.com/moye12325/Vestige/issues/70) P1 · 明确当前修改未导出、装裱使用上次副本；沿用实际落盘路径，不重复渲染。
-- [x] [#71](https://github.com/moye12325/Vestige/issues/71) P2 · 可按相对目录安全交接；不覆盖、不越界，预览与结果一致。
+- [x] [#71](https://github.com/moye12325/Vestige/issues/71) P2 · 可按相对目录安全交接；切换布局时锁定复制并重算清单，不覆盖、不越界，预览与结果一致。
 - [x] [#72](https://github.com/moye12325/Vestige/issues/72) P2 · 显示可辨来源与完整路径提示，切图同步刷新。
 - [x] [#73](https://github.com/moye12325/Vestige/issues/73) P2 · 单张重复按快捷键前进，重复点击按钮不跳；不增加撤销，批量和对比不误跳。
 
@@ -134,6 +134,7 @@
 | 2026-12-26 | #73 单张重复标记等 20 通过。 [走查与回归](docs/验收/拍摄后操作走查.md) | 核对 [PR #74](https://github.com/moye12325/Vestige/pull/74) 的 #64–#73 全量回归和 CI。 |
 | 2026-12-26 | #73 [全量检查](https://github.com/moye12325/Vestige/actions/runs/51830991897)及本地均发现重复点击保留按钮误跳。 | 区分快捷键与按钮，保留原有焦点断言，重跑全量。 |
 | 2026-12-26 | #73 键盘与按钮分开验证，[审片和 UX 专项](docs/验收/拍摄后操作走查.md) 26 通过。 | 重跑全量与 CI。 |
+| 2026-12-26 | #71 [窗口复查和交接专项](docs/验收/拍摄后操作走查.md) 68 通过，切换布局前后 1 → 3 份，确认前无落盘。 | 重跑全量与 CI。 |
 
 ## 已交付能力与历史验收
 

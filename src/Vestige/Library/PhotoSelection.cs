@@ -20,7 +20,8 @@ internal static class PhotoSelection
         if (pair.MatchedRawPath is not { } path)
             throw new FileNotFoundException("未找到同目录同名 RAW。可用「文件 → 选择 RAW 调色」从其他位置打开。");
         var info = new FileInfo(path);
-        return new(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
+        var relative = Path.Combine(Path.GetDirectoryName(photo.RelativePath) ?? "", info.Name);
+        return new(relative, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
     }
 
     public static bool CanDevelop(PhotoFile? photo) => photo != null &&

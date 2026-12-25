@@ -14,6 +14,28 @@ namespace Vestige.Tests;
 public sealed class DevelopWindowTests
 {
     [STATestMethod]
+    public void SourceLabelTracksSameNamedPhotosAndPairedRawInNestedFolders() => WithEditor(async (_, source, ws) =>
+    {
+        var first = FramingTests.Sample(ws, Path.Combine("100CAM", "frame.JPG"));
+        var second = FramingTests.Sample(ws, Path.Combine("101CAM", "frame.JPG"));
+        var editor = new DevelopWindow(first, [first, second]) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        try
+        {
+            editor.Show();
+            await Ready(editor);
+            StringAssert.Contains(editor.PhotoLabel.Text, first.RelativePath);
+            Assert.AreEqual(first.FullPath, editor.PhotoLabel.ToolTip);
+            editor.NextDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Ready(editor);
+            StringAssert.Contains(editor.PhotoLabel.Text, second.RelativePath);
+            Assert.AreEqual(second.FullPath, editor.PhotoLabel.ToolTip);
+            SyntheticDng.Write(Path.ChangeExtension(second.FullPath, ".dng"));
+            Assert.AreEqual(Path.ChangeExtension(second.RelativePath, ".dng"), PhotoSelection.RawForDevelop(second).RelativePath);
+        }
+        finally { editor.Close(); }
+    });
+
+    [STATestMethod]
     public void FrameActionIdentifiesLastCopyUntilSettingsMatchAgain() => WithEditor(async (window, _, ws) =>
     {
         var save = window.ExportAsync();

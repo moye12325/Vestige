@@ -135,7 +135,8 @@ public partial class DevelopWindow
         RefreshHistory();
         CameraInfo.Text = "";
         Red.Points = Green.Points = Blue.Points = new();
-        PhotoLabel.Text = file.Name;
+        PhotoLabel.Text = file.RelativePath;
+        PhotoLabel.ToolTip = file.FullPath;
         Display();
         Status.Text = "正在准备预览…";
         RefreshFilmstrip();

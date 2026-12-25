@@ -57,7 +57,8 @@ public partial class DevelopWindow : Window
                 HistogramPanel.IsExpanded = e.NewSize.Height >= fullPanelHeight;
         };
         DpiChanged += (_, _) => PositionDetail();
-        PhotoLabel.Text = file.Name;
+        PhotoLabel.Text = file.RelativePath;
+        PhotoLabel.ToolTip = file.FullPath;
         Closed += (_, _) =>
         {
             closed = true;
@@ -552,7 +553,7 @@ public partial class DevelopWindow : Window
         BlackPixels.Text = WhitePixels.Text = string.Empty;
         UpdateOverlay();
         if (proof == null) return;
-        PhotoLabel.Text = $"{file.Name}    ·    {Dimensions(comparing ? new() : session.Current.Crop)}";
+        PhotoLabel.Text = $"{file.RelativePath}    ·    {Dimensions(comparing ? new() : session.Current.Crop)}";
         var hist = proof.Histogram;
         double total = (double)proof.Image.PixelWidth * proof.Image.PixelHeight;
         string Percent(int count) => count == 0 ? "0%" : count / total < .0001 ? "<0.01%" : $"{100 * count / total:0.##}%";

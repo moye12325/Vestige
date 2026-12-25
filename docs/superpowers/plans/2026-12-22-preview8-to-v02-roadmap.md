@@ -171,7 +171,7 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 - [x] [#69](https://github.com/moye12325/Vestige/issues/69) P1 · 保留跨筛选勾选，执行前明确范围或阻止隐藏目标，支持返回和取消。
 - [x] [#70](https://github.com/moye12325/Vestige/issues/70) P1 · 明确当前修改未导出、装裱使用上次副本；沿用实际落盘路径，不重复渲染。
 - [x] [#71](https://github.com/moye12325/Vestige/issues/71) P2 · 可按相对目录安全交接；不覆盖、不越界，预览与结果一致。
-- [ ] [#72](https://github.com/moye12325/Vestige/issues/72) P2 · 显示可辨来源与完整路径提示，切图同步刷新。
+- [x] [#72](https://github.com/moye12325/Vestige/issues/72) P2 · 显示可辨来源与完整路径提示，切图同步刷新。
 - [ ] [#73](https://github.com/moye12325/Vestige/issues/73) P2 · 单张重复标记连续前进，不重复写入、不增加撤销；批量和对比不误跳。
 
 ### 隔离备份与路径迁移（#18）

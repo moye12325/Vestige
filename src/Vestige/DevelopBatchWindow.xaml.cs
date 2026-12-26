@@ -25,6 +25,9 @@ public partial class DevelopBatchWindow : Window
     private readonly Dictionary<string, string> plannedOutputs = new(StringComparer.OrdinalIgnoreCase);
     private string? taskId;
     private string? taskPayload;
+    internal sealed record Publication(FileInfo File, DevelopSettings Settings, string? Warning);
+    internal bool SourceRequested { get; private set; }
+    internal Publication? SourceOutput { get; private set; }
     internal HashSet<PhotoFile> Synced { get; } = [];
 
     internal DevelopBatchWindow(DevelopArchive archive, PhotoFile source, DevelopSettings settings,
@@ -102,7 +105,12 @@ public partial class DevelopBatchWindow : Window
             bool jpeg = JpegOutput.IsChecked == true;
             if (activeSync && groups == 0) return;
             var selected = Targets.SelectedItems.Cast<PhotoFile>().ToList();
-            if (!activeSync && IncludeSource.IsChecked == true) selected.Insert(0, source);
+            if (!activeSync && IncludeSource.IsChecked == true)
+            {
+                selected.Insert(0, source);
+                SourceRequested = true;
+                SourceOutput = null;
+            }
             if (selected.Count == 0) return;
             activeDirectory = directory;
             taskId = Guid.NewGuid().ToString("N");
@@ -137,8 +145,16 @@ public partial class DevelopBatchWindow : Window
                             Report.Text = $"{stage}   {Progress.Value + 1} / {Progress.Maximum}    {photo.Name}";
                     });
                 string? warning = null;
+                void Published(string path, DevelopSettings edit)
+                {
+                    // Snapshot this item now, not after later items or a retry of the batch.
+                    var info = new FileInfo(path);
+                    info.Refresh();
+                    SourceOutput = new(info, edit, warning);
+                }
                 var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true,
-                    warning: message => warning = message, progress: stageProgress.Report, preferredOutputPath: target);
+                    warning: message => warning = message, progress: stageProgress.Report, preferredOutputPath: target,
+                    published: photo == source ? Published : null);
                 return new BatchOutput(result, warning);
             });
             PersistTask();

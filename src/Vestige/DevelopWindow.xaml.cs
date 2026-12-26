@@ -19,7 +19,6 @@ public partial class DevelopWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? render;
     private readonly SinglePhotoSave single;
-    private DevelopSettings? exportedSettings;
     private bool syncing, closed;
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
@@ -149,8 +148,10 @@ public partial class DevelopWindow : Window
         ShowMask.IsEnabled = enabled && Compare.IsChecked != true;
         FrameSaved.Visibility = SavedPath == null ? Visibility.Collapsed : Visibility.Visible;
         FrameSaved.ToolTip = SavedPath;
-        bool stale = SavedPath != null && session.Current != exportedSettings;
-        FrameSaved.Content = stale ? "装裱上次副本" : "直接去装裱";
+        bool stale = SavedPath != null && session.Current != currentPhoto.ExportedSettings;
+        FrameSaved.Content = currentPhoto.FromBatch
+            ? (stale ? "装裱上次批量副本" : "装裱批量副本")
+            : (stale ? "装裱上次副本" : "直接去装裱");
         if (SavedPath != null)
             SaveStatus.Text = (stale ? "当前修改尚未导出 · 上次副本：" : "") + single.SavedMessage;
         ChooseFolder.IsEnabled = JpegOutput.IsEnabled = !single.Running;
@@ -653,11 +654,11 @@ public partial class DevelopWindow : Window
 
     private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
 
-    internal string? SavedPath => exportedSettings != null ? single.SavedFile?.FullName : null;
+    internal string? SavedPath => currentPhoto.ExportedSettings != null ? single.SavedFile?.FullName : null;
 
     private void OnFrameSaved(object sender, RoutedEventArgs e)
     {
-        if (exportedSettings == null || single.SavedFile is not { } info) return;
+        if (currentPhoto.ExportedSettings == null || single.SavedFile is not { } info) return;
         PhotoFile input;
         try
         {
@@ -668,10 +669,13 @@ public partial class DevelopWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            exportedSettings = null;
+            currentPhoto.ExportedSettings = null;
+            var feedback = currentPhoto.Save;
+            feedback.File = null;
+            feedback.Message = $"无法装裱，请检查成片或重新保存 · {ex.Message}";
+            feedback.Tooltip = $"{info.FullName}\n{feedback.Message}";
+            single.Show(feedback);
             UpdateButtons();
-            SaveStatus.Text = $"无法装裱，请检查成片或重新保存 · {ex.Message}；{SaveStatus.Text}";
-            SaveStatus.ToolTip = $"{info.FullName}\n{SaveStatus.Text}";
             return;
         }
         new FrameWindow(developed: input) { Owner = this }.ShowDialog();
@@ -686,7 +690,8 @@ public partial class DevelopWindow : Window
         var digest = sourceDigest;
         int width = sourceWidth, height = sourceHeight;
         string name = path == null ? DevelopExport.Name(photo, JpegOutput.IsChecked == true) : Path.GetFileName(path);
-        exportedSettings = settings;
+        currentPhoto.FromBatch = false;
+        currentPhoto.ExportedSettings = settings;
         return single.RunAsync(single.Folder, name, (target, token) => decoder != null
             ? DevelopExport.SaveRawAsync(decoder, settings, target, width, height, token)
             : DevelopExport.SaveAsync(photo, settings, target, token, digest), Dimensions(settings.Crop), path, photo.FullPath, ProcessedKind.Develop);

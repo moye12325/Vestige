@@ -1,16 +1,16 @@
 # Vestige
 
-文档更新：2026-12-25。当前预览版：[v0.1.0-preview.8](docs/releases/v0.1.0-preview.8.md)；实拍 RAW 与干净 Windows 验收尚未完成。
+文档更新：2026-12-26。当前预览版：[v0.1.0-preview.9](docs/releases/v0.1.0-preview.9.md)；实拍 RAW 与干净 Windows 验收尚未完成。
 
 Vestige 是面向 Windows x64 的本地选片工具，采用 .NET 10、WPF 和 SQLite。
 
 现有普通图片审片功能继续保留：JPG/JPEG、PNG、BMP、GIF、TIFF 的网格浏览，单张或批量标记待定／保留／淘汰，撤销、状态筛选、关闭后继续，以及单图和双图对比、100% 查看。GIF 和多页 TIFF 分别显示首帧和首页。
 
-**[Vestige v0.1.0-preview.8](docs/releases/v0.1.0-preview.8.md)** 汇总当前预览能力及本轮导入和任务恢复修复。调色、RAW 显影、装裱和签名工作区属于实验能力。
+**[Vestige v0.1.0-preview.9](docs/releases/v0.1.0-preview.9.md)** 改进拍摄后的审片、导出与装裱流程。调色、RAW 显影、装裱和签名工作区属于实验能力。
 
-**[使用手册](docs/使用手册.md)** 随开发版内置，按 `F1` 离线查阅。下文介绍当前开发分支；发行版范围与已知限制见对应版本说明。
+**[使用手册](docs/使用手册.md)** 随应用内置，按 `F1` 离线查阅。发行版范围与已知限制见对应版本说明。
 
-**开发版，尚未发布：** JPEG 拍摄时间排序、单张调色保存后「直接去装裱」、审片范围与配对提示改进、备份冲突统计修正，以及[批量任务取消、续做和索引警告](docs/验收/长任务进度与续做.md)的改进不在 Preview.8 安装包内。当前进度见 [TODO](TODO.md)。
+**本版新增：** JPEG 拍摄时间排序、单张调色保存后「直接去装裱」、审片范围与配对提示改进、备份冲突统计修正，以及[批量任务取消、续做和索引警告](docs/验收/长任务进度与续做.md)的改进。切图后导出反馈按照片隔离，装裱使用当前图最近成功导出的单张或批量副本。当前进度见 [TODO](TODO.md)。
 
 **画质与原片保护**  编辑只保存调整记录。生成成片时从原文件全尺寸渲染，另存新文件，默认 PNG 无损编码。裁切、调色和色彩转换会按设置改变画面。请保留原片、配方和独立备份。
 
@@ -22,7 +22,7 @@ Vestige 是面向 Windows x64 的本地选片工具，采用 .NET 10、WPF 和 S
 
 整卡导入和保留 RAW 交接会估算新增容量。复制时发现磁盘已满，本轮暂停新增写入，分别列出失败项和尚未写入的项目，继续核对已有文件。释放空间后可手动重试。导入未完成时请勿拔卡。
 
-用「打开文件夹」或 Ctrl+O 选择照片目录。Windows 文件夹选择器只显示子文件夹，进入目标目录后点「选择文件夹」即可。也可用「打开图片」或 Ctrl+Shift+O 打开一张图片并定位到其所在文件夹。应用递归扫描子目录，跳过目录链接，默认按相对路径稳定排序。开发版（未发布）还可在审片底部选择 JPEG 拍摄时间最早或最新优先，详见[使用手册](docs/使用手册.md#审片与比较)。
+用「打开文件夹」或 Ctrl+O 选择照片目录。Windows 文件夹选择器只显示子文件夹，进入目标目录后点「选择文件夹」即可。也可用「打开图片」或 Ctrl+Shift+O 打开一张图片并定位到其所在文件夹。应用递归扫描子目录，跳过目录链接，默认按相对路径稳定排序。还可在审片底部选择 JPEG 拍摄时间最早或最新优先，详见[使用手册](docs/使用手册.md#审片与比较)。
 
 「审查 RAW」对首次打开的文件夹默认关闭，设置按文件夹持久化。关闭时只浏览受支持的非 RAW 图片，不打开注册表识别的 RAW，也不提取其内嵌预览。开启后，识别的 RAW 各自成为独立审片项，**包括只有 RAW 的照片**；同一组 JPG 和 RAW 分别显示、分别保存决定。关闭再开启不会把 JPG 的决定复制给 RAW，标记 JPG 本身不会触发关联 RAW 的解码。
 
@@ -82,9 +82,9 @@ RAW-only 和 PNG 等其他受支持图片的淘汰项可以单独确认后移入
 
 ## 下载与开发
 
-当前预览版 `v0.1.0-preview.8` 的下载入口为 [GitHub Releases](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.8)，请下载 `Vestige-v0.1.0-preview.8-win-x64.zip` 和同名 `.sha256`。发布范围及限制见[发行说明](docs/releases/v0.1.0-preview.8.md)。
+当前预览版 `v0.1.0-preview.9` 的下载入口为 [GitHub Releases](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9)，请下载 `Vestige-v0.1.0-preview.9-win-x64.zip` 和同名 `.sha256`。发布范围及限制见[发行说明](docs/releases/v0.1.0-preview.9.md)。
 
-**便携包运行环境：** Windows x64，完整解压后直接运行 `Vestige.exe`。Preview.8 随包提供 .NET 运行时和 RAW 所需的官方 Microsoft Visual C++ x64 CRT。不要只复制 EXE，也不要从系统目录补 DLL。CRT 来自 GitHub runner 的 Visual Studio 官方 REDIST 目录，构建时核对 Microsoft 签名和 x64 架构，文件版本与 SHA-256 保存在包内 `vc-runtime-manifest.json`。从源码开发 RAW 功能仍需本机具有兼容的 Visual C++ 运行库。
+**便携包运行环境：** Windows x64，完整解压后直接运行 `Vestige.exe`。Preview.9 随包提供 .NET 运行时和 RAW 所需的官方 Microsoft Visual C++ x64 CRT。不要只复制 EXE，也不要从系统目录补 DLL。CRT 来自 GitHub runner 的 Visual Studio 官方 REDIST 目录，构建时核对 Microsoft 签名和 x64 架构，文件版本与 SHA-256 保存在包内 `vc-runtime-manifest.json`。从源码开发 RAW 功能仍需本机具有兼容的 Visual C++ 运行库。
 
 在 Windows 安装 .NET 10 SDK：
 
@@ -106,7 +106,7 @@ Windows workflow 在 PR/main 构建、手动打包和标签发布前运行测试
 
 已用实拍副本做过[审片与交接](docs/实拍审片验收.md)、[装裱导出](docs/实拍装裱验收.md)和[性能抽样](docs/实拍性能验收.md)。多机型与压缩变体、色彩、长时内存、物理读卡器、外部软件及干净 Windows 仍需验证。recycle-only 回收路径已通过包含约 1 TB 文件保留场景的测试，不作真实使用性能承诺。
 
-Vestige 自身代码采用 [MIT License](LICENSE)，并随 Windows publish 包在根目录提供 `LICENSE`。RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含的 LibRaw 202502 快照另有 LGPL 2.1／CDDL 1.0 双许可。本项目对该 LibRaw 组件选择 CDDL 1.0 分发路径；第三方组件继续按各自许可分发，其原文、固定版本源码和分发材料见 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md)。CI 自动下载、校验两份固定源码并放入 ZIP 的 `third-party-sources/`。下载和运行方法见[发行说明](docs/releases/v0.1.0-preview.8.md)。
+Vestige 自身代码采用 [MIT License](LICENSE)，并随 Windows publish 包在根目录提供 `LICENSE`。RAW 依赖 `HurlbertVisionLab.LibRawWrapper 1.0.2.3`：包装层为 MIT，内含的 LibRaw 202502 快照另有 LGPL 2.1／CDDL 1.0 双许可。本项目对该 LibRaw 组件选择 CDDL 1.0 分发路径；第三方组件继续按各自许可分发，其原文、固定版本源码和分发材料见 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md)。CI 自动下载、校验两份固定源码并放入 ZIP 的 `third-party-sources/`。下载和运行方法见[发行说明](docs/releases/v0.1.0-preview.9.md)。
 
 ## 阅读顺序
 
@@ -117,7 +117,7 @@ Vestige 自身代码采用 [MIT License](LICENSE)，并随 Windows publish 包�
 | 装裱打样、边框水印和批量导出 | [装裱设计与参考作品](docs/装裱设计与参考作品.md) |
 | 当前实现与需求的偏差 | [需求对齐分析](docs/需求对齐分析.md) |
 | 当前进度、下一步和发布条件 | [TODO 与交接记录](TODO.md) · [Agent 协作规则](AGENTS.md) |
-| 当前预览版 | [v0.1.0-preview.8](docs/releases/v0.1.0-preview.8.md) |
+| 当前预览版 | [v0.1.0-preview.9](docs/releases/v0.1.0-preview.9.md) |
 | 审片备份 | [备份与迁移手册](docs/wiki/备份与迁移.md) |
 | 依赖出处、许可和源码获取 | [第三方声明](THIRD-PARTY-NOTICES.md) |
 | 待实测项目与记录方法 | [性能验收方案](docs/性能验收方案.md) |

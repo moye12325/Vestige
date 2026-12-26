@@ -13,6 +13,9 @@ public partial class DevelopWindow
     // Keep parameters and file identity for visited photos, never the full-size buffers.
     private sealed class PhotoEdits
     {
+        public readonly SinglePhotoSave.Feedback Save = new();
+        public DevelopSettings? ExportedSettings;
+        public bool FromBatch;
         public readonly DevelopSession Edits = new();
         public readonly List<DevelopSettings> Snapshots = [];
         public RawDevelopDecoder? Raw;
@@ -37,6 +40,7 @@ public partial class DevelopWindow
         filmIndex = Array.IndexOf(film, file);
         if (filmIndex < 0) { film = [file]; filmIndex = 0; }
         visited.Add(file, currentPhoto);
+        single.Show(currentPhoto.Save);
         if (film.Length > 1) Filmstrip.Visibility = Visibility.Visible;
         UpdateFilmControls();
     }
@@ -123,10 +127,10 @@ public partial class DevelopWindow
         raw = null;
         rawInput = null;
         sourceDigest = null;
-        exportedSettings = null; // A pending save may finish after switching away and back.
         file = film[filmIndex = index];
         if (!visited.TryGetValue(file, out var state)) visited.Add(file, state = new());
         currentPhoto = state;
+        single.Show(state.Save);
         ArchiveStatus.Text = "";
         Snapshots.Children.Clear();
         NewSnapshot.IsEnabled = true;
@@ -152,6 +156,20 @@ public partial class DevelopWindow
         var dialog = new DevelopBatchWindow(archive, file, session.Current, film,
             photo => visited.GetValueOrDefault(photo)?.ArchiveKey) { Owner = this };
         dialog.ShowDialog();
+        if (dialog.SourceRequested)
+        {
+            var output = dialog.SourceOutput;
+            currentPhoto.ExportedSettings = output?.Settings;
+            currentPhoto.FromBatch = output != null;
+            var feedback = currentPhoto.Save;
+            feedback.File = output?.File;
+            feedback.Message = output == null ? "本次批量未导出当前照片。" :
+                $"批量已保存 {Dimensions(output.Settings.Crop)}  {output.File.Name}" +
+                (output.Warning == null ? "" : "；" + output.Warning);
+            feedback.Tooltip = output?.File.FullName ?? feedback.Message;
+            single.Show(feedback);
+            UpdateButtons();
+        }
         // Force a fresh read of the updated history when returning to any synced photo.
         foreach (var target in dialog.Synced) visited.Remove(target);
         if (dialog.Synced.Count > 0) Status.Text = $"已同步 {dialog.Synced.Count} 张，切换到目标照片后可单独撤销。";

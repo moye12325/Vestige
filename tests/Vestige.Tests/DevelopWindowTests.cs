@@ -14,6 +14,194 @@ namespace Vestige.Tests;
 public sealed class DevelopWindowTests
 {
     [STATestMethod]
+    public void FrameUsesActualBatchCopyEvenAfterFurtherEdits() => WithBatchEditor(async (editor, source, _) =>
+    {
+        await editor.ExportAsync();
+        string? old = editor.SavedPath;
+        editor.Exposure.Value = 105;
+        await Ready(editor);
+        await WithBatch(editor, async batch =>
+        {
+            batch.IncludeSource.IsChecked = true;
+            await batch.RunAsync(ProcessedLibrarySettings.Local.Root);
+            StringAssert.Contains(batch.Report.Text, "已保存 1");
+        });
+        var latest = ProcessedLibrary.Local.Search(source.FullPath, ProcessedKind.Develop)
+            .Single(x => x.OutputPath != old).OutputPath;
+        Assert.AreEqual(latest, editor.FrameSaved.ToolTip);
+        Assert.AreEqual("装裱批量副本", editor.FrameSaved.Content);
+        editor.Exposure.Value = -50;
+        await Ready(editor);
+        Assert.AreEqual("装裱上次批量副本", editor.FrameSaved.Content);
+        StringAssert.Contains(editor.SaveStatus.Text, "当前修改尚未导出");
+        await WithFrame(editor, async frame =>
+        {
+            Assert.AreEqual(latest, frame.FileLabel.ToolTip);
+            frame.SaveOne.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (int i = 0; !frame.SaveActions.IsEnabled && i < 500; i++) await Task.Delay(10);
+            var result = ProcessedLibrary.Local.Search(null, ProcessedKind.Frame).Single();
+            Assert.AreEqual(source.FullPath, result.SourcePath);
+            Assert.AreEqual(latest, result.InputPath);
+        });
+        await editor.ExportAsync();
+        Assert.AreEqual("直接去装裱", editor.FrameSaved.Content);
+        Assert.AreNotEqual(latest, editor.FrameSaved.ToolTip);
+    });
+
+    [STATestMethod]
+    public void ChangedBatchOutputCannotFallBackToOldSingle() => WithBatchEditor(async (editor, source, _) =>
+    {
+        await editor.ExportAsync();
+        string? old = editor.SavedPath;
+        await WithBatch(editor, async batch =>
+        {
+            batch.IncludeSource.IsChecked = true;
+            await batch.RunAsync(ProcessedLibrarySettings.Local.Root);
+            var path = ProcessedLibrary.Local.Search(source.FullPath, ProcessedKind.Develop)
+                .Single(x => x.OutputPath != old).OutputPath;
+            File.Copy(source.FullPath, path, true); // replaced before leaving the batch dialog
+        });
+        var guard = editor.Dispatcher.InvokeAsync(() =>
+        {
+            foreach (var unexpected in editor.OwnedWindows.OfType<FrameWindow>().ToArray()) unexpected.Close();
+        }, DispatcherPriority.ApplicationIdle);
+        editor.FrameSaved.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await guard;
+        Assert.IsNull(editor.SavedPath);
+        Assert.IsFalse(editor.FrameSaved.IsVisible);
+        Assert.IsFalse(editor.RevealFolder.IsVisible);
+        StringAssert.Contains(editor.SaveStatus.Text, "无法装裱");
+        Assert.IsTrue(File.Exists(old));
+    });
+
+    [STATestMethod]
+    public void BatchReportsOnlyThePublishedCurrentVersion() => WithBatchEditor(async (editor, source, ws) =>
+    {
+        await editor.ExportAsync();
+        var first = editor.SavedPath;
+        Assert.IsNotNull(first);
+        editor.Exposure.Value = 105;
+        await Ready(editor);
+        var root = ProcessedLibrarySettings.Local.Root;
+        await WithBatch(editor, async batch =>
+        {
+            batch.Targets.SelectedIndex = 0;
+            await batch.RunAsync(root);
+            StringAssert.Contains(batch.Report.Text, "已保存 1");
+        });
+        Assert.AreEqual(first, editor.SavedPath);
+        StringAssert.Contains(editor.SaveStatus.Text, "尚未导出");
+        await WithBatch(editor, async batch =>
+        {
+            batch.IncludeSource.IsChecked = true;
+            batch.Targets.SelectedIndex = 0;
+            await batch.RunAsync(root);
+            StringAssert.Contains(batch.Report.Text, "已保存 2");
+        });
+        var second = ProcessedLibrary.Local.Search(source.FullPath, ProcessedKind.Develop)
+            .Single(x => x.SourcePath == source.FullPath && x.OutputPath != first).OutputPath;
+        Assert.AreEqual(second, editor.SaveStatus.ToolTip);
+        StringAssert.Contains(editor.SaveStatus.Text, "批量");
+        Assert.DoesNotContain("尚未导出", editor.SaveStatus.Text);
+        Assert.IsTrue(editor.RevealFolder.IsVisible);
+        var compare = Path.Combine(ws.Root, "compare.png");
+        await editor.ExportAsync(compare);
+        CollectionAssert.AreEqual(File.ReadAllBytes(second), File.ReadAllBytes(compare));
+    });
+
+    [STATestMethod]
+    public void FailedOrCancelledBatchNeverOffersOldFileAsNew() => WithBatchEditor(async (editor, _, ws) =>
+    {
+        foreach (bool cancel in new[] { false, true })
+        {
+            await editor.ExportAsync();
+            Assert.IsNotNull(editor.SavedPath);
+            await WithBatch(editor, async batch =>
+            {
+                batch.IncludeSource.IsChecked = true;
+                var run = batch.RunAsync(cancel ? ws.Root : ws.CreateFile("not-a-folder"));
+                if (cancel) batch.Close();
+                await run;
+                StringAssert.Contains(batch.Report.Text, "已保存 0");
+                StringAssert.Contains(batch.Report.Text, cancel ? "已取消" : "未保存 1");
+            });
+            Assert.IsNull(editor.SavedPath);
+            Assert.IsFalse(editor.FrameSaved.IsVisible);
+            Assert.IsFalse(editor.RevealFolder.IsVisible);
+            StringAssert.Contains(editor.SaveStatus.Text, "未导出");
+        }
+    });
+
+    private static void WithBatchEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check) =>
+        WithEditor(async (_, source, ws) =>
+        {
+            var other = FramingTests.Sample(ws, "other.jpg");
+            var editor = new DevelopWindow(source, [source, other], new DevelopArchive(Path.Combine(ws.Root, "history.db")))
+                { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+            var previous = PhotoTaskStore.DefaultDirectory;
+            try
+            {
+                PhotoTaskStore.DefaultDirectory = Path.Combine(ws.Root, "tasks");
+                editor.Show();
+                await Ready(editor);
+                await check(editor, source, ws);
+            }
+            finally { editor.Close(); PhotoTaskStore.DefaultDirectory = previous; }
+        });
+
+    private static async Task WithBatch(DevelopWindow editor, Func<DevelopBatchWindow, Task> check)
+    {
+        Assert.IsTrue(editor.BatchDevelop.IsEnabled, editor.ArchiveStatus.Text);
+        var visit = editor.Dispatcher.InvokeAsync(async () =>
+        {
+            var batch = editor.OwnedWindows.OfType<DevelopBatchWindow>().Single();
+            try { await check(batch); }
+            finally { batch.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        editor.BatchDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await visit.Task.Unwrap();
+    }
+
+    [STATestMethod]
+    public void SaveFeedbackBelongsToTheDisplayedJpegOrRaw() => WithEditor(async (_, jpg, ws) =>
+    {
+        SyntheticDng.Write(Path.ChangeExtension(jpg.FullPath, ".dng"));
+        var raw = PhotoSelection.RawForDevelop(jpg);
+        var editor = new DevelopWindow(jpg, [jpg, raw]) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        try
+        {
+            editor.Show();
+            await Ready(editor);
+            await editor.ExportAsync();
+            var first = editor.SavedPath;
+            Assert.IsNotNull(first);
+            editor.Exposure.Value = 40;
+            await Ready(editor);
+            editor.NextDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Ready(editor);
+            Assert.AreEqual("", editor.SaveStatus.Text);
+            Assert.IsNull(editor.SaveStatus.ToolTip);
+            Assert.IsFalse(editor.RevealFolder.IsVisible);
+            Assert.IsFalse(editor.FrameSaved.IsVisible);
+            await editor.ExportAsync();
+            var second = editor.SavedPath;
+            Assert.IsNotNull(second);
+            Assert.AreNotEqual(first, second);
+            editor.PreviousDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Ready(editor);
+            Assert.AreEqual(first, editor.SavedPath);
+            Assert.AreEqual(first, editor.SaveStatus.ToolTip);
+            StringAssert.Contains(editor.SaveStatus.Text, "当前修改尚未导出");
+            editor.NextDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Ready(editor);
+            Assert.AreEqual(second, editor.SaveStatus.ToolTip);
+            Assert.AreEqual(second, editor.FrameSaved.ToolTip);
+            Assert.DoesNotContain("尚未导出", editor.SaveStatus.Text);
+        }
+        finally { editor.Close(); }
+    });
+
+    [STATestMethod]
     public void SourceLabelTracksSameNamedPhotosAndPairedRawInNestedFolders() => WithEditor(async (_, source, ws) =>
     {
         var first = FramingTests.Sample(ws, Path.Combine("100CAM", "frame.JPG"));
@@ -470,6 +658,8 @@ public sealed class DevelopWindowTests
                     await Ready();
                     StringAssert.Contains(window.PhotoLabel.Text, other.Name);
                     Assert.IsFalse(window.FrameSaved.IsVisible);
+                    Assert.IsFalse(window.RevealFolder.IsVisible);
+                    Assert.IsNull(window.SaveStatus.ToolTip);
                     var saved = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(square),
                         System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
                     Assert.AreEqual(400, saved.PixelWidth);
@@ -477,7 +667,9 @@ public sealed class DevelopWindowTests
                     Click(window.PreviousDevelop);
                     await Ready();
                     StringAssert.Contains(window.SaveStatus.Text, "400 × 400");
-                    Assert.IsFalse(window.FrameSaved.IsVisible);
+                    Assert.IsTrue(window.FrameSaved.IsVisible);
+                    Assert.AreEqual(square, window.FrameSaved.ToolTip);
+                    Assert.AreEqual(square, window.SaveStatus.ToolTip);
                     Click(window.ClearCrop);
                     await Ready();
                     StringAssert.Contains(window.PhotoLabel.Text, "600 × 400");

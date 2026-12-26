@@ -18,8 +18,17 @@ internal sealed class SinglePhotoSave
     private readonly ProcessedLibrarySettings settings = ProcessedLibrarySettings.Local;
     private CancellationTokenSource? request;
     private bool closing;
-    internal FileInfo? SavedFile { get; private set; }
-    internal string SavedMessage { get; private set; } = "";
+    // Navigation can change the displayed photo while a write is in flight.
+    internal sealed class Feedback
+    {
+        internal FileInfo? File;
+        internal string Message = "";
+        internal string? Tooltip;
+    }
+
+    private Feedback displayed = new();
+    internal FileInfo? SavedFile => displayed.File;
+    internal string SavedMessage => displayed.Message;
     internal bool Running => request != null;
     internal string Folder => settings.Root;
 
@@ -43,8 +52,7 @@ internal sealed class SinglePhotoSave
             var dialog = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = Folder };
             if (dialog.ShowDialog(owner) != true) return;
             settings.SetRoot(dialog.FolderName);
-            SavedFile = null;
-            reveal.Visibility = Visibility.Collapsed;
+            displayed.File = null;
             refresh();
             Notify($"成片根目录已设为 {Folder}");
         };
@@ -58,11 +66,21 @@ internal sealed class SinglePhotoSave
         };
     }
 
-    private void Notify(string text, string? path = null)
+    internal void Show(Feedback feedback)
     {
-        status.Text = text;
-        status.ToolTip = path ?? text;
-        status.Visibility = Visibility.Visible;
+        displayed = feedback;
+        status.Text = feedback.Message;
+        status.ToolTip = feedback.Tooltip;
+        status.Visibility = feedback.Message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        reveal.Visibility = feedback.File == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void Notify(string text, string? path = null, Feedback? target = null)
+    {
+        target ??= displayed;
+        target.Message = text;
+        target.Tooltip = path ?? text;
+        if (target == displayed) Show(target);
     }
 
     internal bool WaitBeforeClose()
@@ -79,8 +97,8 @@ internal sealed class SinglePhotoSave
         if (Running) return;
         using var operation = new CancellationTokenSource();
         request = operation;
-        SavedFile = null;
-        reveal.Visibility = Visibility.Collapsed;
+        var target = displayed;
+        target.File = null;
         cancel.Visibility = Visibility.Visible;
         refresh();
         Notify($"正在保存 {name}…");
@@ -105,19 +123,18 @@ internal sealed class SinglePhotoSave
                 path = await write(path, token);
             }
             // Snapshot metadata at publication, not when the user later requests framing.
-            SavedFile = new FileInfo(path);
-            SavedFile.Refresh();
-            reveal.Visibility = Visibility.Visible;
+            var saved = new FileInfo(path);
+            saved.Refresh();
+            target.File = saved;
             string message = $"已保存 {dimensions}  {Path.GetFileName(path)}";
             if (warning != null) message += "；" + warning;
-            SavedMessage = message;
-            Notify(message, path);
+            Notify(message, path, target);
         }
-        catch (OperationCanceledException) when (operation.IsCancellationRequested) { Notify("已取消保存。"); }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { Notify("已取消保存。", target: target); }
         catch (Exception ex)
         {
             closing = false;
-            Notify($"未保存 {name} · {ex.Message}");
+            Notify($"未保存 {name} · {ex.Message}", target: target);
         }
         finally
         {

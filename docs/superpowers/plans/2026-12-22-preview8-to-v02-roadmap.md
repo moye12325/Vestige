@@ -198,8 +198,9 @@ Expected: published-output, missing-output, changed-source and pending-task reco
 - [x] #70 批量：不切图，单张保存旧版 → 调参 → 批量含当前 → 装裱。按实际成功项核对当前图和版本，装裱指向本图的批量结果，不按文件名推测；跳过、取消、失败不得标成功。
 - [x] #70 装裱：仅使用本图确切单张或批量输出的路径和保存时身份；改参数后明确提示旧副本。验证同名避让、移走和实际装裱输入。
 - [x] Preview.9 · 本地 Release 全量 1,092 通过、0 失败、1 跳过。
-- [x] Preview.9 · Preview.9 发行说明、版本入口与手册已核对，Release 构建通过。
-- [ ] T6 Preview.9：按下方发布门槛构建与测试、核对 PR 和 main、快进工作区、推送新标签，下载 ZIP 校验并在独立目录运行包验证。
+- [x] Preview.9 · 发行说明、版本入口与手册已核对，Release 构建通过。
+- [x] Preview.9 · [PR #76](https://github.com/moye12325/Vestige/pull/76) 已合入 main `b79ea11`，PR、主线 Windows CI 通过，6 个工作区已快进。
+- [x] T6 Preview.9：`b79ea11` 的[标签 CI](https://github.com/moye12325/Vestige/actions/runs/51951892828) 完成独立解压、包验证和启动，已预发布。回下载核对附件摘要、程序版本及运行库；本机额外启动被策略阻止，异机待用户反馈。见[交付证据](../../验收/拍摄后操作走查.md#preview9-修复与发布)。
 - [ ] #71、#67 切换：对照 TogglePattern 和空格的 On / Off，核对 1 ↔ 3 份、16 ↔ 23 张。复核中锁定复制，确认时布局与清单必须一致；避免恢复界面时重复重扫。
 - [ ] #73 物理点按与长按、人工可读性；授权实拍和干净 Windows 另验。
 

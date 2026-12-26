@@ -16,7 +16,9 @@
         <StackPanel DockPanel.Dock="Top">
             <TextBlock x:Name="Summary" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock x:Name="Explanation" Margin="0,10,0,16" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                       Text="本次复查整个目录中的淘汰项，不限当前勾选或筛选。标记淘汰不会移动文件。请核对完整路径：确认后仅将列出的本地固定磁盘 JPG/JPEG 及唯一匹配的 RAW 移入 Windows 回收站，不会永久删除。Ctrl+Z 只撤销标记，恢复文件请使用系统回收站。" />
+                       Text="本次复查整个目录中的淘汰项，不限当前勾选或筛选。标记淘汰不会移动文件。请核对完整路径：确认后仅将「待确认」中列出的本地固定磁盘文件 移入 Windows 回收站，不会永久删除。Ctrl+Z 只撤销标记，恢复文件请使用系统回收站。" />
+            <CheckBox x:Name="PendingConsent" Visibility="Collapsed" Margin="0,0,0,12" Foreground="{DynamicResource Ink}"
+                      Checked="OnConsentChanged" Unchecked="OnConsentChanged" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="CancelButton" Content="取消" Width="90" Margin="0,0,10,0" IsCancel="True" Style="{DynamicResource ToolButton}" />

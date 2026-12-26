@@ -123,7 +123,7 @@ public partial class DevelopWindow
         raw = null;
         rawInput = null;
         sourceDigest = null;
-        savedForCurrentPhoto = false; // A pending save may finish after switching away and back.
+        exportedSettings = null; // A pending save may finish after switching away and back.
         file = film[filmIndex = index];
         if (!visited.TryGetValue(file, out var state)) visited.Add(file, state = new());
         currentPhoto = state;
@@ -135,7 +135,8 @@ public partial class DevelopWindow
         RefreshHistory();
         CameraInfo.Text = "";
         Red.Points = Green.Points = Blue.Points = new();
-        PhotoLabel.Text = file.Name;
+        PhotoLabel.Text = file.RelativePath;
+        PhotoLabel.ToolTip = file.FullPath;
         Display();
         Status.Text = "正在准备预览…";
         RefreshFilmstrip();

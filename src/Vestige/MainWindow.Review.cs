@@ -38,7 +38,6 @@ public partial class MainWindow
         allPhotos = files;
         reviewOrder = ReviewOrder.Path;
         SortPicker.SelectedIndex = (int)reviewOrder;
-        undo.Clear();
         decisions = snapshot?.Decisions ?? [];
         var position = snapshot?.Position;
         Rows = Math.Clamp(position?.Rows ?? 2, 1, 5);
@@ -145,6 +144,11 @@ public partial class MainWindow
         UpdateScope();
     }
 
+    private bool OutsideFilter(PhotoIdentity id) => filter != ReviewFilter.All &&
+        decisions.GetValueOrDefault(id) != DecisionForFilter(filter);
+
+    private bool HiddenGridChecks => previewTile == null && checkedPhotos.Any(OutsideFilter);
+
     private void UpdateScope()
     {
         int count = checkedPhotos.Count;
@@ -153,8 +157,7 @@ public partial class MainWindow
         if (count > 0)
         {
             var expected = DecisionForFilter(filter);
-            int hidden = filter == ReviewFilter.All ? 0 :
-                checkedPhotos.Count(id => decisions.GetValueOrDefault(id) != expected);
+            int hidden = checkedPhotos.Count(OutsideFilter);
             // Preview can change a decision before the underlying filtered grid is rebuilt.
             int onPage = tiles.Count(t => t.IsChecked && (filter == ReviewFilter.All || t.Decision == expected));
             int otherPages = count - hidden - onPage;
@@ -183,6 +186,13 @@ public partial class MainWindow
 
         WorkflowHint.Text = "步骤 2 / 4 · 审片照片";
         WorkflowHint.ToolTip = "从「处理」进入调色或装裱，在编辑窗口按 Ctrl+S 保存副本。";
+        if (HiddenGridChecks)
+        {
+            string scope = checkedPhotos.Count == 1 ? $"勾选：{target?.RelativePath}" :
+                checkedPhotos.Count == 2 ? "可按 C 对比" : "批量标记";
+            NextAction.Text = $"有筛选外勾选，请切回全部或取消勾选 · {scope}";
+            return;
+        }
         NextAction.Text = photos.Length == 0 ? "点「查看全部照片」恢复网格" :
             activeReviewFolder == null ? "重新打开文件夹以恢复标记" :
             checkedPhotos.Count == 2 ? "按 C 对比两张照片 · P / X / U 批量标记" :
@@ -207,7 +217,7 @@ public partial class MainWindow
         bool available = !recycling && scanRequest is null;
         OpenButton.IsEnabled = !recycling;
         OpenImageButton.IsEnabled = !recycling;
-        FrameButton.IsEnabled = available;
+        FrameButton.IsEnabled = available && !HiddenGridChecks;
         CardImportButton.IsEnabled = CanCardImport;
         KeptRawButton.IsEnabled = CanKeptRaw;
         UpdatePhotoshopControls();
@@ -254,7 +264,10 @@ public partial class MainWindow
         Mark(decision, button.DataContext as PhotoTile);
     }
 
-    private bool Mark(Decision decision, PhotoTile? single = null)
+    private bool Mark(Decision decision, PhotoTile? single = null) =>
+        ApplyMark(decision, single, advanceIfUnchanged: false);
+
+    private bool ApplyMark(Decision decision, PhotoTile? single, bool advanceIfUnchanged)
     {
         if (recycling || scanRequest is not null || activeReviewFolder == null || (single == null && tiles.Length == 0))
             return false;
@@ -273,9 +286,16 @@ public partial class MainWindow
             .Select(tile => new DecisionChange(PhotoIdentity.From(tile.File), tile.Decision, decision)).ToArray();
         if (changes.Length == 0)
         {
+            if (advanceIfUnchanged && advanceInGrid && targets.Length == 1)
+                AdvanceGridFocusAfterMark(markedIndex);
             if (targets.Length > 0)
                 SetReviewMessage($"所选 {targets.Length:N0} 张已是“{DecisionLabel(decision)}”，无需更改。", false);
             return single is not null;
+        }
+        if (single == null && changes.Any(c => OutsideFilter(c.Photo)))
+        {
+            SetReviewMessage("未更改任何标记：本次会改动筛选外的勾选照片。请切回全部核对，或取消勾选后重选。");
+            return false;
         }
         if (!SaveDecisions(changes))
             return false;
@@ -332,12 +352,25 @@ public partial class MainWindow
 
     private void OnUndoClick(object sender, RoutedEventArgs e) => UndoMark();
 
+    private string UndoWarning(DecisionChange[] operation)
+    {
+        if (!includeRaw && operation.Any(c => RawFormats.Supports(Path.GetExtension(c.Photo.Path))))
+            return "最近标记包含隐藏的 RAW，请开启「审查 RAW」后再撤销。";
+        var available = allPhotos.Select(PhotoIdentity.From).ToHashSet();
+        return operation.All(c => available.Contains(c.Photo)) ? "" : "照片已缺失或身份发生变化，不能撤销这次标记。";
+    }
+
     private void UndoMark()
     {
         if (recycling || scanRequest is not null)
             return;
         if (!undo.TryPeek(out var operation))
             return;
+        if (UndoWarning(operation) is { Length: > 0 } warning)
+        {
+            SetReviewMessage(warning);
+            return;
+        }
         var reverse = operation.Select(change => change with { Before = change.After, After = change.Before }).ToArray();
         if (!SaveDecisions(reverse))
             return;
@@ -435,9 +468,13 @@ public partial class MainWindow
                 MoveCurrentTile(e.Key);
                 break;
             case Key.C when CompareButton.IsEnabled: OpenComparison(); break;
-            case Key.P: Mark(Decision.Kept); break;
-            case Key.X: Mark(Decision.Rejected); break;
-            case Key.U: Mark(Decision.Pending); break;
+            case Key.P or Key.X or Key.U:
+                if (!e.IsRepeat)
+                {
+                    var decision = e.Key == Key.P ? Decision.Kept : e.Key == Key.X ? Decision.Rejected : Decision.Pending;
+                    ApplyMark(decision, null, advanceIfUnchanged: true);
+                }
+                break;
             default: return;
         }
         e.Handled = true;

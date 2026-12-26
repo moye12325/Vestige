@@ -74,7 +74,7 @@ internal sealed partial class KeptRawPlan
                     token.ThrowIfCancellationRequested();
                     using var paths = new KeptRawFiles();
                     PinPaths(paths, entry);
-                    using var jpeg = OpenVerified(root, entry.Jpeg!);
+                    using var jpeg = entry.Jpeg == null ? null : OpenVerified(root, entry.Jpeg);
                     using var raw = OpenVerified(root, entry.Raw!);
                     using var output = OpenVerified(Destination, target);
                     Recheck(entry, loadReview, token);
@@ -96,17 +96,20 @@ internal sealed partial class KeptRawPlan
     private static KeptRawResult VerificationFailure(KeptRawEntry entry, Exception error) =>
         new(entry, KeptRawResultStatus.Failed, "已发布的副本核对失败，重试不会补写或覆盖。" + error.Message, true);
 
-    private void PinPaths(KeptRawFiles paths, KeptRawEntry entry)
+    private void PinPaths(KeptRawFiles paths, KeptRawEntry entry, bool create = false)
     {
         if (paths.PinDirectory(Destination) != destinationId) throw new IOException("目标目录已变化，请重新选择。");
         paths.PinDirectory(Path.GetDirectoryName(entry.Image.FullPath)!);
+        var parent = PinTargetParent(paths, Destination, entry.Target!, create && entry.TargetParent == null);
+        if (parent == null || (entry.TargetParent != null && entry.TargetParent != parent))
+            throw new IOException("目标子目录已变化，请重新复查。");
     }
 
     private void CopyOne(KeptRawEntry entry, Func<ReviewSnapshot> loadReview, CancellationToken token, Action<long> progress)
     {
         using var paths = new KeptRawFiles();
-        PinPaths(paths, entry);
-        using var jpeg = OpenVerified(root, entry.Jpeg!);
+        PinPaths(paths, entry, create: true);
+        using var jpeg = entry.Jpeg == null ? null : OpenVerified(root, entry.Jpeg);
         using var raw = OpenVerified(root, entry.Raw!);
         CheckBeforeWrite();
         Publish(entry.Target!, raw, progress, CheckBeforeWrite, token);
@@ -122,13 +125,13 @@ internal sealed partial class KeptRawPlan
     {
         using var paths = new KeptRawFiles();
         PinPaths(paths, entry);
-        using var jpeg = OpenVerified(root, entry.Jpeg!);
+        using var jpeg = entry.Jpeg == null ? null : OpenVerified(root, entry.Jpeg);
         using var raw = OpenVerified(root, entry.Raw!);
         Recheck(entry, loadReview, token);
         if (!Exists(entry.Target!)) throw new IOException("目标副本缺失，请重新复查。");
         var target = Snapshot(Destination, entry.Target!);
         using var output = OpenVerified(Destination, target);
-        if (target.Id == entry.Raw!.Id || target.Id == entry.Jpeg!.Id ||
+        if (target.Id == entry.Raw!.Id || target.Id == entry.Jpeg?.Id ||
             !CardImportTransfer.Compare(raw, output, false, progress, token))
             throw new IOException("目标不是独立副本或内容与原片不一致，请重新复查。");
         return target;
@@ -146,8 +149,8 @@ internal sealed partial class KeptRawPlan
         var paths = Candidates(directory, stem + ".*", token)
             .Where(f => string.Equals(Path.GetFileNameWithoutExtension(f.Name), stem, StringComparison.OrdinalIgnoreCase))
             .Select(f => f.FullName).ToArray();
-        if (paths.Length != 2 || !paths.Contains(entry.Image.FullPath) || !paths.Contains(entry.Raw.Photo.FullPath) ||
-            Snapshot(root, entry.Image.FullPath) != entry.Jpeg || Snapshot(root, entry.Raw.Photo.FullPath) != entry.Raw)
+        if (paths.Length != (entry.Direct ? 1 : 2) || !paths.Contains(entry.Image.FullPath) || !paths.Contains(entry.Raw.Photo.FullPath) ||
+            (!entry.Direct && Snapshot(root, entry.Image.FullPath) != entry.Jpeg) || Snapshot(root, entry.Raw.Photo.FullPath) != entry.Raw)
             throw new IOException("文件或配对已变化，请重新扫描。");
         EnsureUnpairedTarget(entry.Target!, token);
         token.ThrowIfCancellationRequested();

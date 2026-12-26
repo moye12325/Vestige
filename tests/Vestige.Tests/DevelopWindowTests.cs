@@ -14,6 +14,80 @@ namespace Vestige.Tests;
 public sealed class DevelopWindowTests
 {
     [STATestMethod]
+    public void SourceLabelTracksSameNamedPhotosAndPairedRawInNestedFolders() => WithEditor(async (_, source, ws) =>
+    {
+        var first = FramingTests.Sample(ws, Path.Combine("100CAM", "frame.JPG"));
+        var second = FramingTests.Sample(ws, Path.Combine("101CAM", "frame.JPG"));
+        var editor = new DevelopWindow(first, [first, second]) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        try
+        {
+            editor.Show();
+            await Ready(editor);
+            StringAssert.Contains(editor.PhotoLabel.Text, first.RelativePath);
+            Assert.AreEqual(first.FullPath, editor.PhotoLabel.ToolTip);
+            editor.NextDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Ready(editor);
+            StringAssert.Contains(editor.PhotoLabel.Text, second.RelativePath);
+            Assert.AreEqual(second.FullPath, editor.PhotoLabel.ToolTip);
+            SyntheticDng.Write(Path.ChangeExtension(second.FullPath, ".dng"));
+            Assert.AreEqual(Path.ChangeExtension(second.RelativePath, ".dng"), PhotoSelection.RawForDevelop(second).RelativePath);
+        }
+        finally { editor.Close(); }
+    });
+
+    [STATestMethod]
+    public void FrameActionIdentifiesLastCopyUntilSettingsMatchAgain() => WithEditor(async (window, _, ws) =>
+    {
+        var save = window.ExportAsync();
+        window.Exposure.Value = 80;
+        await save;
+        await Ready(window);
+        var path = window.SavedPath;
+        Assert.AreEqual("装裱上次副本", window.FrameSaved.Content);
+        StringAssert.Contains(window.SaveStatus.Text, "当前修改尚未导出");
+        await WithFrame(window, frame =>
+        {
+            Assert.AreEqual(path, frame.FileLabel.ToolTip);
+            return Task.CompletedTask;
+        });
+        window.Exposure.Value = 0;
+        await Ready(window);
+        Assert.AreEqual("直接去装裱", window.FrameSaved.Content);
+        Assert.DoesNotContain("尚未导出", window.SaveStatus.Text);
+        window.Exposure.Value = 100;
+        await Ready(window);
+        StringAssert.Contains(window.SaveStatus.Text, "当前修改尚未导出");
+        await window.ExportAsync();
+        Assert.AreNotEqual(path, window.SavedPath);
+        Assert.AreEqual("直接去装裱", window.FrameSaved.Content);
+        Assert.DoesNotContain("尚未导出", window.SaveStatus.Text);
+    });
+
+    [STATestMethod]
+    public void AlreadyOpenEditorsFollowRootChangesButDoNotRedirectAnActiveSave() => WithEditor(async (window, _, ws) =>
+    {
+        var settings = ProcessedLibrarySettings.Local;
+        string original = settings.Root, next = Path.Combine(ws.Root, "other");
+        var first = window.ExportAsync();
+        settings.SetRoot(next);
+        await first;
+        StringAssert.StartsWith(window.SavedPath!, original + Path.DirectorySeparatorChar);
+        Assert.AreEqual(next, window.ChooseFolder.ToolTip);
+        await window.ExportAsync();
+        StringAssert.StartsWith(window.SavedPath!, next + Path.DirectorySeparatorChar);
+        await WithFrame(window, frame =>
+        {
+            Assert.AreEqual(next, frame.ChooseFolder.ToolTip);
+            settings.SetRoot(original);
+            Assert.AreEqual(original, frame.ChooseFolder.ToolTip);
+            return Task.CompletedTask;
+        });
+        Assert.AreEqual(original, window.ChooseFolder.ToolTip);
+        await window.ExportAsync();
+        StringAssert.StartsWith(window.SavedPath!, original + Path.DirectorySeparatorChar);
+    });
+
+    [STATestMethod]
     public void SavedPathFollowsPublishedVersionAndExplicitDestination() => WithEditor(async (window, source, ws) =>
     {
         Assert.IsNull(window.SavedPath);

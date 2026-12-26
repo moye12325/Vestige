@@ -8,7 +8,7 @@ public partial class MainWindow
     private bool showingKeptRaw;
 
     private bool CanKeptRaw => !showingKeptRaw && !recycling && scanRequest is null && activeReviewFolder != null &&
-        allPhotos.Any(photo => KeptRawPlan.IsKeptJpeg(photo, GetDecision(photo)));
+        allPhotos.Any(photo => KeptRawPlan.IsKeptInput(photo, GetDecision(photo)));
 
     private void OnKeptRaw(object sender, RoutedEventArgs e)
     {
@@ -17,11 +17,9 @@ public partial class MainWindow
         try
         {
             UpdateReviewControls();
-            // Only the intersection of this window's kept JPEGs and the persisted decisions is eligible.
-            // Include catalogued RAWs for identity comparison even if they are not marked kept.
-            var source = allPhotos.Where(photo => KeptRawPlan.IsKeptJpeg(photo, GetDecision(photo)) ||
-                RawFormats.Supports(System.IO.Path.GetExtension(photo.FullPath))).ToArray();
-            var dialog = new KeptRawWindow(path, source, () => reviewStore.Load(path)) { Owner = this };
+            // Retain all scanned RAW identities for pairing, but never expand eligibility on refresh.
+            var kept = allPhotos.Where(p => KeptRawPlan.IsKeptInput(p, GetDecision(p))).Select(PhotoIdentity.From).ToHashSet();
+            var dialog = new KeptRawWindow(path, allPhotos, () => reviewStore.Load(path), kept) { Owner = this };
             dialog.ShowDialog();
         }
         finally

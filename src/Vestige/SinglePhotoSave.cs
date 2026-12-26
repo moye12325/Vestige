@@ -19,8 +19,9 @@ internal sealed class SinglePhotoSave
     private CancellationTokenSource? request;
     private bool closing;
     internal FileInfo? SavedFile { get; private set; }
+    internal string SavedMessage { get; private set; } = "";
     internal bool Running => request != null;
-    internal string Folder { get; private set; }
+    internal string Folder => settings.Root;
 
     internal SinglePhotoSave(Window owner, TextBlock status, Button cancel, Button reveal, Button choose, Action refresh)
     {
@@ -29,14 +30,19 @@ internal sealed class SinglePhotoSave
         this.cancel = cancel;
         this.reveal = reveal;
         this.refresh = refresh;
-        Folder = settings.Root;
-        choose.ToolTip = Folder;
+        void UpdateFolder(string root)
+        {
+            if (choose.Dispatcher.CheckAccess()) choose.ToolTip = root;
+            else choose.Dispatcher.InvokeAsync(() => choose.ToolTip = Folder);
+        }
+        UpdateFolder(Folder);
+        settings.RootChanged += UpdateFolder;
+        owner.Closed += (_, _) => settings.RootChanged -= UpdateFolder;
         choose.Click += (_, _) =>
         {
             var dialog = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = Folder };
             if (dialog.ShowDialog(owner) != true) return;
             settings.SetRoot(dialog.FolderName);
-            choose.ToolTip = Folder = settings.Root;
             SavedFile = null;
             reveal.Visibility = Visibility.Collapsed;
             refresh();
@@ -104,6 +110,7 @@ internal sealed class SinglePhotoSave
             reveal.Visibility = Visibility.Visible;
             string message = $"已保存 {dimensions}  {Path.GetFileName(path)}";
             if (warning != null) message += "；" + warning;
+            SavedMessage = message;
             Notify(message, path);
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested) { Notify("已取消保存。"); }

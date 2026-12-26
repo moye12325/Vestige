@@ -190,6 +190,8 @@ public partial class MainWindow : Window
             ? new(new(Rows, Columns, filter, page, CurrentTile?.File.RelativePath, includeRaw),
                 new(decisions))
             : null;
+        var previousUndo = previous != null && string.Equals(path, activeReviewFolder, StringComparison.OrdinalIgnoreCase)
+            ? undo.Reverse().ToArray() : [];
         FlushReviewPosition();
         CancelReviewSort();
         scanRequest?.Cancel();
@@ -265,8 +267,11 @@ public partial class MainWindow : Window
             FolderDetails.ToolTip = warning + requestedFolder;
             FolderDetails.Text = $"{warning}{result.Length:N0} 张 · RAW {pairs.RawCount:N0} 个{(includeRaw ? "（独立标记）" : "（未显示）")} · {folder}";
             StartReview(requestedFolder, result, snapshot, selectedImage, duration);
-            if (beforeScan > checkedPhotos.Count && snapshot != null)
-                SetReviewMessage($"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。");
+            foreach (var changes in previousUndo) undo.Push(changes);
+            string notice = beforeScan > checkedPhotos.Count && snapshot != null
+                ? $"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。" : "";
+            if (undo.TryPeek(out var latest)) notice += UndoWarning(latest);
+            if (notice.Length > 0) SetReviewMessage(notice);
             if (result.Length == 0)
                 EmptyMessage.Text = warning + (!includeRaw && pairs.RawCount > 0
                     ? $"发现 {pairs.RawCount:N0} 个 RAW，开启「审查 RAW」即可浏览并独立标记。"
@@ -336,7 +341,9 @@ public partial class MainWindow : Window
         int selected = anchor.HasValue && anchor.Value >= startIndex && anchor.Value < startIndex + tiles.Length
             ? anchor.Value - startIndex : 0;
         PhotoGrid.SelectedIndex = Math.Clamp(selected, 0, tiles.Length - 1);
-        PageNumber.Text = $"{page + 1} / {PageCount}";
+        PageNumber.Text = startIndex % PageSize == 0 || startIndex == MaximumGridStart
+            ? $"{page + 1} / {PageCount}"
+            : $"{startIndex + 1}–{startIndex + tiles.Length} 张";
         PageControls.Visibility = Visibility.Visible;
         PreviousButton.IsEnabled = startIndex > 0;
         NextButton.IsEnabled = startIndex < MaximumGridStart;
@@ -502,9 +509,9 @@ public partial class MainWindow : Window
             return;
         if (delta < 0 && startIndex == 0 || delta > 0 && startIndex >= MaximumGridStart)
             return;
-        int target = Math.Clamp(page + delta, 0, Math.Max(0, PageCount - 1));
+        // Sorting, restoring focus and wheel scrolling can start between page boundaries.
         bool restoreFocus = PhotoGrid.IsKeyboardFocusWithin;
-        ShowPage(target);
+        ShowStartIndex(startIndex + delta * PageSize);
         if (restoreFocus &&
             PhotoGrid.ItemContainerGenerator.ContainerFromIndex(PhotoGrid.SelectedIndex) is System.Windows.Controls.ListBoxItem item)
             item.Focus();

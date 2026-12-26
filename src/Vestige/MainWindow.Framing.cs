@@ -19,7 +19,7 @@ public partial class MainWindow
 
     private void OnFrame(object sender, RoutedEventArgs e)
     {
-        if (recycling || scanRequest is not null) return;
+        if (recycling || scanRequest is not null || HiddenGridChecks) return;
         var (files, skipped) = FramingInputs();
         if (files.Length == 0) files = ChooseFrameFiles(this, folder);
         if (files.Length > 0) new FrameWindow(files, skipped) { Owner = this }.ShowDialog();

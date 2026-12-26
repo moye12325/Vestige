@@ -413,7 +413,7 @@ public partial class FrameWindow : Window
             await PrepareAsync([files[index]], single.Folder);
             return;
         }
-        var picker = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false };
+        var picker = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = single.Folder };
         if (picker.ShowDialog(this) == true)
         {
             ProcessedLibrarySettings.Local.SetRoot(picker.FolderName);

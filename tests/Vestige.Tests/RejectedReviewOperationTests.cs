@@ -5,6 +5,43 @@ namespace Vestige.Tests;
 [TestClass]
 public sealed class RejectedReviewOperationTests
 {
+    [STATestMethod]
+    public void ConfirmationListsOnlyActualTypesAndRequiresConsentForPendingCompanion()
+    {
+        using var w = new TestWorkspace();
+        var jpg = Photo(w.CreateFile("photo.jpg"));
+        var snapshot = Snapshot(jpg);
+        var first = new RejectedFilesWindow(RejectedReviewOperation.Prepare(w.Root, [jpg], snapshot));
+        StringAssert.Contains(first.Summary.Text, "JPEG 1");
+        Assert.DoesNotContain("RAW", first.Summary.Text);
+        Assert.IsTrue(first.ConfirmButton.IsEnabled);
+        first.Close();
+
+        var raw = Photo(w.CreateFile("photo.nef"));
+        var alone = Photo(w.CreateFile("other.dng"));
+        var png = Photo(w.CreateFile("third.png"));
+        foreach (var photo in new[] { alone, png })
+            snapshot.Decisions[PhotoIdentity.From(photo)] = Decision.Rejected;
+        var mixed = new RejectedFilesWindow(RejectedReviewOperation.Prepare(w.Root, [jpg, alone, png], snapshot));
+        foreach (string label in new[] { "4 个文件", "配对 RAW 1", "独立 RAW 1", "其他图片 1" })
+            StringAssert.Contains(mixed.Summary.Text, label);
+        StringAssert.Contains(mixed.FileList.Text, "未单独淘汰");
+        StringAssert.Contains(mixed.FileList.Text, raw.FullPath);
+        Assert.IsFalse(mixed.ConfirmButton.IsEnabled);
+        var consent = (System.Windows.Controls.CheckBox)mixed.FindName("PendingConsent");
+        consent.IsChecked = true;
+        Assert.IsTrue(mixed.ConfirmButton.IsEnabled);
+        consent.IsChecked = false;
+        Assert.IsFalse(mixed.ConfirmButton.IsEnabled);
+        mixed.Close();
+
+        snapshot.Decisions[PhotoIdentity.From(raw)] = Decision.Rejected;
+        var explicitPair = new RejectedFilesWindow(RejectedReviewOperation.Prepare(w.Root, [jpg, raw], snapshot));
+        Assert.IsTrue(explicitPair.ConfirmButton.IsEnabled);
+        Assert.DoesNotContain("未单独淘汰", explicitPair.FileList.Text);
+        explicitPair.Close();
+    }
+
     [TestMethod]
     public void RejectedCompanionIsNotAlsoReportedAsRetained()
     {

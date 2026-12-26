@@ -48,7 +48,7 @@
                                       ToolTip="复制整卡或指定目录，核对文件后再进入审片" />
                             <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="KeptRawButton" Header="复制保留的 RAW…" IsEnabled="False" Click="OnKeptRaw"
-                                      ToolTip="复查所有保留 JPG 对应的原片，复制到指定目录供 Lightroom 导入" />
+                                      ToolTip="复查保留 JPG 的配对原片及审查 RAW 模式下保留的独立 RAW，复制到指定目录供 Lightroom 导入" />
                             <MenuItem Foreground="#1B2029" x:Name="OpenRawDevelopButton" Header="选择 RAW 调色…" Click="OnOpenRawDevelop" />
                             <Separator />
                             <MenuItem Foreground="#1B2029" x:Name="ProcessedLibraryButton" Header="成片库…" Click="OnProcessedLibrary" ToolTip="搜索、追踪并定位调色和装裱成片" />
@@ -117,7 +117,7 @@
                         <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"
                               StrokeLineJoin="Round" Data="M 6,1 L 1,6 L 6,11" />
                     </Button>
-                    <TextBlock x:Name="PageNumber" Width="88" TextAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="PageNumber" MinWidth="88" TextAlignment="Center" VerticalAlignment="Center" />
                     <Button x:Name="NextButton" AutomationProperties.Name="下一页" ToolTip="下一页 (Page Down)"
                             Style="{StaticResource WorkspaceButton}" Width="36" Padding="0" IsEnabled="False" Click="OnNext">
                         <Path Width="8" Height="12" Stroke="{StaticResource Ink}" StrokeThickness="1.5"

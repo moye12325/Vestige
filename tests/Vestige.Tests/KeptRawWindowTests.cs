@@ -11,6 +11,47 @@ namespace Vestige.Tests;
 public sealed class KeptRawWindowTests
 {
     [TestMethod]
+    public void SwitchingFolderLayoutRechecksTargetsBeforeEnablingCopy()
+    {
+        RunWindow(async (sample, window, gate) =>
+        {
+            sample.Pair("one/same", [1]);
+            sample.Pair("two/same", [2]);
+            await window.ReviewAsync(sample.Output);
+            Assert.AreEqual("确认复制 1 份", window.ConfirmButton.Content);
+
+            var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            window.PreserveFolders.IsEnabledChanged += (_, e) =>
+            {
+                if (e.NewValue is true) refreshed.TrySetResult();
+            };
+            gate.Reset();
+            try
+            {
+                window.PreserveFolders.IsChecked = true;
+                window.PreserveFolders.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                Assert.IsFalse(window.ConfirmButton.IsEnabled);
+                Assert.IsFalse(window.PreserveFolders.IsEnabled);
+            }
+            finally { gate.Set(); }
+            await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.IsTrue(window.ConfirmButton.IsEnabled);
+            Assert.AreEqual("确认复制 3 份", window.ConfirmButton.Content);
+            var first = Path.Combine(sample.Output, "one", "same.NEF");
+            var second = Path.Combine(sample.Output, "two", "same.NEF");
+            StringAssert.Contains(window.FileList.Text, first);
+            StringAssert.Contains(window.FileList.Text, second);
+            Assert.IsEmpty(Directory.GetFileSystemEntries(sample.Output));
+
+            await window.CopyAsync();
+            Assert.IsFalse(window.ConfirmButton.IsEnabled);
+            CollectionAssert.AreEqual(new byte[] { 1 }, File.ReadAllBytes(first));
+            CollectionAssert.AreEqual(new byte[] { 2 }, File.ReadAllBytes(second));
+            Assert.IsFalse(File.Exists(Path.Combine(sample.Output, "same.NEF")));
+        });
+    }
+
+    [TestMethod]
     public void SpaceEstimateTracksOnlyOutstandingWritesAndClearsOnRefresh()
     {
         RunWindow(async (sample, window, gate) =>

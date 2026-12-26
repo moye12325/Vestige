@@ -13,6 +13,127 @@ namespace Vestige.Tests;
 [TestClass, DoNotParallelize]
 public sealed class ReviewUiTests
 {
+    private static void WithReview(Func<MainWindow, TestWorkspace, Task> exercise)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+            {
+                using var workspace = new TestWorkspace();
+                MainWindow? window = null;
+                try
+                {
+                    window = new MainWindow(null, new ReviewStore(workspace.DatabasePath), _ => [])
+                        { ShowActivated = false, WindowState = WindowState.Minimized };
+                    window.Show();
+                    await exercise(window, workspace);
+                }
+                catch (Exception error) { failure = error; }
+                finally
+                {
+                    window?.Close();
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
+            });
+            Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    [TestMethod]
+    public void KeptRawMenuAcceptsStandaloneSelectionOnlyInRawMode() => WithReview(async (window, workspace) =>
+    {
+        SyntheticDng.Write(Path.Combine(workspace.Root, "only.dng"));
+        await Open(window, workspace.Root);
+        Assert.IsFalse(window.KeptRawButton.IsEnabled);
+        window.RawModeCheckBox.IsChecked = true;
+        window.RawModeCheckBox.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => Field<object?>(window, "scanRequest") is null);
+        Invoke(window, "Mark", Decision.Kept, null);
+        Assert.IsTrue(window.KeptRawButton.IsEnabled);
+        Invoke(window, "UndoMark");
+        Assert.IsFalse(window.KeptRawButton.IsEnabled);
+    });
+
+    [TestMethod]
+    public void RawSwitchRetainsUndoButBlocksHiddenAndReplacedPhotos() => WithReview(async (window, workspace) =>
+    {
+        ReviewSortTests.Jpeg(workspace, "a.jpg", null);
+        SyntheticDng.Write(Path.Combine(workspace.Root, "z.dng"));
+        await Open(window, workspace.Root);
+        async Task Switch(bool on)
+        {
+            window.RawModeCheckBox.IsChecked = on;
+            window.RawModeCheckBox.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => Field<object?>(window, "scanRequest") is null);
+        }
+        Invoke(window, "Mark", Decision.Kept, null);
+        await Switch(true);
+        Assert.IsTrue(window.UndoButton.IsEnabled);
+        Invoke(window, "SelectPhotoInGrid", 1, false);
+        Invoke(window, "Mark", Decision.Kept, null);
+        await Switch(false);
+        StringAssert.Contains(window.ReviewMessage.Text, "审查 RAW");
+        Invoke(window, "UndoMark");
+        var store = new ReviewStore(workspace.DatabasePath);
+        Assert.HasCount(2, store.Load(workspace.Root).Decisions);
+        await Switch(true);
+        Invoke(window, "UndoMark");
+        Assert.HasCount(1, store.Load(workspace.Root).Decisions);
+        await Switch(false);
+        Invoke(window, "UndoMark");
+        Assert.IsEmpty(store.Load(workspace.Root).Decisions);
+        Invoke(window, "Mark", Decision.Rejected, null);
+        File.AppendAllText(Path.Combine(workspace.Root, "a.jpg"), "changed");
+        await Switch(true);
+        Invoke(window, "UndoMark");
+        StringAssert.Contains(window.ReviewMessage.Text, "变化");
+        Assert.HasCount(1, store.Load(workspace.Root).Decisions);
+        await Open(window, workspace.Root);
+        Assert.IsFalse(window.UndoButton.IsEnabled);
+    });
+
+    [TestMethod]
+    public void PagesStayContiguousAfterSortReopenWheelAndDensityChanges() => WithReview(async (window, workspace) =>
+    {
+        for (int i = 0; i < 16; i++)
+            ReviewSortTests.Jpeg(workspace, $"{i:00}.jpg", $"2026:12:01 10:00:{16 - i:00}");
+        await Open(window, workspace.Root);
+        Invoke(window, "SelectPhotoInGrid", 12, false);
+        window.SortPicker.SelectedIndex = 1;
+        await Until(() => window.CancelSort.Visibility == Visibility.Collapsed);
+        int Start() => Field<int>(window, "startIndex");
+        void Move(int delta, int expected)
+        {
+            Invoke(window, "ChangePage", delta);
+            Assert.AreEqual(expected, Start());
+        }
+        Assert.AreEqual(3, Start());
+        Move(1, 9);
+        Move(-1, 3);
+        Move(-1, 0);
+        var grid = window.PhotoGrid;
+        grid.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+            Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent, Source = grid });
+        Assert.AreEqual(3, Start());
+        Move(1, 9);
+        Move(1, 12);
+        Assert.IsFalse(window.NextButton.IsEnabled);
+        Move(-1, 6);
+        Invoke(window, "SelectPhotoInGrid", 8, false);
+        await Open(window, workspace.Root);
+        Assert.AreEqual(6, Start()); // restored 07.jpg under path ordering
+        window.ColumnPicker.SelectedItem = 2;
+        Assert.AreEqual(6, Start());
+        Move(1, 10);
+        Move(1, 12);
+        Assert.IsFalse(window.NextButton.IsEnabled);
+    });
+
     [TestMethod]
     public void CaptureOrderFollowsCurrentPhotoPreservesReviewAndRejectsStaleResults()
     {

@@ -11,6 +11,23 @@ namespace Vestige.Tests;
 public sealed class KeptRawReparseTests
 {
     [TestMethod]
+    public void PreserveFoldersRejectsJunctionInsertedUnderConfirmedOutput()
+    {
+        using var sample = new KeptRawSample();
+        sample.Pair("day/nested/image");
+        var plan = KeptRawPlan.Prepare(sample.Root, sample.Photos, sample.Marks, sample.Output, preserveFolders: true);
+        string link = Path.Combine(sample.Output, "day");
+        CreateJunction(link, sample.Root);
+        try
+        {
+            Assert.AreEqual(KeptRawResultStatus.Failed, plan.Copy(() => sample.Marks).Single().Status);
+            Assert.IsFalse(Directory.Exists(Path.Combine(sample.Root, "nested")));
+            Assert.AreEqual(0, KeptRawPlan.Prepare(sample.Root, sample.Photos, sample.Marks, sample.Output, preserveFolders: true).ReadyCount);
+        }
+        finally { Directory.Delete(link); }
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void SourceOrTargetAncestorReplacedWithJunctionToSameFilesIsRejected(bool replaceSource)

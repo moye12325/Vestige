@@ -1,20 +1,31 @@
+using System.Text.Json;
 using Vestige.Proof;
 
 bool guard = args.FirstOrDefault() == "--guard";
-if (guard) args = args[1..];
-if (args.Length == 0)
+bool measure = args.FirstOrDefault() == "--measure";
+if (guard || measure) args = args[1..];
+if (args.Length == 0 || args.Any(arg => arg.StartsWith("--", StringComparison.Ordinal)))
 {
-    Console.Error.WriteLine("Provide individual authorized input files; no directory scans.");
+    Console.Error.WriteLine("Usage: AutoToneProof [--guard | --measure] <individual authorized files>; no directory scans.");
     return 2;
 }
 
 string root = Path.Combine(Path.GetTempPath(), "Vestige.AutoTone", Guid.NewGuid().ToString("N"));
 Console.WriteLine(root);
+using var cancel = new CancellationTokenSource();
+if (measure) Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
 for (int i = 0; i < args.Length; i++)
 {
     try
     {
-        await AutoComparison.WriteAsync(args[i], root, i + 1, guard);
+        if (measure)
+        {
+            var report = await AutoMeasurement.MeasureAsync(args[i], cancel.Token);
+            string dir = Directory.CreateDirectory(Path.Combine(root, "private")).FullName;
+            using var output = File.Open(Path.Combine(dir, $"{i + 1:D3}.json"), FileMode.CreateNew);
+            JsonSerializer.Serialize(output, report);
+        }
+        else await AutoComparison.WriteAsync(args[i], root, i + 1, guard);
     }
     catch (Exception error)
     {

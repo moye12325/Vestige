@@ -1,10 +1,8 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vestige.Imaging;
-using Vestige.Library;
 
 namespace Vestige.Proof;
 
@@ -24,25 +22,9 @@ internal static class AutoComparison
 
     internal static async Task WriteAsync(string path, string root, int number, bool guard = false)
     {
-        var info = new FileInfo(path);
-        var file = new PhotoFile(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
         var timer = Stopwatch.StartNew();
-        BitmapSource input, proof;
-        string? digest;
-        bool raw = RawFormats.Supports(info.Extension);
-        if (raw)
-        {
-            var decoder = await RawDevelopDecoder.SelectAsync(file);
-            input = (await decoder.DecodeAsync(1600, bitsPerChannel: 16)).Image;
-            proof = DevelopRenderer.Render(input, new());
-            digest = decoder.SourceDigest;
-        }
-        else
-        {
-            var photo = FramePhoto.Load(file, 1600);
-            input = proof = photo.Image;
-            digest = photo.SourceDigest;
-        }
+        var source = await ProofSource.OpenAsync(path, default);
+        var (input, proof) = await source.LoadAsync(1600, default);
         var settingsByLabel = Variants(DevelopHistogram.Measure(proof));
         if (guard) settingsByLabel["D"] = GuardExposure(input, proof, settingsByLabel["C"]);
         var variants = settingsByLabel.ToArray();
@@ -62,44 +44,29 @@ internal static class AutoComparison
             results.Add(new { slot, variant, renderMs, stats, settings.Exposure, settings.Contrast,
                 settings.Highlights, settings.Shadows, settings.Whites, settings.Blacks, settings.Vibrance, settings.Saturation });
         }
-        using var source = info.OpenRead();
-        if (Convert.ToHexString(SHA256.HashData(source)) != digest)
-            throw new IOException("Source changed during comparison.");
+        await source.VerifyAsync(default);
         using (var key = File.Open(Path.Combine(privateDir, id + ".json"), FileMode.CreateNew))
-            JsonSerializer.Serialize(key, new { raw, digest, candidate = guard ? "D2" : "D1", prepareMs, results });
+            JsonSerializer.Serialize(key, new { raw = source.Raw, digest = source.Digest, candidate = guard ? "D2" : "D1", prepareMs, results });
         string review = Directory.CreateDirectory(Path.Combine(root, "review")).FullName;
         Directory.Move(staging, Path.Combine(review, id));
     }
 
     // Offline experiment on reset proofs only. Match pixels rather than subtracting
     // histogram totals: old clipped highlights cannot offset a newly clipped sky.
-    internal static DevelopSettings GuardExposure(BitmapSource input, BitmapSource proof, DevelopSettings current)
+    internal static DevelopSettings GuardExposure(BitmapSource input, BitmapSource proof, DevelopSettings current,
+        CancellationToken token = default)
     {
-        if (current.Exposure <= 0) return current;
-        int stride = proof.PixelWidth * 3;
-        int budget = checked(proof.PixelWidth * proof.PixelHeight) / 200;
-        byte[] original = new byte[checked(stride * proof.PixelHeight)], rendered = new byte[original.Length];
-        Bgr(proof).CopyPixels(original, stride, 0);
         var trial = current;
         while (trial.Exposure > 0)
         {
-            Bgr(DevelopRenderer.Render(input, trial)).CopyPixels(rendered, stride, 0);
-            if (!OverBudget()) break;
+            var rendered = DevelopRenderer.Render(input, trial, token);
+            if (!NewClipping.Between(proof, rendered, token).OverBudget) break;
             trial = trial with { Exposure = Math.Max(0, trial.Exposure - 10) };
         }
         return trial;
-
-        bool OverBudget()
-        {
-            Span<int> clipped = stackalloc int[3];
-            clipped.Clear();
-            for (int i = 0; i < rendered.Length; i++)
-                if (rendered[i] >= 254 && original[i] < 254 && ++clipped[i % 3] > budget) return true;
-            return false;
-        }
     }
 
-    private static BitmapSource Bgr(BitmapSource image) => image.Format == PixelFormats.Bgr24
+    internal static BitmapSource Bgr(BitmapSource image) => image.Format == PixelFormats.Bgr24
         ? image : new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0);
 
     private static object SavePixels(BitmapSource image, string path)

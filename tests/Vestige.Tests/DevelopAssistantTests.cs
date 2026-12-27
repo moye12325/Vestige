@@ -76,4 +76,40 @@ public sealed class DevelopAssistantTests
         Assert.AreEqual(before, Measure(0, 0).AutoAdjust(before));
         Assert.AreEqual(before, Measure(255, 255).AutoAdjust(before));
     }
+
+    [TestMethod]
+    [DataRow(255, 255, 255)]
+    [DataRow(245, 245, 245)]
+    [DataRow(255, 30, 10)]
+    public void HighlightCandidateAvoidsExposureStepsWithoutIgnoringBrightChannels(int red, int green, int blue)
+    {
+        (int Exposure, int Gray) Probe(int count)
+        {
+            var pixels = new byte[100 * 100 * 3];
+            for (int i = 0; i < 10000; i++)
+            {
+                byte gray = (byte)(30 + i % 61);
+                pixels[3 * i] = i < count ? (byte)blue : gray;
+                pixels[3 * i + 1] = i < count ? (byte)green : gray;
+                pixels[3 * i + 2] = i < count ? (byte)red : gray;
+            }
+            var image = BitmapSource.Create(100, 100, 96, 96, PixelFormats.Bgr24, null, pixels, 300);
+            image.Freeze();
+            var histogram = DevelopHistogram.Measure(image);
+            var settings = histogram.AutoAdjust(new(), smoothHighlights: true);
+            DevelopRenderer.Render(image, settings).CopyPixels(pixels, 300, 0);
+            return (settings.Exposure, pixels[3690 * 3]);
+        }
+
+        var previous = Probe(0);
+        Assert.IsGreaterThanOrEqualTo(100, previous.Exposure, "A dark frame should still be brightened.");
+        for (int n = 1; n <= 60; n++)
+        {
+            var next = Probe(n);
+            Assert.IsTrue(Math.Abs(next.Exposure - previous.Exposure) <= 10 && Math.Abs(next.Gray - previous.Gray) <= 3,
+                $"At {n} dots (EV × 100, gray): {previous} → {next}");
+            previous = next;
+        }
+        Assert.IsTrue(previous.Exposure <= 15 && Probe(200).Exposure <= 15);
+    }
 }

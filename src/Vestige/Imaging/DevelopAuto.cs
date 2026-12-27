@@ -22,7 +22,10 @@ internal sealed partial record DevelopHistogram
         return changes.Count == 0 ? ["没有需要调整的基础参数"] : changes.ToArray();
     }
 
-    internal DevelopSettings AutoAdjust(DevelopSettings current)
+    internal DevelopSettings AutoAdjust(DevelopSettings current) => AutoAdjust(current, smoothHighlights: false);
+
+    // The comparison harness opts in; the editor retains its original P99.5 rule.
+    internal DevelopSettings AutoAdjust(DevelopSettings current, bool smoothHighlights)
     {
         int total = Luma.Sum();
         if (total == 0 || BlackCount + WhiteCount == total) return current;
@@ -35,10 +38,11 @@ internal sealed partial record DevelopHistogram
         }
         static int Limit(double value, int low, int high) => (int)Math.Clamp(Math.Round(value), low, high);
         int low = Percentile(Luma, .01), high = Percentile(Luma, .99);
-        int median = Percentile(Luma, .50), peak = Percentile(Peak, .995);
+        int median = Percentile(Luma, .50);
+        double peak = smoothHighlights ? HighlightMean(total) : Percentile(Peak, .995);
         // Headroom is measured on the brightest channel: a saturated red can clip
         // well before the luminance histogram appears to reach display white.
-        static double Linear(int code) => code <= 10 ? code / 3294.6 : Math.Pow((code / 255d + .055) / 1.055, 2.4);
+        static double Linear(double code) => code <= 10 ? code / 3294.6 : Math.Pow((code / 255d + .055) / 1.055, 2.4);
         double desired = .64 * Math.Log2(Linear(116) / Linear(Math.Max(median, 4)));
         double headroom = Math.Log2(1 / Linear(Math.Max(peak, 1)));
         int exposure = Limit(Math.Min(desired, headroom) * 100, -115, 130);
@@ -56,5 +60,21 @@ internal sealed partial record DevelopHistogram
             Vibrance = color ? Limit((76 - muted) * .23, -8, 16) : 0,
             Saturation = color ? Limit((55 - muted) * .045, -5, 3) : 0
         };
+    }
+
+    // Average the peak-channel quantile over P99.5–P99.9. Weight partial bins
+    // by rank overlap so the transition does not depend on the preview size.
+    private double HighlightMean(int total)
+    {
+        double start = total * .995, end = total * .999, sum = 0;
+        int rank = 0;
+        for (int code = 0; code < Peak.Length && rank < end; code++)
+        {
+            int next = rank + Peak[code];
+            double overlap = Math.Min(end, next) - Math.Max(start, rank);
+            if (overlap > 0) sum += code * overlap;
+            rank = next;
+        }
+        return sum / (end - start);
     }
 }

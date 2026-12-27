@@ -2,11 +2,12 @@ using System.Text.Json;
 using Vestige.Proof;
 
 bool guard = args.FirstOrDefault() == "--guard";
-bool measure = args.FirstOrDefault() == "--measure";
+bool scales = args.FirstOrDefault() == "--scales";
+bool measure = scales || args.FirstOrDefault() == "--measure";
 if (guard || measure) args = args[1..];
 if (args.Length == 0 || args.Any(arg => arg.StartsWith("--", StringComparison.Ordinal)))
 {
-    Console.Error.WriteLine("Usage: AutoToneProof [--guard | --measure] <individual authorized files>; no directory scans.");
+    Console.Error.WriteLine("Usage: AutoToneProof [--guard | --measure | --scales] <individual authorized files>; no directory scans.");
     return 2;
 }
 
@@ -20,7 +21,7 @@ for (int i = 0; i < args.Length; i++)
     {
         if (measure)
         {
-            var report = await AutoMeasurement.MeasureAsync(args[i], cancel.Token);
+            var report = await AutoMeasurement.MeasureAsync(args[i], cancel.Token, scales);
             string dir = Directory.CreateDirectory(Path.Combine(root, "private")).FullName;
             using var output = File.Open(Path.Combine(dir, $"{i + 1:D3}.json"), FileMode.CreateNew);
             JsonSerializer.Serialize(output, report);

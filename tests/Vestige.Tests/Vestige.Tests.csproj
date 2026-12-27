@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MSTest" Version="4.0.2" />
+    <Compile Include="../../tools/AutoToneProof/PointSampler.cs" Link="Proof/PointSampler.cs" />
     <Compile Include="../../tools/AutoToneProof/AutoMeasurement.cs" Link="Proof/AutoMeasurement.cs" />
     <Compile Include="../../tools/AutoToneProof/AutoComparison.cs" Link="Proof/AutoComparison.cs" />
     <ProjectReference Include="../../src/Vestige/Vestige.csproj" />

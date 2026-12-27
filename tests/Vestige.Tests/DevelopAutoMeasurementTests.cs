@@ -93,6 +93,79 @@ public sealed class DevelopAutoMeasurementTests
     }
 
     [TestMethod]
+    [DataRow(4, false)]
+    [DataRow(8, true)]
+    [DataRow(4, true)]
+    [DataRow(8, false)]
+    public void PointSamplesKeepWholePixelsWithinEachStratumAndAreRepeatable(int step, bool wide)
+    {
+        const int width = 37, height = 19;
+        int bytes = wide ? 6 : 4;
+        var input = new byte[width * height * bytes];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            int offset = (y * width + x) * bytes;
+            input[offset] = (byte)x;
+            input[offset + 1] = (byte)y;
+            input[offset + 2] = (byte)(x % 2 == 0 ? 255 : 0);
+            if (wide) input[offset + 5] = (byte)(x + y);
+        }
+        var format = wide ? PixelFormats.Rgb48 : PixelFormats.Bgr32;
+        var source = BitmapSource.Create(width, height, 96, 96, format, null, input, bytes * width);
+        int w = (width + step - 1) / step, h = (height + step - 1) / step;
+        byte[] Read()
+        {
+            var sample = PointSampler.Take(source, step);
+            Assert.AreEqual(format, sample.Format);
+            Assert.IsTrue(sample.IsFrozen);
+            Assert.AreEqual(w, sample.PixelWidth);
+            Assert.AreEqual(h, sample.PixelHeight);
+            var result = new byte[w * h * bytes];
+            sample.CopyPixels(result, w * bytes, 0);
+            return result;
+        }
+        var output = Read();
+        CollectionAssert.AreEqual(output, Read());
+        var colors = new HashSet<byte>();
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            int offset = (y * w + x) * bytes;
+            int sx = output[offset], sy = output[offset + 1];
+            Assert.IsTrue(x * width / w <= sx && sx < (x + 1) * width / w);
+            Assert.IsTrue(y * height / h <= sy && sy < (y + 1) * height / h);
+            Assert.IsTrue(input.AsSpan((sy * width + sx) * bytes, bytes).SequenceEqual(output.AsSpan(offset, bytes)));
+            colors.Add(output[offset + 2]);
+        }
+        Assert.HasCount(2, colors); // do not alias the alternating pattern to a single phase
+        Assert.ThrowsExactly<OperationCanceledException>(() => PointSampler.Take(source, step, new(true)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PointSampler.Take(source, 0));
+    }
+
+    [TestMethod]
+    public async Task ScaleRunAddsTwoIntermediateDecodesAndTwoRawSamplesWithoutChangingReference()
+    {
+        using var ws = new TestWorkspace();
+        string path = Path.Combine(ws.Root, "test.dng");
+        SyntheticDng.Write(path);
+        var baseline = await AutoMeasurement.MeasureAsync(path);
+        var report = await AutoMeasurement.MeasureAsync(path, includeScales: true);
+        Assert.IsNull(baseline.Scales);
+        Assert.AreEqual(baseline.Current, report.Current);
+        Assert.AreEqual(baseline.GuardExposure, report.GuardExposure);
+        Assert.AreEqual(baseline.Full.Current, report.Full.Current);
+        Assert.AreEqual(baseline.Full.Guarded, report.Full.Guarded);
+        Assert.IsNotNull(report.Scales);
+        Assert.HasCount(4, report.Scales);
+        Assert.AreEqual(report.Full.Current, report.Scales["edge2560"].Current);
+        Assert.AreEqual(report.Full.Guarded, report.Scales["edge3200"].Guarded);
+        Assert.AreEqual(128 * 96 / 16, report.Scales["point4"].Current.Pixels);
+        Assert.AreEqual(128 * 96 / 64, report.Scales["point8"].Guarded.Pixels);
+        Assert.AreEqual("Rgb48", report.Scales["point4"].InputFormat);
+    }
+
+    [TestMethod]
     public async Task CancelBeforeOpeningAnInput()
     {
         await Assert.ThrowsAsync<OperationCanceledException>(() =>

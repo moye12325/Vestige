@@ -45,7 +45,11 @@ internal readonly record struct NewClipping(int Red, int Green, int Blue, int Pi
     }
 }
 
-internal sealed record ProofFrame(BitmapSource Input, BitmapSource Reset);
+internal sealed record ProofFrame(BitmapSource Input, BitmapSource Reset)
+{
+    internal static ProofFrame From(BitmapSource input, CancellationToken token) => new(input,
+        input.Format == PixelFormats.Rgb48 ? DevelopRenderer.Render(input, new(), token) : input);
+}
 
 internal sealed class ProofSource
 {
@@ -83,8 +87,7 @@ internal sealed class ProofSource
             Digest = photo.SourceDigest ?? throw new InvalidOperationException("Load the preview first.");
             input = photo.Image;
         }
-        var reset = input.Format == PixelFormats.Rgb48 ? DevelopRenderer.Render(input, new(), token) : input;
-        return new(input, reset);
+        return ProofFrame.From(input, token);
     }
 
     internal async Task VerifyAsync(CancellationToken token)
@@ -109,7 +112,10 @@ internal sealed record ScaleResult(int Width, int Height, string InputFormat, Ne
 internal sealed record AutoMeasurement(bool Raw, string Digest, AutoParameters Current, int GuardExposure,
     ScaleResult Preview, ScaleResult Full, double GuardMs, long ProcessPeakBytes)
 {
-    internal static async Task<AutoMeasurement> MeasureAsync(string path, CancellationToken token = default)
+    public IReadOnlyDictionary<string, ScaleResult>? Scales { get; init; }
+
+    internal static async Task<AutoMeasurement> MeasureAsync(string path, CancellationToken token = default,
+        bool includeScales = false)
     {
         var clock = Stopwatch.StartNew();
         var source = await ProofSource.OpenAsync(path, token);
@@ -120,13 +126,33 @@ internal sealed record AutoMeasurement(bool Raw, string Digest, AutoParameters C
         var guarded = AutoComparison.GuardExposure(preview.Input, preview.Reset, current, token);
         double guardMs = clock.Elapsed.TotalMilliseconds;
         var small = Measure(preview, previewMs);
+        Dictionary<string, ScaleResult>? scales = includeScales ? new() : null;
+        if (scales != null)
+        {
+            foreach (int edge in new[] { 2560, 3200 })
+            {
+                clock.Restart();
+                var frame = await source.LoadAsync(edge, token);
+                scales.Add($"edge{edge}", Measure(frame, clock.Elapsed.TotalMilliseconds));
+            }
+        }
         clock.Restart();
         var full = await source.LoadAsync(0, token);
         var large = Measure(full, clock.Elapsed.TotalMilliseconds);
+        if (scales != null)
+        {
+            foreach (int step in new[] { 4, 8 })
+            {
+                // LoadMs for point samples is incremental; Full.LoadMs is a prerequisite.
+                clock.Restart();
+                var sample = ProofFrame.From(PointSampler.Take(full.Input, step, token), token);
+                scales.Add($"point{step}", Measure(sample, clock.Elapsed.TotalMilliseconds));
+            }
+        }
         await source.VerifyAsync(token);
         using var process = Process.GetCurrentProcess();
         return new(source.Raw, source.Digest, AutoParameters.From(current), guarded.Exposure,
-            small, large, guardMs, process.PeakWorkingSet64);
+            small, large, guardMs, process.PeakWorkingSet64) { Scales = scales };
 
         ScaleResult Measure(ProofFrame frame, double loadMs)
         {

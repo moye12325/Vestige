@@ -95,6 +95,81 @@ class SummaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize.validate_risk({**row, "Triggered": True, "PointMs": 100, "LargerMs": 50}, baseline)
 
+    def shoulder_trial(self, n, changed):
+        frame = measurement(n, 0, 0)
+        clear = frame["Full"]["Guarded"]
+        detail = dict(Clipping=dict(clear, Red=65, OverBudget=True), NewPositions=65, StrongPairs=10,
+                      FlattenedPairs=7)
+        d2 = dict(Exposure=30, Detail=detail)
+        adjusted = dict(Clipping=clear, NewPositions=0, StrongPairs=0, FlattenedPairs=0)
+        point = dict(Exposure=20, Detail=adjusted) if changed else d2
+        baseline = dict(Digest=frame["Digest"], Triggered=True, D2=d2, Point=point)
+        self.write(n, baseline)
+        empty = dict(Pixels=0, Point=None, Shoulder=None)
+        impact = dict(StrongPairs=10, D2Flat=7, PointFlat=0 if changed else 7, ShoulderFlat=2 if changed else 7,
+                      Dark=empty, Middle=dict(Pixels=500, Point=4 if changed else 0, Shoulder=0), Bright=empty)
+        return dict(baseline, Impact=impact, Shoulder=adjusted if changed else detail,
+                    ShoulderMs=12 if changed else None)
+
+    def test_shoulder_pairs_are_fixed_to_d2_and_regions_exclude_unchanged_frames(self):
+        trial = self.root / "trial"
+        (trial / "private").mkdir(parents=True)
+        for n in (1, 2):
+            row = self.shoulder_trial(n, n == 1)
+            (trial / "private" / f"{3-n:03}.json").write_text(json.dumps(row), encoding="utf-8")
+        result = summarize.shoulders(self.root, 2, trial)
+        self.assertNotIn(row["Digest"], json.dumps(result))
+        self.assertEqual(1, result["changed"])
+        self.assertEqual(10, result["fixedPairs"]["StrongPairs"])
+        self.assertEqual(1, result["pairComparisonToPoint"]["worse"])
+        self.assertEqual(4, result["regions"]["Middle"]["Point"]["median"])
+        self.assertIsNone(result["regions"]["Dark"]["Point"])
+
+    def test_shoulder_rejects_drift_invalid_counts_and_changes_without_rollback(self):
+        row = self.shoulder_trial(1, True)
+        for changes in (dict(Triggered=1), dict(Point=row["D2"]), dict(ShoulderMs=None),
+                        dict(Impact=dict(row["Impact"], ShoulderFlat=11)),
+                        dict(Impact=dict(row["Impact"], D2Flat=6)),
+                        dict(Impact=dict(row["Impact"], Bright=dict(Pixels=0, Point=2, Shoulder=0))),
+                        dict(Shoulder=dict(row["Shoulder"], Clipping=row["D2"]["Detail"]["Clipping"]))):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                summarize.validate_shoulder(dict(row, **changes), row)
+        same = self.shoulder_trial(2, False)
+        with self.assertRaises(ValueError):
+            summarize.validate_shoulder(dict(same, Impact=row["Impact"]), same)
+
+    def test_audit_reconciles_changed_subset_without_exporting_identifiers(self):
+        baseline = self.shoulder_trial(1, True)
+        self.write(1, baseline)
+        self.write(2, self.shoulder_trial(2, False))
+        folder = self.root / "audit"
+        (folder / "private").mkdir(parents=True)
+        report = folder / "private" / "001.json"
+        pair = dict(AlreadyClipped=False, SharedChannels=1, MinLuma=224, PointOnlyFlat=0,
+                    ShoulderOnlyFlat=2, BothFlat=0, NeitherFlat=8, StillLostBeforeQuantization=1,
+                    ShoulderFlatBeforeQuantization=1)
+        colors = dict(Changed=25, LowChroma=6, HueCompared=16, BaselineHueOff=4, ShoulderHueOff=0,
+                      SaturatedCompared=9, SaturatedBaselineHueOff=3, SaturatedShoulderHueOff=0,
+                      BaselineSaturationOff=1, ShoulderSaturationOff=0, MaxHue=11, HueOver5=5,
+                      MaxSaturationDelta=6, SaturationDownOver5=0, SaturationUpOver5=2)
+        audit = dict(Pairs=[pair], SourceWhite=2, WhiteDimmed=2, WhiteDropScaled=30000,
+                     AtCeiling=colors, BelowCeiling=colors, PrivateName="not-for-output")
+        row = dict(baseline, Audit=audit)
+        report.write_text(json.dumps(row), encoding="utf-8")
+        result = summarize.audits(self.root, 2, folder)
+        self.assertEqual(2, result["worse"]["ShoulderOnlyFlat"])
+        self.assertEqual(1.5, result["meanWhiteDrop"])
+        self.assertNotIn("not-for-output", json.dumps(result))
+        self.assertNotIn(row["Digest"], json.dumps(result))
+        for change in (dict(Digest="A" * 64), dict(Impact=dict(row["Impact"], ShoulderFlat=1)),
+                       dict(Audit=dict(audit, Pairs=[dict(pair, NeitherFlat=9)])),
+                       dict(Audit=dict(audit, WhiteDimmed=3)),
+                       dict(Audit=dict(audit, AtCeiling=dict(colors, HueCompared=20))),
+                       dict(Audit=dict(audit, AtCeiling=dict(colors, MaxHue=float("nan"))))):
+            report.write_text(json.dumps(dict(row, **change)), encoding="utf-8")
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                summarize.audits(self.root, 2, folder)
+
     def test_rejects_missing_duplicate_or_nonconsecutive_inputs(self):
         self.write(1, measurement(1, 0, 0))
         self.write(3, measurement(2, 0, 0))

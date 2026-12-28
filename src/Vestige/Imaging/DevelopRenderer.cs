@@ -67,8 +67,8 @@ internal static partial class DevelopRenderer
         .Select(i => (byte)Math.Round(255 * Encode(i / (double)Resolution))).ToArray();
 
     private static double Decode(double x) => x <= .04045 ? x / 12.92 : Math.Pow((x + .055) / 1.055, 2.4);
-    private static double Encode(double x) => x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055;
-    private static byte Channel(float value) => Srgb[(int)(Math.Clamp(value, 0, 1) * Resolution + .5f)];
+    internal static double Encode(double x) => x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055;
+    internal static byte Channel(float value) => Srgb[(int)(Math.Clamp(value, 0, 1) * Resolution + .5f)];
 
     // Compose the tone controls in display space. A single gain for all channels preserves
     // chromaticity through the tone controls, up to the final clamp at the sRGB gamut boundary.
@@ -134,6 +134,23 @@ internal static partial class DevelopRenderer
             g = Blend(g, ng);
             b = Blend(b, nb);
         }
+    }
+
+    // Offline proof only: use the same global adjustment without losing the values above display white.
+    // Crop, masked layers and finishing are not representable by a per-pixel color transform.
+    internal static Func<byte, byte, byte, (float R, float G, float B)> PrepareGlobalProof(DevelopSettings edit)
+    {
+        edit.Validate();
+        if (edit.Layers.Count != 0 || edit.Finish != DevelopFinish.Neutral || edit.Crop != new DevelopCrop())
+            throw new ArgumentException("Expected global color adjustments only.", nameof(edit));
+        var key = (edit.Contrast, edit.Highlights, edit.Shadows, edit.Blacks, edit.Whites, edit.Curve);
+        var adjustment = new Adjustment(edit, key == (0, 0, 0, 0, 0, DevelopCurve.Neutral) ? [] : ToneGain(edit));
+        return (red, green, blue) =>
+        {
+            float r = Linear[red], g = Linear[green], b = Linear[blue];
+            adjustment.Apply(ref r, ref g, ref b, 1);
+            return (r, g, b);
+        };
     }
 
     public static BitmapSource Render(BitmapSource source, DevelopSettings edit, CancellationToken token = default,

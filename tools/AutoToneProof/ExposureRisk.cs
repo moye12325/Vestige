@@ -34,10 +34,10 @@ internal sealed record ClipDetail(NewClipping Clipping, int NewPositions, int Up
                 int last = 0, end = (row + 1) * stride;
                 for (int i = row * stride; i < end; i += 3)
                 {
-                    int mask = 0;
-                    if (a[i] < 254 && b[i] >= 254) { mask |= 1; blue++; }
-                    if (a[i + 1] < 254 && b[i + 1] >= 254) { mask |= 2; green++; }
-                    if (a[i + 2] < 254 && b[i + 2] >= 254) { mask |= 4; red++; }
+                    int mask = NewMask(a, b, i);
+                    if ((mask & 1) != 0) blue++;
+                    if ((mask & 2) != 0) green++;
+                    if ((mask & 4) != 0) red++;
                     int orig = Luma(a, i), adjusted = Luma(b, i);
                     change += adjusted - orig;
                     if (mask != 0)
@@ -58,9 +58,14 @@ internal sealed record ClipDetail(NewClipping Clipping, int NewPositions, int Up
         int pixels = checked(width * height);
         return new(new(red, green, blue, pixels), positions, upper, multiple, strong, flattened,
             change / (10000d * pixels));
-
-        static int Luma(byte[] data, int i) => 722 * data[i] + 7152 * data[i + 1] + 2126 * data[i + 2];
     }
+
+    internal static int Luma(byte[] data, int i) => 722 * data[i] + 7152 * data[i + 1] + 2126 * data[i + 2];
+
+    internal static int NewMask(byte[] reset, byte[] trial, int i) =>
+        (reset[i] < 254 && trial[i] >= 254 ? 1 : 0) |
+        (reset[i + 1] < 254 && trial[i + 1] >= 254 ? 2 : 0) |
+        (reset[i + 2] < 254 && trial[i + 2] >= 254 ? 4 : 0);
 }
 
 internal sealed record RiskTrial(int Exposure, ClipDetail Detail);

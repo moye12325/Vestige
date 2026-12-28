@@ -49,6 +49,52 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(7, timings["point4"]["median"])
         self.assertEqual(5, timings["edge2560"]["p95"])
 
+    def test_risk_join_uses_digests_not_order_and_outputs_only_aggregates(self):
+        risk = self.root / "risk"
+        (risk / "private").mkdir(parents=True)
+        for n in (1, 2):
+            baseline = measurement(n, 0, 0)
+            baseline["GuardExposure"] = 30
+            if n == 1:
+                baseline["Preview"]["Guarded"]["Green"] = 25
+                baseline["Full"]["Guarded"].update(Green=65, OverBudget=True)
+                baseline["Scales"]["point4"]["Guarded"].update(Green=4, OverBudget=True)
+            self.write(n, baseline)
+            d2 = dict(Exposure=30, Detail=dict(Clipping=baseline["Full"]["Guarded"], MeanLumaChange=10))
+            point = dict(Exposure=20, Detail=dict(Clipping=measurement(n, 0, 0)["Full"]["Guarded"], MeanLumaChange=7))
+            trial = dict(Digest=baseline["Digest"], Triggered=n == 1, D2=d2, Point=point if n == 1 else d2,
+                         Full=point if n == 1 else d2, Larger=d2, FullMs=500,
+                         PointMs=200 if n == 1 else None, LargerMs=100 if n == 1 else None)
+            (risk / "private" / f"{3-n:03}.json").write_text(json.dumps(trial), encoding="utf-8")
+        self.write(3, measurement(3, 0, 0, raw=True))
+        summary = summarize.risks(self.root, 3, risk, 2)
+        self.assertNotIn(baseline["Digest"], json.dumps(summary))
+        self.assertEqual(1, summary["triggered"])
+        self.assertEqual(0, summary["Point"]["overFull"])
+        self.assertEqual(1, summary["Point"]["changed"])
+        self.assertEqual(3, summary["Point"]["lumaDrop"]["median"])
+        self.assertEqual(1, summary["Larger"]["overFull"])
+        self.assertEqual(1, summary["Larger"]["differentFromFull"])
+        self.assertIsNone(summary["Larger"]["lumaDrop"])
+        for changes in ({"GuardExposure": 40}, {"Digest": "A" * 64}, {"Raw": True}):
+            self.write(2, {**baseline, **changes})
+            with self.assertRaises(ValueError):
+                summarize.risks(self.root, 3, risk, 2)
+
+    def test_risk_rejects_unjustified_or_inconsistent_fallback(self):
+        baseline = measurement(1, 0, 0)
+        baseline["GuardExposure"] = 30
+        d2 = dict(Exposure=30, Detail=dict(Clipping=baseline["Full"]["Guarded"], MeanLumaChange=5))
+        row = dict(Triggered=False, D2=d2, Point=d2, Full=d2, Larger=d2, FullMs=500, PointMs=None, LargerMs=None)
+        for changes in (dict(Full={**d2, "Exposure": 20}), dict(Triggered=True), dict(PointMs=0),
+                        dict(FullMs=None), dict(Full={**d2, "Detail": {**d2["Detail"], "MeanLumaChange": 6}})):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                summarize.validate_risk({**row, **changes}, baseline)
+        baseline["Preview"]["Guarded"]["Green"] = 25
+        baseline["Scales"]["point4"]["Guarded"].update(Green=4, OverBudget=True)
+        with self.assertRaises(ValueError):
+            summarize.validate_risk({**row, "Triggered": True, "PointMs": 100, "LargerMs": 50}, baseline)
+
     def test_rejects_missing_duplicate_or_nonconsecutive_inputs(self):
         self.write(1, measurement(1, 0, 0))
         self.write(3, measurement(2, 0, 0))

@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="MSTest" Version="4.0.2" />
     <Compile Include="../../tools/AutoToneProof/RawResetComparison.cs" Link="Proof/RawResetComparison.cs" />
+    <Compile Include="../../tools/AutoToneProof/ToneAblation.cs" Link="Proof/ToneAblation.cs" />
     <Compile Include="../../tools/AutoToneProof/ExposureRisk.cs" Link="Proof/ExposureRisk.cs" />
     <Compile Include="../../tools/AutoToneProof/ShoulderAudit.cs" Link="Proof/ShoulderAudit.cs" />
     <Compile Include="../../tools/AutoToneProof/HighlightShoulder.cs" Link="Proof/HighlightShoulder.cs" />

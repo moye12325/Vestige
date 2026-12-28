@@ -88,6 +88,67 @@ public sealed class LosslessExportTests
         Assert.IsEmpty(Directory.GetFiles(ws.Root, "*.tmp"));
     }
 
+    [TestMethod]
+    public async Task SyntheticRawStorageBaselineKeepsFullCanvasWithAndWithoutFrame()
+    {
+        using var ws = new TestWorkspace();
+        static PhotoFile Photo(string path)
+        {
+            var info = new FileInfo(path);
+            return new(info.Name, path, info.Length, info.LastWriteTimeUtc.Ticks);
+        }
+
+        string path = Path.Combine(ws.Root, "source.dng");
+        SyntheticDng.Write(path);
+        var original = File.ReadAllBytes(path);
+        var raw = await RawDevelopDecoder.SelectAsync(Photo(path));
+        var source = await raw.DecodeAsync(bitsPerChannel: 16);
+        var edit = new DevelopSettings(Exposure: -12, Contrast: 10);
+        int width = source.SourceWidth, height = source.SourceHeight;
+        Assert.AreEqual((128, 96), (width, height));
+        var png = await DevelopExport.SaveRawAsync(raw, edit, Path.Combine(ws.Root, "developed.png"), width, height, default);
+        var jpeg = await DevelopExport.SaveRawAsync(raw, edit, Path.Combine(ws.Root, "direct.jpg"), width, height, default);
+        var rendered = DevelopRenderer.Render(source.Image, edit, preserveDepth: true);
+        Assert.AreEqual((width, height), (rendered.PixelWidth, rendered.PixelHeight));
+        CheckStoragePair("develop", png, jpeg, rendered, retainedBytes: 0);
+
+        // Both alternatives start from the same lossless intermediate, never the direct JPEG.
+        var developed = Photo(png);
+        var style = new FrameStyle(Border: 10, BottomBorder: 16, Corner: 0);
+        var framedPng = await FrameExport.SaveToAsync(developed, style, Path.Combine(ws.Root, "frame.png"), default);
+        var framedJpeg = await FrameExport.SaveToAsync(developed, style, Path.Combine(ws.Root, "print.jpg"), default);
+        var print = FrameRenderer.RenderPrint(FramePhoto.Load(developed), style, out _, preserveDepth: true);
+        // 10 px on the sides and top, 15 px on the bottom (rounded from the short edge).
+        Assert.AreEqual((width + 20, height + 25), (print.PixelWidth, print.PixelHeight));
+        AssertFramedRgb48(png, framedPng, style.Border);
+        CheckStoragePair("frame", framedPng, framedJpeg, print, developed.Length);
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+        Assert.IsEmpty(Directory.GetFiles(ws.Root, "*.tmp"));
+    }
+
+    private static void CheckStoragePair(string stage, string pngPath, string jpegPath, BitmapSource reference, long retainedBytes)
+    {
+        var png = Read(pngPath);
+        var jpeg = Read(jpegPath);
+        Assert.IsInstanceOfType<PngBitmapDecoder>(png.Decoder);
+        Assert.IsInstanceOfType<JpegBitmapDecoder>(jpeg.Decoder);
+        Assert.AreEqual(PixelFormats.Rgb48, png.Format);
+        Assert.AreEqual(PixelFormats.Bgr24, jpeg.Format);
+        foreach (var (image, path) in new[] { (png, pngPath), (jpeg, jpegPath) })
+        {
+            Assert.AreEqual((reference.PixelWidth, reference.PixelHeight), (image.PixelWidth, image.PixelHeight));
+            long bytes = new FileInfo(path).Length;
+            Console.WriteLine($"{stage} {image.Format} {image.PixelWidth}x{image.PixelHeight}: file={bytes} total={retainedBytes + bytes}");
+        }
+        CollectionAssert.AreEqual(Pixels(reference, PixelFormats.Rgb48), Pixels(png, PixelFormats.Rgb48));
+
+        // Compare at the same coordinates and display depth. This includes the render path difference, not just JPEG loss.
+        var expected = Pixels(png, PixelFormats.Bgr24);
+        var actual = Pixels(jpeg, PixelFormats.Bgr24);
+        double mae = expected.Zip(actual, (a, b) => Math.Abs(a - b)).Average();
+        Console.WriteLine($"{stage} JPEG vs PNG Bgr24: MAE={mae:F4}");
+        Assert.IsTrue(mae > 0 && mae < 5, $"{stage}: unexpected difference on the synthetic ramp: {mae}");
+    }
 
     [TestMethod]
     public async Task SafeCaptureMetadataSurvivesPngDevelopmentAndSubsequentFraming()

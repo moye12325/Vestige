@@ -490,7 +490,7 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 | --- | --- | --- |
 | 主线 | `main` 只同步、核对 PR 和整体验证，不混入未跟踪工具 | 核实两条线分支起点、结果和未通过项；每次只合一个 PR。 |
 | A · T9 D5.1–2 | `tools/AutoToneProof/HighlightShoulder.cs`、`tests/Vestige.Tests/DevelopAutoShoulderTests.cs`、[调色方案](2026-12-27-auto-tone.md)与[评测](../../自动调色评测.md) | `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter FullyQualifiedName~DevelopAutoShoulder`；提交合成对照和继续或停止的理由。D5.3–4 另开后续步骤。 |
-| B · T12 存储基线 | `tests/Vestige.Tests/DevelopExportTests.cs`、`tests/Vestige.Tests/LosslessExportTests.cs`、[保存方案](2026-12-27-editing-experience.md)与[验收](../../实拍调色验收.md)；只读现有导出路径 | 运行下方导出专项；固定现版配方，不使用 A 的候选。提交合成回归和脱敏的同源对照表，不交照片或成片。 |
+| B · T12 存储基线 | `tests/Vestige.Tests/DevelopExportTests.cs`、`tests/Vestige.Tests/LosslessExportTests.cs`、[保存方案](2026-12-27-editing-experience.md)与[验收](../../实拍调色验收.md)；只读现有导出路径 | 固定现版配方，不使用 A 的候选。[合成 DNG 四路径对照](../../实拍调色验收.md#t12-合成-dng-保存基线)已核对画布、位深、单件与累计字节、编码次数和回读像素；实拍与性能另验。不交照片或成片。 |
 
 B 线导出专项：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter "FullyQualifiedName~DevelopExport|FullyQualifiedName~LosslessExport"`。
 

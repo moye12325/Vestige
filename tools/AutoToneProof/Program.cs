@@ -6,6 +6,34 @@ bool scales = args.FirstOrDefault() == "--scales";
 bool risk = args.FirstOrDefault() == "--risk";
 bool shoulder = args.FirstOrDefault() == "--shoulder";
 bool measure = shoulder || risk || scales || args.FirstOrDefault() == "--measure";
+bool rawReset = args.FirstOrDefault() == "--raw-reset";
+using var cancel = new CancellationTokenSource();
+if (measure || rawReset) Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
+// This option never creates or prints the private output directory used by the other modes.
+if (rawReset)
+{
+    if (args.Length != 2 || args[1].StartsWith("--", StringComparison.Ordinal))
+    {
+        Console.Error.WriteLine("Usage: AutoToneProof --raw-reset <one authorized RAW file>");
+        return 2;
+    }
+    try
+    {
+        Console.WriteLine(JsonSerializer.Serialize(await RawResetComparison.InspectAsync(args[1], cancel.Token)));
+        return 0;
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine(error.Message switch
+        {
+            RawResetComparison.OrientationMismatch => RawResetComparison.OrientationMismatch,
+            RawResetComparison.CanvasMismatch => RawResetComparison.CanvasMismatch,
+            _ => "RAW reset comparison failed."
+        });
+        return 1;
+    }
+}
+
 if (guard || measure) args = args[1..];
 if (args.Length == 0 || args.Any(arg => arg.StartsWith("--", StringComparison.Ordinal)))
 {
@@ -15,8 +43,6 @@ if (args.Length == 0 || args.Any(arg => arg.StartsWith("--", StringComparison.Or
 
 string root = Path.Combine(Path.GetTempPath(), "Vestige.AutoTone", Guid.NewGuid().ToString("N"));
 Console.WriteLine(root);
-using var cancel = new CancellationTokenSource();
-if (measure) Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
 for (int i = 0; i < args.Length; i++)
 {
     try

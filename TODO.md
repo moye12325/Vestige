@@ -22,7 +22,7 @@
 
 ### P1 · T7 / T9 重置显影
 
-- [ ] A 线：实现[离线对照](docs/自动调色评测.md)，在同片 16 位解码的预览和全尺寸之间检查方向与画布，缩到同尺度量明暗、分通道偏差；合成 DNG 和已知差异可复测。
+- [x] A 线：[离线对照](docs/自动调色评测.md) `--raw-reset` 已用合成 DNG 验证同片双解码、重置渲染、方向及画布检查、非整数面积对齐和匿名输出；已知亮度与 RGB 差异可复测。
 - [ ] 主控：在[真实 RAW 矩阵](docs/验收/真实RAW验收矩阵.md)复核诊断组，区分全局偏差与局部差异；不以同片一致性推断调色好看。
 
 ### P0 · 已核实的发布基线
@@ -242,6 +242,9 @@
 | 2026-12-28 | T12 · 主控复测 `3ebf1c1`：Release 导出专项 15 通过、0 失败、0 跳过，四路字节与两组 MAE 重现；已核对[实拍与合成](docs/实拍调色验收.md)。 | 接受现版测量基线；非反馈成片复现，不等于用途预设已实现。 |
 | 2026-12-28 | T9 / T12 · 本地整合 A、B，保留两线交接；`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1135 通过、0 失败、1 跳过（符号链接创建条件不足），NU1900（SSL，未获取漏洞数据）。版本、链接与差异检查通过，`src/` 无变更。 | 下一步 T7 / T9 重置显影与预览对照。仅本地验收，未跑远程 CI，未发布。 |
 | 2026-12-28 | T7 / T9 / T12 · [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。[首次 CI](https://github.com/moye12325/Vestige/actions/runs/52262926748/attempts/1) 1135 通过、1 失败，读取回收站新建元数据遇文件占用。本机 `WindowsRecycleBinTests` 37 通过、1 跳过（链接权限）；[同提交重跑](https://github.com/moye12325/Vestige/actions/runs/52262926748/attempts/2) 通过。 | 不视为锁竞争已修复。第二轮按[分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#多-worktree-试行方案)独立验收，不发布。 |
+| 2026-12-28 | T7 / T9 · A 线 [重置帧比较](docs/自动调色评测.md)：Release `RawResetComparisonTests` 4 通过、0 失败、0 跳过。 | 接单文件入口，测合成 DNG 实际缩小和方向。 |
+| 2026-12-28 | T7 / T9 · A 线复现并修正[转置预览误通过](docs/自动调色评测.md)，Release `RawResetComparisonTests` 5 通过、0 失败、0 跳过。 | 用合成 DNG 验证 1600 长边实路。 |
+| 2026-12-28 | T7 / T9 · A 线 [单文件重置诊断](docs/自动调色评测.md)：Release `RawResetComparisonTests` 7 通过、0 失败、0 跳过，工具构建成功；合成 CLI 2 成功、5 负例按预期拒绝。版本脚本、相对链接和差异检查通过。 | 主控复跑全量和授权 RAW；本线不做实拍与观感结论。 |
 
 ## 已交付能力与历史验收
 

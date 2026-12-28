@@ -136,7 +136,15 @@ public partial class DevelopBatchWindow : Window
                         taskPayload, now, now, inputs), archive, request.Token);
                     request.Token.ThrowIfCancellationRequested();
                     plan = DevelopExportPlan.Read(frozen);
-                    foreach (var item in frozen.Items) contentDigests.Add(item.FullPath, item.SourceDigest!);
+                    // Reject a replaced open photo before any resumable record can accept its new bytes.
+                    for (int i = 0; i < selected.Count; i++)
+                    {
+                        var item = frozen.Items[i];
+                        if (expectedKey(selected[i]) is { } openedKey &&
+                            openedKey != DevelopArchive.Key(item.FullPath, item.SourceDigest!))
+                            throw new IOException("照片内容已改变，请重新打开。");
+                        contentDigests.Add(item.FullPath, item.SourceDigest!);
+                    }
                     taskPayload = frozen.Payload;
                     taskStore.Save(frozen);
                 }
@@ -196,8 +204,6 @@ public partial class DevelopBatchWindow : Window
                     SourceOutput = new(info, edit, warning);
                 }
                 string plannedKey = DevelopArchive.Key(photo.FullPath, contentDigests[photo.FullPath]);
-                if (expectedKey(photo) is { } openedKey && openedKey != plannedKey)
-                    throw new IOException("照片内容已改变，请重新打开。");
                 var result = await batch.ExportAsync(photo, activeDirectory!, token, plannedKey, jpeg, managed: true,
                     frozenSettings: plan!.Get(photo.FullPath),
                     warning: message => warning = message, progress: stageProgress.Report, preferredOutputPath: target,

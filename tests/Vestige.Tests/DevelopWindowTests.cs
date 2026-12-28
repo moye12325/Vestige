@@ -138,6 +138,24 @@ public sealed class DevelopWindowTests
         }
     });
 
+    [STATestMethod]
+    public void ReplacedOpenPhotoCannotBecomeAResumableExport() => WithBatchEditor(async (editor, source, ws) =>
+    {
+        await WithBatch(editor, async batch =>
+        {
+            batch.IncludeSource.IsChecked = true;
+            byte[] changed = File.ReadAllBytes(source.FullPath);
+            changed[^1] ^= 1;
+            File.WriteAllBytes(source.FullPath, changed);
+            File.SetLastWriteTimeUtc(source.FullPath, new DateTime(source.ModifiedTicks, DateTimeKind.Utc));
+            string output = Path.Combine(ws.Root, "unstarted");
+            await batch.RunAsync(output);
+            Assert.IsEmpty(new PhotoTaskStore().LoadPending());
+            Assert.IsFalse(Directory.Exists(output));
+            StringAssert.Contains(batch.Report.Text, "未开始导出");
+        });
+    });
+
     private static void WithBatchEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check) =>
         WithEditor(async (_, source, ws) =>
         {

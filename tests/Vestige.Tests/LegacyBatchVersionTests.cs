@@ -9,6 +9,52 @@ namespace Vestige.Tests;
 [DoNotParallelize]
 public sealed class LegacyBatchVersionTests
 {
+    [TestMethod]
+    public async Task CorruptPlanCannotBecomeLegacyAndIntactPlanReopensAsJpeg()
+    {
+        using var ws = new TestWorkspace();
+        PhotoTaskStore Store() => new(Path.Combine(ws.Root, "tasks"));
+        var library = new ProcessedLibrary(Path.Combine(ws.Root, "library.db"));
+        var archive = new DevelopArchive(Path.Combine(ws.Root, "edits.db"));
+        var file = Source(ws);
+        string output = Path.Combine(ws.Root, "out");
+        string payload = JsonSerializer.Serialize(new { Sync = false, Jpeg = true,
+            Settings = Convert.ToBase64String(DevelopRecipe.Encode(Edit)) });
+        var now = DateTimeOffset.UtcNow;
+        var frozen = await DevelopExportPlan.FreezeAsync(new("planned", "批量调色导出", output, payload, now, now,
+            [new(file.RelativePath, file.FullPath, file.Length, file.ModifiedTicks, "pending")]), archive, default);
+        var data = System.Text.Json.Nodes.JsonNode.Parse(frozen.Payload)!;
+        data["Checksum"] = "damaged";
+        Store().Save(frozen with { Payload = data.ToJsonString() });
+        var broken = Store().LoadPending().Single();
+        Assert.IsFalse(DevelopExportPlan.IsLegacy(broken));
+        await Assert.ThrowsAsync<InvalidDataException>(() => PhotoTaskRecovery.ResumeAsync(broken, Store(),
+            _ => Assert.Fail("Corrupt plan started"), default, library, archive));
+        Assert.AreEqual(broken.Payload, Store().LoadPending().Single().Payload);
+        Assert.IsEmpty(library.Search(null, null));
+        Assert.IsFalse(Directory.Exists(output));
+
+        // The encoder takes its format from the path. Mutable progress must not redirect the plan.
+        foreach (string target in new[] { Path.Combine(output, "wrong.png"),
+            Path.Combine(output, "..", "outside.jpg"), Path.Combine(ws.Root, "out2", "outside.jpg") })
+        {
+            var redirected = frozen with { Items = [frozen.Items[0] with { OutputPath = target }] };
+            await Assert.ThrowsAsync<InvalidDataException>(() => PhotoTaskRecovery.ResumeAsync(redirected,
+                Store(), _ => { }, default, library, archive));
+            Assert.IsFalse(File.Exists(target));
+            Assert.IsEmpty(library.Search(null, null));
+        }
+
+        Store().Save(frozen);
+        var result = await PhotoTaskRecovery.ResumeAsync(Store().LoadPending().Single(), Store(), _ => { },
+            default, library, archive);
+        Assert.AreEqual(1, result.Succeeded, string.Join(" / ", result.Rows));
+        string path = library.Search(null, null).Single().OutputPath;
+        Assert.IsTrue(RawFileAssociations.IsJpeg(Path.GetExtension(path)));
+        CollectionAssert.AreEqual(new byte[] { 0xff, 0xd8 }, File.ReadAllBytes(path)[..2]);
+        Assert.IsEmpty(Store().LoadPending());
+    }
+
     // Both new plans and explicitly rebuilt legacy items must survive further edits.
     [TestMethod]
     [DataRow(false)]

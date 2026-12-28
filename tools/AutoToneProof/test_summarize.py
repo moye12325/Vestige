@@ -138,6 +138,38 @@ class SummaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize.validate_shoulder(dict(same, Impact=row["Impact"]), same)
 
+    def test_audit_reconciles_changed_subset_without_exporting_identifiers(self):
+        baseline = self.shoulder_trial(1, True)
+        self.write(1, baseline)
+        self.write(2, self.shoulder_trial(2, False))
+        folder = self.root / "audit"
+        (folder / "private").mkdir(parents=True)
+        report = folder / "private" / "001.json"
+        pair = dict(AlreadyClipped=False, SharedChannels=1, MinLuma=224, PointOnlyFlat=0,
+                    ShoulderOnlyFlat=2, BothFlat=0, NeitherFlat=8, StillLostBeforeQuantization=1,
+                    ShoulderFlatBeforeQuantization=1)
+        colors = dict(Changed=25, LowChroma=6, HueCompared=16, BaselineHueOff=4, ShoulderHueOff=0,
+                      SaturatedCompared=9, SaturatedBaselineHueOff=3, SaturatedShoulderHueOff=0,
+                      BaselineSaturationOff=1, ShoulderSaturationOff=0, MaxHue=11, HueOver5=5,
+                      MaxSaturationDelta=6, SaturationDownOver5=0, SaturationUpOver5=2)
+        audit = dict(Pairs=[pair], SourceWhite=2, WhiteDimmed=2, WhiteDropScaled=30000,
+                     AtCeiling=colors, BelowCeiling=colors, PrivateName="not-for-output")
+        row = dict(baseline, Audit=audit)
+        report.write_text(json.dumps(row), encoding="utf-8")
+        result = summarize.audits(self.root, 2, folder)
+        self.assertEqual(2, result["worse"]["ShoulderOnlyFlat"])
+        self.assertEqual(1.5, result["meanWhiteDrop"])
+        self.assertNotIn("not-for-output", json.dumps(result))
+        self.assertNotIn(row["Digest"], json.dumps(result))
+        for change in (dict(Digest="A" * 64), dict(Impact=dict(row["Impact"], ShoulderFlat=1)),
+                       dict(Audit=dict(audit, Pairs=[dict(pair, NeitherFlat=9)])),
+                       dict(Audit=dict(audit, WhiteDimmed=3)),
+                       dict(Audit=dict(audit, AtCeiling=dict(colors, HueCompared=20))),
+                       dict(Audit=dict(audit, AtCeiling=dict(colors, MaxHue=float("nan"))))):
+            report.write_text(json.dumps(dict(row, **change)), encoding="utf-8")
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                summarize.audits(self.root, 2, folder)
+
     def test_rejects_missing_duplicate_or_nonconsecutive_inputs(self):
         self.write(1, measurement(1, 0, 0))
         self.write(3, measurement(2, 0, 0))

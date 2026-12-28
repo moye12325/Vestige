@@ -9,6 +9,17 @@ namespace Vestige.Proof;
 
 internal static class HighlightShoulder
 {
+    internal static (float R, float G, float B) Compress((float R, float G, float B) pixel)
+    {
+        const float start = .72f, range = 1 - start;
+        var (r, g, b) = pixel;
+        float peak = Math.Max(r, Math.Max(g, b));
+        if (peak <= start) return pixel;
+        float x = (peak - start) / range;
+        float scale = (start + range * x / MathF.Sqrt(1 + x * x)) / peak;
+        return (r * scale, g * scale, b * scale);
+    }
+
     internal static BitmapSource Render(BitmapSource input, DevelopSettings edit, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -18,21 +29,13 @@ internal static class HighlightShoulder
         int width = input.PixelWidth, height = input.PixelHeight, stride = checked(width * 3);
         var pixels = new byte[checked(stride * height)];
         AutoComparison.Bgr(input).CopyPixels(pixels, stride, 0);
-        const float start = .72f, range = 1 - start;
         Parallel.For(0, height, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 8 }, y =>
         {
             int offset = y * stride;
             for (int column = 0, i = offset; column < width; column++, i += 3)
             {
                 if ((column & 63) == 0) token.ThrowIfCancellationRequested();
-                var (r, g, b) = adjust(pixels[i + 2], pixels[i + 1], pixels[i]);
-                float peak = Math.Max(r, Math.Max(g, b));
-                if (peak > start)
-                {
-                    float x = (peak - start) / range;
-                    float scale = (start + range * x / MathF.Sqrt(1 + x * x)) / peak;
-                    (r, g, b) = (r * scale, g * scale, b * scale);
-                }
+                var (r, g, b) = Compress(adjust(pixels[i + 2], pixels[i + 1], pixels[i]));
                 pixels[i] = DevelopRenderer.Channel(b);
                 pixels[i + 1] = DevelopRenderer.Channel(g);
                 pixels[i + 2] = DevelopRenderer.Channel(r);
@@ -51,7 +54,7 @@ internal sealed record ShoulderImpact(int StrongPairs, int D2Flat, int PointFlat
     RegionDrop Dark, RegionDrop Middle, RegionDrop Bright)
 {
     internal static ShoulderImpact Measure(BitmapSource reset, BitmapSource d2, BitmapSource point,
-        BitmapSource shoulder, CancellationToken token = default)
+        BitmapSource shoulder, CancellationToken token = default, ShoulderAudit? audit = null)
     {
         token.ThrowIfCancellationRequested();
         int width = reset.PixelWidth, height = reset.PixelHeight;
@@ -75,12 +78,15 @@ internal sealed record ShoulderImpact(int StrongPairs, int D2Flat, int PointFlat
                 int lastMask = 0, lastA = 0, lastB = 0, lastC = 0, lastD = 0;
                 for (int i = row * stride; i < (row + 1) * stride; i += 3)
                 {
+                    audit?.AddPixel(a, b, d, i);
                     int mask = ClipDetail.NewMask(a, b, i);
                     int la = ClipDetail.Luma(a, i), lb = ClipDetail.Luma(b, i);
                     int lc = ClipDetail.Luma(c, i), ld = ClipDetail.Luma(d, i);
                     if ((mask & lastMask) != 0 && Math.Abs(la - lastA) >= 80000)
                     {
                         strong++;
+                        audit?.AddPair(a, i, mask & lastMask, la + lastA,
+                            Math.Abs(lc - lastC) <= 20000, Math.Abs(ld - lastD) <= 20000);
                         if (Math.Abs(lb - lastB) <= 20000) d2Flat++;
                         if (Math.Abs(lc - lastC) <= 20000) pointFlat++;
                         if (Math.Abs(ld - lastD) <= 20000) shoulderFlat++;
@@ -104,7 +110,7 @@ internal sealed record ShoulderImpact(int StrongPairs, int D2Flat, int PointFlat
 }
 
 internal sealed record ShoulderReport(string Digest, bool Triggered, RiskTrial D2, RiskTrial Point,
-    ClipDetail Shoulder, ShoulderImpact Impact, double? ShoulderMs)
+    ClipDetail Shoulder, ShoulderImpact Impact, double? ShoulderMs, ShoulderAudit? Audit)
 {
     internal static async Task<ShoulderReport> InspectAsync(string path, CancellationToken token = default)
     {
@@ -138,9 +144,10 @@ internal sealed record ShoulderReport(string Digest, bool Triggered, RiskTrial D
             shoulderMs = clock.Elapsed.TotalMilliseconds;
             shoulder = ClipDetail.Measure(full.Reset, shoulderRender, token);
         }
-        var impact = ShoulderImpact.Measure(full.Reset, baseline, pointRender, shoulderRender, token);
+        var audit = shoulderMs.HasValue ? new ShoulderAudit(d2, point) : null;
+        var impact = ShoulderImpact.Measure(full.Reset, baseline, pointRender, shoulderRender, token, audit);
         await source.VerifyAsync(token);
         return new(source.Digest, triggered, new(d2.Exposure, d2Detail), new(point.Exposure, pointDetail),
-            shoulder, impact, shoulderMs);
+            shoulder, impact, shoulderMs, audit);
     }
 }

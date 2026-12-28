@@ -161,11 +161,13 @@ def risks(root, expected, risk_root, risk_count):
     return result
 
 
-def validate_shoulder(row, baseline):
-    require(type(row["Triggered"]) is bool)
-    for key in ("Triggered", "D2", "Point"):
-        require(row[key] == baseline[key])
+def validate_shoulder(row, baseline=None):
+    require(type(row["Triggered"]) is bool and re.fullmatch("[0-9A-F]{64}", row["Digest"]))
+    if baseline is not None:
+        for key in ("Triggered", "D2", "Point"):
+            require(row[key] == baseline[key])
     d2 = row["D2"]["Detail"]
+    require(all(type(row[key]["Exposure"]) is int for key in ("Point", "D2")))
     changed = row["Point"]["Exposure"] < row["D2"]["Exposure"]
     ms = row["ShoulderMs"]
     impact = row["Impact"]
@@ -232,6 +234,79 @@ def shoulders(risk_root, expected, shoulder_root):
             "regions": regions, "shoulderMs": distribution([r["ShoulderMs"] for r in changed]) if changed else None}
 
 
+PAIR_FIELDS = ("PointOnlyFlat", "ShoulderOnlyFlat", "BothFlat", "NeitherFlat",
+               "ShoulderFlatBeforeQuantization", "StillLostBeforeQuantization")
+COLOR_FIELDS = ("Changed", "LowChroma", "HueCompared", "BaselineHueOff", "ShoulderHueOff",
+                "SaturatedCompared", "SaturatedBaselineHueOff", "SaturatedShoulderHueOff",
+                "BaselineSaturationOff", "ShoulderSaturationOff", "HueOver5",
+                "SaturationDownOver5", "SaturationUpOver5")
+
+
+def validate_audit(row):
+    audit, impact = row["Audit"], row["Impact"]
+    pixels = row["Shoulder"]["Clipping"]["Pixels"]
+    seen = set()
+    for pair in audit["Pairs"]:
+        key = pair["AlreadyClipped"], pair["SharedChannels"], pair["MinLuma"]
+        require(type(key[0]) is bool and type(key[1]) is int and key[1] in (1, 2, 3))
+        require(type(key[2]) is int and key[2] in (0, 192, 224) and key not in seen)
+        seen.add(key)
+        require(all(type(pair[k]) is int and pair[k] >= 0 for k in PAIR_FIELDS))
+        require(pair["StillLostBeforeQuantization"] <= pair["ShoulderFlatBeforeQuantization"] <= pair["ShoulderOnlyFlat"])
+    counts = {k: sum(p[k] for p in audit["Pairs"]) for k in PAIR_FIELDS}
+    require(sum(counts[k] for k in PAIR_FIELDS[:4]) == impact["StrongPairs"])
+    for name in ("Point", "Shoulder"):
+        require(counts[name + "OnlyFlat"] + counts["BothFlat"] == impact[name + "Flat"])
+    require(all(type(audit[k]) is int for k in ("WhiteDimmed", "SourceWhite", "WhiteDropScaled")))
+    require(0 <= audit["WhiteDimmed"] <= audit["SourceWhite"] <= pixels)
+    require(audit["WhiteDimmed"] <= audit["WhiteDropScaled"] <= 2550000 * audit["WhiteDimmed"])
+    for name in ("AtCeiling", "BelowCeiling"):
+        c = audit[name]
+        require(all(type(c[k]) is int and 0 <= c[k] <= c["Changed"] for k in COLOR_FIELDS))
+        valid = c["Changed"] - c["LowChroma"]
+        require(c["HueOver5"] <= valid and c["SaturatedCompared"] <= c["HueCompared"] <= valid)
+        for variant in ("BaselineHueOff", "ShoulderHueOff"):
+            require(c["Saturated" + variant] <= min(c["SaturatedCompared"], c[variant]) and c[variant] <= c["HueCompared"])
+        require(c["SaturationDownOver5"] + c["SaturationUpOver5"] <= c["Changed"])
+        for field, limit in (("MaxHue", 180), ("MaxSaturationDelta", 100)):
+            require(type(c[field]) in (int, float) and 0 <= c[field] <= limit)
+    require(audit["AtCeiling"]["Changed"] + audit["BelowCeiling"]["Changed"] <= pixels)
+
+
+def pair_summary(rows):
+    pairs = [p for r in rows for p in r["Audit"]["Pairs"]]
+    result = {k: sum(p[k] for p in pairs) for k in PAIR_FIELDS}
+    result["frames"] = len(rows)
+    for name, bands in (("MinLuma", (0, 192, 224)), ("SharedChannels", (1, 2, 3)), ("AlreadyClipped", (False, True))):
+        result["lossesBy" + name] = {v: sum(p["ShoulderOnlyFlat"] for p in pairs if p[name] == v) for v in bands}
+    return result
+
+
+def audits(root, expected, audit_root):
+    # Re-run only the subset where the frozen D4 curve was actually applied.
+    baseline = {r["Digest"]: r for r in read_batch(root, expected) if validate_shoulder(r)}
+    rows = read_batch(audit_root, len(baseline))
+    require(set(baseline) == {r["Digest"] for r in rows})
+    groups = {key: [] for key in ("better", "worse", "tie")}
+    for row in rows:
+        prior = baseline[row["Digest"]]
+        require(validate_shoulder(row, prior) and row["Shoulder"] == prior["Shoulder"] and row["Impact"] == prior["Impact"])
+        validate_audit(row)
+        delta = row["Impact"]["ShoulderFlat"] - row["Impact"]["PointFlat"]
+        groups["better" if delta < 0 else "worse" if delta > 0 else "tie"].append(row)
+    result = {name: pair_summary(group) for name, group in groups.items()}
+    for name in ("BelowCeiling", "AtCeiling"):
+        colors = [row["Audit"][name] for row in rows]
+        result[name] = {key: sum(c[key] for c in colors) for key in COLOR_FIELDS}
+        for key in ("MaxHue", "MaxSaturationDelta"):
+            result[name][key] = max(c[key] for c in colors)
+    for field in ("SourceWhite", "WhiteDimmed"):
+        result[field] = sum(row["Audit"][field] for row in rows)
+    drop = sum(row["Audit"]["WhiteDropScaled"] for row in rows)
+    result["meanWhiteDrop"] = drop / (10000 * result["SourceWhite"]) if result["SourceWhite"] else None
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="local run directory containing private/*.json")
@@ -241,12 +316,16 @@ if __name__ == "__main__":
                         help="compare a --risk run with the same --scales inputs (excluding RAW)")
     modes.add_argument("--shoulder", type=Path, metavar="SHOULDER_ROOT",
                        help="compare a --shoulder run with the same JPEG --risk inputs in ROOT")
+    modes.add_argument("--audit", type=Path, metavar="AUDIT_ROOT",
+                       help="verify a --shoulder rerun of all changed JPEGs against the earlier --shoulder batch")
     args = parser.parse_args()
     try:
         if args.risk:
             report = risks(args.root, args.expected, Path(args.risk[0]), int(args.risk[1]))
         elif args.shoulder:
             report = shoulders(args.root, args.expected, args.shoulder)
+        elif args.audit:
+            report = audits(args.root, args.expected, args.audit)
         else:
             report = summarize(args.root, args.expected)
         print(json.dumps(report, indent=2))

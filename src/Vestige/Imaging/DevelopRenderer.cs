@@ -67,7 +67,7 @@ internal static partial class DevelopRenderer
         .Select(i => (byte)Math.Round(255 * Encode(i / (double)Resolution))).ToArray();
 
     private static double Decode(double x) => x <= .04045 ? x / 12.92 : Math.Pow((x + .055) / 1.055, 2.4);
-    private static double Encode(double x) => x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055;
+    internal static double Encode(double x) => x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055;
     internal static byte Channel(float value) => Srgb[(int)(Math.Clamp(value, 0, 1) * Resolution + .5f)];
 
     // Compose the tone controls in display space. A single gain for all channels preserves

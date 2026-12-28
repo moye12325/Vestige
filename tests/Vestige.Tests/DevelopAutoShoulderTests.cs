@@ -58,6 +58,131 @@ public sealed class DevelopAutoShoulderTests
     }
 
     [TestMethod]
+    public void AuditSeparatesOriginalClipsAndCountsLossesInBothDirections()
+    {
+        var reset = Gray(2, 191, 201, 210, 220, 201, 209, 240, 251);
+        var d2 = Gray(2, 255, 255, 255, 255, 255, 255, 255, 255);
+        var point = Gray(2, 191, 201, 210, 210, 201, 202, 240, 251);
+        var shoulder = Gray(2, 248, 249, 244, 248, 243, 243, 242, 248);
+        var audit = new ShoulderAudit(new(Exposure: 100), new());
+        var impact = ShoulderImpact.Measure(reset, d2, point, shoulder, audit: audit);
+        Assert.AreEqual(4, impact.StrongPairs);
+        Assert.HasCount(2, audit.Pairs);
+        var first = audit.Pairs.Single(p => p.MinLuma == 192);
+        Assert.IsFalse(first.AlreadyClipped);
+        Assert.AreEqual(3, first.SharedChannels);
+        Assert.AreEqual(1, first.BothFlat);
+        Assert.AreEqual(1, first.PointOnlyFlat);
+        Assert.AreEqual(1, first.ShoulderOnlyFlat);
+        Assert.AreEqual(1, audit.Pairs.Single(p => p.MinLuma == 224).NeitherFlat);
+        byte[] rgb = [255, 80, 175, 255, 100, 191];
+        var blueClipped = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgr24, null, rgb, 6);
+        var mixed = new ShoulderAudit(new(), new());
+        var white = Gray(2, 255, 255);
+        ShoulderImpact.Measure(blueClipped, white, white, white, audit: mixed);
+        var pair = mixed.Pairs.Single();
+        Assert.IsTrue(pair.AlreadyClipped);
+        Assert.AreEqual(2, pair.SharedChannels);
+        Assert.AreEqual(0, pair.MinLuma);
+    }
+
+    // These snapshots describe the frozen D4 experiment, not desired output for a new curve.
+    [TestMethod]
+    [DataRow(0, 246, 23)]
+    [DataRow(30, 251, 11)]
+    [DataRow(100, 254, 2)]
+    public void WhiteRampMeasuresLostLevelsWithoutReversalOrColorCast(int exposure, int white, int levels)
+    {
+        var input = Gray(32, Enumerable.Range(224, 32).Select(n => (byte)n).ToArray());
+        var output = Read(HighlightShoulder.Render(input, new(Exposure: exposure)));
+        var ramp = output.Chunk(3).Select(rgb => rgb.Distinct().Single()).ToArray();
+        Assert.AreEqual(white, ramp[^1]);
+        Assert.AreEqual(levels, ramp.Distinct().Count());
+        CollectionAssert.AreEqual(ramp.Order().ToArray(), ramp);
+    }
+
+    [TestMethod]
+    public void LampPeaksAffectEvenLowLumaColorsAndRetainChannelOrder()
+    {
+        byte[] data = [255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255, 0, 255, 16, 98, 255];
+        var input = BitmapSource.Create(7, 1, 96, 96, PixelFormats.Bgr24, null, data, 21);
+        var output = Read(HighlightShoulder.Render(input, new()));
+        for (int i = 0; i < 18; i++) Assert.AreEqual(data[i] == 0 ? 0 : 246, output[i]);
+        Assert.IsTrue(output[18] < output[19] && output[19] < output[20]);
+        Assert.IsTrue(ClipDetail.Luma(data, 0) < 640000 && ClipDetail.Luma(output, 0) < ClipDetail.Luma(data, 0));
+    }
+
+    [TestMethod]
+    [DataRow(241, 251, 0)] // Continuous difference 2.14, rounds to 2.
+    [DataRow(245, 253, 1)] // Continuous difference 1.48, rounds to 2.
+    public void ContinuousProbeDistinguishesRoundingFromCurveLoss(int low, int high, int before)
+    {
+        var reset = Gray(2, (byte)low, (byte)high);
+        var edit = new DevelopSettings(Exposure: 30);
+        var audit = new ShoulderAudit(edit, new());
+        var result = ShoulderImpact.Measure(reset, DevelopRenderer.Render(reset, edit), reset,
+            HighlightShoulder.Render(reset, edit), audit: audit);
+        Assert.AreEqual(1, result.ShoulderFlat);
+        Assert.AreEqual(0, result.PointFlat);
+        Assert.AreEqual(before, audit.Pairs.Single().StillLostBeforeQuantization);
+    }
+
+    [TestMethod]
+    public void ColorsUseCircularHueAndExcludeNearGrayOnlyFromHue()
+    {
+        // BGR: across hue zero, gray to pink, yellow to red, saturated to muted, unchanged.
+        byte[] a = [4, 0, 240, 255, 255, 255, 0, 255, 255, 0, 0, 240, 255, 255, 255];
+        byte[] b = [0, 4, 240, 225, 225, 246, 0, 0, 246, 24, 24, 240, 255, 255, 255];
+        BitmapSource Frame(byte[] bytes) => BitmapSource.Create(5, 1, 96, 96, PixelFormats.Bgr24, null, bytes, 15);
+        var audit = new ShoulderAudit(new(), new());
+        ShoulderImpact.Measure(Frame(a), Frame(a), Frame(a), Frame(b), audit: audit);
+        Assert.AreEqual(2, audit.SourceWhite);
+        Assert.AreEqual(1, audit.WhiteDimmed);
+        Assert.AreEqual(2, audit.AtCeiling.Changed);
+        Assert.AreEqual(1, audit.AtCeiling.LowChroma);
+        Assert.AreEqual(1, audit.AtCeiling.HueOver5);
+        Assert.AreEqual(60d, audit.AtCeiling.MaxHue, 1e-7);
+        Assert.AreEqual(1, audit.AtCeiling.SaturationUpOver5);
+        Assert.AreEqual(2, audit.BelowCeiling.Changed);
+        Assert.AreEqual(0, audit.BelowCeiling.HueOver5);
+        Assert.AreEqual(2d, audit.BelowCeiling.MaxHue, 1e-7);
+        Assert.AreEqual(1, audit.BelowCeiling.SaturationDownOver5);
+        Assert.AreEqual(10d, audit.BelowCeiling.MaxSaturationDelta, 1e-7);
+    }
+
+    [TestMethod]
+    public void ComparedToSourceUsesIdenticalColorPositionsForBothRenders()
+    {
+        var audit = new ShoulderAudit(new(), new());
+        // Red lost to yellow clipping, then recovered. A gray source cannot vote on hue.
+        audit.AddPixel([0, 0, 211], [0, 255, 255], [0, 0, 247], 0);
+        audit.AddPixel([201, 201, 201], [0, 255, 255], [0, 0, 247], 0);
+        // A muted but still chromatic source counts only in the broader hue cohort.
+        audit.AddPixel([140, 140, 180], [200, 200, 255], [247, 190, 190], 0);
+        var colors = audit.AtCeiling;
+        Assert.AreEqual(2, colors.HueCompared);
+        Assert.AreEqual(1, colors.BaselineHueOff);
+        Assert.AreEqual(1, colors.ShoulderHueOff);
+        Assert.AreEqual(1, colors.SaturatedCompared);
+        Assert.AreEqual(1, colors.SaturatedBaselineHueOff);
+        Assert.AreEqual(0, colors.SaturatedShoulderHueOff);
+        Assert.AreEqual(1, colors.BaselineSaturationOff);
+        Assert.AreEqual(1, colors.ShoulderSaturationOff);
+    }
+
+    [TestMethod]
+    public void ExactFiveDegreesAndFivePercentagePointsDoNotExceedThresholds()
+    {
+        var colors = new ColorCounts();
+        colors.Add([0, 0, 240], [0, 0, 240], [0, 20, 240], 0);
+        colors.Add([0, 0, 240], [0, 0, 240], [12, 12, 240], 0);
+        Assert.AreEqual(5d, colors.MaxHue, 1e-7);
+        Assert.AreEqual(5d, colors.MaxSaturationDelta, 1e-7);
+        Assert.AreEqual(0, colors.HueOver5);
+        Assert.AreEqual(0, colors.SaturationDownOver5);
+    }
+
+    [TestMethod]
     public async Task NoPointRollbackKeepsD2AndLeavesShoulderTimingEmpty()
     {
         using var ws = new TestWorkspace();
@@ -68,6 +193,7 @@ public sealed class DevelopAutoShoulderTests
         Assert.AreEqual(result.D2, result.Point);
         Assert.AreEqual(result.D2.Detail, result.Shoulder);
         Assert.IsNull(result.ShoulderMs);
+        Assert.IsNull(result.Audit);
         var regions = new[] { result.Impact.Dark, result.Impact.Middle, result.Impact.Bright };
         Assert.IsTrue(regions.Any(r => r.Pixels > 0));
         foreach (var region in regions.Where(r => r.Pixels > 0))

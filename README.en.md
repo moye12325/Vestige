@@ -4,11 +4,13 @@
 
 # Vestige
 
-**From camera to share-ready photos — finish faster after every shoot.**
+**From camera to final frame.**
 
-Local Windows x64 photography workflow app · Simple things stay effortless; advanced controls remain within reach
+Import, cull, edit and frame your photos offline on Windows x64.
 
 [简体中文](README.md) | **English**
+
+**[Website](https://moye12325.github.io/Vestige/en.html) · [Download for Windows x64](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9) · [Quick start](#quick-start)**
 
 [![Release](https://img.shields.io/badge/release-v0.1.0--preview.9-315FA1?style=flat-square)](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9)
 [![Windows CI](https://img.shields.io/github/actions/workflow/status/moye12325/Vestige/windows.yml?branch=main&label=Windows%20CI&style=flat-square)](https://github.com/moye12325/Vestige/actions/workflows/windows.yml)
@@ -84,11 +86,15 @@ You shouldn't need to master complex post-processing or bounce between three sep
 
 ## Interface Preview
 
-| Review Grid (Multi-column Culling & Selection) | Side-by-Side Comparison & 1:1 Inspection |
+![Review, compare, edit and frame in Vestige](site/demo.gif)
+
+15-second sequence of Preview.9 screenshots, not a real-time recording. [Photo credits](docs/设计草图/素材说明.md). The desktop UI and offline manual are in Chinese.
+
+| Review | Compare |
 | :---: | :---: |
-| ![Review Workspace 3x4 Concept](docs/设计草图/审片工作区-3x4.png) | ![Compare Workspace Concept](docs/设计草图/审片工作区-对比.png) |
-| **12-Style Framing Studio** | **Frosted Glass & Camera Nameplate Details** |
-| ![12-Style Framing Workspace](docs/设计草图/装裱十二版式工作区.jpg) | ![Frosted Glass Workspace](docs/设计草图/悬浮毛玻璃工作区.jpg) |
+| ![Review](site/assets/review.webp) | ![Compare](site/assets/compare.webp) |
+| **Edit** | **Frame** |
+| ![Edit](site/assets/edit.webp) | ![Frame](site/assets/frame.webp) |
 
 > *Note: Preview images above illustrate layout and framing styles and do not represent real-camera compatibility or color validation.*
 

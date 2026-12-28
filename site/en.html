@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Vestige · Open-source photo culling and editing for Windows</title>
+  <meta name="description" content="Import a shoot, compare frames side by side, edit RAW or JPEG files and export a framed copy. Free, open-source photography software for Windows x64.">
+  <meta name="theme-color" content="#111310">
+  <link rel="canonical" href="https://moye12325.github.io/Vestige/en.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://moye12325.github.io/Vestige/">
+  <link rel="alternate" hreflang="en" href="https://moye12325.github.io/Vestige/en.html">
+  <link rel="alternate" hreflang="x-default" href="https://moye12325.github.io/Vestige/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://moye12325.github.io/Vestige/en.html">
+  <meta property="og:title" content="Vestige · Open-source photo culling and editing for Windows">
+  <meta property="og:description" content="Import a shoot, compare frames side by side, edit RAW or JPEG files and export a framed copy. Free, open-source photography software for Windows x64.">
+  <meta property="og:image" content="https://moye12325.github.io/Vestige/assets/social.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#workflow">Skip to workflow</a>
+<header class="wrap">
+  <a class="brand" href="#home"><img src="assets/mark.png" width="40" height="34" alt="">Vestige</a>
+  <nav id="nav" aria-label="Main navigation">
+    <a href="#workflow">Workflow</a>
+    <a href="#performance">Performance</a>
+    <a href="#start">Quick start</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="tools">
+    <a id="language" lang="zh-CN" href="./" aria-label="简体中文"><svg aria-hidden="true"><use href="assets/icons.svg#globe"/></svg>中文</a>
+    <a class="repo" href="https://github.com/moye12325/Vestige" aria-label="GitHub"><svg aria-hidden="true"><use href="assets/icons.svg#github"/></svg><span>GitHub</span><svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>
+    <button id="menu" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg aria-hidden="true"><use href="assets/icons.svg#menu"/></svg></button>
+  </div>
+</header>
+<main>
+  <section id="home" aria-label="Vestige">
+    <picture>
+      <source media="(max-aspect-ratio: 4/5)" srcset="assets/ridge-mobile.webp">
+      <img class="hero-photo" fetchpriority="high" src="assets/ridge.webp" alt="Sunlit ridge">
+    </picture>
+    <div class="wrap hero">
+      <div class="intro">
+        <h1>From camera<br>to final frame<span>.</span></h1>
+        <p>An open-source photo workflow for Windows.<br>Import, cull, edit and frame your photos offline.</p>
+        <div class="actions">
+          <a class="download" href="https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip"><svg aria-hidden="true"><use href="assets/icons.svg#windows"/></svg><span>Download<span class="platform"> for Windows</span></span></a>
+          <button id="play" aria-haspopup="dialog"><svg aria-hidden="true"><use href="assets/icons.svg#play"/></svg>Watch demo</button>
+        </div>
+        <a class="version" href="https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9">v0.1.0-preview.9 &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; Open source</a>
+      </div>
+      <div class="gallery" role="group" aria-label="Edited photos">
+        <div class="thumbs">
+          <button class="thumb" data-photo="ridge" aria-pressed="true"><img src="assets/ridge-sm.webp" alt="Sunlit ridge"></button>
+          <button class="thumb" data-photo="lake" aria-pressed="false"><img src="assets/lake-sm.webp" alt="Lakeside cabin"></button>
+          <button class="thumb" data-photo="road" aria-pressed="false"><img src="assets/road-sm.webp" alt="Canyon road"></button>
+          <button class="thumb" data-photo="mist" aria-pressed="false"><img src="assets/mist-sm.webp" alt="Forest in mist"></button>
+        </div>
+        <div class="controls">
+          <span id="count" aria-live="polite">01</span><span class="line"></span>04
+          <button id="prev" aria-label="Previous photo"><svg aria-hidden="true"><use href="assets/icons.svg#next"/></svg></button>
+          <button id="next" aria-label="Next photo"><svg aria-hidden="true"><use href="assets/icons.svg#next"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="workflow" class="wrap block">
+    <h2>One shoot, one workspace</h2>
+    <div class="split">
+      <figure>
+        <button id="zoom" aria-label="Enlarge screenshot">
+          <img id="workspace" width="1440" height="900" loading="lazy" src="assets/review.webp" alt="Start with the JPEGs"><svg aria-hidden="true"><use href="assets/icons.svg#zoom"/></svg>
+        </button>
+        <figcaption>Preview.9 in Chinese. Editing, RAW development, framing and signatures are experimental.</figcaption>
+      </figure>
+      <div class="steps">
+        <details name="steps" data-image="review" open>
+          <summary>Start with the JPEGs</summary>
+          <p>Copy a card or open a folder you already have. Browse JPEGs first, then find the matching RAW by filename when a shot deserves a closer look.</p>
+        </details>
+        <details name="steps" data-image="compare">
+          <summary>Pick the sharpest frame</summary>
+          <p>Select two shots and press C. Pan and zoom in sync at 1:1 to check focus. Press P to keep, X to reject or U to clear a mark.</p>
+        </details>
+        <details name="steps" data-image="edit">
+          <summary>Edit without overwriting</summary>
+          <p>Start with Ctrl+U for an automatic adjustment, then fine-tune exposure, curves and local color. Edits are stored separately. Ctrl+S exports a new copy from the original.</p>
+        </details>
+        <details name="steps" data-image="frame">
+          <summary>Frame the copy you just saved</summary>
+          <p>After export, choose 直接去装裱 to open that exact copy. Add a border, title or signature, then save the framed photo as a separate file.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+  <section id="performance" class="band">
+    <div class="wrap block pair">
+      <div>
+        <h2>Culling 1,087 shots</h2>
+        <p>A single run across 182 pages of synthetic JPEGs. Timings measure app work, not screen presentation or real RAW performance.</p>
+        <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/验收/千张连续初筛.md">Method and full results (中文) <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>
+      </div>
+      <div>
+        <table>
+          <caption>Response time (ms)</caption>
+          <thead><tr><th>Action</th><th>Runs</th><th>Median</th><th>P95</th><th>Max</th></tr></thead>
+          <tbody>
+          <tr><th scope="row">Next page ready</th><td>181</td><td style="--bar:51.04%">12.76</td><td style="--bar:57.68%">14.42</td><td style="--bar:77.40%">19.35</td></tr>
+          <tr><th scope="row">Keep or reject</th><td>1087</td><td style="--bar:38.32%">9.58</td><td style="--bar:60.72%">15.18</td><td style="--bar:86.80%">21.70</td></tr>
+          <tr><th scope="row">Undo a mark</th><td>22</td><td style="--bar:23.20%">5.80</td><td style="--bar:50.72%">12.68</td><td style="--bar:51.64%">12.91</td></tr>
+          </tbody>
+        </table>
+        <small>Windows 10 x64 · Ryzen 7 9800X3D · SDK 10.0.405 · Release 684a0d0 · No failures or timeouts</small>
+      </div>
+    </div>
+  </section>
+  <section id="start" class="wrap block pair">
+    <div>
+      <h2>Try your first shoot</h2>
+      <p>Portable ZIP for Windows 10 and 11 x64. Runtimes included.</p>
+      <a class="download" href="https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip"><svg aria-hidden="true"><use href="assets/icons.svg#windows"/></svg><span>Download<span class="platform"> for Windows</span></span></a>
+    </div>
+    <ol>
+      <li>Download the ZIP and its <a class="hash" href="https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip.sha256">SHA-256 checksum</a>. In PowerShell, run this in your download folder and compare the two hashes.
+        <div class="code"><pre>Get-FileHash .\Vestige-v0.1.0-preview.9-win-x64.zip -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256</pre><button id="copy" data-done="Copied" data-failed="Copy manually" aria-live="polite"><svg aria-hidden="true"><use href="assets/icons.svg#copy"/></svg>Copy</button></div>
+      </li>
+      <li>Extract the entire ZIP to a new folder and run Vestige.exe. Back up %LOCALAPPDATA%\Vestige before upgrading.</li>
+      <li>Open a folder (打开文件夹), select two shots and press C. Press F1 for offline help or read the online <a href="https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md">Manual (中文) <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>.</li>
+    </ol>
+  </section>
+  <section id="faq" class="wrap block pair">
+    <h2>Common questions</h2>
+    <div>
+        <details>
+          <summary>Do my photos leave my PC?</summary>
+          <p>Import, review, editing and framing run locally with no account. Optional camera logo downloads use the network, but don’t upload photos.</p>
+        </details>
+        <details>
+          <summary>Does rejecting delete a file?</summary>
+          <p>X only records a decision. Moving files to the Recycle Bin is a separate action. Check the file list and RAW pairs first, and keep a backup.</p>
+        </details>
+        <details>
+          <summary>Is this stable? Will my camera work?</summary>
+          <p>This is a preview. RAW development, editing, framing and signatures are experimental. Real-camera and clean Windows testing is incomplete. Try copies from your camera first.</p>
+        </details>
+        <details>
+          <summary>Is the desktop app in English?</summary>
+          <p>The app and offline manual are currently in Simplified Chinese. This page and the English README cover the first steps and shortcuts.</p>
+        </details>
+    </div>
+  </section>
+</main>
+<footer class="band">
+  <div class="wrap">
+    <a class="brand" href="#home"><img src="assets/mark.png" width="40" height="34" alt="">Vestige</a>
+    <div>
+      <a href="https://github.com/moye12325/Vestige">GitHub</a>
+      <a href="https://github.com/moye12325/Vestige/releases">Releases</a>
+      <a href="https://github.com/moye12325/Vestige/issues">Issues</a>
+      <a href="https://github.com/moye12325/Vestige/blob/main/TODO.md">Roadmap (中文)</a>
+      <a href="https://github.com/moye12325/Vestige/blob/main/README.en.md#contributing">Contribute</a>
+      <a href="https://github.com/moye12325/Vestige/blob/main/LICENSE">MIT</a>
+      <a href="https://github.com/moye12325/Vestige/blob/main/THIRD-PARTY-NOTICES.md">Third-party notices</a>
+      <a href="https://github.com/moye12325/Vestige/blob/main/docs/设计草图/素材说明.md">Photo credits</a>
+    </div>
+  </div>
+</footer>
+<dialog aria-label="App demo">
+  <div class="viewer">
+    <button id="close" aria-label="Close"><svg aria-hidden="true"><use href="assets/icons.svg#close"/></svg></button>
+    <img alt="" width="1440" height="900">
+    <div class="transport">
+      <span>Preview.9 · 15s screenshot tour</span>
+      <button id="pause" data-play="Play" data-pause="Pause"></button>
+    </div>
+  </div>
+</dialog>
+</body>
+</html>

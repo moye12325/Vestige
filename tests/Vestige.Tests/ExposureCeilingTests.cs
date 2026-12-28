@@ -9,7 +9,7 @@ public sealed class ExposureCeilingTests
 {
     // Anonymous reset-based Auto settings, not pixels. All twelve have positive exposure,
     // neutral white balance and Highlights=0. The first four rows cover the A4 identity segment.
-    private static readonly (int Ev, int Contrast, int Shadows, int Blacks, int Whites, int Vibrance, int Sat)[] Cases =
+    internal static readonly (int Ev, int Contrast, int Shadows, int Blacks, int Whites, int Vibrance, int Sat)[] Cases =
     [
         (20, 7, 18, -10, 9, 6, 0), (20, 6, 14, -14, 12, 15, 2), (41, 4, 48, 1, 2, 14, 2), (72, 12, 23, -6, 4, 12, 1),
         (9, 5, 19, -9, 7, 2, -1), (82, 5, 31, -4, 4, 7, 0), (25, 8, 21, -7, 12, 4, 0), (130, 17, 26, -6, 4, 9, 1),

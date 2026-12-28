@@ -197,7 +197,7 @@ Windows 10 x64，SDK 10.0.405。检查 [固定源码](../../THIRD-PARTY-NOTICES.
 
 ### 第四轮 · 上轮 12 组参数的亮端归因（纯合成，不是新增实拍）
 
-[主控独立测试](../../tests/Vestige.Tests/ExposureCeilingTests.cs)不调用 A4 工具。采用上轮 12 组匿名完整 Auto 参数（均正曝光、白平衡中性、高光 0），每组渲染合成 RGB48 色条。令 n = 244…253，四行分别为 `(n,n,n)`、`(0,0,n)`、`(n,98,16)`、`(n,n−5,n−12)`，各值乘 257。线性峰值均 ≥0.90，在[候选](../superpowers/plans/2026-12-27-auto-tone.md)的恒等区间，因此只对这四行，曝光置零后原产品 `Render` 就是 A4 预期结果。基于同一输入核对 `PrepareGlobalProof` 编码和 `Render` 的 BGR24 输出。
+[主控独立测试](../../tests/Vestige.Tests/ExposureCeilingTests.cs)生成预期值时不调用 A4 工具。采用上轮 12 组匿名完整 Auto 参数（均正曝光、白平衡中性、高光 0），每组渲染合成 RGB48 色条。令 n = 244…253，四行分别为 `(n,n,n)`、`(0,0,n)`、`(n,98,16)`、`(n,n−5,n−12)`，各值乘 257。线性峰值均 ≥0.90，在[候选](../superpowers/plans/2026-12-27-auto-tone.md)的恒等区间，因此只对这四行，曝光置零后原产品 `Render` 就是 A4 预期结果。基于同一输入核对 `PrepareGlobalProof` 编码和 `Render` 的 BGR24 输出。
 
 以下按像素计数：重置后所有通道 <254，变体任一通道 ≥254 即计 1。每列 12 × 10 = 120 个合成像素，不是照片占比。除第一行外，曝光均为零。
 
@@ -215,4 +215,4 @@ Windows 10 x64，SDK 10.0.405。检查 [固定源码](../../THIRD-PARTY-NOTICES.
 
 蓝灯峰值很高，但线性亮度只有峰值的 7.22%，仍会被阴影增益提亮。第五行负对照把相同蓝灯亮度编码到最近中性灰，单独在零曝光下比较有无阴影，撤掉阴影会损失 **6–20 码**。不能直接关掉全局阴影或白色，暖灯仍有其他来源。下一步验证在保留中性暗部增益的同时，按最大通道余量约束最终明暗与色彩合成增益，单独核对彩色通道顺序、色偏与层次。未改变产品，不将这些合成点当成实际观感或独立样本。
 
-复核：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter FullyQualifiedName~ExposureCeilingTests --logger "console;verbosity=detailed"`。标记 `zeroEV` 只在前四行等于 A4，`lift` 为第五行阴影增量。每轮 12 × 9 × 50 = 5400 个像素对账。
+复核：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter FullyQualifiedName~ExposureCeilingTests --logger "console;verbosity=detailed"`。标记 `zeroEV` 只在前四行等于 A4，`lift` 为第五行阴影增量。每轮 12 × 9 × 50 = 5400 个像素对账。合并两线后，另用 `ExposureProof.Measure` 打开保护，对比前四行 12 × 4 × 10 = 480 个像素，逐项匹配零曝光 `Render` 的 BGR 字节；同亮度灰仅核对撤去阴影会变暗，不将其当作 A4 恒等区间。

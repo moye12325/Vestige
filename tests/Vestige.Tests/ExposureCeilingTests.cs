@@ -63,6 +63,13 @@ public sealed class ExposureCeilingTests
                 new DevelopSettings(Saturation: sat) { Vibrance = vibrance }, tail with { Shadows = 0 },
                 new DevelopSettings(Shadows: shadows), tone with { Shadows = 0, Whites = 0 } };
             var frames = edits.Select(Render).ToArray();
+            var candidate = new Vestige.Proof.ExposureProof(auto);
+            for (int k = 0; k < 4 * width * 3; k += 3)
+            {
+                var actual = candidate.Measure(rgb[k], rgb[k + 1], rgb[k + 2], protect: true);
+                Assert.AreEqual((frames[1][k], frames[1][k + 1], frames[1][k + 2]),
+                    (actual.B, actual.G, actual.R), $"EVx100={ev}, pixel={k / 3}");
+            }
             for (int j = 0; j < edits.Length; j++)
             {
                 var transform = DevelopRenderer.PrepareGlobalProof(edits[j]);
@@ -75,6 +82,7 @@ public sealed class ExposureCeilingTests
             }
             int grayOffset = 3 * width * (height - 1);
             var lift = frames[1].Skip(grayOffset).Zip(frames[6].Skip(grayOffset), (a, b) => a - b).ToArray();
+            Assert.IsTrue(lift.Min() > 0, "Removing shadows should also reduce the matched gray control.");
             Console.WriteLine($"EVx100={ev} C/zeroEV/noW/tone/toneNoW/color/noSh/onlySh/toneNoShW: " +
                 string.Join(" ", frames.Select(f => string.Join("/", Count(f)))) + $" lift={lift.Min()}..{lift.Max()}");
         }

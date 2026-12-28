@@ -45,4 +45,22 @@ internal sealed class ExposureProof
         return new(exposed, output, DevelopRenderer.Channel(output.R),
             DevelopRenderer.Channel(output.G), DevelopRenderer.Channel(output.B));
     }
+
+    // A5: bound the combined tone/color result, not the exposure stage. This proof
+    // operates on RGB48 sRGB input, so the distance to white is in display codes.
+    internal Sample MeasureHeadroom(ushort r, ushort g, ushort b)
+    {
+        var original = Measure(r, g, b, protect: false);
+        if (gain <= 1) return original;
+        double distance = (ushort.MaxValue - Math.Max(r, Math.Max(g, b))) / 257d;
+        double code = 255 - .05 * distance - .95 * 18 * (1 - Math.Exp(-distance / 18));
+        float limit = (float)Math.Pow((code / 255 + .055) / 1.055, 2.4);
+        var (red, green, blue) = original.Output;
+        float peak = Math.Max(red, Math.Max(green, blue));
+        if (peak <= limit) return original;
+        float scale = limit / peak;
+        Rgb output = (red * scale, green * scale, blue * scale);
+        return new(original.Exposed, output, DevelopRenderer.Channel(output.R),
+            DevelopRenderer.Channel(output.G), DevelopRenderer.Channel(output.B));
+    }
 }

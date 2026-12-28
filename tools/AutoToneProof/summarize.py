@@ -1,4 +1,4 @@
-"""Aggregate AutoToneProof --scales and optional --risk runs without exporting input identifiers."""
+"""Aggregate AutoToneProof measurement runs without exporting input identifiers."""
 import argparse
 import json
 import math
@@ -161,16 +161,94 @@ def risks(root, expected, risk_root, risk_count):
     return result
 
 
+def validate_shoulder(row, baseline):
+    require(type(row["Triggered"]) is bool)
+    for key in ("Triggered", "D2", "Point"):
+        require(row[key] == baseline[key])
+    d2 = row["D2"]["Detail"]
+    changed = row["Point"]["Exposure"] < row["D2"]["Exposure"]
+    ms = row["ShoulderMs"]
+    impact = row["Impact"]
+    detail = row["Shoulder"]
+    if changed:
+        require(row["Triggered"] is True and type(ms) in (int, float) and math.isfinite(ms) and ms >= 0)
+    else:
+        require(row["D2"] == row["Point"] and ms is None and detail == d2)
+    total = d2["Clipping"]["Pixels"]
+    require(type(total) is int and total > 0)
+    for trial in (d2, row["Point"]["Detail"], detail):
+        clips = trial["Clipping"]
+        require(type(clips["Pixels"]) is int and clips["Pixels"] == total)
+        counts = [clips[c] for c in ("Red", "Green", "Blue")]
+        require(all(type(c) is int and 0 <= c <= total for c in counts))
+        require(clips["OverBudget"] is (max(counts) * 200 > total))
+        positions = trial["NewPositions"]
+        require(type(positions) is int and max(counts) <= positions <= min(total, sum(counts)))
+        pairs, flat = trial["StrongPairs"], trial["FlattenedPairs"]
+        require(type(pairs) is int and type(flat) is int and 0 <= flat <= pairs <= max(0, positions - 1))
+    strong = impact["StrongPairs"]
+    require(type(strong) is int and 0 <= strong < total and strong == d2["StrongPairs"])
+    require(impact["D2Flat"] == d2["FlattenedPairs"])
+    require(all(type(impact[key]) is int and 0 <= impact[key] <= strong
+                for key in ("D2Flat", "PointFlat", "ShoulderFlat")))
+    if not changed:
+        require(impact["D2Flat"] == impact["PointFlat"] == impact["ShoulderFlat"])
+    region_total = 0
+    for name in ("Dark", "Middle", "Bright"):
+        region = impact[name]
+        pixels = region["Pixels"]
+        require(type(pixels) is int and 0 <= pixels <= total)
+        region_total += pixels
+        for key in ("Point", "Shoulder"):
+            delta = region[key]
+            if not pixels:
+                require(delta is None)
+            else:
+                require(type(delta) in (int, float) and math.isfinite(delta) and abs(delta) <= 255)
+                require(changed or delta == 0)
+    require(region_total <= total - d2["NewPositions"])
+    return changed
+
+
+def shoulders(risk_root, expected, shoulder_root):
+    baseline = {r["Digest"]: r for r in read_batch(risk_root, expected)}
+    trials = read_batch(shoulder_root, expected)
+    require(all(re.fullmatch("[0-9A-F]{64}", digest) for digest in baseline))
+    require(set(baseline) == {r["Digest"] for r in trials})
+    changed = [r for r in trials if validate_shoulder(r, baseline[r["Digest"]])]
+    regions = {}
+    for name in ("Dark", "Middle", "Bright"):
+        rows = [r["Impact"][name] for r in changed if r["Impact"][name]["Pixels"]]
+        regions[name] = {"count": len(rows), **{key: distribution([r[key] for r in rows]) if rows else None
+                                                for key in ("Point", "Shoulder")}}
+    return {"count": len(trials), "triggered": sum(r["Triggered"] for r in trials), "changed": len(changed),
+            "overFull": {**{key: sum(r[key]["Detail"]["Clipping"]["OverBudget"] for r in trials)
+                            for key in ("D2", "Point")},
+                         "Shoulder": sum(r["Shoulder"]["Clipping"]["OverBudget"] for r in trials)},
+            "fixedPairs": {key: sum(r["Impact"][key] for r in changed)
+                           for key in ("StrongPairs", "D2Flat", "PointFlat", "ShoulderFlat")},
+            "pairComparisonToPoint": {"better": sum(r["Impact"]["ShoulderFlat"] < r["Impact"]["PointFlat"] for r in changed),
+                                      "worse": sum(r["Impact"]["ShoulderFlat"] > r["Impact"]["PointFlat"] for r in changed)},
+            "regions": regions, "shoulderMs": distribution([r["ShoulderMs"] for r in changed]) if changed else None}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, help="local run directory containing private/*.json")
     parser.add_argument("expected", type=int, help="number of input files, not pairs")
-    parser.add_argument("--risk", nargs=2, metavar=("RISK_ROOT", "JPEG_COUNT"),
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--risk", nargs=2, metavar=("RISK_ROOT", "JPEG_COUNT"),
                         help="compare a --risk run with the same --scales inputs (excluding RAW)")
+    modes.add_argument("--shoulder", type=Path, metavar="SHOULDER_ROOT",
+                       help="compare a --shoulder run with the same JPEG --risk inputs in ROOT")
     args = parser.parse_args()
     try:
-        report = (risks(args.root, args.expected, Path(args.risk[0]), int(args.risk[1]))
-                  if args.risk else summarize(args.root, args.expected))
+        if args.risk:
+            report = risks(args.root, args.expected, Path(args.risk[0]), int(args.risk[1]))
+        elif args.shoulder:
+            report = shoulders(args.root, args.expected, args.shoulder)
+        else:
+            report = summarize(args.root, args.expected)
         print(json.dumps(report, indent=2))
     except (OSError, ValueError, KeyError, TypeError, OverflowError):
         sys.exit("Invalid or incomplete measurement run; verify mode, count and unique inputs.")

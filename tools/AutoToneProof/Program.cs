@@ -4,11 +4,12 @@ using Vestige.Proof;
 bool guard = args.FirstOrDefault() == "--guard";
 bool scales = args.FirstOrDefault() == "--scales";
 bool risk = args.FirstOrDefault() == "--risk";
-bool measure = risk || scales || args.FirstOrDefault() == "--measure";
+bool shoulder = args.FirstOrDefault() == "--shoulder";
+bool measure = shoulder || risk || scales || args.FirstOrDefault() == "--measure";
 if (guard || measure) args = args[1..];
 if (args.Length == 0 || args.Any(arg => arg.StartsWith("--", StringComparison.Ordinal)))
 {
-    Console.Error.WriteLine("Usage: AutoToneProof [--guard | --measure | --scales | --risk] <individual authorized files>; no directory scans.");
+    Console.Error.WriteLine("Usage: AutoToneProof [--guard | --measure | --scales | --risk | --shoulder] <individual authorized files>; no directory scans.");
     return 2;
 }
 
@@ -22,8 +23,9 @@ for (int i = 0; i < args.Length; i++)
     {
         if (measure)
         {
-            object report = risk ? await ExposureRisk.InspectAsync(args[i], cancel.Token)
-                                 : await AutoMeasurement.MeasureAsync(args[i], cancel.Token, scales);
+            object report = shoulder ? await ShoulderReport.InspectAsync(args[i], cancel.Token)
+                                   : risk ? await ExposureRisk.InspectAsync(args[i], cancel.Token)
+                                          : await AutoMeasurement.MeasureAsync(args[i], cancel.Token, scales);
             string dir = Directory.CreateDirectory(Path.Combine(root, "private")).FullName;
             using var output = File.Open(Path.Combine(dir, $"{i + 1:D3}.json"), FileMode.CreateNew);
             JsonSerializer.Serialize(output, report);

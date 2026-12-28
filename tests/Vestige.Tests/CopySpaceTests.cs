@@ -18,12 +18,18 @@ public sealed class CopySpaceTests
         await window.ScanAsync(sample.Card, sample.Output);
         var hint = window.FindName("SpaceHint") as TextBlock;
         Assert.IsNotNull(hint);
+        var space = Assert.IsInstanceOfType<CopySpace>(hint.DataContext, window.Summary.Text);
+        Assert.AreEqual(5L, space.SourceBytes);
+        Assert.AreEqual(2L, space.AdditionalBytes);
+        Assert.IsTrue(hint.IsVisible);
+        Assert.AreEqual(space.Summary, hint.Text);
         Assert.Contains("源大小 5 字节", hint.Text);
         Assert.Contains("预计新增 2 字节", hint.Text);
         Assert.Contains("目标可用", hint.Text);
         Assert.IsTrue(window.CopyButton.IsEnabled);
         Assert.IsFalse(File.Exists(sample.Target("day/b.raw")));
         await window.ScanAsync(sample.Card, sample.Card);
+        Assert.IsNull(hint.DataContext);
         Assert.IsFalse(hint.IsVisible);
     });
 
@@ -209,6 +215,8 @@ public sealed class CopySpaceTests
                 try
                 {
                     window.Show();
+                    // A fast scan can resume at Normal before WPF attaches the initial text binding.
+                    await Dispatcher.Yield(DispatcherPriority.Loaded);
                     await check(sample, window);
                 }
                 catch (Exception error) { failure = error; }

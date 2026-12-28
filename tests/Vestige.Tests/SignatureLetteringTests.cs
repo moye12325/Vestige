@@ -63,12 +63,28 @@ public sealed class SignatureLetteringTests
         foreach (var kind in new[] { SignatureKind.Script, SignatureKind.Seal })
         for (int group = 0; group < 6; group++)
         {
-            byte[] Ink(int weight) => Alpha(SignatureArt.Create(name, kind, group, weight, 128));
-            var light = Ink(60);
-            var heavy = Ink(160);
+            BitmapSource Ink(int weight) => SignatureArt.Create(name, kind, group, weight, 128);
+            var first = Ink(60);
+            var light = Alpha(first);
+            var heavy = Alpha(Ink(160));
             string context = $"{name}, {kind}, {group}";
             Assert.IsGreaterThan(70, light.Count(a => a >= 64), context);
-            CollectionAssert.AreEqual(light, Ink(60), context);
+            var second = Ink(60);
+            var repeat = Alpha(second);
+            context += $"; 60/160/60: {first.PixelWidth}x{first.PixelHeight} vs {second.PixelWidth}x{second.PixelHeight}";
+            Assert.AreEqual(first.PixelWidth, second.PixelWidth, context);
+            Assert.AreEqual(first.PixelHeight, second.PixelHeight, context);
+            if (!light.AsSpan().SequenceEqual(repeat))
+            {
+                int count = 0, index = -1;
+                for (int i = 0; i < light.Length; i++)
+                {
+                    if (light[i] == repeat[i]) continue;
+                    if (count++ == 0) index = i;
+                }
+                context += $"; {count} alpha differences; first [{index}] {light[index]} vs {repeat[index]}";
+            }
+            CollectionAssert.AreEqual(light, repeat, context);
             CollectionAssert.AreNotEqual(light, heavy, context);
         }
     }

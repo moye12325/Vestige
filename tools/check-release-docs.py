@@ -41,23 +41,30 @@ def check():
         except ValueError:
             yield f"{path}: invalid update date"
 
+    # All entry points must link to the actual portable build, checksum and release notes.
+    releases = "https://github.com/moye12325/Vestige/releases"
+    archive = f"{releases}/download/{version}/Vestige-{version}-win-x64.zip"
+    for path in ("README.md", "README.en.md", "docs/quick-start.en.md"):
+        text = read(path)
+        local_notes = notes.removeprefix("docs/") if path.startswith("docs/") else notes
+        for target in (archive, archive + ".sha256", f"{releases}/tag/{version}", local_notes):
+            if f"]({target})" not in text:
+                yield f"{path}: missing release link to {target}"
+        if f"[{version}]({releases}/tag/{version})" not in text:
+            yield f"{path}: expected a release label matching {version}"
+        for reference in re.findall(r"(?:/releases/(?:download|tag)/|Vestige-)(v[0-9.]+(?:-[\w.]+)?)", text):
+            if reference != version:
+                yield f"{path}: stale version {reference} (expected {version})"
+
     # Only check current-version statements, not previous baselines or feature history.
     for path, prefix in [
-        ("README.md", "**[Vestige v"),
-        ("README.md", "当前预览版 `"),
-        ("README.md", "| 当前预览版 |"),
         ("TODO.md", "当前预览版："),
         ("docs/第一版产品需求.md", "| 当前预览版 |"),
         ("docs/需求对齐分析.md", "当前预览版："),
     ]:
         matches = [line for line in read(path).splitlines() if line.startswith(prefix)]
         link = notes.removeprefix("docs/") if path.startswith("docs/") else notes
-        required = [f"[{version}]({link})"]
-        if prefix == "**[Vestige v":
-            required = [f"[Vestige {version}]({link})"]
-        elif prefix == "当前预览版 `":
-            required = [f"`{version}`", f"/releases/tag/{version})", f"`Vestige-{version}-win-x64.zip`", f"]({link})"]
-        if len(matches) != 1 or any(text not in matches[0] for text in required):
+        if len(matches) != 1 or f"[{version}]({link})" not in matches[0]:
             yield f"{path}: expected one '{prefix}' statement pointing to {version} ({link})"
 
 

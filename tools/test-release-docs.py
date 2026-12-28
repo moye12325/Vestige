@@ -20,6 +20,18 @@ class ReleaseDocumentationTests(unittest.TestCase):
         with patch.dict(os.environ, GITHUB_REF_TYPE="tag", GITHUB_REF_NAME="v0.0.0-wrong"):
             self.assertTrue(any("does not match" in error for error in self.check()))
 
+    def test_bilingual_downloads_reject_stale_links_and_wrong_assets(self):
+        asset = f"Vestige-{self.version}-win-x64.zip"
+        for path in ("README.md", "README.en.md", "docs/quick-start.en.md"):
+            text = self.read(path)
+            for target in (f"/tag/{self.version}", f"/download/{self.version}/{asset}",
+                           f"/download/{self.version}/{asset}.sha256", f"releases/{self.version}.md"):
+                with self.subTest(path=path, target=target):
+                    self.assertIn(target, text)
+                    wrong = text.replace(target, target.replace(self.version, "v0.0.0-stale"))
+                    with patch.dict(self.check.__globals__, read=lambda name: wrong if name == path else self.read(name)):
+                        self.assertTrue(any(error.startswith(path + ":") for error in self.check()))
+
     def test_dated_headers_reject_drift_even_when_all_other_references_match(self):
         for path in ("README.md", "docs/使用手册.md"):
             text = self.read(path)

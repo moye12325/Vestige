@@ -506,4 +506,4 @@ B 线导出专项：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Rel
 | 分工 | 限定写入 | 验收 |
 | --- | --- | --- |
 | A · T7 / T9 重置显影 | `tools/AutoToneProof` 诊断与入口、`RawResetComparisonTests.cs`、测试项目的源文件链接、[调色方案](2026-12-27-auto-tone.md)与[评测](../../自动调色评测.md) | 同片同尺度；方向或源尺寸不符要明确拒绝；已知偏差、非整数比例与合成 DNG。 |
-| B · T12 仅存最终成片 | `FinalOnlyExportTests.cs`、[保存方案](2026-12-27-editing-experience.md)与[保存验收](../../实拍调色验收.md) | 测试内直连对比两步，验证失败不覆盖、不留中间文件，明确编辑记录与索引的缺口。 |
+| B · T12 仅存最终成片 | `FinalOnlyExportTests.cs`、[保存方案](2026-12-27-editing-experience.md)与[保存验收](../../实拍调色验收.md) | 合成专项 4 通过（含相关回归共 21 通过）：直连与两步全画布及拍摄字段一致；发布前取消、冲突、源变化和隔离重试无覆盖或残留。未接索引、编辑记录、切图与任务恢复。 |

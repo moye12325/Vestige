@@ -6,7 +6,7 @@
 
 **2026-12-28 更新 · [Preview.9 已预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9)，尚不满足 RC 条件。** 本版包含 #49、#53 及 #70 的三项 P1 修复。
 
-- **下一步 · T9 / #32 自动调色**：三项 P0 离线诊断已随 [PR #82](https://github.com/moye12325/Vestige/pull/82) 合入，白点与亮部反差损失未修复。[D5 合成试验](docs/自动调色评测.md)显示接近上限的彩灯仍会丢失层次，候选停止。下一步按[调色方案](docs/superpowers/plans/2026-12-27-auto-tone.md)先和 T7 核对同片 RAW 重置显影在预览和全尺寸的方向、明暗与色彩，再分开比较仅明暗与完整 Auto。51 个 JPEG 候选组保留，独立 RAW 配对缺失。暂停人工评审及相关功能，不改默认和保存结果。
+- **下一步 · T9 / #32 自动调色**：三项 P0 离线诊断已随 [PR #82](https://github.com/moye12325/Vestige/pull/82) 合入，白点与亮部反差损失未修复。[D5 合成试验](docs/自动调色评测.md)显示接近上限的彩灯仍会丢失层次，候选停止。下一步按[调色方案](docs/superpowers/plans/2026-12-27-auto-tone.md)先用 A 线工具复核[六张实拍](docs/验收/真实RAW验收矩阵.md)的独立测量，再分开比较仅明暗与完整 Auto。51 个 JPEG 候选组保留，独立 RAW 配对缺失。暂停人工评审及相关功能，不改默认和保存结果。
 - **可独立推进**：T7 继续 Sony RAW 全尺寸、方向和预览核对；T12 [按用途保存](docs/superpowers/plans/2026-12-27-editing-experience.md)已量一对同类样本；待核实约 110 MB 成片的格式、位深、尺寸与中间文件占用。开发机另查[签名像素间歇差异](docs/验收/长任务进度与续做.md)和 #14 [千张实拍初筛](docs/验收/千张连续初筛.md)；具备干净 Windows 和实体卡副本再做 T10。
 - **后续产品候选**：[自然人像](docs/superpowers/plans/2026-12-27-portrait-retouch.md)先验证单人局部效果与撤销，不在本轮接模型；[控件和铭牌](docs/设计草图/审片控件与相机铭牌提案.jpg)先复现品牌重复，再做小范围 WPF 对照。其他 T12 候选仍需单独确认。见[修复与发布](docs/验收/拍摄后操作走查.md#preview9-修复与发布)。
 - **[快速出片路线与并行分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#快速出片执行顺序)**：P0 高光保护取舍 → P1 显影、明暗与色彩 → 按用途保存 → 单人自然修图 → P2 一键组合与界面打磨。首轮 [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。第二轮并行：A 测 RAW 重置显影，B 验证仅存最终成片；主控另做实拍复验。均不改产品默认。
@@ -23,7 +23,7 @@
 ### P1 · T7 / T9 重置显影
 
 - [ ] A 线：实现[离线对照](docs/自动调色评测.md)，在同片 16 位解码的预览和全尺寸之间检查方向与画布，缩到同尺度量明暗、分通道偏差；合成 DNG 和已知差异可复测。
-- [ ] 主控：在[真实 RAW 矩阵](docs/验收/真实RAW验收矩阵.md)复核诊断组，区分全局偏差与局部差异；不以同片一致性推断调色好看。
+- [x] 主控：[真实 RAW 矩阵](docs/验收/真实RAW验收矩阵.md)独立核对横竖各三张，方向匹配，平均亮度偏差小但局部差异仍在；不代表调色观感。
 
 ### P0 · 已核实的发布基线
 
@@ -242,6 +242,7 @@
 | 2026-12-28 | T12 · 主控复测 `3ebf1c1`：Release 导出专项 15 通过、0 失败、0 跳过，四路字节与两组 MAE 重现；已核对[实拍与合成](docs/实拍调色验收.md)。 | 接受现版测量基线；非反馈成片复现，不等于用途预设已实现。 |
 | 2026-12-28 | T9 / T12 · 本地整合 A、B，保留两线交接；`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1135 通过、0 失败、1 跳过（符号链接创建条件不足），NU1900（SSL，未获取漏洞数据）。版本、链接与差异检查通过，`src/` 无变更。 | 下一步 T7 / T9 重置显影与预览对照。仅本地验收，未跑远程 CI，未发布。 |
 | 2026-12-28 | T7 / T9 / T12 · [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。[首次 CI](https://github.com/moye12325/Vestige/actions/runs/52262926748/attempts/1) 1135 通过、1 失败，读取回收站新建元数据遇文件占用。本机 `WindowsRecycleBinTests` 37 通过、1 跳过（链接权限）；[同提交重跑](https://github.com/moye12325/Vestige/actions/runs/52262926748/attempts/2) 通过。 | 不视为锁竞争已修复。第二轮按[分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#多-worktree-试行方案)独立验收，不发布。 |
+| 2026-12-28 | T7 / T9 · PR #84 重跑与 [main CI](https://github.com/moye12325/Vestige/actions/runs/52264311349) 各 1136 通过。主控独立测[六张 ARW](docs/验收/真实RAW验收矩阵.md)，16 位半尺寸解码缩小后与预览逐通道一致；与全尺寸重置对照，Y′ 绝对差 P99 为 1.03–6.80。 | 先对账 A 线，再保留差异最大的横竖样本做明暗与颜色对照。 |
 
 ## 已交付能力与历史验收
 

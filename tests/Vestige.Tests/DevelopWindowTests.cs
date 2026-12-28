@@ -124,6 +124,12 @@ public sealed class DevelopWindowTests
                 await run;
                 StringAssert.Contains(batch.Report.Text, "已保存 0");
                 StringAssert.Contains(batch.Report.Text, cancel ? "已取消" : "未保存 1");
+                if (!cancel)
+                {
+                    var saved = new PhotoTaskStore().LoadPending().Single();
+                    Assert.AreEqual("failed", saved.Items.Single().Status);
+                    Assert.IsNotNull(DevelopExportPlan.Read(saved).Get(saved.Items.Single().FullPath));
+                }
             });
             Assert.IsNull(editor.SavedPath);
             Assert.IsFalse(editor.FrameSaved.IsVisible);

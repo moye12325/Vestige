@@ -171,29 +171,34 @@ internal static class PhotoTaskRecovery
         DevelopArchive? archive = null)
     {
         library ??= ProcessedLibrary.Local;
-        using JsonDocument payload = JsonDocument.Parse(task.Payload);
-        JsonElement root = payload.RootElement;
+        var plan = task.Operation == "批量调色导出" ? DevelopExportPlan.Read(task) : null;
+        using var payload = plan == null ? JsonDocument.Parse(task.Payload) : null;
+        var root = payload?.RootElement ?? default;
         TaskProgress? current = null;
         Func<PhotoFile, int, CancellationToken, string?, Task<BatchOutput>> process;
         if (task.Operation is "批量调色同步" or "批量调色导出")
         {
-            bool sync = root.GetProperty("Sync").GetBoolean();
-            SyncGroup groups = (SyncGroup)root.GetProperty("Groups").GetInt32();
-            bool jpeg = root.GetProperty("Jpeg").GetBoolean();
-            using var recipe = new MemoryStream(Convert.FromBase64String(root.GetProperty("Settings").GetString()!));
-            DevelopSettings settings = DevelopRecipe.Decode(recipe);
             var batch = new DevelopBatch(archive ?? DevelopArchive.Local);
-            process = async (file, _, cancellation, preferredOutputPath) =>
+            if (plan == null)
             {
-                if (sync)
+                if (!root.GetProperty("Sync").GetBoolean()) throw new InvalidDataException("调色任务类型不匹配。");
+                SyncGroup groups = (SyncGroup)root.GetProperty("Groups").GetInt32();
+                using var recipe = new MemoryStream(Convert.FromBase64String(root.GetProperty("Settings").GetString()!));
+                DevelopSettings settings = DevelopRecipe.Decode(recipe);
+                process = async (file, _, cancellation, _) =>
                 {
                     await batch.SyncAsync(file, settings, groups, cancellation);
                     return new BatchOutput();
-                }
+                };
+            }
+            else process = async (file, _, cancellation, preferredOutputPath) =>
+            {
                 var itemProgress = current;
                 string? warning = null;
                 string output = await batch.ExportAsync(file, task.OutputDirectory!, cancellation,
-                    jpeg: jpeg, managed: true, preferredOutputPath: preferredOutputPath, library: library,
+                    jpeg: plan.Jpeg, managed: true, preferredOutputPath: preferredOutputPath, library: library,
+                    expectedKey: DevelopArchive.Key(file.FullPath, task.Items.Single(item => item.FullPath == file.FullPath).SourceDigest!),
+                    frozenSettings: plan.Get(file.FullPath),
                     warning: message => warning = message,
                     progress: phase =>
                     {
@@ -243,11 +248,10 @@ internal static class PhotoTaskRecovery
             if (task.Operation is "批量调色导出" or "批量装裱导出" && File.Exists(item.OutputPath))
                 throw new IOException("预留输出已存在，无法确认属于本任务。请核对成片和索引后另选目标。");
             string? target = preferredOutputPath;
-            if (task.Operation == "批量调色导出" && target == null)
+            if (plan != null && target == null)
             {
-                bool jpeg = root.GetProperty("Jpeg").GetBoolean();
                 target = item.OutputPath ?? ManagedPhotoSave.PlanTarget(task.OutputDirectory!, file.FullPath,
-                    ProcessedKind.Develop, DevelopExport.Name(file, jpeg), library);
+                    ProcessedKind.Develop, DevelopExport.Name(file, plan.Jpeg), library);
             }
             else if (task.Operation == "批量装裱导出" && target == null)
             {
@@ -287,6 +291,8 @@ internal static class PhotoTaskRecovery
         PhotoTaskStore store, CancellationToken token, ProcessedLibrary? library = null)
     {
         library ??= ProcessedLibrary.Local;
+        // Neither a matching source nor an existing catalog row proves which edit was published.
+        if (task.Operation == "批量调色导出") return task;
         var items = task.Items.ToArray();
         bool changed = false;
         foreach (int index in Enumerable.Range(0, items.Length))
@@ -303,7 +309,6 @@ internal static class PhotoTaskRecovery
             }
             ProcessedKind? kind = task.Operation switch
             {
-                "批量调色导出" => ProcessedKind.Develop,
                 "批量装裱导出" => ProcessedKind.Frame,
                 _ => null
             };

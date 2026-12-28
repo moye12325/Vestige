@@ -64,7 +64,7 @@ public sealed class PublicationIdentityTests
     [DataRow(true, "unregistered")]
     [DataRow(false, "registered")]
     [DataRow(true, "registered")]
-    public async Task KnownGapResumeCreditsUnrelatedBytesOrAnotherVersionOfSameInput(bool frame, string occupant)
+    public async Task DevelopRefusesOccupiedTargetsWhileFrameStillCreditsUnprovenFiles(bool frame, string occupant)
     {
         using var ws = new TestWorkspace();
         var source = Source(ws);
@@ -77,7 +77,13 @@ public sealed class PublicationIdentityTests
         string control = Path.Combine(ws.Root, "control.png");
         string target = Path.Combine(ws.Root, "reserved.png");
         var plan = Plan(input, digest, target, frame);
-        Tasks(ws).Save(Plan(input, digest, control, frame));
+        var reference = Plan(input, digest, control, frame);
+        if (!frame)
+        {
+            reference = await DevelopExportPlan.FreezeAsync(reference, Archive(ws), default);
+            plan = await DevelopExportPlan.FreezeAsync(plan, Archive(ws), default);
+        }
+        Tasks(ws).Save(reference);
         await ResumeOneAsync(ws);
         var controlRow = Library(ws).Search(null, null).Single();
         Assert.AreEqual(control, controlRow.OutputPath);
@@ -97,6 +103,19 @@ public sealed class PublicationIdentityTests
         Assert.AreEqual(occupant == "registered", prior != null);
         byte[] before = File.ReadAllBytes(target);
         using var pin = File.OpenRead(target);
+        if (!frame)
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                var blocked = await ResumeAsync(ws);
+                Assert.AreEqual((0, 1), (blocked.Succeeded, blocked.Failed));
+                var remaining = Library(ws).Search(null, null);
+                Assert.Contains(controlRow, remaining);
+                Assert.AreEqual(prior, remaining.SingleOrDefault(row => row.OutputPath == target));
+                CollectionAssert.AreEqual(before, File.ReadAllBytes(target));
+            }
+            return;
+        }
         await ResumeOneAsync(ws);
 
         var rows = Library(ws).Search(null, null);
@@ -113,7 +132,7 @@ public sealed class PublicationIdentityTests
     }
 
     [TestMethod]
-    public async Task MissingDevelopOutputUsesLatestHistoryNotPayloadSettings()
+    public async Task MissingDevelopOutputUsesFrozenEditNotLatestHistory()
     {
         using var ws = new TestWorkspace();
         var source = Source(ws);
@@ -121,13 +140,13 @@ public sealed class PublicationIdentityTests
         string key = DevelopArchive.Key(source.FullPath, raw.SourceDigest);
         string target = Path.Combine(ws.Root, "reserved.png");
         Archive(ws).Save(key, 0, new(Edit, [], [], []), source.FullPath, raw.SourceDigest);
-        Tasks(ws).Save(Plan(source, raw.SourceDigest, target, frame: false));
+        Tasks(ws).Save(await DevelopExportPlan.FreezeAsync(Plan(source, raw.SourceDigest, target, frame: false), Archive(ws), default));
         Archive(ws).Save(key, 1, new(OtherEdit, [], [], []));
         string first = await DevelopExport.SaveRawAsync(raw, Edit, Path.Combine(ws.Root, "first.png"), 128, 96, default);
         string next = await DevelopExport.SaveRawAsync(raw, OtherEdit, Path.Combine(ws.Root, "next.png"), 128, 96, default);
         await ResumeOneAsync(ws);
-        Assert.IsFalse(Pixels(first).SequenceEqual(Pixels(target)));
-        CollectionAssert.AreEqual(Pixels(next), Pixels(target));
+        Assert.IsFalse(Pixels(next).SequenceEqual(Pixels(target)));
+        CollectionAssert.AreEqual(Pixels(first), Pixels(target));
     }
 
     // Test measurements only. No change to task JSON, no substitute for reconciliation.
@@ -150,7 +169,7 @@ public sealed class PublicationIdentityTests
     }
 
     [TestMethod]
-    public async Task KnownGapPendingAfterCancellationCreditsAByteIdenticalCopyOnRetry()
+    public async Task PendingAfterCancellationRefusesAByteIdenticalCopyOnRetry()
     {
         using var ws = new TestWorkspace();
         var source = Source(ws);
@@ -159,7 +178,7 @@ public sealed class PublicationIdentityTests
         string target = Path.Combine(folder, $"{Guid.NewGuid():N}.png");
         var plan = Plan(source, digest, target, frame: false);
         Archive(ws).Save(DevelopArchive.Key(source.FullPath, digest), 0, new(Edit, [], [], []), source.FullPath, digest);
-        Tasks(ws).Save(plan);
+        Tasks(ws).Save(await DevelopExportPlan.FreezeAsync(plan, Archive(ws), default));
         using var cancel = new CancellationTokenSource();
         FileEvidence? staged = null;
         var result = await InterruptPublication(target, () => ResumeAsync(ws, cancel.Token), () =>
@@ -178,9 +197,10 @@ public sealed class PublicationIdentityTests
         Assert.AreEqual(staged.Sha256, competitor.Sha256);
         Assert.AreNotEqual(staged.Id, competitor.Id);
 
-        await ResumeOneAsync(ws);
+        var retry = await ResumeAsync(ws);
+        Assert.AreEqual((0, 1), (retry.Succeeded, retry.Failed));
         Assert.AreEqual(competitor, Measure(target));
-        Assert.AreEqual(target, Library(ws).Search(null, ProcessedKind.Develop).Single().OutputPath);
+        Assert.IsEmpty(Library(ws).Search(null, ProcessedKind.Develop));
     }
 
     [TestMethod]

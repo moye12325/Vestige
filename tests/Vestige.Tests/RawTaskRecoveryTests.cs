@@ -33,7 +33,8 @@ public sealed class RawTaskRecoveryTests
             Settings = Convert.ToBase64String(DevelopRecipe.Encode(new DevelopSettings()))
         });
         var now = DateTimeOffset.UtcNow;
-        store.Save(new("raw", "批量调色导出", output, payload, now, now, items.ToArray()));
+        store.Save(await DevelopExportPlan.FreezeAsync(new("raw", "批量调色导出", output, payload, now, now,
+            items.ToArray()), new DevelopArchive(historyPath), default));
         using var cancel = new CancellationTokenSource();
         var events = new List<TaskProgress>();
         PhotoTaskRecord? duringDecode = null;

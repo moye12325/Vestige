@@ -43,6 +43,14 @@ public sealed class RecoveryFeedbackTests
     {
         using var ws = new TestWorkspace();
         var store = MissingPhotoTask(ws);
+        // A planned source can disappear after the preflight. Preserve the existing skip report.
+        var task = store.LoadPending().Single();
+        var missing = task.Items.Single();
+        SyntheticDng.Write(missing.FullPath);
+        var info = new FileInfo(missing.FullPath);
+        store.Save(DevelopExportPlan.FreezeAsync(task with { Items = [missing with { Length = info.Length,
+            ModifiedTicks = info.LastWriteTimeUtc.Ticks }] }, new DevelopArchive(ws.DatabasePath), default).GetAwaiter().GetResult());
+        File.Delete(missing.FullPath);
         var window = new PhotoTaskRecoveryWindow(store);
         try
         {
@@ -95,6 +103,12 @@ public sealed class RecoveryFeedbackTests
             {
                 var list = Controls<ListBox>(window).Single(list => list.Items.Count > 0);
                 list.SelectedIndex = 0;
+                Assert.IsTrue(Controls<TextBlock>(window).Any(b => b.Text.Contains("当前调色") && b.Text.Contains("已完成")));
+                Click(window, "按当前调色重建");
+                for (int i = 0; i < 500 && !list.IsEnabled; i++) await Task.Delay(10);
+                Assert.IsTrue(list.IsEnabled);
+                Assert.IsFalse(DevelopExportPlan.IsLegacy(store.LoadPending().Single()));
+                Assert.IsFalse(Directory.Exists(saved.OutputDirectory));
                 Click(window, "继续任务");
                 Assert.IsFalse(list.IsEnabled);
                 Click(window, "取消恢复");

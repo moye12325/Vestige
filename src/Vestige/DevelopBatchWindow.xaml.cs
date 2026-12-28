@@ -13,6 +13,7 @@ namespace Vestige;
 public partial class DevelopBatchWindow : Window
 {
     private readonly DevelopBatch batch;
+    private readonly DevelopArchive archive;
     private readonly PhotoFile source;
     private readonly DevelopSettings settings;
     private readonly Func<PhotoFile, string?> expectedKey;
@@ -36,6 +37,7 @@ public partial class DevelopBatchWindow : Window
         this.source = source;
         this.settings = settings;
         this.expectedKey = expectedKey;
+        this.archive = archive;
         batch = new(archive);
         InitializeComponent();
         SourceLabel.Text = $"当前照片    {source.RelativePath}";
@@ -96,6 +98,7 @@ public partial class DevelopBatchWindow : Window
     internal async Task RunAsync(string? directory)
     {
         if (running != null) return;
+        using var request = new CancellationTokenSource();
         if (activeBatch == null)
         {
             contentDigests.Clear();
@@ -116,13 +119,61 @@ public partial class DevelopBatchWindow : Window
             taskId = Guid.NewGuid().ToString("N");
             taskPayload = JsonSerializer.Serialize(new { Sync = activeSync, Groups = (int)groups, Jpeg = jpeg,
                 Settings = Convert.ToBase64String(DevelopRecipe.Encode(settings)), Source = source.FullPath });
+            DevelopExportPlan? plan = null;
+            if (!activeSync)
+            {
+                running = request;
+                Inputs.IsEnabled = false;
+                Dismiss.Content = "取消";
+                Report.Text = $"正在确认 {selected.Count} 张照片和调色配方…";
+                Failures.Visibility = Visibility.Collapsed;
+                try
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    var inputs = selected.Select(file => new PhotoTaskItem(file.RelativePath, file.FullPath,
+                        file.Length, file.ModifiedTicks, "pending")).ToArray();
+                    var frozen = await DevelopExportPlan.FreezeAsync(new(taskId, "批量调色导出", directory,
+                        taskPayload, now, now, inputs), archive, request.Token);
+                    request.Token.ThrowIfCancellationRequested();
+                    plan = DevelopExportPlan.Read(frozen);
+                    // Reject a replaced open photo before any resumable record can accept its new bytes.
+                    for (int i = 0; i < selected.Count; i++)
+                    {
+                        var item = frozen.Items[i];
+                        if (expectedKey(selected[i]) is { } openedKey &&
+                            openedKey != DevelopArchive.Key(item.FullPath, item.SourceDigest!))
+                            throw new IOException("照片内容已改变，请重新打开。");
+                        contentDigests.Add(item.FullPath, item.SourceDigest!);
+                    }
+                    taskPayload = frozen.Payload;
+                    taskStore.Save(frozen);
+                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested)
+                {
+                    Report.Text = "已取消 · 已保存 0 张，未创建导出任务。";
+                    return;
+                }
+                catch (Exception error)
+                {
+                    Report.Text = $"未开始导出 · 已保存 0 张：{UserError.Format(error)}";
+                    return;
+                }
+                finally
+                {
+                    running = null;
+                    Dismiss.Content = "关闭";
+                    Inputs.IsEnabled = true;
+                }
+            }
             activeBatch = new PhotoBatch(selected, async (photo, _, token) =>
             {
-                string digest = await PhotoTaskFingerprint.ComputeAsync(photo.FullPath, token);
-                if (contentDigests.TryGetValue(photo.FullPath, out string? expected) &&
-                    !string.Equals(expected, digest, StringComparison.Ordinal))
-                    throw new IOException("源文件内容已变化，请重新选择照片后再处理。");
-                contentDigests[photo.FullPath] = digest;
+                if (activeSync)
+                {
+                    string digest = await PhotoTaskFingerprint.ComputeAsync(photo.FullPath, token);
+                    if (contentDigests.TryGetValue(photo.FullPath, out string? expected) && expected != digest)
+                        throw new IOException("源文件内容已变化，请重新选择照片后再处理。");
+                    contentDigests[photo.FullPath] = digest;
+                }
                 string? target = null;
                 if (!activeSync)
                 {
@@ -152,15 +203,16 @@ public partial class DevelopBatchWindow : Window
                     info.Refresh();
                     SourceOutput = new(info, edit, warning);
                 }
-                var result = await batch.ExportAsync(photo, activeDirectory!, token, expectedKey(photo), jpeg, managed: true,
+                string plannedKey = DevelopArchive.Key(photo.FullPath, contentDigests[photo.FullPath]);
+                var result = await batch.ExportAsync(photo, activeDirectory!, token, plannedKey, jpeg, managed: true,
+                    frozenSettings: plan!.Get(photo.FullPath),
                     warning: message => warning = message, progress: stageProgress.Report, preferredOutputPath: target,
                     published: photo == source ? Published : null);
                 return new BatchOutput(result, warning);
             });
-            PersistTask();
+            if (activeSync) PersistTask();
         }
 
-        using var request = new CancellationTokenSource();
         running = request;
         var operation = activeBatch;
         Inputs.IsEnabled = false;

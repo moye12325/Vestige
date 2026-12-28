@@ -165,11 +165,14 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         PhotoTaskRecord? task = Selected;
         resume.IsEnabled = task != null && running == null;
         discard.IsEnabled = task != null && running == null;
+        bool rebuild = task != null && DevelopExportPlan.IsLegacy(task);
+        resume.Content = rebuild ? "按当前调色重建" : "继续任务";
         if (task == null) { details.Text = ""; return; }
         int succeeded = task.Items.Count(item => item.Status == "succeeded");
         int failed = task.Items.Count(item => item.Status == "failed");
         int skipped = task.Items.Count(item => item.Status == "skipped");
-        details.Text = $"已完成 {succeeded} · 待处理 {task.Items.Count(item => item.Status == "pending")} · 失败 {failed} · 跳过 {skipped}" +
+        details.Text = (rebuild ? "旧任务未记录逐张配方。重建仅为未完成项记录当前调色（无历史用默认值），可能与原计划不同。已完成的成片不变，重建后需再点继续任务。" + Environment.NewLine : "") +
+            $"已完成 {succeeded} · 待处理 {task.Items.Count(item => item.Status == "pending")} · 失败 {failed} · 跳过 {skipped}" +
             (task.OutputDirectory == null ? "" : Environment.NewLine + $"输出目录：{task.OutputDirectory}");
     }
 
@@ -197,9 +200,21 @@ internal sealed class PhotoTaskRecoveryWindow : Window
                 status.Text = update.CurrentFile == null ? update.Phase :
                     $"{update.Phase} · {update.CurrentNumber}/{update.Total} · {Path.GetFileName(update.CurrentFile)}";
             });
-            batch = await PhotoTaskRecovery.ResumeAsync(task, store, updates.Report, request.Token, library, archive);
-            report = batch.Summary(task.Operation == "批量调色同步", request.IsCancellationRequested, task.OutputDirectory);
-            if (batch.Remaining == 0) store.Remove(task.Id);
+            if (DevelopExportPlan.IsLegacy(task))
+            {
+                status.Text = "正在核对原片并记录当前调色…";
+                var frozen = await DevelopExportPlan.FreezeAsync(task, archive ?? DevelopArchive.Local, request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                _ = DevelopExportPlan.Read(frozen);
+                store.Save(frozen);
+                report = "已按当前调色重建未完成项，尚未导出。点“继续任务”按已记录的配方导出。";
+            }
+            else
+            {
+                batch = await PhotoTaskRecovery.ResumeAsync(task, store, updates.Report, request.Token, library, archive);
+                report = batch.Summary(task.Operation == "批量调色同步", request.IsCancellationRequested, task.OutputDirectory);
+                if (batch.Remaining == 0) store.Remove(task.Id);
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         { report = "任务已取消；已完成项目已保存，可稍后继续。"; }

@@ -170,7 +170,7 @@ public sealed class PhotoTaskStoreTests
     }
 
     [TestMethod]
-    public async Task RecoveryRegistersReservedOutputWithoutRunningTheOperationAgain()
+    public async Task LegacyDevelopRecoveryDoesNotCreditOccupiedReservationOrChangeTask()
     {
         using var ws = new TestWorkspace();
         string source = ws.CreateFile("shoot/source.jpg");
@@ -194,15 +194,10 @@ public sealed class PhotoTaskStoreTests
         store.Save(task);
         byte[] originalOutput = File.ReadAllBytes(output);
 
-        PhotoBatch resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, CancellationToken.None, library);
-
-        Assert.AreEqual(1, resumed.Succeeded);
-        Assert.AreEqual(0, resumed.Failed);
+        await Assert.ThrowsAsync<InvalidDataException>(() => PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library));
         CollectionAssert.AreEqual(originalOutput, File.ReadAllBytes(output));
-        var registered = library.Search(null, ProcessedKind.Develop).Single();
-        Assert.AreEqual(Path.GetFullPath(source), registered.SourcePath);
-        Assert.AreEqual(Path.GetFullPath(output), registered.OutputPath);
-        Assert.IsEmpty(store.LoadPending());
+        Assert.IsEmpty(library.Search(null, null));
+        Assert.AreEqual(task.Items.Single(), store.LoadPending().Single().Items.Single());
     }
 
     [TestMethod]
@@ -211,7 +206,7 @@ public sealed class PhotoTaskStoreTests
     [DataRow("kind")]
     [DataRow("case")]
     [DataRow("same")]
-    public async Task RecoveredDevelopOutputMustMatchTheWholeExistingRegistration(string scenario)
+    public async Task EvenMatchingRegistrationDoesNotProveThePlannedEdit(string scenario)
     {
         using var ws = new TestWorkspace();
         string input = ws.CreateFile("shoot/source.jpg");
@@ -234,16 +229,14 @@ public sealed class PhotoTaskStoreTests
             [new("source.jpg", input, info.Length, info.LastWriteTimeUtc.Ticks, "pending",
                 OutputPath: output, SourceDigest: await PhotoTaskFingerprint.ComputeAsync(input, default))]);
         var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        var archive = new DevelopArchive(Path.Combine(ws.Root, "edits.db"));
+        task = await DevelopExportPlan.FreezeAsync(task, archive, default);
         store.Save(task);
-        var resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library,
-            new DevelopArchive(Path.Combine(ws.Root, "edits.db")));
-        bool matches = scenario == "same";
-        Assert.AreEqual(matches ? 1 : 0, resumed.Succeeded);
-        Assert.AreEqual(matches ? 0 : 1, resumed.Failed);
+        var resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library, archive);
+        Assert.AreEqual((0, 1), (resumed.Succeeded, resumed.Failed));
         Assert.AreEqual(before, library.Search(null, null).Single());
         CollectionAssert.AreEqual(original, File.ReadAllBytes(output));
-        if (matches) Assert.IsEmpty(store.LoadPending());
-        else Assert.AreEqual("failed", store.LoadPending().Single().Items.Single().Status);
+        Assert.AreEqual("failed", store.LoadPending().Single().Items.Single().Status);
     }
 
     [TestMethod]

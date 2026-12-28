@@ -93,37 +93,73 @@ public sealed class RecoveryFeedbackTests
         SyntheticDng.Write(item.FullPath);
         var info = new FileInfo(item.FullPath);
         store.Save(saved with { Items = [item with { Length = info.Length, ModifiedTicks = info.LastWriteTimeUtc.Ticks }] });
+        RunRecoveryWindow(ws, store, async window =>
+        {
+            var list = Controls<ListBox>(window).Single(list => list.Items.Count > 0);
+            list.SelectedIndex = 0;
+            Assert.IsTrue(Controls<TextBlock>(window).Any(b => b.Text.Contains("当前调色") && b.Text.Contains("已完成")));
+            Click(window, "按当前调色重建");
+            for (int i = 0; i < 500 && !list.IsEnabled; i++) await Task.Delay(10);
+            Assert.IsTrue(list.IsEnabled);
+            Assert.IsFalse(DevelopExportPlan.IsLegacy(store.LoadPending().Single()));
+            Assert.IsFalse(Directory.Exists(saved.OutputDirectory));
+            Click(window, "继续任务");
+            Assert.IsFalse(list.IsEnabled);
+            Click(window, "取消恢复");
+            for (int i = 0; i < 500 && !list.IsEnabled; i++) await Task.Delay(10);
+            Assert.IsTrue(list.IsEnabled);
+            Assert.AreEqual(0, list.SelectedIndex);
+            Assert.IsTrue(Controls<Button>(window).Single(b => Equals(b.Content, "继续任务")).IsEnabled);
+            Assert.IsTrue(Controls<TextBlock>(window).Any(b => b.Text.Contains("已取消")));
+            Assert.HasCount(1, store.LoadPending());
+            Click(window, "继续任务");
+            for (int i = 0; i < 1000 && !list.IsEnabled; i++) await Task.Delay(10);
+            Assert.IsEmpty(store.LoadPending());
+            Assert.IsTrue(Controls<TextBlock>(window).Any(b => b.Text.Contains("已保存 1") &&
+                b.Text.Contains(saved.OutputDirectory!)));
+        });
+    }
+
+    [STATestMethod]
+    public void OccupiedFrameStaysSelectedAndIdentifiesTheExactTarget()
+    {
+        using var ws = new TestWorkspace();
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        var file = FramingTests.Sample(ws);
+        string target = ws.CreateFile(Path.Combine("prints", "unrelated.png"));
+        string folder = Path.GetDirectoryName(target)!;
+        var payload = JsonSerializer.Serialize(new { Jpeg = false, Style = new FrameStyle(), Folder = folder });
+        var now = DateTimeOffset.UtcNow;
+        store.Save(new("conflict", "批量装裱导出", folder, payload, now, now,
+            [new(file.RelativePath, file.FullPath, file.Length, file.ModifiedTicks, "pending", target)]));
+        RunRecoveryWindow(ws, store, async window =>
+        {
+            var list = Controls<ListBox>(window).Single(list => list.Items.Count > 0);
+            list.SelectedIndex = 0;
+            Click(window, "继续任务");
+            for (int i = 0; i < 500 && !list.IsEnabled; i++) await Task.Delay(10);
+            Assert.IsTrue(list.IsEnabled);
+            Assert.AreEqual(0, list.SelectedIndex);
+            Assert.IsTrue(Controls<TextBlock>(window).Any(block => block.Text.Contains("未保存 1")));
+            var row = Controls<ListBox>(window).SelectMany(list => list.Items.OfType<string>()).Single();
+            StringAssert.Contains(row, "预留输出");
+            StringAssert.Contains(row, target);
+            Click(window, "放弃任务");
+            Assert.IsEmpty(store.LoadPending());
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(target));
+            Assert.AreEqual(0, new ProcessedLibrary(ws.DatabasePath).CountAll());
+        });
+    }
+
+    private static void RunRecoveryWindow(TestWorkspace ws, PhotoTaskStore store, Func<Window, Task> exercise)
+    {
         var frame = new DispatcherFrame();
         Exception? failure = null;
         Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
         {
             var window = new PhotoTaskRecoveryWindow(store, new ProcessedLibrary(ws.DatabasePath),
                 new DevelopArchive(Path.Combine(ws.Root, "archive.db")));
-            try
-            {
-                var list = Controls<ListBox>(window).Single(list => list.Items.Count > 0);
-                list.SelectedIndex = 0;
-                Assert.IsTrue(Controls<TextBlock>(window).Any(b => b.Text.Contains("当前调色") && b.Text.Contains("已完成")));
-                Click(window, "按当前调色重建");
-                for (int i = 0; i < 500 && !list.IsEnabled; i++) await Task.Delay(10);
-                Assert.IsTrue(list.IsEnabled);
-                Assert.IsFalse(DevelopExportPlan.IsLegacy(store.LoadPending().Single()));
-                Assert.IsFalse(Directory.Exists(saved.OutputDirectory));
-                Click(window, "继续任务");
-                Assert.IsFalse(list.IsEnabled);
-                Click(window, "取消恢复");
-                for (int i = 0; i < 500 && !list.IsEnabled; i++) await Task.Delay(10);
-                Assert.IsTrue(list.IsEnabled);
-                Assert.AreEqual(0, list.SelectedIndex);
-                Assert.IsTrue(Controls<Button>(window).Single(b => Equals(b.Content, "继续任务")).IsEnabled);
-                Assert.IsTrue(Controls<TextBlock>(window).Any(b => b.Text.Contains("已取消")));
-                Assert.HasCount(1, store.LoadPending());
-                Click(window, "继续任务");
-                for (int i = 0; i < 1000 && !list.IsEnabled; i++) await Task.Delay(10);
-                Assert.IsEmpty(store.LoadPending());
-                Assert.IsTrue(Controls<TextBlock>(window).Any(b => b.Text.Contains("已保存 1") &&
-                    b.Text.Contains(saved.OutputDirectory!)));
-            }
+            try { await exercise(window); }
             catch (Exception error) { failure = error; }
             finally { window.Close(); frame.Continue = false; }
         });

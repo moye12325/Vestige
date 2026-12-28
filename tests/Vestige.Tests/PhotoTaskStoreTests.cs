@@ -242,7 +242,7 @@ public sealed class PhotoTaskStoreTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task RecoveryKeepsConflictsLocalAndNeverAssumesAnUnreadableIndexIsEmpty(bool unavailable)
+    public async Task RecoveryRefusesBothOccupiedPathsEvenWhenIndexIsUnavailable(bool unavailable)
     {
         using var ws = new TestWorkspace();
         var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
@@ -258,56 +258,118 @@ public sealed class PhotoTaskStoreTests
         var second = await Published("second");
         if (unavailable) Directory.CreateDirectory(ws.DatabasePath);
         else library.Register(second.FullPath, second.FullPath, first.OutputPath!, ProcessedKind.Frame);
+        var prior = unavailable ? null : library.Search(null, null).Single();
         var task = new PhotoTaskRecord("mixed", "批量装裱导出", ws.Root,
             System.Text.Json.JsonSerializer.Serialize(new { Jpeg = false, Style = new FrameStyle(), Folder = ws.Root }),
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [first, second]);
         store.Save(task);
         var result = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library);
-        Assert.AreEqual(unavailable ? 2 : 1, result.Failed);
-        Assert.AreEqual(unavailable ? 0 : 1, result.Succeeded);
+        Assert.AreEqual(2, result.Failed);
+        Assert.AreEqual(0, result.Succeeded);
         var saved = store.LoadPending().Single().Items;
         Assert.AreEqual("failed", saved[0].Status);
-        Assert.AreEqual(unavailable ? "failed" : "succeeded", saved[1].Status);
+        Assert.AreEqual("failed", saved[1].Status);
         if (!unavailable)
         {
             Assert.AreEqual(second.FullPath, library.ResolveSource(first.OutputPath!));
-            Assert.AreEqual(second.FullPath, library.ResolveSource(second.OutputPath!));
+            Assert.AreEqual(prior, library.Search(null, null).Single());
         }
     }
 
     [TestMethod]
-    public async Task RecoveryRegistersPublishedFramingOutputWithoutWritingItAgain()
+    [DataRow("file")]
+    [DataRow("empty")]
+    [DataRow("directory")]
+    public async Task RecoveryRefusesOccupiedFrameEvenBeforeDigestIsRecorded(string occupant)
     {
         using var ws = new TestWorkspace();
         string source = ws.CreateFile("shoot/source.jpg");
-        string output = ws.CreateFile("Finished/source-装裱.png");
-        byte[] publishedBytes = File.ReadAllBytes(output);
-        string digest = await PhotoTaskFingerprint.ComputeAsync(source, CancellationToken.None);
+        string output = Path.Combine(ws.Root, "Finished", "source-装裱.png");
+        byte[] bytes = occupant == "empty" ? [] : [1, 2, 3];
+        if (occupant == "directory") Directory.CreateDirectory(output);
+        else ws.CreateFile("Finished/source-装裱.png", bytes);
         var info = new FileInfo(source);
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var library = new ProcessedLibrary(ws.DatabasePath);
-        var task = new PhotoTaskRecord("published-frame", "批量装裱导出", Path.Combine(ws.Root, "Finished"),
-            System.Text.Json.JsonSerializer.Serialize(new
-            {
-                Jpeg = false,
-                Style = new FrameStyle(),
-                Folder = Path.Combine(ws.Root, "Finished")
-            }), now, now,
-            [new("source.jpg", source, info.Length, info.LastWriteTimeUtc.Ticks, "pending",
-                OutputPath: output, SourceDigest: digest)]);
+        string folder = Path.GetDirectoryName(output)!;
+        var task = new PhotoTaskRecord("planned-frame", "批量装裱导出", folder,
+            System.Text.Json.JsonSerializer.Serialize(new { Jpeg = false, Style = new FrameStyle(), Folder = folder }),
+            now, now, [new("source.jpg", source, info.Length, info.LastWriteTimeUtc.Ticks, "pending", output)]);
         var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
         store.Save(task);
 
-        PhotoBatch resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, CancellationToken.None, library);
+        var result = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library);
+        Assert.AreEqual((0, 1), (result.Succeeded, result.Failed));
+        var failed = store.LoadPending().Single().Items.Single();
+        Assert.AreEqual(("failed", output), (failed.Status, failed.OutputPath));
+        StringAssert.Contains(failed.Error!, "预留输出");
+        if (occupant == "directory") Assert.IsEmpty(Directory.GetFileSystemEntries(output));
+        else CollectionAssert.AreEqual(bytes, File.ReadAllBytes(output));
+        Assert.IsEmpty(library.Search(null, null));
+    }
 
-        Assert.AreEqual(1, resumed.Succeeded);
-        Assert.AreEqual(0, resumed.Failed);
-        CollectionAssert.AreEqual(publishedBytes, File.ReadAllBytes(output));
-        var registered = library.Search(null, ProcessedKind.Frame).Single();
-        Assert.AreEqual(Path.GetFullPath(source), registered.SourcePath);
-        Assert.AreEqual(Path.GetFullPath(output), registered.OutputPath);
-        Assert.IsEmpty(library.Search(null, ProcessedKind.Develop));
-        Assert.IsEmpty(store.LoadPending());
+    [TestMethod]
+    public async Task FramingConflictRemainsLocalAcrossCancellationAndTwoRestarts()
+    {
+        using var ws = new TestWorkspace();
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        string folder = Directory.CreateDirectory(Path.Combine(ws.Root, "prints")).FullName;
+        PhotoTaskItem Item(string name, string status)
+        {
+            var file = FramingTests.Sample(ws, name + ".jpg");
+            return new(file.RelativePath, file.FullPath, file.Length, file.ModifiedTicks, status,
+                Path.Combine(folder, name + ".png"));
+        }
+        var done = Item("done", "succeeded");
+        var skipped = Item("skip", "skipped") with { OutputPath = null };
+        var conflict = Item("conflict", "pending");
+        var next = Item("next", "pending");
+        File.WriteAllBytes(done.OutputPath!, [4, 5]);
+        File.WriteAllBytes(conflict.OutputPath!, [1, 2, 3]);
+        library.Register(done.FullPath, done.FullPath, done.OutputPath!, ProcessedKind.Frame);
+        var prior = library.Search(null, null).Single();
+        var payload = System.Text.Json.JsonSerializer.Serialize(new { Jpeg = false, Style = new FrameStyle(), Folder = folder });
+        var now = DateTimeOffset.UtcNow;
+        store.Save(new("restart", "批量装裱导出", folder, payload, now, now, [done, skipped, conflict, next]));
+        using var cancel = new CancellationTokenSource();
+        var before = await PhotoTaskRecovery.ResumeAsync(store.LoadPending().Single(), store, progress =>
+        {
+            if (progress.Phase == "项目已完成") cancel.Cancel();
+        }, cancel.Token, library);
+        Assert.AreEqual((1, 1, 1, 1), (before.Succeeded, before.Skipped, before.Failed, before.Pending));
+        Assert.AreEqual(next, store.LoadPending().Single().Items[3]);
+        Assert.IsFalse(File.Exists(next.OutputPath));
+        Assert.AreEqual(prior, library.Search(null, null).Single());
+
+        ProcessedOutput? newRow = null;
+        for (int restart = 0; restart < 2; restart++)
+        {
+            store = new PhotoTaskStore(store.DirectoryPath);
+            library = new ProcessedLibrary(ws.DatabasePath);
+            var visited = new List<string>();
+            var result = await PhotoTaskRecovery.ResumeAsync(store.LoadPending().Single(), store, update =>
+            {
+                if (update.Phase == "处理中") visited.Add(update.CurrentFile!);
+            }, default, library);
+            CollectionAssert.AreEqual(restart == 0 ? new[] { conflict.FullPath, next.FullPath } : [conflict.FullPath], visited);
+            Assert.AreEqual((2, 1, 1, 0), (result.Succeeded, result.Skipped, result.Failed, result.Pending));
+            var saved = store.LoadPending().Single().Items;
+            Assert.AreEqual(done, saved[0]);
+            Assert.AreEqual(skipped, saved[1]);
+            Assert.AreEqual("failed", saved[2].Status);
+            StringAssert.Contains(saved[2].Error!, conflict.OutputPath!);
+            Assert.AreEqual("succeeded", saved[3].Status);
+            CollectionAssert.AreEqual(new byte[] { 4, 5 }, File.ReadAllBytes(done.OutputPath!));
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(conflict.OutputPath!));
+            Assert.IsTrue(File.Exists(next.OutputPath));
+            Assert.HasCount(3, Directory.GetFiles(folder));
+            var rows = library.Search(null, null);
+            Assert.HasCount(2, rows);
+            Assert.Contains(prior, rows);
+            newRow ??= rows.Single(row => row.OutputPath == next.OutputPath);
+            Assert.Contains(newRow, rows);
+        }
     }
 
     [TestMethod]

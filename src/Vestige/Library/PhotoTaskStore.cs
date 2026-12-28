@@ -233,9 +233,8 @@ internal static class PhotoTaskRecovery
         }
         else throw new InvalidDataException($"不支持恢复此类任务：{task.Operation}");
 
-        PhotoTaskRecord durableTask = await ReconcilePublishedOutputsAsync(task, store, token, library);
-        Func<PhotoFile, int, CancellationToken, string?, Task<BatchOutput>> operation = process;
-        process = async (file, number, cancellation, preferredOutputPath) =>
+        PhotoTaskRecord durableTask = task;
+        async Task<BatchOutput> ResumeItemAsync(PhotoFile file, int number, CancellationToken cancellation)
         {
             string digest = await PhotoTaskFingerprint.ComputeAsync(file.FullPath, cancellation);
             PhotoTaskItem item = durableTask.Items.Single(item =>
@@ -243,14 +242,14 @@ internal static class PhotoTaskRecovery
             string? expected = item.SourceDigest;
             if (expected != null && !string.Equals(expected, digest, StringComparison.Ordinal))
                 throw new IOException("源文件内容在任务中断后发生变化，已停止处理此项。");
-            // A confirmed publication was already taken out of the work queue by reconciliation.
-            // Never retry an occupied reservation as a fresh export, including on later restarts.
-            if (task.Operation is "批量调色导出" or "批量装裱导出" && File.Exists(item.OutputPath))
-                throw new IOException("预留输出已存在，无法确认属于本任务。请核对成片和索引后另选目标。");
-            string? target = preferredOutputPath;
+            // Neither a matching input nor a catalog row proves who published this version.
+            // Only persisted successes bypass this check; never claim a pending or failed output.
+            if (task.Operation is "批量调色导出" or "批量装裱导出" && Path.Exists(item.OutputPath))
+                throw new IOException($"预留输出已存在，无法确认属于本任务。请核对成片和索引，必要时另建任务：{item.OutputPath}");
+            string? target = item.OutputPath;
             if (plan != null && target == null)
             {
-                target = item.OutputPath ?? ManagedPhotoSave.PlanTarget(task.OutputDirectory!, file.FullPath,
+                target = ManagedPhotoSave.PlanTarget(task.OutputDirectory!, file.FullPath,
                     ProcessedKind.Develop, DevelopExport.Name(file, plan.Jpeg), library);
             }
             else if (task.Operation == "批量装裱导出" && target == null)
@@ -258,7 +257,7 @@ internal static class PhotoTaskRecovery
                 bool jpeg = root.GetProperty("Jpeg").GetBoolean();
                 string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
                     ?? throw new InvalidDataException("装裱任务缺少输出目录。");
-                target = item.OutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg, library);
+                target = FrameExport.ManagedDestination(file, directory, jpeg, library);
             }
             if (item.OutputPath != target || expected == null)
             {
@@ -267,11 +266,10 @@ internal static class PhotoTaskRecovery
                 durableTask = durableTask with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
                 store.Save(durableTask);
             }
-            return await operation(file, number, cancellation, target);
-        };
+            return await process(file, number, cancellation, target);
+        }
 
-        PhotoBatch recovered = Rebuild(durableTask, (file, number, cancellation) =>
-            process(file, number, cancellation, null));
+        PhotoBatch recovered = Rebuild(durableTask, ResumeItemAsync);
         await recovered.RunWithProgressAsync(token, task.Operation, task.OutputDirectory, update =>
         {
             current = update;
@@ -285,51 +283,5 @@ internal static class PhotoTaskRecovery
         });
         store.Save(Capture(durableTask, recovered));
         return recovered;
-    }
-
-    internal static async Task<PhotoTaskRecord> ReconcilePublishedOutputsAsync(PhotoTaskRecord task,
-        PhotoTaskStore store, CancellationToken token, ProcessedLibrary? library = null)
-    {
-        library ??= ProcessedLibrary.Local;
-        // Neither a matching source nor an existing catalog row proves which edit was published.
-        if (task.Operation == "批量调色导出") return task;
-        var items = task.Items.ToArray();
-        bool changed = false;
-        foreach (int index in Enumerable.Range(0, items.Length))
-        {
-            PhotoTaskItem item = items[index];
-            if (item.Status != "pending" || string.IsNullOrWhiteSpace(item.OutputPath) ||
-                !File.Exists(item.OutputPath)) continue;
-            token.ThrowIfCancellationRequested();
-            if (new FileInfo(item.OutputPath).Length <= 0) continue;
-            if (item.SourceDigest != null)
-            {
-                string current = await PhotoTaskFingerprint.ComputeAsync(item.FullPath, token);
-                if (!string.Equals(current, item.SourceDigest, StringComparison.Ordinal)) continue;
-            }
-            ProcessedKind? kind = task.Operation switch
-            {
-                "批量装裱导出" => ProcessedKind.Frame,
-                _ => null
-            };
-            if (kind is { } processedKind)
-            {
-                try
-                {
-                    if (!library.TryRegisterRecovered(item.FullPath, item.OutputPath, processedKind)) continue;
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
-                {
-                    // Unknown ownership is not a successful save. Fail this item, not the whole batch.
-                    continue;
-                }
-            }
-            items[index] = item with { Status = "succeeded", Error = null };
-            changed = true;
-        }
-        if (!changed) return task;
-        var reconciled = task with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
-        store.Save(reconciled);
-        return reconciled;
     }
 }

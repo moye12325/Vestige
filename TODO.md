@@ -6,6 +6,7 @@
 
 **2026-12-28 更新 · [Preview.9 已预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9)，尚不满足 RC 条件。** 本版包含 #49、#53 及 #70 的三项 P1 修复。
 
+- **官网 · T5 / #21**：基线 Release 回归通过，下一步同步 #91 主线、站点 CI 和上线验收。
 - **下一步 · T9 / #32 自动调色**：三项 P0 离线诊断已随 [PR #82](https://github.com/moye12325/Vestige/pull/82) 合入，白点与亮部反差损失未修复。[D5 合成试验](docs/自动调色评测.md)显示接近上限的彩灯仍会丢失层次，候选停止。下一步结合[调色方案](docs/superpowers/plans/2026-12-27-auto-tone.md)和[12 张双尺度实测](docs/验收/真实RAW验收矩阵.md)，先在曝光进入色调表前做亮部保护合成对照。51 个 JPEG 候选组保留，独立 RAW 配对缺失。暂停人工评审及相关功能，不改默认和保存结果。
 - **可独立推进**：T7 继续 Sony RAW 全尺寸、方向和预览核对；T12 [按用途保存](docs/superpowers/plans/2026-12-27-editing-experience.md)已用横竖两张核对直连和两步的最终文件；待核实约 110 MB 成片的格式、位深、尺寸与中间文件占用。开发机另查[签名像素间歇差异](docs/验收/长任务进度与续做.md)和 #14 [千张实拍初筛](docs/验收/千张连续初筛.md)；具备干净 Windows 和实体卡副本再做 T10。
 - **后续产品候选**：[自然人像](docs/superpowers/plans/2026-12-27-portrait-retouch.md)先验证单人局部效果与撤销，不在本轮接模型；[控件和铭牌](docs/设计草图/审片控件与相机铭牌提案.jpg)先复现品牌重复，再做小范围 WPF 对照。其他 T12 候选仍需单独确认。见[修复与发布](docs/验收/拍摄后操作走查.md#preview9-修复与发布)。
@@ -286,6 +287,12 @@
 | 2026-12-28 | T9 / T12 · [#87](https://github.com/moye12325/Vestige/pull/87) 已合入 `f0b37ef`；增加混批、索引不可用并联测 RAW 恢复，Release 44 通过、0 失败、0 跳过，工具构建与 Python 9 项通过。 | 已登记冲突受保护；未绑定的发布件和配方需另验，暂不接直连入口。 |
 | 2026-12-28 | T12 / #19 · 首次全量 Release 1168 通过、1 失败、1 跳过（符号链接）。`CopySpaceTests.ImportPreviewDistinguishesSourceFromMissingFilesAndClearsOnInvalidScan` 读到空提示，单独复测该类 8 通过。 | 不改断言，原样复测全量。再现时记录扫描状态与绑定时序，尚未定位。 |
 | 2026-12-28 | T9 / T12 · `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 原样重跑 1169 通过、0 失败、1 符号链接跳过；版本、相对链接和差异检查通过。 | [导入提示间歇失败](docs/验收/长任务进度与续做.md)未定位；继续 T9 曝光保护合成，T12 先设计可验证发布件与配方绑定。 |
+| 2026-12-28 | T5 / #21 官网：基线 `684a0d0`，GitHub API 核对公开库、无既有项目站和域名、Preview.9 预发布及两附件。限 site、工作流与文档。 | 隔离测量、实录、双语页面、PR 和上线复核。 |
+| 2026-12-28 | T5 / #21 官网：[千张复测](docs/验收/千张连续初筛.md) `-ReviewScale` 完整性及清理通过，0 失败或超时。 | 仅合成，不替代 #14 实拍；取公开样片。 |
+| 2026-12-28 | T5 / #21 官网：标签 `b79ea11` 隔离 WPF 运行，核对 4 个导出、审片至装裱界面及 `site/demo.gif` 8 帧 15 秒。 | 只用公开样片；接入双语官网。 |
+| 2026-12-28 | T5 / #21 官网：修正测试空图占位和剪贴板 CRLF 后，`node site/build.mjs`、`node site/test.mjs` Chrome 双语 × 5 视口本地通过。 | 复查截图、直链、CI 和 Pages。 |
+| 2026-12-28 | T5 / #21 官网：重裁首图；ZIP 69,122,058 字节，PowerShell `Get-FileHash` 与公开 .sha256 及 GitHub digest 相同。 | 复测 320px，CI 和发布。 |
+| 2026-12-28 | T5 / #21 官网：`684a0d0` 完整 Release 测试 1169 通过、0 失败、1 符号链接跳过（NU1900）；已核对手机构图。 | 合入新主线后重新验证。 |
 
 ## 已交付能力与历史验收
 

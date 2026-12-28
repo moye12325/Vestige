@@ -11,16 +11,16 @@ namespace Vestige.Tests;
 [DoNotParallelize]
 public sealed class FinalOnlyExportTests
 {
-    private static readonly DevelopSettings Edit = new(Exposure: -12, Contrast: 10);
-    private static readonly FrameStyle Style = new(Border: 10, BottomBorder: 16, Corner: 0);
+    internal static readonly DevelopSettings Edit = new(Exposure: -12, Contrast: 10);
+    internal static readonly FrameStyle Style = new(Border: 10, BottomBorder: 16, Corner: 0);
 
-    private static PhotoFile Photo(string path)
+    internal static PhotoFile Photo(string path)
     {
         var info = new FileInfo(path);
         return new(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
     }
 
-    private static PhotoFile Source(TestWorkspace ws)
+    internal static PhotoFile Source(TestWorkspace ws)
     {
         string path = Path.Combine(ws.Root, "source.dng");
         SyntheticDng.Write(path);
@@ -31,7 +31,7 @@ public sealed class FinalOnlyExportTests
         CollectionAssert.AreEquivalent(paths, Directory.GetFileSystemEntries(ws.Root));
 
     // Test-only composition. Keep the RAW pinned until PhotoExport has published the print.
-    private static async Task<string> SaveFinalAsync(RawDevelopDecoder raw, string path, CancellationToken token = default)
+    internal static async Task<string> SaveFinalAsync(RawDevelopDecoder raw, string path, CancellationToken token = default)
     {
         Edit.Validate();
         PhotoExport.ValidateTarget(path);
@@ -46,7 +46,7 @@ public sealed class FinalOnlyExportTests
         }, token);
     }
 
-    private static BitmapFrame ReadPrint(string path, CaptureMetadata capture)
+    internal static BitmapFrame ReadPrint(string path, CaptureMetadata capture)
     {
         var frame = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.PreservePixelFormat |
             BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
@@ -134,6 +134,26 @@ public sealed class FinalOnlyExportTests
         catch (IOException) { return false; }
     }
 
+    internal static Task<T> InterruptPublication<T>(string target, Func<Task<T>> write, Action interrupt)
+    {
+        string directory = Path.GetDirectoryName(target)!;
+        string stem = Path.GetFileNameWithoutExtension(target);
+        // Mirror PhotoExport.Publish's per-stem mutex. No await while this thread owns it.
+        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stem.ToUpperInvariant())));
+        using var gate = new Mutex(true, @"Local\Vestige.Jpeg." + key, out bool created);
+        Assert.IsTrue(created);
+        var save = Task.Run(write);
+        try
+        {
+            Assert.IsTrue(SpinWait.SpinUntil(() => save.IsCompleted || EncodedFileReady(directory), TimeSpan.FromSeconds(15)));
+            Assert.IsFalse(save.IsCompleted, "Expected the encoded print to wait at publication.");
+            Assert.IsFalse(File.Exists(target));
+            interrupt();
+        }
+        finally { gate.ReleaseMutex(); }
+        return save;
+    }
+
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
@@ -150,24 +170,15 @@ public sealed class FinalOnlyExportTests
         byte[] existing = [9, 7, 5, 3];
         using var cts = new CancellationTokenSource();
 
-        // Mirror PhotoExport.Publish's per-stem mutex. No await while this thread owns it.
-        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stem.ToUpperInvariant())));
-        using var gate = new Mutex(true, @"Local\Vestige.Jpeg." + key, out bool created);
-        Assert.IsTrue(created);
-        var save = Task.Run(() => SaveFinalAsync(raw, target, cts.Token));
-        try
+        var save = InterruptPublication(target, () => SaveFinalAsync(raw, target, cts.Token), () =>
         {
-            Assert.IsTrue(SpinWait.SpinUntil(() => save.IsCompleted || EncodedFileReady(ws.Root), TimeSpan.FromSeconds(15)));
-            Assert.IsFalse(save.IsCompleted, "Expected the encoded print to wait at publication.");
-            Assert.IsFalse(File.Exists(target));
             Assert.Throws<IOException>(() =>
             {
                 using var writer = File.Open(source.FullPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
             });
             if (cancel) cts.Cancel();
             else File.WriteAllBytes(competing, existing); // Same stem, different extension, after preflight.
-        }
-        finally { gate.ReleaseMutex(); }
+        });
 
         if (cancel)
         {

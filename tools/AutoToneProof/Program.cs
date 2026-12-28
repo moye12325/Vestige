@@ -6,20 +6,23 @@ bool scales = args.FirstOrDefault() == "--scales";
 bool risk = args.FirstOrDefault() == "--risk";
 bool shoulder = args.FirstOrDefault() == "--shoulder";
 bool measure = shoulder || risk || scales || args.FirstOrDefault() == "--measure";
-bool rawReset = args.FirstOrDefault() == "--raw-reset";
+bool singleRaw = args.FirstOrDefault() is "--raw-reset" or "--tone-ablation";
 using var cancel = new CancellationTokenSource();
-if (measure || rawReset) Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
-// This option never creates or prints the private output directory used by the other modes.
-if (rawReset)
+if (measure || singleRaw) Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
+// Neither RAW diagnostic creates or prints the private output directory used by the other modes.
+if (singleRaw)
 {
     if (args.Length != 2 || args[1].StartsWith("--", StringComparison.Ordinal))
     {
-        Console.Error.WriteLine("Usage: AutoToneProof --raw-reset <one authorized RAW file>");
+        Console.Error.WriteLine($"Usage: AutoToneProof {args[0]} <one authorized RAW file>");
         return 2;
     }
+    bool ablation = args[0] == "--tone-ablation";
     try
     {
-        Console.WriteLine(JsonSerializer.Serialize(await RawResetComparison.InspectAsync(args[1], cancel.Token)));
+        object report = ablation ? await ToneAblation.InspectAsync(args[1], cancel.Token)
+                                 : await RawResetComparison.InspectAsync(args[1], cancel.Token);
+        Console.WriteLine(JsonSerializer.Serialize(report));
         return 0;
     }
     catch (Exception error)
@@ -28,7 +31,7 @@ if (rawReset)
         {
             RawResetComparison.OrientationMismatch => RawResetComparison.OrientationMismatch,
             RawResetComparison.CanvasMismatch => RawResetComparison.CanvasMismatch,
-            _ => "RAW reset comparison failed."
+            _ => ablation ? "RAW tone ablation failed." : "RAW reset comparison failed."
         });
         return 1;
     }

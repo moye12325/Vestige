@@ -206,6 +206,83 @@ public sealed class PhotoTaskStoreTests
     }
 
     [TestMethod]
+    [DataRow("source")]
+    [DataRow("input")]
+    [DataRow("kind")]
+    [DataRow("case")]
+    [DataRow("same")]
+    public async Task RecoveredDevelopOutputMustMatchTheWholeExistingRegistration(string scenario)
+    {
+        using var ws = new TestWorkspace();
+        string input = ws.CreateFile("shoot/source.jpg");
+        string other = ws.CreateFile("shoot/other.jpg");
+        string output = ws.CreateFile("Finished/É-调色.png");
+        byte[] original = File.ReadAllBytes(output);
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        var now = DateTimeOffset.UtcNow;
+        library.Register(scenario is "source" or "case" ? other : input, scenario == "input" ? other : input,
+            scenario == "case" ? output.Replace("É-", "é-") : output,
+            scenario == "kind" ? ProcessedKind.Frame : ProcessedKind.Develop, now.AddDays(-1));
+        var before = library.Search(null, null).Single();
+        var info = new FileInfo(input);
+        var task = new PhotoTaskRecord("published", "批量调色导出", ws.Root,
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Sync = false, Groups = (int)SyncGroup.Tones, Jpeg = false,
+                Settings = Convert.ToBase64String(DevelopRecipe.Encode(new DevelopSettings()))
+            }), now, now,
+            [new("source.jpg", input, info.Length, info.LastWriteTimeUtc.Ticks, "pending",
+                OutputPath: output, SourceDigest: await PhotoTaskFingerprint.ComputeAsync(input, default))]);
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        store.Save(task);
+        var resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library,
+            new DevelopArchive(Path.Combine(ws.Root, "edits.db")));
+        bool matches = scenario == "same";
+        Assert.AreEqual(matches ? 1 : 0, resumed.Succeeded);
+        Assert.AreEqual(matches ? 0 : 1, resumed.Failed);
+        Assert.AreEqual(before, library.Search(null, null).Single());
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(output));
+        if (matches) Assert.IsEmpty(store.LoadPending());
+        else Assert.AreEqual("failed", store.LoadPending().Single().Items.Single().Status);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RecoveryKeepsConflictsLocalAndNeverAssumesAnUnreadableIndexIsEmpty(bool unavailable)
+    {
+        using var ws = new TestWorkspace();
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        async Task<PhotoTaskItem> Published(string name)
+        {
+            var file = new FileInfo(ws.CreateFile($"shoot/{name}.jpg"));
+            return new(file.Name, file.FullName, file.Length, file.LastWriteTimeUtc.Ticks, "pending",
+                OutputPath: ws.CreateFile($"prints/{name}.png"),
+                SourceDigest: await PhotoTaskFingerprint.ComputeAsync(file.FullName, default));
+        }
+        var first = await Published("first");
+        var second = await Published("second");
+        if (unavailable) Directory.CreateDirectory(ws.DatabasePath);
+        else library.Register(second.FullPath, second.FullPath, first.OutputPath!, ProcessedKind.Frame);
+        var task = new PhotoTaskRecord("mixed", "批量装裱导出", ws.Root,
+            System.Text.Json.JsonSerializer.Serialize(new { Jpeg = false, Style = new FrameStyle(), Folder = ws.Root }),
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [first, second]);
+        store.Save(task);
+        var result = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library);
+        Assert.AreEqual(unavailable ? 2 : 1, result.Failed);
+        Assert.AreEqual(unavailable ? 0 : 1, result.Succeeded);
+        var saved = store.LoadPending().Single().Items;
+        Assert.AreEqual("failed", saved[0].Status);
+        Assert.AreEqual(unavailable ? "failed" : "succeeded", saved[1].Status);
+        if (!unavailable)
+        {
+            Assert.AreEqual(second.FullPath, library.ResolveSource(first.OutputPath!));
+            Assert.AreEqual(second.FullPath, library.ResolveSource(second.OutputPath!));
+        }
+    }
+
+    [TestMethod]
     public async Task RecoveryRegistersPublishedFramingOutputWithoutWritingItAgain()
     {
         using var ws = new TestWorkspace();

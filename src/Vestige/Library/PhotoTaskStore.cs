@@ -238,6 +238,10 @@ internal static class PhotoTaskRecovery
             string? expected = item.SourceDigest;
             if (expected != null && !string.Equals(expected, digest, StringComparison.Ordinal))
                 throw new IOException("源文件内容在任务中断后发生变化，已停止处理此项。");
+            // A confirmed publication was already taken out of the work queue by reconciliation.
+            // Never retry an occupied reservation as a fresh export, including on later restarts.
+            if (task.Operation is "批量调色导出" or "批量装裱导出" && File.Exists(item.OutputPath))
+                throw new IOException("预留输出已存在，无法确认属于本任务。请核对成片和索引后另选目标。");
             string? target = preferredOutputPath;
             if (task.Operation == "批量调色导出" && target == null)
             {
@@ -303,10 +307,19 @@ internal static class PhotoTaskRecovery
                 "批量装裱导出" => ProcessedKind.Frame,
                 _ => null
             };
-            string? warning = kind is { } processedKind
-                ? new ManagedPhotoSave(library).RegisterPublished(item.FullPath, item.OutputPath, processedKind)
-                : null;
-            items[index] = item with { Status = "succeeded", Error = null, Warning = warning ?? item.Warning };
+            if (kind is { } processedKind)
+            {
+                try
+                {
+                    if (!library.TryRegisterRecovered(item.FullPath, item.OutputPath, processedKind)) continue;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+                {
+                    // Unknown ownership is not a successful save. Fail this item, not the whole batch.
+                    continue;
+                }
+            }
+            items[index] = item with { Status = "succeeded", Error = null };
             changed = true;
         }
         if (!changed) return task;

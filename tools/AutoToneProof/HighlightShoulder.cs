@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vestige.Imaging;
 using Vestige.Library;
+using LinearRgb = (float R, float G, float B);
 
 namespace Vestige.Proof;
 
@@ -18,6 +19,26 @@ internal static class HighlightShoulder
         float x = (peak - start) / range;
         float scale = (start + range * x / MathF.Sqrt(1 + x * x)) / peak;
         return (r * scale, g * scale, b * scale);
+    }
+
+    // D5 synthetic proof only. Render and the audit still use the frozen D4 curve.
+    internal static Func<LinearRgb, LinearRgb> WhitePointCurve(DevelopSettings edit)
+    {
+        const float start = .72f;
+        var adjust = DevelopRenderer.PrepareGlobalProof(edit);
+        var (wr, wg, wb) = adjust(byte.MaxValue, byte.MaxValue, byte.MaxValue);
+        double white = Math.Max(wr, Math.Max(wg, wb));
+        // Unit slope at the join, mapping adjusted white to display white without a clamp.
+        double k = white > 1 ? 1 / (1d - start) - 1 / (white - start) : 0;
+        return pixel =>
+        {
+            var (r, g, b) = pixel;
+            double peak = Math.Max(r, Math.Max(g, b));
+            if (peak <= start || k == 0) return pixel;
+            double d = peak - start;
+            double scale = (start + d / (1 + k * d)) / peak;
+            return ((float)(r * scale), (float)(g * scale), (float)(b * scale));
+        };
     }
 
     internal static BitmapSource Render(BitmapSource input, DevelopSettings edit, CancellationToken token = default)

@@ -76,7 +76,8 @@ internal sealed class DevelopExportPlan
                 saved.Checksum != Convert.ToHexString(SHA256.HashData(saved.ExportPlan))) throw Invalid();
             var plan = JsonSerializer.Deserialize<Snapshot>(saved.ExportPlan);
             if (plan is not { Version: 1, Entries.Length: > 0 } || plan.Id != task.Id ||
-                plan.Directory != task.OutputDirectory || plan.Entries.Length != task.Items.Length) throw Invalid();
+                !Path.IsPathFullyQualified(plan.Directory) || plan.Directory != task.OutputDirectory ||
+                plan.Entries.Length != task.Items.Length) throw Invalid();
             var result = new DevelopExportPlan(plan.Jpeg);
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < task.Items.Length; i++)
@@ -88,6 +89,15 @@ internal sealed class DevelopExportPlan
                     throw Invalid();
                 if (item.Status is "succeeded" or "skipped") continue;
                 if (item.Status is not ("pending" or "failed") || entry.Digest == null || entry.Recipe == null) throw Invalid();
+                // Progress reserves the name later, but may not change the format or output root.
+                if (item.OutputPath is { } target)
+                {
+                    if (!Path.IsPathFullyQualified(target) || (plan.Jpeg
+                        ? !RawFileAssociations.IsJpeg(Path.GetExtension(target)) : !PhotoExport.IsPng(target))) throw Invalid();
+                    string relative = Path.GetRelativePath(plan.Directory, target);
+                    if (Path.IsPathRooted(relative) || relative is "." or ".." ||
+                        relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw Invalid();
+                }
                 using var input = new MemoryStream(entry.Recipe, writable: false);
                 result.edits.Add(entry.Path, DevelopRecipe.Decode(input));
             }

@@ -124,12 +124,36 @@ public sealed class DevelopWindowTests
                 await run;
                 StringAssert.Contains(batch.Report.Text, "已保存 0");
                 StringAssert.Contains(batch.Report.Text, cancel ? "已取消" : "未保存 1");
+                if (!cancel)
+                {
+                    var saved = new PhotoTaskStore().LoadPending().Single();
+                    Assert.AreEqual("failed", saved.Items.Single().Status);
+                    Assert.IsNotNull(DevelopExportPlan.Read(saved).Get(saved.Items.Single().FullPath));
+                }
             });
             Assert.IsNull(editor.SavedPath);
             Assert.IsFalse(editor.FrameSaved.IsVisible);
             Assert.IsFalse(editor.RevealFolder.IsVisible);
             StringAssert.Contains(editor.SaveStatus.Text, "未导出");
         }
+    });
+
+    [STATestMethod]
+    public void ReplacedOpenPhotoCannotBecomeAResumableExport() => WithBatchEditor(async (editor, source, ws) =>
+    {
+        await WithBatch(editor, async batch =>
+        {
+            batch.IncludeSource.IsChecked = true;
+            byte[] changed = File.ReadAllBytes(source.FullPath);
+            changed[^1] ^= 1;
+            File.WriteAllBytes(source.FullPath, changed);
+            File.SetLastWriteTimeUtc(source.FullPath, new DateTime(source.ModifiedTicks, DateTimeKind.Utc));
+            string output = Path.Combine(ws.Root, "unstarted");
+            await batch.RunAsync(output);
+            Assert.IsEmpty(new PhotoTaskStore().LoadPending());
+            Assert.IsFalse(Directory.Exists(output));
+            StringAssert.Contains(batch.Report.Text, "未开始导出");
+        });
     });
 
     private static void WithBatchEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check) =>

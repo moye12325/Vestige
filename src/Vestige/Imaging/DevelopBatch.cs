@@ -70,12 +70,12 @@ internal sealed class DevelopBatch(DevelopArchive archive)
     public async Task<string> ExportAsync(PhotoFile file, string directory, CancellationToken token,
         string? expectedKey = null, bool jpeg = false, bool managed = false, Action<string>? warning = null,
         Action<string>? progress = null, string? preferredOutputPath = null, ProcessedLibrary? library = null,
-        Action<string, DevelopSettings>? published = null)
+        Action<string, DevelopSettings>? published = null, DevelopSettings? frozenSettings = null)
     {
         var (digest, raw) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
         if (expectedKey != null && key != expectedKey) throw new IOException("照片内容已改变，请重新打开。");
-        var edit = archive.Load(key, file.FullPath, digest)?.State.Current ?? new DevelopSettings();
+        var edit = frozenSettings ?? archive.Load(key, file.FullPath, digest)?.State.Current ?? new DevelopSettings();
         async Task<string> Write(string path, CancellationToken cancellation)
         {
             PhotoExport.ValidateTarget(path);

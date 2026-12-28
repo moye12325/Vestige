@@ -260,7 +260,7 @@ Expected: `Release documentation matches docs/releases/current.txt`.
 #### 发布后文档复核（#21）
 
 - [x] [独立双语站](../../../site/README.md)：核对 Preview.9 两附件、公开样片 WPF 运行截图、合成初筛和本地子路径浏览器检查。
-- [ ] PR 合入后依据 Pages 工作流、线上双语访问和下载复查记录发布结果。
+- [x] #95 已合入，Pages 部署、线上双语访问、下载与截图见[产品官网验收](../../验收/产品官网.md)。仓库 Social preview 待登录后单独上传。
 
 - [x] 按 `current.txt` 逐项对照 README、TODO、产品需求、需求对齐分析、离线手册与 Preview.8 发行说明，区分已发布、实验、未发布和待验收，见[核对表](../../验收/发布与开发版文档核对.md)。
 - [x] 复现 README 页首版本、日期、链接及重复说明的漏检；与手册共用校验，运行 `python -X utf8 tools/test-release-docs.py` 验证正反例，不修改历史发行说明或标签。

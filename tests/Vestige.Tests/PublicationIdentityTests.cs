@@ -56,7 +56,7 @@ public sealed class PublicationIdentityTests
         return bytes;
     }
 
-    // Characterization, not the desired recovery policy. The no-collision control really renders.
+    // The no-collision control renders the intended version for comparison.
     [TestMethod]
     [DataRow(false, "non-image")]
     [DataRow(true, "non-image")]
@@ -64,7 +64,7 @@ public sealed class PublicationIdentityTests
     [DataRow(true, "unregistered")]
     [DataRow(false, "registered")]
     [DataRow(true, "registered")]
-    public async Task DevelopRefusesOccupiedTargetsWhileFrameStillCreditsUnprovenFiles(bool frame, string occupant)
+    public async Task RecoveryRefusesUnprovenFilesForBothDevelopAndFrame(bool frame, string occupant)
     {
         using var ws = new TestWorkspace();
         var source = Source(ws);
@@ -103,28 +103,19 @@ public sealed class PublicationIdentityTests
         Assert.AreEqual(occupant == "registered", prior != null);
         byte[] before = File.ReadAllBytes(target);
         using var pin = File.OpenRead(target);
-        if (!frame)
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            for (int attempt = 0; attempt < 2; attempt++)
-            {
-                var blocked = await ResumeAsync(ws);
-                Assert.AreEqual((0, 1), (blocked.Succeeded, blocked.Failed));
-                var remaining = Library(ws).Search(null, null);
-                Assert.Contains(controlRow, remaining);
-                Assert.AreEqual(prior, remaining.SingleOrDefault(row => row.OutputPath == target));
-                CollectionAssert.AreEqual(before, File.ReadAllBytes(target));
-            }
-            return;
+            var blocked = await ResumeAsync(ws);
+            Assert.AreEqual((0, 1), (blocked.Succeeded, blocked.Failed));
+            var failed = Tasks(ws).LoadPending().Single().Items.Single();
+            Assert.AreEqual(("failed", target, digest), (failed.Status, failed.OutputPath, failed.SourceDigest));
+            StringAssert.Contains(failed.Error!, "预留输出");
+            var remaining = Library(ws).Search(null, null);
+            Assert.HasCount(prior == null ? 1 : 2, remaining);
+            Assert.Contains(controlRow, remaining);
+            Assert.AreEqual(prior, remaining.SingleOrDefault(row => row.OutputPath == target));
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(target));
         }
-        await ResumeOneAsync(ws);
-
-        var rows = Library(ws).Search(null, null);
-        Assert.HasCount(2, rows);
-        Assert.Contains(controlRow, rows);
-        var credited = rows.Single(row => row.OutputPath == target);
-        Assert.AreEqual((input.FullPath, input.FullPath, kind), (credited.SourcePath, credited.InputPath, credited.Kind));
-        if (prior != null) Assert.AreEqual(prior, credited);
-        CollectionAssert.AreEqual(before, File.ReadAllBytes(target));
         Assert.AreEqual(digest, await PhotoTaskFingerprint.ComputeAsync(input.FullPath, default));
         var history = Archive(ws).Load(key)!;
         Assert.AreEqual(1L, history.Revision);

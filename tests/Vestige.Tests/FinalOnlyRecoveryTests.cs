@@ -168,7 +168,7 @@ public sealed class FinalOnlyRecoveryTests
     }
 
     [TestMethod]
-    public async Task PendingBatchCanReconcilePublishedPrintWithoutRenderingAgain()
+    public async Task PendingBatchCannotClaimEvenARealPrintWithoutProof()
     {
         using var ws = new TestWorkspace();
         var source = Source(ws);
@@ -177,11 +177,11 @@ public sealed class FinalOnlyRecoveryTests
         var bytes = await PublishWithoutRegistrationAsync(ws, raw, target);
         using var pin = File.OpenRead(target);
         var resumed = await ResumeAsync(ws);
-        Assert.AreEqual(1, resumed.Succeeded);
-        Assert.AreEqual(0, resumed.Warnings);
-        Assert.AreEqual(target, resumed.Snapshot().Single().Output!.Path);
-        Assert.IsEmpty(Tasks(ws).LoadPending());
-        AssertFrame(ws, source.FullPath, target);
+        Assert.AreEqual((0, 1, 0), (resumed.Succeeded, resumed.Failed, resumed.Warnings));
+        StringAssert.Contains(resumed.Rows.Single(), "预留输出");
+        var failed = Tasks(ws).LoadPending().Single().Items.Single();
+        Assert.AreEqual(("failed", target), (failed.Status, failed.OutputPath));
+        Assert.AreEqual(0, Library(ws).CountAll());
         OnlyPrints(ws, target);
         CollectionAssert.AreEqual(bytes, File.ReadAllBytes(target));
         AssertHistory(ws, source.FullPath, raw.SourceDigest);

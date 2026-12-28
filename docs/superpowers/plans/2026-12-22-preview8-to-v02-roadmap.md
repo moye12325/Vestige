@@ -505,5 +505,7 @@ B 线导出专项：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Rel
 
 | 分工 | 限定写入 | 验收 |
 | --- | --- | --- |
-| A · T7 / T9 重置显影 | `tools/AutoToneProof` 诊断与入口、`RawResetComparisonTests.cs`、测试项目的源文件链接、[调色方案](2026-12-27-auto-tone.md)与[评测](../../自动调色评测.md) | 同片同尺度；方向或源尺寸不符要明确拒绝；已知偏差、非整数比例与合成 DNG。 |
+| A · T7 / T9 重置显影 | `tools/AutoToneProof` 诊断与入口、`RawResetComparisonTests.cs`、测试项目的源文件链接、[调色方案](2026-12-27-auto-tone.md)与[评测](../../自动调色评测.md) | 合成验收完成：`--raw-reset` 同片双解码、方向与画布拒绝（含转置/裁短）、非整数对齐、已知偏差及匿名输出；Release 7 通过。实拍由主控复测。 |
 | B · T12 仅存最终成片 | `FinalOnlyExportTests.cs`、[保存方案](2026-12-27-editing-experience.md)与[保存验收](../../实拍调色验收.md) | 合成专项 4 通过（含相关回归共 21 通过）：直连与两步全画布及拍摄字段一致；发布前取消、冲突、源变化和隔离重试无覆盖或残留。未接索引、编辑记录、切图与任务恢复。 |
+
+**第二轮复核**：主控在[真实 RAW 矩阵](../../验收/真实RAW验收矩阵.md)对账 A 线 6 张、96 个指标，并独立核对 B 线横竖各一张的 4 组同格式输出。仅 TODO 和路线图相邻行冲突，已逐条保留。下步 T9 分离明暗与完整 Auto，T12 在临时库验证记录和失败恢复，生产入口仍不并行改动。

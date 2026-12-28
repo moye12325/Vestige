@@ -1,0 +1,58 @@
+name: Product site
+on:
+  pull_request:
+    paths: ['site/**', '.github/workflows/site.yml', 'docs/releases/current.txt']
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/site.yml', 'docs/releases/current.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and exercise both languages under /Vestige/
+        working-directory: site
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory ../dist/public &
+          trap 'kill $!' EXIT
+          npm test
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: dist/public/Vestige
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'moye12325/Vestige'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: product-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish verified files
+        id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Check public entry points
+        env:
+          SITE: ${{ steps.pages.outputs.page_url }}
+        run: |
+          for page in index.html en.html assets/social.jpg; do
+            curl --fail --location --retry 5 --retry-all-errors --max-time 30 -o /dev/null "${SITE%/}/$page"
+          done

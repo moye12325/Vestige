@@ -11,7 +11,7 @@
 - **恢复可靠性 · T12**：[批量调色恢复](docs/验收/长任务进度与续做.md#第六轮调色恢复)已接入开发版，未发布。新任务逐张记录，旧任务须显式重建；已占用目标不自动认领。下一步先测大批量准备和任务重写开销，再验证成片发布与进度写回之间的中断；装裱仍可能误认同路径文件，暂不接直连保存。
 - **可独立推进**：T7 继续 Sony RAW 全尺寸、方向和预览核对；T12 [按用途保存](docs/superpowers/plans/2026-12-27-editing-experience.md)已用横竖两张核对直连和两步的最终文件；待核实约 110 MB 成片的格式、位深、尺寸与中间文件占用。导入测试已等待首次绑定；开发机另查[签名像素间歇差异](docs/验收/长任务进度与续做.md)和 #14 [千张实拍初筛](docs/验收/千张连续初筛.md)；具备干净 Windows 和实体卡副本再做 T10。
 - **后续产品候选**：[自然人像](docs/superpowers/plans/2026-12-27-portrait-retouch.md)先验证单人局部效果与撤销，不在本轮接模型；[控件和铭牌](docs/设计草图/审片控件与相机铭牌提案.jpg)先复现品牌重复，再做小范围 WPF 对照。其他 T12 候选仍需单独确认。见[修复与发布](docs/验收/拍摄后操作走查.md#preview9-修复与发布)。
-- **[快速出片路线与并行分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#快速出片执行顺序)**：P0 高光保护取舍 → P1 显影、明暗与色彩 → 按用途保存 → 单人自然修图 → P2 一键组合与界面打磨。首轮 [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。第二轮 [PR #85](https://github.com/moye12325/Vestige/pull/85) 已合入 `f22395b`。第三轮 [临时库验证 #86](https://github.com/moye12325/Vestige/pull/86) 与 [调色诊断 #87](https://github.com/moye12325/Vestige/pull/87) 已合入。主控[冲突保护 #88](https://github.com/moye12325/Vestige/pull/88) 已合入 `684a0d0`，未发布。第四轮：[成片归属 #89](https://github.com/moye12325/Vestige/pull/89) 与 [曝光保护 #90](https://github.com/moye12325/Vestige/pull/90) 已合入，[主控 #91](https://github.com/moye12325/Vestige/pull/91) 已合入 `555c316`，未启用实验。第五轮：[逐项快照 #92](https://github.com/moye12325/Vestige/pull/92) 与 [最终增益 #93](https://github.com/moye12325/Vestige/pull/93) 已合入，均未启用。[主控 #94](https://github.com/moye12325/Vestige/pull/94) 已合入 `0b4dd27`。第六轮：[逐张计划 #96](https://github.com/moye12325/Vestige/pull/96) 与[灰阶预算 #97](https://github.com/moye12325/Vestige/pull/97) 已合入。主控接入调色批量导出与恢复，见上方验收。
+- **[快速出片路线与并行分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#快速出片执行顺序)**：P0 高光保护取舍 → P1 显影、明暗与色彩 → 按用途保存 → 单人自然修图 → P2 一键组合与界面打磨。首轮 [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。第二轮 [PR #85](https://github.com/moye12325/Vestige/pull/85) 已合入 `f22395b`。第三轮 [临时库验证 #86](https://github.com/moye12325/Vestige/pull/86) 与 [调色诊断 #87](https://github.com/moye12325/Vestige/pull/87) 已合入。主控[冲突保护 #88](https://github.com/moye12325/Vestige/pull/88) 已合入 `684a0d0`，未发布。第四轮：[成片归属 #89](https://github.com/moye12325/Vestige/pull/89) 与 [曝光保护 #90](https://github.com/moye12325/Vestige/pull/90) 已合入，[主控 #91](https://github.com/moye12325/Vestige/pull/91) 已合入 `555c316`，未启用实验。第五轮：[逐项快照 #92](https://github.com/moye12325/Vestige/pull/92) 与 [最终增益 #93](https://github.com/moye12325/Vestige/pull/93) 已合入，均未启用。[主控 #94](https://github.com/moye12325/Vestige/pull/94) 已合入 `0b4dd27`。第六轮：[逐张计划 #96](https://github.com/moye12325/Vestige/pull/96) 与[灰阶预算 #97](https://github.com/moye12325/Vestige/pull/97) 已合入。[主控 #98](https://github.com/moye12325/Vestige/pull/98) 已合入 `7e6c4d4`。第七轮按[夜间分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#第七轮与后续夜间验证)推进，未发布。
 - **接手规则：** 先读 [AGENTS.md](AGENTS.md)。本页记录当前状态和下一步；[实施路线图](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md)记录方案和分步验收，T 编号对应其中的 Task。每完成一个可验证步骤立即回写，不等整项结束。
 
 ### T9 · #32 高光保护（P0，仅离线，详见[实验方案](docs/superpowers/plans/2026-12-27-auto-tone.md)）
@@ -26,6 +26,7 @@
 - [x] T9：已核算中性灰中高调与亮段级数可行范围，分开验证低亮度高峰值彩灯和同亮度灰；不回调 A5、不扩实拍。
   - [x] A6：[灰阶预算和彩灯余量](docs/自动调色评测.md#a6-灰阶预算和彩灯余量)已锁定 8 组预算冲突和 240 个等亮度灰反例。
 - [ ] T9：检查近灰到饱和彩灯、相邻曝光的连续性与色相，再判定是否值得试分区保护。
+  - [ ] A7：固定输入亮度，量化由灰至彩色、相邻曝光的亮度、通道和色相变化，保留最差点用于复核。
 
 ### P1 · T7 / T9 重置显影
 
@@ -137,6 +138,8 @@
       - [x] B6：按任务和输入绑定不可变的批量调色导出计划，验证损坏拒绝、历史变更后像素一致。
       - [x] [主控6](docs/验收/长任务进度与续做.md#第六轮调色恢复)：恢复入口显式重建、阻止无证据补登，独立验证取消重开及已完成件保护。
     - [ ] 测批量调色导出准备时间、取消响应、任务大小及逐项重写开销，验证计划与进度分开存取时仍能安全恢复。
+      - [ ] B7：以隔离合成任务分档测准备、重写量、耗时和取消，区分实测与推算。
+    - [ ] 主控7：装裱恢复不得凭非空文件或同源索引认领，验证多项、取消与重复恢复，保留已完成项和原索引。
     - [ ] 直连接入前：固定当次配方与样式，识别本次发布件，冲突时保留原索引。单张无待办，批量装裱不能从 DNG 补渲染。
 - [ ] T12 · 一键组合：调色、自然人像、装裱和保存分别验证后，再比较首张成片操作数、用时、整组成功与返工；不把单项通过写成整条流程已完成。
 - 其他[候选方案](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#task-12按价值拆分选片和装裱候选)：WebP 与 HEIC 分开验证依赖和色彩、高 DPI 与字号偏好、装裱预设分享的格式与资产边界。暂不立项。
@@ -373,6 +376,7 @@
 | 2026-12-29 | T5 / #21 官网：main Windows 构建通过，#95 Windows 1212 通过、0 失败、0 跳过；核对公开页面中英 1440 / 390 实际画面、仓库 homepage 回读。 | 待全部视口与官网附件复查。 |
 | 2026-12-29 | T5 / #21 官网：线上 Chrome 延长等待后 2 语言 × 5 视口全部通过，控制台无错误。官网链接与已下载 ZIP 相同，线上 .sha256 再次匹配；[截图与流程](docs/验收/产品官网.md)。 | 仓库 Social preview 需浏览器登录；换版按站点维护指南复验。 |
 | 2026-12-29 | T5 / #21 官网：同步 #98。上线后额外下载整包 180 秒超时，已在[验收](docs/验收/产品官网.md)区分首次完整校验与本次部分传输。 | 不以部分传输判定成功；GitHub 仓库图待登录。 |
+| 2026-12-29 | 第七轮 · [#98 Windows](https://github.com/moye12325/Vestige/actions/runs/52337473645) 1214 通过、0 失败、0 跳过。核对 #99 仅官网验收及文档，main 与三工作区快进至 `0891474`。 | A7 近灰至彩灯过渡；B7 批量存储基线；主控验证装裱误认，不改默认。 |
 
 ## 已交付能力与历史验收
 

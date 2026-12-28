@@ -1,0 +1,70 @@
+import { chromium } from 'playwright-core';
+import { strict as assert } from 'node:assert';
+import { mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const base = process.env.SITE_URL || 'http://127.0.0.1:8080/Vestige/';
+const folder = fileURLToPath(new URL('../dist/screens/', import.meta.url));
+await mkdir(folder, {recursive:true});
+const version = (await readFile(new URL('../docs/releases/current.txt', import.meta.url),'utf8')).trim();
+const download = `https://github.com/moye12325/Vestige/releases/download/${version}/Vestige-${version}-win-x64.zip`;
+const browser = await chromium.launch({channel:'chrome'});
+const errors = [];
+try {
+  for (const [width,height] of [[1440,900],[390,844],[768,1024],[320,640],[1024,768]]) {
+    for (const lang of ['zh-CN','en']) {
+      const page = await browser.newPage({viewport:{width,height}, reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
+      page.setDefaultTimeout(8000);
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
+      page.on('response', r => { if (r.status()>=400) errors.push(`${r.url()} ${r.status()}`); });
+      const url = base + (lang==='en'?'en.html':'');
+      assert.equal((await page.goto(url)).status(),200);
+      const check = async () => {
+        assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('img[src]')].filter(i=>i.complete && !i.naturalWidth).map(i=>i.src)), []);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+      };
+      assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      assert.equal(await page.locator('.download').first().getAttribute('href'),download);
+      assert.equal(await page.locator('.hash').getAttribute('href'),download+'.sha256');
+      assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'),url.replace(base,'https://moye12325.github.io/Vestige/'));
+      assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('a[href^="#"]')].filter(a=>!document.getElementById(a.hash.slice(1))).map(a=>a.href)),[]);
+      await check();
+      if (width===1440 || width===390) {
+        const path = folder+lang+'-'+width;
+        await page.screenshot({path:path+'.png'});
+        await page.locator('footer').scrollIntoViewIfNeeded();
+        await page.evaluate(()=>Promise.all([...document.querySelectorAll('img[src]')].map(i=>i.decode())));
+        await page.screenshot({path:path+'-full.png',fullPage:true});
+        await page.evaluate(()=>window.scrollTo(0,0));
+      }
+      await page.click('#next');
+      await page.waitForFunction(()=>document.querySelector('.hero-photo').currentSrc.includes('lake'));
+      await page.click('#prev');
+      await page.locator('.thumb').last().click();
+      await page.waitForFunction(()=>document.querySelector('.hero-photo').currentSrc.includes('mist'));
+      await page.click('#play');
+      await page.waitForFunction(()=>document.querySelector('dialog img').src.endsWith('pick0.webp'));
+      await page.click('#pause');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('dialog').isVisible(),false);
+      if (await page.locator('#menu').isVisible()) await page.click('#menu');
+      await page.click('nav a[href="#workflow"]');
+      assert.equal(new URL(page.url()).hash,'#workflow');
+      await page.locator('#workflow summary').last().click();
+      await page.waitForFunction(()=>document.querySelector('#workspace').src.endsWith('frame.webp'));
+      await page.click('#zoom');
+      await page.click('#close');
+      await page.click('#copy');
+      assert.equal((await page.evaluate(()=>navigator.clipboard.readText())).replaceAll('\r',''), await page.locator('pre').textContent());
+      await page.locator('#faq summary').first().click();
+      assert.equal(await page.locator('#faq details[open]').count(),1);
+      await check();
+      await page.click('#language');
+      await page.waitForURL(base+(lang==='en'?'':'en.html'));
+      await page.close();
+      console.log('OK',lang,width,height);
+    }
+  }
+  assert.deepEqual(errors,[]);
+} finally {await browser.close();}

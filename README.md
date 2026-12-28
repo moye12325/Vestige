@@ -6,9 +6,11 @@
 
 **从相机到成片，拍完就能分享。**
 
-面向 Windows x64 的本地摄影工作流桌面应用 · 简单的事情足够简单，复杂的事情也有选择
+Windows x64 本地摄影工作流 · 导入、选片、调色、装裱
 
 **简体中文** | [English](README.en.md)
+
+**[产品官网](https://moye12325.github.io/Vestige/) · [下载 Windows x64 版](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9) · [使用手册](docs/使用手册.md)**
 
 [![Release](https://img.shields.io/badge/release-v0.1.0--preview.9-315FA1?style=flat-square)](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9)
 [![Windows CI](https://img.shields.io/github/actions/workflow/status/moye12325/Vestige/windows.yml?branch=main&label=Windows%20CI&style=flat-square)](https://github.com/moye12325/Vestige/actions/workflows/windows.yml)
@@ -88,11 +90,15 @@
 
 ## 界面预览
 
-| 审片工作区（多列网格与勾选标记） | 双图并排对比与 1:1 细节检查 |
+![Vestige 选片、对比、调色与装裱](site/demo.gif)
+
+15 秒 Preview.9 运行截图演示，非实时录屏。[样片与制作说明](docs/设计草图/素材说明.md)。
+
+| 审片 | 并排对比 |
 | :---: | :---: |
-| ![第一版目标界面草图：3 行 4 列，两张照片已勾选](docs/设计草图/审片工作区-3x4.png) | ![双图对比工作区草图](docs/设计草图/审片工作区-对比.png) |
-| **装裱十二版式工作区** | **毛玻璃效果与相机铭牌细节** |
-| ![十二版式装裱工作区](docs/设计草图/装裱十二版式工作区.jpg) | ![悬浮毛玻璃工作区](docs/设计草图/悬浮毛玻璃工作区.jpg) |
+| ![审片](site/assets/review.webp) | ![并排对比](site/assets/compare.webp) |
+| **调色** | **装裱** |
+| ![调色](site/assets/edit.webp) | ![装裱](site/assets/frame.webp) |
 
 > *说明：以上预览图用于展示界面布局与装裱效果，不构成真实相机兼容或画质验证材料。更多对照图：[相机铭牌细节](docs/设计草图/相机铭牌细节.jpg) · [毛玻璃 / 自适应 / 美术馆对照](docs/设计草图/装裱第三轮对照.jpg) · [落款 / 悬浮 / 宽银幕 / 纸纹](docs/设计草图/装裱扩展版式.jpg) · [评审与验证](docs/装裱设计与参考作品.md#第三轮打样与验收)。*
 

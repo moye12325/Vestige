@@ -140,6 +140,43 @@ internal sealed class ProcessedLibrary
         return Path.Combine(Path.GetFullPath(root), SourceFolderName(sourcePath), type, safeName + safeExtension);
     }
 
+    // Recovery has not just written this file. It must never take ownership from another export.
+    internal bool TryRegisterRecovered(string inputPath, string outputPath, ProcessedKind kind)
+    {
+        using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
+        string input = Path.GetFullPath(inputPath), output = Path.GetFullPath(outputPath);
+        string source = ResolveSource(input);
+        using var db = Open();
+        // SQLite NOCASE folds ASCII only. Match Windows paths, including non-ASCII file names.
+        db.CreateCollation("VESTIGE_PATH", StringComparer.OrdinalIgnoreCase.Compare);
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT source_path, input_path, kind FROM processed_outputs
+            WHERE output_path = $output COLLATE VESTIGE_PATH;
+            """;
+        command.Parameters.AddWithValue("$output", output);
+        using (var rows = command.ExecuteReader())
+        {
+            if (rows.Read())
+                return string.Equals(rows.GetString(0), source, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(rows.GetString(1), input, StringComparison.OrdinalIgnoreCase) &&
+                    rows.GetInt32(2) == (int)kind && !rows.Read();
+        }
+        command.CommandText = """
+            INSERT INTO processed_outputs(source_path, input_path, output_path, kind, created_at)
+            VALUES ($source, $input, $output, $kind, $created);
+            """;
+        command.Parameters.AddWithValue("$source", source);
+        command.Parameters.AddWithValue("$input", input);
+        command.Parameters.AddWithValue("$kind", (int)kind);
+        command.Parameters.AddWithValue("$created", DateTimeOffset.UtcNow.ToString("O"));
+        command.ExecuteNonQuery();
+        transaction.Commit();
+        return true;
+    }
+
     internal void Register(string sourcePath, string outputPath, ProcessedKind kind, DateTimeOffset? createdAt = null) =>
         Register(sourcePath, outputPath, outputPath, kind, createdAt);
 

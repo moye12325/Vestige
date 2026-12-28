@@ -243,7 +243,7 @@ public sealed class FinalOnlyRecoveryTests
     }
 
     [TestMethod]
-    public async Task KnownGapReconciliationReassignsAnotherSourcesRegisteredPrintAtPlannedPath()
+    public async Task RecoveryPreservesAnotherSourcesRegisteredPrintAtPlannedPath()
     {
         using var ws = new TestWorkspace();
         var source = Source(ws);
@@ -258,17 +258,22 @@ public sealed class FinalOnlyRecoveryTests
         Assert.AreNotEqual(raw.SourceDigest, winner.SourceDigest);
         var saved = await SaveAsync(ws, other, winner, target);
         Assert.IsNull(saved.Warning);
-        AssertFrame(ws, other.FullPath, target);
+        var original = AssertFrame(ws, other.FullPath, target);
         var bytes = File.ReadAllBytes(target);
 
-        var resumed = await ResumeAsync(ws);
-        Assert.AreEqual(1, resumed.Succeeded);
-        Assert.AreEqual(0, resumed.Warnings);
-        Assert.IsEmpty(Tasks(ws).LoadPending());
-        OnlyPrints(ws, target);
-        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(target));
-        // Characterization, not the desired behavior: the winner's source association is lost.
-        AssertFrame(ws, source.FullPath, target);
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var resumed = await ResumeAsync(ws);
+            Assert.AreEqual(0, resumed.Succeeded);
+            Assert.AreEqual(1, resumed.Failed);
+            StringAssert.Contains(resumed.Rows.Single(), "预留输出");
+            var failed = Tasks(ws).LoadPending().Single().Items.Single();
+            Assert.AreEqual("failed", failed.Status);
+            Assert.AreEqual(target, failed.OutputPath);
+            OnlyPrints(ws, target);
+            CollectionAssert.AreEqual(bytes, File.ReadAllBytes(target));
+            Assert.AreEqual(original, AssertFrame(ws, other.FullPath, target));
+        }
         AssertHistory(ws, source.FullPath, raw.SourceDigest);
         AssertHistory(ws, other.FullPath, winner.SourceDigest);
     }

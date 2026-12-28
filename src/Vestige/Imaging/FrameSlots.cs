@@ -28,7 +28,7 @@ internal sealed class FrameSlots
         {
             if (BrandLogos.Resolve(metadata.Brand, style.Overrides?.Brand == null ? photo.Camera : "") is { } key && BrandLogos.Load(key) is { } source)
                 logo = BrandPlate.WithContrast(source, dark);
-            else BrandNote = "未安装对应品牌 PNG，使用品牌文字徽标。";
+            else BrandNote = Ui.Text("未安装对应品牌 PNG，使用品牌文字徽标。");
         }
         Top = Layout(positions[..3]);
         Bottom = Layout(positions[3..]);
@@ -118,7 +118,7 @@ internal sealed class FrameSlots
                 if (Span() > limit) text.SetFontSize(Math.Max(1, Math.Max(.012 * unit, sizeEm * em * limit / Span() * .98)));
                 if (Span() > limit || content is not (FrameSlotContent.CameraAndParameters or FrameSlotContent.CameraAndLens)
                     && value.IndexOfAny(['\r','\n']) >= 0)
-                    throw new InvalidDataException("文字超出装裱位置，请缩短文字或减少拍摄参数。");
+                    throw new InvalidDataException(Ui.Text("文字超出装裱位置，请缩短文字或减少拍摄参数。"));
                 text.MaxTextWidth = Math.Max(1, Math.Ceiling(text.Width));
                 text.TextAlignment = i switch { 0 => TextAlignment.Left, 1 => TextAlignment.Center, _ => TextAlignment.Right };
                 items[i] = new(content, text.MaxTextWidth + reserve, Math.Max(text.Height, combined ? unit * .044 * logoScale : 0),

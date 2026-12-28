@@ -34,7 +34,7 @@ internal static class DevelopRecipe
             var settings = new DevelopSettings(Exposure, Contrast, Highlights, Shadows, Temperature, Tint, Saturation, Blacks, Whites);
             if (schema < 5 && Vibrance == null && Curve == null && Mixer == null && Monochrome == null) return settings;
             if (schema < 5 || Vibrance == null || Curve == null || Mixer == null || Monochrome == null)
-                throw new InvalidDataException("调色配方版本与色彩参数不匹配。");
+                throw new InvalidDataException(Ui.Text("调色配方版本与色彩参数不匹配。"));
             return settings with { Vibrance = Vibrance.Value, Curve = Curve, Mixer = Mixer, Monochrome = Monochrome.Value };
         }
     }
@@ -63,7 +63,7 @@ internal static class DevelopRecipe
             DevelopLinearMask m => new Linear(XY.From(m.Start), XY.From(m.End), m.Feather),
             DevelopRadialMask m => new Radial(XY.From(m.Center), m.RadiusX, m.RadiusY, m.Feather, m.AngleDegrees),
             DevelopBrushMask m => new Brush(m.Strokes.Select(path => path.Select(XY.From).ToArray()).ToArray(), m.Radius, m.Feather),
-            _ => throw new InvalidDataException("不支持的蒙版类型。")
+            _ => throw new InvalidDataException(Ui.Text("不支持的蒙版类型。"))
         };
         var color = new Color(s.Exposure, s.Contrast, s.Highlights, s.Shadows, s.Temperature, s.Tint, s.Saturation, s.Blacks, s.Whites);
         if (includeTools) color.StoreTools(s);
@@ -72,7 +72,7 @@ internal static class DevelopRecipe
 
     private static DevelopLocalLayer Restore(Layer layer, int schema)
     {
-        if (layer?.Color is not { } c) throw new InvalidDataException("缺少局部调色参数。");
+        if (layer?.Color is not { } c) throw new InvalidDataException(Ui.Text("缺少局部调色参数。"));
         DevelopMask mask = layer.Mask switch
         {
             Linear m => new DevelopLinearMask(m.Start.ToPoint(), m.End.ToPoint(), m.Feather),
@@ -80,7 +80,7 @@ internal static class DevelopRecipe
             Brush m when m.Strokes is { Length: > 0 and <= DevelopLayers.MaxPoints } &&
                 m.Strokes.All(path => path is { Length: > 0 }) && m.Strokes.Sum(path => path.Length) <= DevelopLayers.MaxPoints
                 => DevelopBrushMask.FromStrokes(m.Strokes.Select(path => path.Select(p => p.ToPoint())), m.Radius, m.Feather),
-            _ => throw new InvalidDataException("蒙版参数无效。")
+            _ => throw new InvalidDataException(Ui.Text("蒙版参数无效。"))
         };
         return new(mask, c.RestoreColor(schema), layer.Opacity, layer.Visible, layer.Inverted);
     }
@@ -124,7 +124,7 @@ internal static class DevelopRecipe
             settings.Blacks, settings.Whites, composition, layers, finish);
         if (includeTools) recipe.StoreTools(settings);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(recipe, layers == null ? Options : Compact);
-        if (bytes.Length > MaxBytes) throw new InvalidDataException("调色配方超过 2 MiB。");
+        if (bytes.Length > MaxBytes) throw new InvalidDataException(Ui.Text("调色配方超过 2 MiB。"));
         return bytes;
     }
 
@@ -137,15 +137,15 @@ internal static class DevelopRecipe
     internal static DevelopSettings Decode(Stream input)
     {
         if (input.Length is 0 or > MaxBytes)
-            throw new InvalidDataException("调色配方不能为空或超过 2 MiB。");
+            throw new InvalidDataException(Ui.Text("调色配方不能为空或超过 2 MiB。"));
 
         try
         {
             using var document = JsonDocument.Parse(input);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException("调色配方格式无效。");
+            if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Ui.Text("调色配方格式无效。"));
             var recipe = document.Deserialize<Recipe>(Options)
-                ?? throw new InvalidDataException("调色配方内容为空。");
+                ?? throw new InvalidDataException(Ui.Text("调色配方内容为空。"));
             bool hasCrop = root.TryGetProperty("Crop", out _), hasLayers = root.TryGetProperty("Layers", out _);
             bool InvalidFeature(int introduced, string name, object? value)
             {
@@ -161,7 +161,7 @@ internal static class DevelopRecipe
                 recipe.Schema < 3 && (input.Length > LegacyLimit || hasLayers || hasCrop != (recipe.Schema == 2)) ||
                 recipe.Schema == 3 && recipe.Layers is not { Length: > 0 and <= DevelopLayers.MaxCount } ||
                 recipe.Schema >= 4 && (hasLayers != (recipe.Layers != null) || recipe.Layers is { Length: 0 or > DevelopLayers.MaxCount }))
-                throw new InvalidDataException("调色配方版本、大小或构图参数无效。");
+                throw new InvalidDataException(Ui.Text("调色配方版本、大小或构图参数无效。"));
             var crop = recipe.Crop is { } c ? new DevelopCrop(c.QuarterTurns, c.Left, c.Top, c.Right, c.Bottom) : new();
             var layers = recipe.Layers == null ? DevelopLayers.Empty : new DevelopLayers(recipe.Layers.Select(l => Restore(l, recipe.Schema)));
             var settings = recipe.RestoreColor(recipe.Schema) with
@@ -173,11 +173,11 @@ internal static class DevelopRecipe
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            throw new InvalidDataException("调色配方格式无效。", ex);
+            throw new InvalidDataException(Ui.Text("调色配方格式无效。"), ex);
         }
         catch (ArgumentException ex)
         {
-            throw new InvalidDataException("调色参数超出允许范围。", ex);
+            throw new InvalidDataException(Ui.Text("调色参数超出允许范围。"), ex);
         }
     }
 
@@ -185,7 +185,7 @@ internal static class DevelopRecipe
     {
         if (!string.Equals(Path.GetExtension(path), ".vestige-edit", StringComparison.OrdinalIgnoreCase)
             || Path.GetFileName(path).IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new InvalidDataException("请使用 .vestige-edit 调色配方文件。");
+            throw new InvalidDataException(Ui.Text("请使用 .vestige-edit 调色配方文件。"));
         return Path.GetFullPath(path);
     }
 }

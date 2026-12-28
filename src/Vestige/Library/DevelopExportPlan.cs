@@ -15,7 +15,7 @@ internal sealed class DevelopExportPlan
     private DevelopExportPlan(bool jpeg) => Jpeg = jpeg;
     internal bool Jpeg { get; }
     internal DevelopSettings Get(string fullPath) => edits.TryGetValue(fullPath, out var value) ? value : throw Invalid();
-    private static InvalidDataException Invalid() => new("无法确认逐张调色配方，请保留已完成的成片并重新创建导出任务。");
+    private static InvalidDataException Invalid() => new(Ui.Text("无法确认逐张调色配方，请保留已完成的成片并重新创建导出任务。"));
 
     internal static bool IsLegacy(PhotoTaskRecord task)
     {
@@ -51,10 +51,10 @@ internal sealed class DevelopExportPlan
             {
                 var info = new FileInfo(item.FullPath);
                 if (!info.Exists || info.Length != item.Length || info.LastWriteTimeUtc.Ticks != item.ModifiedTicks)
-                    throw new IOException($"{info.Name} 已不存在或发生变化，请重新选择照片。");
+                    throw new IOException(Ui.Format($"{info.Name} 已不存在或发生变化，请重新选择照片。"));
                 string digest = await PhotoTaskFingerprint.ComputeAsync(item.FullPath, token);
                 if (item.SourceDigest != null && item.SourceDigest != digest)
-                    throw new IOException($"{info.Name} 的内容已变化，请重新选择照片。");
+                    throw new IOException(Ui.Format($"{info.Name} 的内容已变化，请重新选择照片。"));
                 items[i] = item = item with { SourceDigest = digest };
                 var current = archive.Load(DevelopArchive.Key(item.FullPath, digest))?.State.Current;
                 recipe = DevelopRecipe.Encode(current ?? new DevelopSettings());
@@ -103,6 +103,6 @@ internal sealed class DevelopExportPlan
             }
             return result;
         }
-        catch (JsonException error) { throw new InvalidDataException("批量调色导出计划损坏，无法继续。", error); }
+        catch (JsonException error) { throw new InvalidDataException(Ui.Text("批量调色导出计划损坏，无法继续。"), error); }
     }
 }

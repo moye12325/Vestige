@@ -44,22 +44,22 @@ internal sealed class RejectedReviewOperation
             try
             {
                 if (!SafeIdentity(image.FullPath, folder, out var current) || current!.Photo != image)
-                { diagnostics.Add($"{image.FullPath}：文件已变化、缺失或不在安全目录内，跳过。"); continue; }
+                { diagnostics.Add(Ui.Format($"{image.FullPath}：文件已变化、缺失或不在安全目录内，跳过。")); continue; }
                 var entry = RejectedFilePlan.Build([image]).Entries.Single();
                 if (entry.Status is not (RejectedFilePlanEntryStatus.Ready or RejectedFilePlanEntryStatus.MissingRaw))
-                { diagnostics.Add($"{image.FullPath}：配对有歧义或文件已变化，整组跳过。"); continue; }
+                { diagnostics.Add(Ui.Format($"{image.FullPath}：配对有歧义或文件已变化，整组跳过。")); continue; }
                 KeptRawFiles.Source? raw = null;
                 if (entry.MatchedRawPath is { } rawPath)
                 {
                     if (!SafeIdentity(rawPath, folder, out raw))
-                    { diagnostics.Add($"{image.FullPath}：RAW 已变化或路径不安全，整组跳过。"); continue; }
+                    { diagnostics.Add(Ui.Format($"{image.FullPath}：RAW 已变化或路径不安全，整组跳过。")); continue; }
                     if (snapshot.Decisions.GetValueOrDefault(PhotoIdentity.From(raw!.Photo)) == Decision.Kept)
-                    { diagnostics.Add($"{image.FullPath}：对应 RAW 已标记保留，整组跳过；请先复查 RAW 决定。"); continue; }
+                    { diagnostics.Add(Ui.Format($"{image.FullPath}：对应 RAW 已标记保留，整组跳过；请先复查 RAW 决定。")); continue; }
                 }
                 groups.Add(new(current, raw, Digest(folder, current), raw is null ? null : Digest(folder, raw)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            { diagnostics.Add($"{image.FullPath}：无法安全核对文件，跳过（{e.Message}）。"); }
+            { diagnostics.Add(Ui.Format($"{image.FullPath}：无法安全核对文件，跳过（{e.Message}）。")); }
         }
         // A rejected RAW can already be part of a confirmed JPEG group, in either scan order.
         var companions = groups.Where(g => g.Raw != null).Select(g => g.Raw!.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -69,17 +69,17 @@ internal sealed class RejectedReviewOperation
             bool raw = RawFormats.Supports(Path.GetExtension(file.FullPath));
             if (raw && photos.Any(photo => IsJpeg(photo.FullPath) && SameStem(photo.FullPath, file.FullPath)))
             {
-                unsupported.Add($"{file.FullPath}：关联的同名 JPEG 没有可确认的淘汰组合；请复查 JPEG/RAW 标记和配对歧义。");
+                unsupported.Add(Ui.Format($"{file.FullPath}：关联的同名 JPEG 没有可确认的淘汰组合；请复查 JPEG/RAW 标记和配对歧义。"));
                 continue;
             }
             try
             {
                 if (!SafeIdentity(file.FullPath, folder, out var current) || current!.Photo != file)
-                { unsupported.Add($"{file.FullPath}：文件已变化、缺失或不在安全目录内，跳过。"); continue; }
+                { unsupported.Add(Ui.Format($"{file.FullPath}：文件已变化、缺失或不在安全目录内，跳过。")); continue; }
                 groups.Add(new(current, null, Digest(folder, current), null, Standalone: true));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            { unsupported.Add($"{file.FullPath}：无法安全核对文件，跳过（{error.Message}）。"); }
+            { unsupported.Add(Ui.Format($"{file.FullPath}：无法安全核对文件，跳过（{error.Message}）。")); }
         }
         return new(folder, snapshot, groups, diagnostics, unsupported);
     }
@@ -107,7 +107,7 @@ internal sealed class RejectedReviewOperation
                 confirmedDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(f)));
             if (!same)
             {
-                outcomes.AddRange(group.Files.Select(f => RecycleFileResult.Skip(f.FullPath, "确认后文件、配对或审片决定已变化，整组跳过。")));
+                outcomes.AddRange(group.Files.Select(f => RecycleFileResult.Skip(f.FullPath, Ui.Text("确认后文件、配对或审片决定已变化，整组跳过。"))));
                 continue;
             }
             // Recycle the associated RAW first. If that fails, keep the JPEG to permit retrying the same group.
@@ -119,7 +119,7 @@ internal sealed class RejectedReviewOperation
                     confirmedDecisions.Decisions.GetValueOrDefault(PhotoIdentity.From(f))))
                 {
                     outcomes.AddRange(group.Files.Skip(i).Select(f => RecycleFileResult.Skip(f.FullPath,
-                        "执行前审片决定已变化，保留剩余文件；已回收文件请在 Windows 回收站查看。")));
+                        Ui.Text("执行前审片决定已变化，保留剩余文件；已回收文件请在 Windows 回收站查看。"))));
                     break;
                 }
                 var file = group.Files[i];
@@ -127,14 +127,14 @@ internal sealed class RejectedReviewOperation
                 if (!SafeIdentity(file.FullPath, folder, out var current) || current != expected ||
                     (i > 0 && !StillMatches(folder, group.JpegSource, group.JpegDigest)))
                 {
-                    outcomes.AddRange(group.Files.Skip(i).Select(f => RecycleFileResult.Skip(f.FullPath, "执行前文件已变化，跳过。")));
+                    outcomes.AddRange(group.Files.Skip(i).Select(f => RecycleFileResult.Skip(f.FullPath, Ui.Text("执行前文件已变化，跳过。"))));
                     break;
                 }
                 var results = recycle([file.FullPath]);
                 outcomes.AddRange(results);
                 if (results.Count != 1 || !results[0].Succeeded)
                 {
-                    outcomes.AddRange(group.Files.Skip(i + 1).Select(f => RecycleFileResult.Skip(f.FullPath, "关联文件未能回收，保留此文件。")));
+                    outcomes.AddRange(group.Files.Skip(i + 1).Select(f => RecycleFileResult.Skip(f.FullPath, Ui.Text("关联文件未能回收，保留此文件。"))));
                     break;
                 }
             }

@@ -22,7 +22,7 @@ public partial class DevelopWindow
 
     private static string LayerName(DevelopMask mask) => mask switch
     {
-        DevelopLinearMask => "线性渐变", DevelopRadialMask => "径向渐变", _ => "画笔"
+        DevelopLinearMask => Ui.Text("线性渐变"), DevelopRadialMask => Ui.Text("径向渐变"), _ => Ui.Text("画笔")
     };
 
     private void SyncLayerPicker()
@@ -39,7 +39,7 @@ public partial class DevelopWindow
         else if (selectedLayer >= 0 && !ReferenceEquals(ids, pickerIds))
             selectedLayer = Array.IndexOf(ids, pickerIds[selectedLayer]);
         pickerIds = ids;
-        string[] labels = ["全局调整", .. Layers.Select((l, i) => $"{i + 1:00}   {LayerName(l.Mask)}{(l.Visible ? "" : "   · 已停用")}")];
+        string[] labels = [Ui.Text("全局调整"), .. Layers.Select((l, i) => $"{i + 1:00}   {LayerName(l.Mask)}{(l.Visible ? "" : Ui.Text("   · 已停用"))}")];
         if (!LayerPicker.Items.Cast<string>().SequenceEqual(labels)) LayerPicker.ItemsSource = labels;
         LayerPicker.SelectedIndex = selectedLayer + 1;
         var layer = SelectedLayer;
@@ -133,7 +133,7 @@ public partial class DevelopWindow
     private void PreviewStatus()
     {
         Status.Text = drawing != DrawingTool.None ? DrawingHint : ShowMask.IsChecked == true
-            ? "红色为蒙版范围。按 O 隐藏后可导出。" : $"另存尺寸 {Dimensions(session.Current.Crop)}。";
+            ? Ui.Text("红色为蒙版范围。按 O 隐藏后可导出。") : Ui.Format($"另存尺寸 {Dimensions(session.Current.Crop)}。");
     }
 
     private async void UpdateOverlay()

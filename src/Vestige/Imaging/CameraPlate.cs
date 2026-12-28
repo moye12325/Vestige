@@ -60,7 +60,7 @@ internal sealed class CameraPlate
                 face, Math.Max(1, size * em), color, 1);
             if (previousSize > 0 && Span(text) > width) text.SetFontSize(Math.Max(1, previousSize * em));
             if (em == baseEm && previousSize > 0 && Span(text) > width)
-                throw new InvalidDataException("拍摄信息超出铭牌宽度，请关闭部分字段或更换字体。");
+                throw new InvalidDataException(Ui.Text("拍摄信息超出铭牌宽度，请关闭部分字段或更换字体。"));
             return text;
         }
         static double Span(FormattedText? text) => text is null ? 0 : text.Width + Math.Max(0, text.OverhangTrailing);
@@ -110,7 +110,7 @@ internal sealed class CameraPlate
             optics.MaxTextWidth = width - graphic;
             if (optics.Height > twoLines) optics.MaxTextWidth = width;
             if (optics.Height > twoLines || Span(optics) > width)
-                throw new InvalidDataException("镜头名称超过两行，请关闭镜头信息或更换字体。");
+                throw new InvalidDataException(Ui.Text("镜头名称超过两行，请关闭镜头信息或更换字体。"));
         }
         double labelWidth = Math.Max(Span(camera), Span(optics));
         double labelHeight = (camera?.Height ?? 0) + (optics?.Height ?? 0);

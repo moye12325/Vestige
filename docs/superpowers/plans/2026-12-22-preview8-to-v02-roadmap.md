@@ -261,7 +261,7 @@ Expected: `Release documentation matches docs/releases/current.txt`.
 
 - [x] [独立双语站](../../../site/README.md)：核对 Preview.9 两附件、公开样片 WPF 运行截图、合成初筛和本地子路径浏览器检查。
 - [x] #95 已合入，Pages 部署、线上双语访问、下载与截图见[产品官网验收](../../验收/产品官网.md)。仓库 Social preview 已由维护者设置，GitHub API 已确认。
-- [ ] [国际化与摄影社区](2026-12-29-international.md)：双语入口与英文入门本地渲染已核对 → 桌面语言 → T7 机型查询与反馈 → 60 秒演示与作品投稿；逐项验收，不作为 RC 结论。
+- [ ] [国际化与摄影社区](2026-12-29-international.md)：双语 README 与英文入门已合入 #103 → [桌面双语开发机验证](../../验收/桌面国际化.md)（未发版） → T7 机型查询与反馈 → 60 秒演示与作品投稿；逐项验收，不作为 RC 结论。
 
 - [x] 按 `current.txt` 逐项对照 README、TODO、产品需求、需求对齐分析、离线手册与 Preview.8 发行说明，区分已发布、实验、未发布和待验收，见[核对表](../../验收/发布与开发版文档核对.md)。
 - [x] 复现 README 页首版本、日期、链接及重复说明的漏检；与手册共用校验，运行 `python -X utf8 tools/test-release-docs.py` 验证正反例，不修改历史发行说明或标签。

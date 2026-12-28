@@ -10,19 +10,20 @@ public partial class UserGuide : Window
 {
     private readonly Dictionary<string, string> chapters = [];
 
-    private UserGuide()
+    internal UserGuide()
     {
         InitializeComponent();
         var assembly = typeof(UserGuide).Assembly;
         string? version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         string label = version?.Split('+')[0] switch
         {
-            "0.0.0-dev" or null => "开发版",
-            "0.0.0" when version.StartsWith("0.0.0+ci.", StringComparison.Ordinal) => "CI 构建 " + version.Split('.')[3],
+            "0.0.0-dev" or null => Ui.Text("开发版"),
+            "0.0.0" when version.StartsWith("0.0.0+ci.", StringComparison.Ordinal) => Ui.Text("CI 构建 ") + version.Split('.')[3],
             var tag => $"v{tag}"
         };
-        Title += $" · 本机版本：{label}";
-        using var reader = new StreamReader(assembly.GetManifestResourceStream("Vestige.UserGuide.md")!);
+        Title += Ui.Format($" · 本机版本：{label}");
+        using var reader = new StreamReader(assembly.GetManifestResourceStream(
+            Ui.IsEnglish ? "Vestige.UserGuide.en.md" : "Vestige.UserGuide.md")!);
         foreach (string section in reader.ReadToEnd().ReplaceLineEndings("\n").Split("\n## ").Skip(1))
         {
             int index = section.IndexOf('\n');
@@ -39,8 +40,8 @@ public partial class UserGuide : Window
             guide = new UserGuide { Owner = owner };
             guide.Topics.SelectedItem = owner switch
             {
-                DevelopWindow => "自动与手动调色",
-                FrameWindow => "装裱与署名",
+                DevelopWindow => Ui.Text("自动与手动调色"),
+                FrameWindow => Ui.Text("装裱与署名"),
                 _ => guide.chapters.Keys.First()
             };
             guide.Show();

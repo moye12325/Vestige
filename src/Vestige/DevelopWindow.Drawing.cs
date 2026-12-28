@@ -16,10 +16,10 @@ public partial class DevelopWindow
         ? brush.Radius : InitialBrushRadius;
     private string DrawingHint => drawing switch
     {
-        DrawingTool.Linear => "拖出渐变，起点透明，终点完全生效。Esc 取消。",
-        DrawingTool.Radial => "沿对角拖出椭圆。Esc 取消。",
-        DrawingTool.Brush => "单击或拖动画笔。每次落笔可单独撤销。",
-        DrawingTool.Append => "继续涂抹，Esc 结束。调整光线或色彩查看效果。",
+        DrawingTool.Linear => Ui.Text("拖出渐变，起点透明，终点完全生效。Esc 取消。"),
+        DrawingTool.Radial => Ui.Text("沿对角拖出椭圆。Esc 取消。"),
+        DrawingTool.Brush => Ui.Text("单击或拖动画笔。每次落笔可单独撤销。"),
+        DrawingTool.Append => Ui.Text("继续涂抹，Esc 结束。调整光线或色彩查看效果。"),
         _ => ""
     };
 
@@ -76,7 +76,7 @@ public partial class DevelopWindow
     {
         EndDrawing();
         ShowMask.IsChecked = false;
-        Status.Text = $"另存尺寸 {Dimensions(session.Current.Crop)}。";
+        Status.Text = Ui.Format($"另存尺寸 {Dimensions(session.Current.Crop)}。");
     }
 
     private void StartMask(Point point)
@@ -84,7 +84,7 @@ public partial class DevelopWindow
         if (MaskView() is not { } view || !view.Image.Contains(point) || drawingView != null) return;
         if (drawing is DrawingTool.Append or DrawingTool.Brush && Layers.PointCount >= DevelopLayers.MaxPoints)
         {
-            Status.Text = "画笔点数已达上限，请移除部分笔触。";
+            Status.Text = Ui.Text("画笔点数已达上限，请移除部分笔触。");
             return;
         }
         FinishGesture();
@@ -172,7 +172,7 @@ public partial class DevelopWindow
                 m.Strokes.Select(path => path.AsEnumerable()).Append(points), m.Radius, m.Feather),
             _ => null
         };
-        if (mask == null) { Status.Text = "选区过小，请重新拖动。"; return; }
+        if (mask == null) { Status.Text = Ui.Text("选区过小，请重新拖动。"); return; }
         if (drawing == DrawingTool.Append) ReplaceLayer(SelectedLayer! with { Mask = mask });
         else
         {

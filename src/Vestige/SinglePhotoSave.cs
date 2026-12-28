@@ -49,12 +49,12 @@ internal sealed class SinglePhotoSave
         owner.Closed += (_, _) => settings.RootChanged -= UpdateFolder;
         choose.Click += (_, _) =>
         {
-            var dialog = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = Folder };
+            var dialog = new OpenFolderDialog { Title = Ui.Text("选择成片根目录"), AddToRecent = false, InitialDirectory = Folder };
             if (dialog.ShowDialog(owner) != true) return;
             settings.SetRoot(dialog.FolderName);
             displayed.File = null;
             refresh();
-            Notify($"成片根目录已设为 {Folder}");
+            Notify(Ui.Format($"成片根目录已设为 {Folder}"));
         };
         cancel.Click += (_, _) => request?.Cancel();
         reveal.Click += (_, _) =>
@@ -62,7 +62,7 @@ internal sealed class SinglePhotoSave
             var savedFolder = SavedFile?.DirectoryName;
             if (savedFolder == null) return;
             try { Process.Start(new ProcessStartInfo(savedFolder) { UseShellExecute = true, Verb = "open" }); }
-            catch (Exception ex) { Notify($"未能打开 {savedFolder} · {ex.Message}"); }
+            catch (Exception ex) { Notify(Ui.Format($"未能打开 {savedFolder} · {ex.Message}")); }
         };
     }
 
@@ -87,7 +87,7 @@ internal sealed class SinglePhotoSave
     {
         if (!Running) return false;
         closing = true;
-        Notify("保存完成后将自动关闭…");
+        Notify(Ui.Text("保存完成后将自动关闭…"));
         return true;
     }
 
@@ -101,7 +101,7 @@ internal sealed class SinglePhotoSave
         target.File = null;
         cancel.Visibility = Visibility.Visible;
         refresh();
-        Notify($"正在保存 {name}…");
+        Notify(Ui.Format($"正在保存 {name}…"));
         try
         {
             var token = operation.Token;
@@ -126,15 +126,15 @@ internal sealed class SinglePhotoSave
             var saved = new FileInfo(path);
             saved.Refresh();
             target.File = saved;
-            string message = $"已保存 {dimensions}  {Path.GetFileName(path)}";
+            string message = Ui.Format($"已保存 {dimensions}  {Path.GetFileName(path)}");
             if (warning != null) message += "；" + warning;
             Notify(message, path, target);
         }
-        catch (OperationCanceledException) when (operation.IsCancellationRequested) { Notify("已取消保存。", target: target); }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { Notify(Ui.Text("已取消保存。"), target: target); }
         catch (Exception ex)
         {
             closing = false;
-            Notify($"未保存 {name} · {ex.Message}", target: target);
+            Notify(Ui.Format($"未保存 {name} · {ex.Message}"), target: target);
         }
         finally
         {

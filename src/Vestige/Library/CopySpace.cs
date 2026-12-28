@@ -6,12 +6,12 @@ namespace Vestige.Library;
 internal sealed record CopySpace(long SourceBytes, long? AdditionalBytes, long? AvailableBytes)
 {
     public bool Insufficient => AdditionalBytes > AvailableBytes;
-    public string Summary => $"源大小 {Size(SourceBytes)}    预计新增 {Size(AdditionalBytes)}    目标可用 {Size(AvailableBytes)}" +
-        (Insufficient ? $"    空间不足，约差 {Size(AdditionalBytes - AvailableBytes)}" : "");
-    public string Details => $"源大小 {Bytes(SourceBytes)}\n预计新增 {Bytes(AdditionalBytes)}\n目标可用 {Bytes(AvailableBytes)}\n" +
-        "按文件长度估算，不含文件系统开销。可用空间可能变化。";
+    public string Summary => Ui.Format($"源大小 {Size(SourceBytes)}    预计新增 {Size(AdditionalBytes)}    目标可用 {Size(AvailableBytes)}") +
+        (Insufficient ? Ui.Format($"    空间不足，约差 {Size(AdditionalBytes - AvailableBytes)}") : "");
+    public string Details => Ui.Format($"源大小 {Bytes(SourceBytes)}\n预计新增 {Bytes(AdditionalBytes)}\n目标可用 {Bytes(AvailableBytes)}\n") +
+        Ui.Text("按文件长度估算，不含文件系统开销。可用空间可能变化。");
 
-    private static string Bytes(long? bytes) => bytes is long n ? $"{n:N0} 字节" : "未知";
+    private static string Bytes(long? bytes) => bytes is long n ? Ui.Format($"{n:N0} 字节") : Ui.Text("未知");
 
     private static string Size(long? bytes)
     {

@@ -21,15 +21,15 @@ internal sealed class PhotoshopLauncher(Func<string, bool> trusted, Action<Proce
     public void Confirm(PhotoshopHandoff handoff, PhotoshopChoice choice, string program)
     {
         if (choice != PhotoshopChoice.Jpeg && (choice != PhotoshopChoice.Raw || handoff.RawPath == null))
-            throw new InvalidOperationException("请先选择要打开的文件。");
+            throw new InvalidOperationException(Ui.Text("请先选择要打开的文件。"));
         if (!IsProgramPath(program))
-            throw new ArgumentException("请指定本机安装目录中的 Photoshop.exe。");
+            throw new ArgumentException(Ui.Text("请指定本机安装目录中的 Photoshop.exe。"));
         var directory = Path.GetDirectoryName(program)!;
         using var files = new KeptRawFiles();
         files.PinDirectory(directory);
         using var executable = KeptRawFiles.OpenVerified(directory, KeptRawFiles.Snapshot(directory, program));
         if (!trusted(program))
-            throw new InvalidOperationException("无法验证 Adobe Photoshop 的数字签名或产品信息，请重新选择官方安装目录中的 Photoshop.exe。");
+            throw new InvalidOperationException(Ui.Text("无法验证 Adobe Photoshop 的数字签名或产品信息，请重新选择官方安装目录中的 Photoshop.exe。"));
         handoff.WithVerifiedPhoto(choice, path =>
         {
             var info = new ProcessStartInfo(program) { UseShellExecute = false, WorkingDirectory = directory };
@@ -40,6 +40,6 @@ internal sealed class PhotoshopLauncher(Func<string, bool> trusted, Action<Proce
 
     private static void Start(ProcessStartInfo info)
     {
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("启动失败，请检查 Photoshop 安装状态。");
+        using var process = Process.Start(info) ?? throw new InvalidOperationException(Ui.Text("启动失败，请检查 Photoshop 安装状态。"));
     }
 }

@@ -43,7 +43,7 @@ internal static class CardImportTransfer
                 read += count;
                 progress(offset + read);
             }
-            if (read != stream.Length) throw new IOException("文件未读完整，请检查读卡器或磁盘。");
+            if (read != stream.Length) throw new IOException(Ui.Text("文件未读完整，请检查读卡器或磁盘。"));
             return hash.GetHashAndReset();
         }
     }
@@ -63,7 +63,7 @@ internal static class CardImportTransfer
         {
             // Ask Windows to discard an interrupted transfer even if this process exits unexpectedly.
             DeleteOnClose(handle, staging, true);
-            if (!Compare(input, output, true, progress, token)) throw new IOException("回读校验失败，未发布文件。");
+            if (!Compare(input, output, true, progress, token)) throw new IOException(Ui.Text("回读校验失败，未发布文件。"));
             File.SetLastWriteTimeUtc(handle, new DateTime(modifiedTicks, DateTimeKind.Utc));
             token.ThrowIfCancellationRequested();
             beforePublish();
@@ -83,7 +83,7 @@ internal static class CardImportTransfer
     private static void DeleteOnClose(SafeFileHandle handle, string staging, bool delete)
     {
         if (!SetFileInformationByHandle(handle, 4 /* FileDispositionInfo */, [delete ? (byte)1 : (byte)0], 1))
-            throw Error($"无法设置临时文件清理状态，请检查 {staging}");
+            throw Error(Ui.Format($"无法设置临时文件清理状态，请检查 {staging}"));
     }
 
     private static void Rename(SafeFileHandle handle, string target)
@@ -96,9 +96,9 @@ internal static class CardImportTransfer
         System.Text.Encoding.Unicode.GetBytes(target, info.AsSpan(offset));
         if (!SetFileInformationByHandle(handle, 3 /* FileRenameInfo */, info, info.Length))
         {
-            var error = Error($"无法发布，不覆盖已有目标 {target}");
+            var error = Error(Ui.Format($"无法发布，不覆盖已有目标 {target}"));
             if (CopyDiskFull.Matches(error)) throw error;
-            if (KeptRawFiles.Exists(target)) throw new CardImportConflict($"目标已出现同名项，不覆盖 {target}");
+            if (KeptRawFiles.Exists(target)) throw new CardImportConflict(Ui.Format($"目标已出现同名项，不覆盖 {target}"));
             throw error;
         }
     }

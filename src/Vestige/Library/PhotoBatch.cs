@@ -18,10 +18,10 @@ internal sealed class PhotoBatch
 
         public string Describe()
         {
-            if (Skip) return Error == null ? $"冲突，跳过    {File.FullPath}" : $"跳过    {File.FullPath}    {Error}";
-            if (Error != null) return $"失败    {File.FullPath}    {Error}";
-            if (Output == null) return $"未处理    {File.FullPath}";
-            string description = Output.Path == null ? $"已同步    {File.FullPath}" : $"已保存    {File.FullPath}   →   {Output.Path}";
+            if (Skip) return Error == null ? Ui.Format($"冲突，跳过    {File.FullPath}") : Ui.Format($"跳过    {File.FullPath}    {Error}");
+            if (Error != null) return Ui.Format($"失败    {File.FullPath}    {Error}");
+            if (Output == null) return Ui.Format($"未处理    {File.FullPath}");
+            string description = Output.Path == null ? Ui.Format($"已同步    {File.FullPath}") : Ui.Format($"已保存    {File.FullPath}   →   {Output.Path}");
             return Output.Warning == null ? description : $"{description}    {Output.Warning}";
         }
     }
@@ -59,11 +59,11 @@ internal sealed class PhotoBatch
     }
 
     public string Summary(bool sync, bool cancelled, string? outputDirectory = null) =>
-        (cancelled && Remaining > 0 ? "已取消 · " : "") +
-        $"{(sync ? "已同步" : "已保存")} {Succeeded} 张 · {(sync ? "同步失败" : "未保存")} {Failed} 张 · 未处理 {Pending} 张" +
-        (Skipped > 0 ? $" · 跳过 {Skipped} 张" : "") +
-        (Warnings > 0 ? $" · 其中 {Warnings} 张已保存但索引登记失败" : "") +
-        (!sync && !string.IsNullOrWhiteSpace(outputDirectory) ? $"    输出目录 {outputDirectory}" : "");
+        (cancelled && Remaining > 0 ? Ui.Text("已取消 · ") : "") +
+        Ui.Format($"{(sync ? Ui.Text("已同步") : Ui.Text("已保存"))} {Succeeded} 张 · {(sync ? Ui.Text("同步失败") : Ui.Text("未保存"))} {Failed} 张 · 未处理 {Pending} 张") +
+        (Skipped > 0 ? Ui.Format($" · 跳过 {Skipped} 张") : "") +
+        (Warnings > 0 ? Ui.Format($" · 其中 {Warnings} 张已保存但索引登记失败") : "") +
+        (!sync && !string.IsNullOrWhiteSpace(outputDirectory) ? Ui.Format($"    输出目录 {outputDirectory}") : "");
 
     internal TaskSummary GetSummary(string operation, bool cancelled, string? outputDirectory = null) =>
         new(operation, items.Length, Succeeded, Skipped, Failed, Pending, cancelled, outputDirectory);

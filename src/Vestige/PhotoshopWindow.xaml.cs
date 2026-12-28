@@ -42,7 +42,7 @@ internal partial class PhotoshopWindow : Window
         }
         catch (Exception ex) when (IsExpected(ex))
         {
-            if (!closed) Status.Text = $"无法核对 JPG，请检查文件并重新扫描。{UserError.Format(ex)}";
+            if (!closed) Status.Text = Ui.Format($"无法核对 JPG，请检查文件并重新扫描。{UserError.Format(ex)}");
         }
     }
 
@@ -50,7 +50,7 @@ internal partial class PhotoshopWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "选择本机 Adobe Photoshop 安装目录中的 Photoshop.exe",
+            Title = Ui.Text("选择本机 Adobe Photoshop 安装目录中的 Photoshop.exe"),
             Filter = "Adobe Photoshop (Photoshop.exe)|Photoshop.exe",
             AddToRecent = false,
             DereferenceLinks = false,
@@ -62,7 +62,7 @@ internal partial class PhotoshopWindow : Window
     internal void SetProgram(string? value)
     {
         program = value != null && PhotoshopLauncher.IsProgramPath(value) ? value : null;
-        ProgramPath.Text = program ?? "未配置";
+        ProgramPath.Text = program ?? Ui.Text("未配置");
         Refresh();
     }
 
@@ -74,8 +74,8 @@ internal partial class PhotoshopWindow : Window
     private void Refresh()
     {
         ConfirmButton.IsEnabled = !launching && handoff != null && program != null && Choice != PhotoshopChoice.None;
-        Status.Text = program == null ? "请点击“选择程序”，指定本机安装目录中的 Photoshop.exe。" :
-            Choice == PhotoshopChoice.None ? "请选择要打开的文件。" : "请核对路径，启动成功后将记住程序位置。";
+        Status.Text = program == null ? Ui.Text("请点击“选择程序”，指定本机安装目录中的 Photoshop.exe。") :
+            Choice == PhotoshopChoice.None ? Ui.Text("请选择要打开的文件。") : Ui.Text("请核对路径，启动成功后将记住程序位置。");
     }
 
     private void OnClosing(object? sender, CancelEventArgs e) => e.Cancel = launching;
@@ -88,7 +88,7 @@ internal partial class PhotoshopWindow : Window
         var executable = program;
         launching = true;
         ConfirmButton.IsEnabled = CancelButton.IsEnabled = Options.IsEnabled = false;
-        Status.Text = "正在验证 Adobe 签名和文件，随后启动 Photoshop…";
+        Status.Text = Ui.Text("正在验证 Adobe 签名和文件，随后启动 Photoshop…");
         try
         {
             await Task.Run(() => launcher.Confirm(target, choice, executable));
@@ -98,7 +98,7 @@ internal partial class PhotoshopWindow : Window
             launching = false;
             CancelButton.IsEnabled = Options.IsEnabled = true;
             Refresh();
-            Status.Text = $"未能启动，请重新核对文件和程序路径后重试。{UserError.Format(ex)}";
+            Status.Text = Ui.Format($"未能启动，请重新核对文件和程序路径后重试。{UserError.Format(ex)}");
             return;
         }
 
@@ -110,8 +110,8 @@ internal partial class PhotoshopWindow : Window
         {
             launching = false;
             CancelButton.IsEnabled = true;
-            CancelButton.Content = "关闭";
-            Status.Text = "已启动 Photoshop，程序路径未能保存。请检查本机配置目录的写入权限。";
+            CancelButton.Content = Ui.Text("关闭");
+            Status.Text = Ui.Text("已启动 Photoshop，程序路径未能保存。请检查本机配置目录的写入权限。");
             return;
         }
         launching = false;

@@ -48,7 +48,7 @@ public partial class DevelopWindow
         UpdateDetailControls();
         Viewport.Cursor = active ? Cursors.Cross : null;
         if (!active) ClearSelection();
-        Status.Text = active ? "在照片上拖动框选，松开应用，Esc 取消。" : $"另存尺寸 {Dimensions(session.Current.Crop)}。";
+        Status.Text = active ? Ui.Text("在照片上拖动框选，松开应用，Esc 取消。") : Ui.Format($"另存尺寸 {Dimensions(session.Current.Crop)}。");
     }
 
     private void ClearSelection()
@@ -110,7 +110,7 @@ public partial class DevelopWindow
         if (SelectionAt(e.GetPosition(Viewport)) is not { } selection)
         {
             CropOverlay.Visibility = Visibility.Collapsed;
-            Status.Text = "拖动以框选区域，Esc 取消。";
+            Status.Text = Ui.Text("拖动以框选区域，Esc 取消。");
             return;
         }
         var rect = selection.ViewBounds;
@@ -121,7 +121,7 @@ public partial class DevelopWindow
         CropShade.Data = new CombinedGeometry(GeometryCombineMode.Exclude,
             new RectangleGeometry(new Rect(Viewport.RenderSize)), new RectangleGeometry(rect));
         CropOverlay.Visibility = Visibility.Visible;
-        Status.Text = $"裁切后 {Dimensions(selection.Crop)}，松开应用，Esc 取消。";
+        Status.Text = Ui.Format($"裁切后 {Dimensions(selection.Crop)}，松开应用，Esc 取消。");
     }
 
     private void OnPhotoUp(object sender, MouseButtonEventArgs e)
@@ -132,7 +132,7 @@ public partial class DevelopWindow
         var selection = SelectionAt(e.GetPosition(Viewport));
         ClearSelection();
         if (selection != null) ChangeCrop(selection.Crop);
-        else Status.Text = "选区过小，请重新拖动。";
+        else Status.Text = Ui.Text("选区过小，请重新拖动。");
         e.Handled = true;
     }
 }

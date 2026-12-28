@@ -69,7 +69,7 @@ public partial class SignatureWindow : Window
         if (sheet != null) ResetOverview(sheet);
         if (recipe.Name.Length == 0)
         {
-            ClearPreview("在上方输入名字");
+            ClearPreview(Ui.Text("在上方输入名字"));
             return;
         }
         try
@@ -89,7 +89,7 @@ public partial class SignatureWindow : Window
         catch (Exception ex)
         {
             if (current != revision) return;
-            ClearPreview("请调整名字后重试");
+            ClearPreview(Ui.Text("请调整名字后重试"));
             Note.Text = ex.Message;
         }
     }
@@ -101,8 +101,8 @@ public partial class SignatureWindow : Window
         Choices.SelectedItem = previews.FirstOrDefault(item => item.Kind == recipe.Kind) ?? previews[0];
         Choices.IsEnabled = true;
         Prompt.Text = "";
-        string status = previews.Length == Enum.GetValues<SignatureKind>().Length ? "透明底，长边 2048 像素" : "部分笔迹暂不可用";
-        Note.Text = $"第 {recipe.Variant + 1L} 组  ·  {status}";
+        string status = previews.Length == Enum.GetValues<SignatureKind>().Length ? Ui.Text("透明底，长边 2048 像素") : Ui.Text("部分笔迹暂不可用");
+        Note.Text = Ui.Format($"第 {recipe.Variant + 1L} 组  ·  {status}");
         PreviousGroup.IsEnabled = recipe.Variant > 0;
         NextGroup.IsEnabled = recipe.Variant < int.MaxValue;
         SaveButton.IsEnabled = ApplyButton.IsEnabled = true;
@@ -115,7 +115,7 @@ public partial class SignatureWindow : Window
         Prompt.Text = OverviewPrompt.Text = ProofPrompt.Text = message;
     }
 
-    private static string GestureName(int group) => SignatureArt.GestureName(group);
+    private static string GestureName(int group) => Ui.Text(SignatureArt.GestureName(group));
 
     private Choice[] GenerateChoices(SignatureRecipe recipe, Sheet? sheet)
     {
@@ -126,7 +126,7 @@ public partial class SignatureWindow : Window
             try
             {
                 var preview = renderPreview(recipe.Name, kind, group, recipe.Weight, 720);
-                string label = kind switch { SignatureKind.Gesture => $"草签 · {GestureName(group)}", SignatureKind.Sweep => "连笔", SignatureKind.Script => "手写", _ => SignatureArt.SealLabel(recipe.Name, group) };
+                string label = kind switch { SignatureKind.Gesture => Ui.Format($"草签 · {GestureName(group)}"), SignatureKind.Sweep => Ui.Text("连笔"), SignatureKind.Script => Ui.Text("手写"), _ => Ui.Text(SignatureArt.SealLabel(recipe.Name, group)) };
                 choices.Add(new(kind, group, label, preview));
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or FileFormatException)
@@ -190,7 +190,7 @@ public partial class SignatureWindow : Window
     {
         var picker = new SaveFileDialog
         {
-            Filter = "透明 PNG|*.png|矢量 SVG|*.svg|三色签名包（PNG 与 SVG）|*.zip", FileName = "摄影签名", AddToRecent = false,
+            Filter = Ui.Text("透明 PNG|*.png|矢量 SVG|*.svg|三色签名包（PNG 与 SVG）|*.zip"), FileName = Ui.Text("摄影签名"), AddToRecent = false,
             OverwritePrompt = false, DefaultExt = ".png", AddExtension = true
         };
         if (picker.ShowDialog(this) != true) return;
@@ -200,24 +200,24 @@ public partial class SignatureWindow : Window
             {
                 var recipe = Recipe;
                 var path = picker.FileName;
-                Note.Text = "正在生成三色签名包…";
+                Note.Text = Ui.Text("正在生成三色签名包…");
                 IsEnabled = false;
                 try { await Task.Run(() => SignatureArt.SaveBundle(path, recipe)); }
                 finally { IsEnabled = true; }
-                Note.Text = "已保存三色签名包，共 6 份。";
+                Note.Text = Ui.Text("已保存三色签名包，共 6 份。");
             }
             else if (picker.FilterIndex == 2)
             {
                 SignatureArt.SaveVector(picker.FileName, Recipe);
-                Note.Text = "已保存矢量 SVG。";
+                Note.Text = Ui.Text("已保存矢量 SVG。");
             }
             else
             {
                 FrameMark.SaveNew(picker.FileName, SelectedMark());
-                Note.Text = "已保存透明 PNG。";
+                Note.Text = Ui.Text("已保存透明 PNG。");
             }
         }
-        catch (IOException) when (File.Exists(picker.FileName)) { Note.Text = "文件已存在，请使用新名称。"; }
+        catch (IOException) when (File.Exists(picker.FileName)) { Note.Text = Ui.Text("文件已存在，请使用新名称。"); }
         catch (Exception ex) { Note.Text = ex.Message; }
     }
 }

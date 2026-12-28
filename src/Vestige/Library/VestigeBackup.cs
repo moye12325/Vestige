@@ -17,7 +17,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
     internal sealed record Contents(DateTimeOffset CreatedAt, IReadOnlyList<(string Name, long Records, long Bytes)> Files)
     {
         internal string Describe() => string.Join(Environment.NewLine,
-            Files.Select(file => $"{file.Name}：{file.Records:N0} 项，{file.Bytes:N0} 字节"));
+            Files.Select(file => Ui.Format($"{file.Name}：{file.Records:N0} 项，{file.Bytes:N0} 字节")));
     }
 
     internal sealed record Progress(string Operation, string Phase, string? Component, int Completed, int Total);
@@ -26,8 +26,8 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
     {
         internal string Describe() => string.Join(Environment.NewLine,
             Components.Select(item => Merged
-                ? $"{item.Name}：导入 {item.Added:N0}，冲突/保留 {item.Conflicts:N0}"
-                : $"{item.Name}：导入 {item.Added:N0}，替换本机 {item.Existing:N0}"));
+                ? Ui.Format($"{item.Name}：导入 {item.Added:N0}，冲突/保留 {item.Conflicts:N0}")
+                : Ui.Format($"{item.Name}：导入 {item.Added:N0}，替换本机 {item.Existing:N0}")));
     }
 
     internal static VestigeBackup Local { get; } = new(Path.Combine(
@@ -107,25 +107,25 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
             zip.Entries.Select(entry => entry.FullName).Distinct(StringComparer.Ordinal).Count() != zip.Entries.Count ||
             !zip.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal).SequenceEqual(
                 Components.Append("manifest.json").Order(StringComparer.Ordinal)))
-            throw new InvalidDataException("备份包含缺失、重复或无法识别的文件。");
-        var manifestEntry = zip.GetEntry("manifest.json") ?? throw new InvalidDataException("备份缺少清单。");
-        if (manifestEntry.Length > 1024 * 1024) throw new InvalidDataException("备份清单过大。");
+            throw new InvalidDataException(Ui.Text("备份包含缺失、重复或无法识别的文件。"));
+        var manifestEntry = zip.GetEntry("manifest.json") ?? throw new InvalidDataException(Ui.Text("备份缺少清单。"));
+        if (manifestEntry.Length > 1024 * 1024) throw new InvalidDataException(Ui.Text("备份清单过大。"));
         Manifest manifest;
         using (var input = manifestEntry.Open())
-            manifest = JsonSerializer.Deserialize<Manifest>(input) ?? throw new InvalidDataException("备份清单无法读取。");
+            manifest = JsonSerializer.Deserialize<Manifest>(input) ?? throw new InvalidDataException(Ui.Text("备份清单无法读取。"));
         if (manifest.Version != 1 || manifest.Files is null || manifest.Files.Length != Components.Length ||
             !manifest.Files.Select(file => file.Name).Order(StringComparer.Ordinal).SequenceEqual(Components.Order(StringComparer.Ordinal)))
-            throw new InvalidDataException("备份清单版本或内容无效。");
+            throw new InvalidDataException(Ui.Text("备份清单版本或内容无效。"));
         var summary = new List<(string, long, long)>();
         foreach (var file in manifest.Files)
         {
-            var entry = zip.GetEntry(file.Name) ?? throw new InvalidDataException($"备份缺少 {file.Name}。");
+            var entry = zip.GetEntry(file.Name) ?? throw new InvalidDataException(Ui.Format($"备份缺少 {file.Name}。"));
             if (file.Length < 0 || entry.Length != file.Length || file.Records < 0 ||
                 file.Sha256 is null || file.Sha256.Length != 64 || file.Name.Contains('/') || file.Name.Contains('\\'))
-                throw new InvalidDataException($"备份文件信息无效：{file.Name}。");
+                throw new InvalidDataException(Ui.Format($"备份文件信息无效：{file.Name}。"));
             using var input = entry.Open();
             if (!string.Equals(Hash(input), file.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"备份文件校验失败：{file.Name}。");
+                throw new InvalidDataException(Ui.Format($"备份文件校验失败：{file.Name}。"));
             summary.Add((file.Name, file.Records, file.Length));
         }
         return new(manifest.CreatedAt, summary);
@@ -287,7 +287,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
         db.Open(); using var command = db.CreateCommand(); command.CommandText = "PRAGMA integrity_check";
         if (!string.Equals(Convert.ToString(command.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"{name} 完整性检查失败。");
+            throw new InvalidDataException(Ui.Format($"{name} 完整性检查失败。"));
         string[] required = name switch
         {
             "review.db" => ["review_position:folder", "review_position:rows", "review_position:columns", "review_position:filter", "review_position:page", "review_position:image", "review_position:include_raw", "review_decision:folder", "review_decision:image", "review_decision:bytes", "review_decision:modified", "review_decision:decision"],
@@ -299,14 +299,14 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
             string[] pair = column.Split(':');
             command.CommandText = "SELECT COUNT(*) FROM pragma_table_info($table) WHERE name=$column COLLATE NOCASE";
             command.Parameters.Clear(); command.Parameters.AddWithValue("$table", pair[0]); command.Parameters.AddWithValue("$column", pair[1]);
-            if (Convert.ToInt32(command.ExecuteScalar()) != 1) throw new InvalidDataException($"{name} 缺少必要字段 {column}。");
+            if (Convert.ToInt32(command.ExecuteScalar()) != 1) throw new InvalidDataException(Ui.Format($"{name} 缺少必要字段 {column}。"));
         }
         command.Parameters.Clear();
         if (name == "review.db") command.CommandText = "SELECT COUNT(*) FROM review_decision WHERE decision NOT BETWEEN 0 AND 2 UNION ALL SELECT COUNT(*) FROM review_position WHERE rows NOT BETWEEN 1 AND 5 OR columns NOT BETWEEN 1 AND 6 OR filter NOT BETWEEN 0 AND 3 OR page < 0";
         else if (name == "processed.db") command.CommandText = "SELECT COUNT(*) FROM processed_outputs WHERE kind NOT BETWEEN 0 AND 1 OR source_path='' OR input_path='' OR output_path=''";
         else command.CommandText = "SELECT COUNT(*) FROM develop_history WHERE revision < 1 OR length(payload) < 4 OR (digest IS NOT NULL AND length(digest) <> 64)";
         using var rows = command.ExecuteReader();
-        while (rows.Read()) if (rows.GetInt64(0) != 0) throw new InvalidDataException($"{name} 包含无效记录。");
+        while (rows.Read()) if (rows.GetInt64(0) != 0) throw new InvalidDataException(Ui.Format($"{name} 包含无效记录。"));
     }
 
     private static void MergeDatabase(string current, string imported, string name)
@@ -336,7 +336,7 @@ internal sealed class VestigeBackup(string dataDirectory, Action<string>? afterR
     private static void ValidateJson(string path)
     {
         using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-        if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("装裱预设格式无效。");
+        if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException(Ui.Text("装裱预设格式无效。"));
     }
 
     private static string Hash(string path) { using var input = File.OpenRead(path); return Hash(input); }

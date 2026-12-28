@@ -12,7 +12,7 @@ Vestige is an open-source photo workspace for Windows. Copy a shoot, compare foc
 
 ## Try it with two JPEGs
 
-The downloadable preview has a **Simplified Chinese interface**. The [illustrated guide](docs/quick-start.en.md) pairs the labels on screen with their English meanings.
+The downloadable preview has a **Simplified Chinese interface**. The [illustrated guide](docs/quick-start.en.md) pairs the labels on screen with their English meanings. The [development build](docs/guide.en.md) adds English menus and offline help. Choose **File → Language / 语言 → English** and restart.
 
 1. **Open a shoot.** Extract the entire ZIP on Windows 10 or 11 x64. Launch `Vestige.exe` and press `Ctrl + O` to open a folder. For a memory card, choose 文件 → 读卡器导入… (File → Import from card). Verify the copy before ejecting.
 2. **Compare focus.** Click two photos to check them. Press `C` for a side-by-side view, `1` for actual pixels and `S` to toggle linked zoom. Press `Esc` to return. Clear the checkmarks, then use the arrow keys and `P` to keep, `X` to reject or `U` to clear a flag.

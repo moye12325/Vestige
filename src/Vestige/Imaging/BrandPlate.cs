@@ -21,7 +21,7 @@ internal static class BrandPlate
             return text;
         bool dark = style.Template == FrameTemplate.Frost || style.Paper == FramePaper.Charcoal;
         var mark = read(brand) is { } logo ? Prepare(logo, dark) : null;
-        note = mark == null ? $"{brand} 标识不可用，已保留机身文字。" : $"已显示 {brand} 标识，按当前底色适配。";
+        note = mark == null ? Ui.Format($"{brand} 标识不可用，已保留机身文字。") : Ui.Format($"已显示 {brand} 标识，按当前底色适配。");
         return mark == null ? text : text with { ShowMake = false, Mark = mark, MarkInk = FrameInk.Original };
     }
 

@@ -4,6 +4,15 @@
 
 This walkthrough follows the **Simplified Chinese interface** in the Windows x64 preview [v0.1.0-preview.9](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9). Start with copies of a few JPEGs. You can finish this exercise without a card reader, a RAW file or an internet connection after download.
 
+**Building from source?** The development build adds English menus and [offline help](guide.en.md). Under **File (文件) → Language / 语言**, choose **English** and restart. This does not change existing file or folder names. The screenshot below is from development, not the Preview.9 ZIP.
+
+<details>
+<summary>Preview the English Develop workspace</summary>
+
+![Development build with the English controls for exposure, contrast and white balance](设计草图/develop-en.webp)
+
+</details>
+
 ## 1. Get the portable build
 
 Download the [Windows ZIP](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip) and [SHA-256 file](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip.sha256) to the same folder. Skip the “Source code” archives. Open PowerShell in that folder:

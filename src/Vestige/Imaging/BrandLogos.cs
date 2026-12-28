@@ -86,7 +86,7 @@ internal sealed class BrandLogoCache(string directoryPath)
     public string DirectoryPath { get; } = directoryPath;
 
     private static BrandLogoSource Require(string brand) => BrandLogos.Find(brand)
-        ?? throw new ArgumentException("不支持的相机品牌。", nameof(brand));
+        ?? throw new ArgumentException(Ui.Text("不支持的相机品牌。"), nameof(brand));
     private string PathFor(BrandLogoSource source) => Path.Combine(DirectoryPath, source.Brand + ".png");
 
     public BitmapSource? Load(string brand)
@@ -113,7 +113,7 @@ internal sealed class BrandLogoCache(string directoryPath)
     {
         var source = Require(brand);
         if (!Path.IsPathFullyQualified(pngPath) || Path.GetPathRoot(pngPath)!.StartsWith('\\'))
-            throw new ArgumentException("请选择本地 PNG 文件。", nameof(pngPath));
+            throw new ArgumentException(Ui.Text("请选择本地 PNG 文件。"), nameof(pngPath));
         Save(source, ReadPng(pngPath));
     }
 
@@ -154,7 +154,7 @@ internal sealed class BrandLogoCache(string directoryPath)
             using (var stream = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 encoder.Save(stream);
-                if (stream.Length > MaxBytes) throw new InvalidDataException("编码后的标识超过 4 MiB。");
+                if (stream.Length > MaxBytes) throw new InvalidDataException(Ui.Text("编码后的标识超过 4 MiB。"));
             }
             File.Move(temp, PathFor(source), overwrite: true);
         }
@@ -164,7 +164,7 @@ internal sealed class BrandLogoCache(string directoryPath)
     private static BitmapSource ReadPng(string path)
     {
         using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        if (stream.Length > MaxBytes) throw new InvalidDataException("品牌标识不能超过 4 MiB。");
+        if (stream.Length > MaxBytes) throw new InvalidDataException(Ui.Text("品牌标识不能超过 4 MiB。"));
         byte[] bytes = new byte[stream.Length];
         stream.ReadExactly(bytes);
         return DecodePng(bytes);
@@ -176,11 +176,11 @@ internal sealed class BrandLogoCache(string directoryPath)
         ReadOnlySpan<byte> header = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
         ReadOnlySpan<byte> end = [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
         if (bytes.Length < 45 || !bytes.AsSpan().StartsWith(header) || !bytes.AsSpan().EndsWith(end))
-            throw new InvalidDataException("请选择有效的 PNG 标识。");
+            throw new InvalidDataException(Ui.Text("请选择有效的 PNG 标识。"));
         int width = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16));
         int height = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20));
         if (width is < 1 or > 4096 || height is < 1 or > 4096 || width * height > 4_194_304)
-            throw new InvalidDataException("标识单边不能超过 4096 像素，总像素不能超过 4194304。");
+            throw new InvalidDataException(Ui.Text("标识单边不能超过 4096 像素，总像素不能超过 4194304。"));
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
@@ -198,12 +198,12 @@ internal sealed class BrandLogoCache(string directoryPath)
                 for (int i = 3; i < width * count * 4; i += 4)
                     if (strip[i] >= BrandPlate.MinimumAlpha) return image;
             }
-            throw new InvalidDataException("标识全部透明或过淡，请选择可见的 PNG 图案。");
+            throw new InvalidDataException(Ui.Text("标识全部透明或过淡，请选择可见的 PNG 图案。"));
         }
         catch (Exception ex) when (ex is FileFormatException or NotSupportedException or ArgumentException
                                    or InvalidOperationException or COMException)
         {
-            throw new InvalidDataException("无法读取 PNG 标识。", ex);
+            throw new InvalidDataException(Ui.Text("无法读取 PNG 标识。"), ex);
         }
     }
 }
@@ -213,7 +213,7 @@ internal sealed record BrandLogoSource(string Brand, string Url, string TermsUrl
     internal BitmapSource Decode(byte[] bytes)
     {
         if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(Sha256, StringComparison.Ordinal))
-            throw new InvalidDataException("官网文件与已核对的版本不符。请检查来源或手动导入已获授权的 PNG。");
+            throw new InvalidDataException(Ui.Text("官网文件与已核对的版本不符。请检查来源或手动导入已获授权的 PNG。"));
         if (Url.EndsWith(".png", StringComparison.Ordinal)) return BrandLogoCache.DecodePng(bytes);
 
         // Only the four pinned SVGs above. No general SVG import, scripts, links or external resources.

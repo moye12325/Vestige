@@ -338,8 +338,8 @@ git diff --check
 - [x] 自动定位 3 张反差退步，分离量化前已损失和量化后才越线的像素对。
 - [x] 合成白阶、亮部层次、低亮蓝、彩灯与量化边界。
 - [x] 同批 11 张复测实拍白点、饱和度及相对重置色相，三项离线诊断见[评测](../../自动调色评测.md)。
-- [ ] [D5.1–2](2026-12-27-auto-tone.md)：冻结 D4 基线，合成阶梯检验一条保白点曲线；不靠截断换亮度。失败则记录原因，跳过 D5.3–4。
-- [ ] D5.3–4（合成通过才做）：先逐张比较 3 张反例与其余 8 张，再核对同批 102 张 JPEG、预览误差和性能。不得用诊断图调参或代替独立样本。
+- [x] [D5.1–2](2026-12-27-auto-tone.md)：[合成试验](../../自动调色评测.md)已执行，唯一候选未通过。白点和级数改善，但量化后新增到顶、近顶彩灯达到 255。停止，跳过 D5.3–4。
+- D5.3–4（本候选不执行，以下为原门槛）：先逐张比较 3 张反例与其余 8 张，再核对同批 102 张 JPEG、预览误差和性能。不得用诊断图调参或代替独立样本。
 - [ ] D5 取舍后回到重置 / 仅明暗 / 完整 Auto 同片对照，按证据区分显影、低调氛围、肤色及高饱和问题；与 T7 补 RAW 全尺寸验证。暂缓人工评审及相关功能，不改默认。
 - [x] 118 对旧候选的 JPEG 全与早期初筛内容重复，整对隔离，不计为未见 RAW。
 - [x] JPEG 按内容、拍摄时间、缩略图初分组：422 张 / 51 个留出候选组，未跑候选算法。
@@ -474,7 +474,7 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 
 | 阶段 | 先做什么 | 何时转到下一步 |
 | --- | --- | --- |
-| P0 · [T9 高光保护](2026-12-27-auto-tone.md) | 冻结 D4，D5 只改变一条曲线。合成达标才跑 11 张反例及对照，再回归同批 102 张 JPEG。 | 记录保留或停止依据，两种结果都转到观感定位；不在诊断样本上循环调参。 |
+| P0 · [T9 高光保护](2026-12-27-auto-tone.md) | D5 单一候选在合成对照引入近白到顶，停止，不跑实拍。 | 记录保留或停止依据，两种结果都转到观感定位；不在诊断样本上循环调参。 |
 | P1 · T7 / T9 显影、影调、色彩 | 先比重置 RAW、预览与全尺寸方向和颜色，再分开测仅明暗、完整 Auto；区分低调与欠曝、逆光、肤色、高饱和及相邻帧。 | 每轮只改一个变量；锁定单一候选前不用 51 个 JPEG 候选组。独立 RAW 与主观证据不足就保留原默认，不阻塞其他任务。 |
 | P1 · [T12 成片存储](2026-12-27-editing-experience.md) | 体积基线可提前。确认约 110 MB 反馈的文件属性，再独立评估日常分享、无损留存、只存最终成片；不静默改历史设置。 | 分享版不缩图、避免反复有损编码，留存版核对位深与像素；取消和失败不丢历史或登记错版本。未拿到原反馈文件时不声称复现。 |
 | P1 · [T12 自然人像](2026-12-27-portrait-retouch.md) | 先单人局部效果，再本机自动分区，核对保护区、耗时和模型许可；不做五官重塑或通用精修。 | 不可靠时跳过且保留调色，强度为零与关闭一致；单张预览、撤销、重开与全尺寸验证后再考虑批量。未决定接入模型。 |
@@ -489,7 +489,7 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 | 分工 | 本轮可写范围（另含各自 TODO、路线图原条目及交接） | 独立交付和检查 |
 | --- | --- | --- |
 | 主线 | `main` 只同步、核对 PR 和整体验证，不混入未跟踪工具 | 核实两条线分支起点、结果和未通过项；每次只合一个 PR。 |
-| A · T9 D5.1–2 | `tools/AutoToneProof/HighlightShoulder.cs`、`tests/Vestige.Tests/DevelopAutoShoulderTests.cs`、[调色方案](2026-12-27-auto-tone.md)与[评测](../../自动调色评测.md) | `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter FullyQualifiedName~DevelopAutoShoulder`；提交合成对照和继续或停止的理由。D5.3–4 另开后续步骤。 |
+| A · T9 D5.1–2 | `tools/AutoToneProof/HighlightShoulder.cs`、`tests/Vestige.Tests/DevelopAutoShoulderTests.cs`、[调色方案](2026-12-27-auto-tone.md)与[评测](../../自动调色评测.md) | `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter FullyQualifiedName~DevelopAutoShoulder`；提交合成对照和继续或停止的理由。D5.3–4 仅在合成达标时另开。 |
 | B · T12 存储基线 | `tests/Vestige.Tests/DevelopExportTests.cs`、`tests/Vestige.Tests/LosslessExportTests.cs`、[保存方案](2026-12-27-editing-experience.md)与[验收](../../实拍调色验收.md)；只读现有导出路径 | 运行下方导出专项；固定现版配方，不使用 A 的候选。提交合成回归和脱敏的同源对照表，不交照片或成片。 |
 
 B 线导出专项：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --filter "FullyQualifiedName~DevelopExport|FullyQualifiedName~LosslessExport"`。

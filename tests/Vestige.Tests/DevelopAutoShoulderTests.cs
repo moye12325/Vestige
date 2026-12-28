@@ -2,6 +2,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vestige.Imaging;
 using Vestige.Proof;
+using LinearRgb = (float R, float G, float B);
 
 namespace Vestige.Tests;
 
@@ -101,10 +102,13 @@ public sealed class DevelopAutoShoulderTests
         CollectionAssert.AreEqual(ramp.Order().ToArray(), ramp);
     }
 
+    private static readonly byte[] Lamps =
+        [255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255, 0, 255, 16, 98, 255];
+
     [TestMethod]
     public void LampPeaksAffectEvenLowLumaColorsAndRetainChannelOrder()
     {
-        byte[] data = [255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255, 0, 255, 16, 98, 255];
+        var data = Lamps;
         var input = BitmapSource.Create(7, 1, 96, 96, PixelFormats.Bgr24, null, data, 21);
         var output = Read(HighlightShoulder.Render(input, new()));
         for (int i = 0; i < 18; i++) Assert.AreEqual(data[i] == 0 ? 0 : 246, output[i]);
@@ -125,6 +129,135 @@ public sealed class DevelopAutoShoulderTests
         Assert.AreEqual(1, result.ShoulderFlat);
         Assert.AreEqual(0, result.PointFlat);
         Assert.AreEqual(before, audit.Pairs.Single().StillLostBeforeQuantization);
+    }
+
+    private static void CheckJoin(Func<LinearRgb, LinearRgb> curve)
+    {
+        const float start = .72f, step = .00001f;
+        float previous = start - 1025 * step;
+        for (int i = -1024; i <= 1024; i++)
+        {
+            float p = start + i * step;
+            LinearRgb source = (p, p / 2, p / 4);
+            var (r, g, b) = curve(source);
+            if (i <= 0) Assert.AreEqual(source, (r, g, b));
+            Assert.IsTrue(r > previous && r - previous <= step + 2e-7f, $"Discontinuity at {p}");
+            Assert.AreEqual(r / 2, g);
+            Assert.AreEqual(r / 4, b);
+            previous = r;
+        }
+    }
+
+    private static byte[] ProbeRamp(string name, DevelopSettings edit, Func<LinearRgb, LinearRgb> curve,
+        bool compressed = true)
+    {
+        var adjust = DevelopRenderer.PrepareGlobalProof(edit);
+        var linear = Enumerable.Range(224, 32).Select(n =>
+        {
+            byte v = (byte)n;
+            var (r, g, b) = curve(adjust(v, v, v));
+            Assert.AreEqual(r, g);
+            Assert.AreEqual(r, b);
+            return r;
+        }).ToArray();
+        if (compressed)
+        {
+            Assert.IsTrue(linear.All(v => v >= 0 && v <= 1));
+            Assert.AreEqual(32, linear.Distinct().Count());
+        }
+        var continuous = linear.Select(v => 255 * DevelopRenderer.Encode(Math.Clamp(v, 0, 1))).ToArray();
+        var codes = linear.Select(DevelopRenderer.Channel).ToArray();
+        CollectionAssert.AreEqual(linear.Order().ToArray(), linear);
+        CollectionAssert.AreEqual(codes.Order().ToArray(), codes);
+        string Detail(int a, int b) => $"{continuous[b - 224] - continuous[a - 224]:F3}/{codes[b - 224] - codes[a - 224]}";
+        // Exclude original 254/255 from the new-clip count, but include 254 among non-white inputs.
+        Console.WriteLine($"{name} {edit.Exposure}: white={continuous[^1]:F3}/{codes[^1]}, " +
+            $"levels={continuous.Distinct().Count()}/{codes.Distinct().Count()}, " +
+            $"241-251={Detail(241, 251)}, 245-253={Detail(245, 253)}, " +
+            $"new>=254={codes[..^2].Count(c => c >= 254)}, nonwhite255={codes[..^1].Count(c => c == 255)}, " +
+            $"linear>1={linear.Count(v => v > 1)}");
+        return codes;
+    }
+
+    private static byte[] ProbeLamps(string name, DevelopSettings edit, Func<LinearRgb, LinearRgb> curve,
+        bool compressed = true)
+    {
+        // BGR: six full lamps and warm red, plus just-below-ceiling blue and warm red.
+        byte[] source = [.. Lamps, 253, 0, 0, 16, 98, 253];
+        var adjust = DevelopRenderer.PrepareGlobalProof(edit);
+        byte[] codes = new byte[source.Length];
+        int newMask = 0;
+        for (int i = 0; i < source.Length; i += 3)
+        {
+            var (r, g, b) = curve(adjust(source[i + 2], source[i + 1], source[i]));
+            if (compressed)
+            {
+                float peak = Math.Max(r, Math.Max(g, b));
+                Assert.IsLessThanOrEqualTo(1f, peak);
+                // A near-ceiling lamp must remain below white before the LUT can clamp it.
+                if (i >= Lamps.Length) Assert.IsLessThan(1f, peak);
+            }
+            codes[i] = DevelopRenderer.Channel(b);
+            codes[i + 1] = DevelopRenderer.Channel(g);
+            codes[i + 2] = DevelopRenderer.Channel(r);
+            for (int j = 0; j < 3; j++)
+            {
+                int a = i + j, next = i + (j + 1) % 3;
+                Assert.AreEqual(Math.Sign(source[a] - source[next]), Math.Sign(codes[a] - codes[next]));
+            }
+            newMask |= ClipDetail.NewMask(source, codes, i);
+        }
+        Console.WriteLine($"{name} {edit.Exposure}: blue={codes[0]}, warm BGR={string.Join(',', codes[18..21])}, " +
+            $"near blue/red={codes[21]}/{codes[26]}, new mask={newMask}");
+        return codes;
+    }
+
+    [TestMethod]
+    [DataRow(0, 32, 0, 0)]
+    [DataRow(30, 10, 22, 0)] // 224..232 encode as 246..254, then 233..255 all encode as 255.
+    [DataRow(100, 1, 30, 23)]
+    public void FrozenRampAndLampControlsUseTheSameGlobalAdjustment(int exposure, int uncompressedLevels,
+        int uncompressedClips, int frozenClips)
+    {
+        var edit = new DevelopSettings(Exposure: exposure);
+        var input = Gray(32, Enumerable.Range(224, 32).Select(n => (byte)n).ToArray());
+        var baseline = ProbeRamp("uncompressed", edit, pixel => pixel, compressed: false);
+        var frozen = ProbeRamp("D4", edit, HighlightShoulder.Compress);
+        Assert.AreEqual(uncompressedLevels, baseline.Distinct().Count());
+        Assert.AreEqual(uncompressedClips, baseline[..^2].Count(c => c >= 254));
+        Assert.AreEqual(frozenClips, frozen[..^2].Count(c => c >= 254));
+        CollectionAssert.AreEqual(Read(DevelopRenderer.Render(input, edit)), Read(Gray(32, baseline)));
+        CollectionAssert.AreEqual(Read(HighlightShoulder.Render(input, edit)), Read(Gray(32, frozen)));
+        CheckJoin(HighlightShoulder.Compress);
+        var direct = ProbeLamps("uncompressed", edit, pixel => pixel, compressed: false);
+        var lamps = ProbeLamps("D4", edit, HighlightShoulder.Compress);
+        Assert.AreEqual(exposure > 0, direct[21] >= 254);
+        Assert.AreEqual(exposure == 100, lamps[21] >= 254);
+        Assert.AreEqual(lamps[21], lamps[26]);
+    }
+
+    // Reproduce the rejected D5 tradeoff, not an acceptance threshold for future candidates.
+    [TestMethod]
+    [DataRow(0, 32, 0, 0, 253)]
+    [DataRow(30, 16, 2, 1, 254)]
+    [DataRow(100, 5, 12, 4, 255)]
+    public void WhitePointConstraintImprovesLevelsButRoundsNonWhiteInputsToTheCeiling(
+        int exposure, int levels, int newClips, int nonWhiteAt255, int nearLampPeak)
+    {
+        var edit = new DevelopSettings(Exposure: exposure);
+        var curve = HighlightShoulder.WhitePointCurve(edit);
+        CheckJoin(curve);
+        var ramp = ProbeRamp("D5", edit, curve);
+        var lamps = ProbeLamps("D5", edit, curve);
+        var white = DevelopRenderer.PrepareGlobalProof(edit)(byte.MaxValue, byte.MaxValue, byte.MaxValue);
+        Assert.AreEqual(1f, curve(white).R);
+        Assert.AreEqual(255, ramp[^1]);
+        Assert.AreEqual(levels, ramp.Distinct().Count());
+        Assert.AreEqual(newClips, ramp[..^2].Count(c => c >= 254));
+        Assert.AreEqual(nonWhiteAt255, ramp[..^1].Count(c => c == 255));
+        CollectionAssert.AreEqual(Lamps, lamps[..Lamps.Length]);
+        Assert.AreEqual(nearLampPeak, lamps[21]);
+        Assert.AreEqual(nearLampPeak, lamps[26]);
     }
 
     [TestMethod]

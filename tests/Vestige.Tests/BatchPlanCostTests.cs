@@ -15,15 +15,15 @@ public sealed class BatchPlanCostTests
     public async Task ExportSnapshotsPreserveThePlanThroughReservationsAndProgress()
     {
         await ExerciseAsync(4);
-        if (Environment.GetEnvironmentVariable("VESTIGE_BATCH_COST") != "1") return;
-        foreach (int count in new[] { 10, 50, 100, 500, 1000 }) await ExerciseAsync(count);
+        string? mode = Environment.GetEnvironmentVariable("VESTIGE_BATCH_COST");
+        if (mode is not ("1" or "full")) return;
+        foreach (int count in new[] { 10, 50, 100, 500, 1000 }) await ExerciseAsync(count, mode == "full");
     }
 
-    private static async Task ExerciseAsync(int count)
+    internal static async Task<(PhotoTaskRecord Task, string[] Targets, DevelopArchive Archive)> CreateAsync(
+        TestWorkspace ws, int count)
     {
-        using var ws = new TestWorkspace();
         var archive = new DevelopArchive(ws.DatabasePath);
-        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
         string folder = Path.Combine(ws.Root, "prints");
         var inputs = new PhotoTaskItem[count];
         string[] targets = new string[count];
@@ -44,6 +44,16 @@ public sealed class BatchPlanCostTests
             Settings = Convert.ToBase64String(DevelopRecipe.Encode(edit)) });
         var now = DateTimeOffset.UtcNow;
         var task = new PhotoTaskRecord(Guid.NewGuid().ToString("N"), "批量调色导出", folder, legacy, now, now, inputs);
+        return (task, targets, archive);
+    }
+
+    private static async Task ExerciseAsync(int count, bool full = false)
+    {
+        using var ws = new TestWorkspace();
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        var (task, targets, archive) = await CreateAsync(ws, count);
+        var inputs = task.Items;
+        var folder = task.OutputDirectory!;
         var watch = Stopwatch.StartNew();
         var frozen = await DevelopExportPlan.FreezeAsync(task, archive, default);
         double freezeMs = watch.Elapsed.TotalMilliseconds;
@@ -85,7 +95,7 @@ public sealed class BatchPlanCostTests
         var reopened = DevelopExportPlan.Read(store.LoadPending().Single());
         double reopenMs = watch.Elapsed.TotalMilliseconds;
         Assert.AreEqual(20, reopened.Get(inputs[0].FullPath).Exposure);
-        int stride = count <= 100 ? 1 : count / 10;
+        int stride = full || count <= 100 ? 1 : count / 10;
         for (int i = 0; i < count; i++)
         {
             int weight = SampleWeight(i, count, stride);

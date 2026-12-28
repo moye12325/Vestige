@@ -514,6 +514,6 @@ B 线导出专项：`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Rel
 
 - A · T9：`tools/AutoToneProof` 入口与 `ToneAblation.cs`、`ToneAblationTests.cs` 和测试工程链接、调色方案与评测。在同一组完整 Auto 下分别撤白色、对比度，核对新增近截断、中间调与亮部反差；不引入新默认。
 
-- B · T12：`FinalOnlyRecoveryTests.cs`、必要的 `FinalOnlyExportTests.cs` 复用、保存方案与验收。用临时库核对原片、编辑记录、成片索引及中断后重试；无法恢复时明确缺口，不替产品实现建假模型。
+- B · T12：`FinalOnlyRecoveryTests.cs`、必要的 `FinalOnlyExportTests.cs` 复用、保存方案与验收。用临时库核对原片、编辑记录、成片索引及中断后重试；无法恢复时明确缺口，不替产品实现建假模型。 [临时库追溯](../../实拍调色验收.md#t12-临时库追溯与恢复)已核对原片路径、可变历史与预设、取消及占用。发布后已知路径可补登记，源变化时拒绝续做；单张无待办，批量装裱不能从 DNG 重做，且会误认同路径成片并改写来源。仅刻画，未修复。
 
 - 主控 · T7 / T9 / T12：保留既有六张反例和对照，扩展工作组、独立重算并串行抽测保存耗时、峰值与文件开销。独立留出组不参与调参。

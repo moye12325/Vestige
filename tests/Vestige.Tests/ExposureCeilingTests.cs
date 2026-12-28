@@ -25,7 +25,7 @@ public sealed class ExposureCeilingTests
         for (int n = 244; n <= 253; n++)
         {
             double peak = Math.Pow((n / 255d + .055) / 1.055, 2.4);
-            Assert.IsTrue(peak >= .90);
+            Assert.IsGreaterThanOrEqualTo(.90, peak);
             // Match the luminance of the blue lamp to the nearest gray code.
             int gray = (int)Math.Round(255 * DevelopRenderer.Encode(.0722 * peak));
             int[] pixel = row switch
@@ -70,6 +70,7 @@ public sealed class ExposureCeilingTests
                 Assert.AreEqual((frames[1][k], frames[1][k + 1], frames[1][k + 2]),
                     (actual.B, actual.G, actual.R), $"EVx100={ev}, pixel={k / 3}");
             }
+            CheckHeadroom(auto, rgb, frames[0], width);
             for (int j = 0; j < edits.Length; j++)
             {
                 var transform = DevelopRenderer.PrepareGlobalProof(edits[j]);
@@ -82,9 +83,74 @@ public sealed class ExposureCeilingTests
             }
             int grayOffset = 3 * width * (height - 1);
             var lift = frames[1].Skip(grayOffset).Zip(frames[6].Skip(grayOffset), (a, b) => a - b).ToArray();
-            Assert.IsTrue(lift.Min() > 0, "Removing shadows should also reduce the matched gray control.");
+            Assert.IsGreaterThan(0, lift.Min(), "Removing shadows should also reduce the matched gray control.");
             Console.WriteLine($"EVx100={ev} C/zeroEV/noW/tone/toneNoW/color/noSh/onlySh/toneNoShW: " +
                 string.Join(" ", frames.Select(f => string.Join("/", Count(f)))) + $" lift={lift.Min()}..{lift.Max()}");
         }
+    }
+
+    private static void CheckHeadroom(DevelopSettings auto, List<ushort> rgb, byte[] baseline, int width)
+    {
+        var candidate = new Vestige.Proof.ExposureProof(auto);
+        var transform = DevelopRenderer.PrepareGlobalProof(auto);
+        int clipped = 0, grayError = 0;
+        for (int k = 0; k < rgb.Count; k += 3)
+        {
+            var actual = candidate.MeasureHeadroom(rgb[k], rgb[k + 1], rgb[k + 2]);
+            if (k >= 4 * width * 3)
+            {
+                grayError = Math.Max(grayError, Math.Abs(actual.R - baseline[k + 2]));
+                Assert.AreEqual((actual.R, actual.R), (actual.B, actual.G));
+                continue;
+            }
+            // Independent double-precision ceiling, using the product global transform.
+            var (r, g, b) = transform((byte)(rgb[k] / 257), (byte)(rgb[k + 1] / 257), (byte)(rgb[k + 2] / 257));
+            int distance = 255 - (244 + k / 3 % width);
+            double ceiling = 255 - distance / 20d - 17.1 + 17.1 * Math.Exp(-distance / 18d);
+            double limit = Math.Pow((ceiling / 255 + .055) / 1.055, 2.4);
+            double scale = Math.Min(1, limit / Math.Max(r, Math.Max(g, b)));
+            Assert.AreEqual(r * scale, actual.Output.R, 1e-6);
+            Assert.AreEqual(g * scale, actual.Output.G, 1e-6);
+            Assert.AreEqual(b * scale, actual.Output.B, 1e-6);
+            if (Math.Max(actual.R, Math.Max(actual.G, actual.B)) >= 254) clipped++;
+        }
+        int reversals = 0, jumps = 0, maxDelta = 0, at = 0;
+        var middle = new HashSet<byte>();
+        var original = new HashSet<byte>();
+        byte previous = 0;
+        for (int n = 0; n <= ushort.MaxValue; n++)
+        {
+            ushort v = (ushort)n;
+            var gray = candidate.MeasureHeadroom(v, v, v);
+            if (gray.R < previous) reversals++;
+            if (gray.R > previous + 1) jumps++;
+            previous = gray.R;
+            if (n % 257 != 0) continue;
+            byte code = (byte)(n / 257);
+            byte before = DevelopRenderer.Channel(transform(code, code, code).R);
+            if (code is >= 160 and <= 224)
+            {
+                middle.Add(gray.R);
+                original.Add(before);
+            }
+            int delta = before - gray.R;
+            if (delta > maxDelta) (maxDelta, at) = (delta, code);
+        }
+        int Loss(byte code) => DevelopRenderer.Channel(transform(code, code, code).R) -
+            candidate.MeasureHeadroom((ushort)(code * 257), (ushort)(code * 257), (ushort)(code * 257)).R;
+        Console.WriteLine($"A5 EV={auto.Exposure} clip={clipped} dark={grayError} middle={Loss(116)}/{Loss(160)} " +
+            $"reverse/jump={reversals}/{jumps} maxLoss={maxDelta}@{at} levels={original.Count}->{middle.Count}");
+        Assert.AreEqual((0, 0, 0, 0, 0), (clipped, grayError, reversals, jumps, Loss(116)));
+        if (auto.Exposure is 130 or 128)
+        {
+            // One endpoint is shared between 160..224 and 224..255. Count the
+            // codes left for highlights if the first interval keeps all its levels.
+            int floor = original.Min() - 5;
+            int available = 256 - floor - original.Count + 1;
+            Assert.AreEqual(auto.Exposure == 130 ? (242, 11, 7, 9) : (240, 12, 7, 10),
+                ((int)original.Min(), original.Count, middle.Count, available));
+        }
+        // A passing snapshot preserves the reason A5 was rejected, not a relaxed acceptance gate.
+        Assert.AreEqual(auto.Exposure switch { 130 => 9, 128 => 7, _ => 0 }, Loss(160));
     }
 }

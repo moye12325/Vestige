@@ -1,0 +1,52 @@
+name: 作品投稿 / Photo showcase submission
+description: 提交使用 Vestige 处理的公开成片预览 · Submit a finished photo edited or framed with Vestige
+title: "[Showcase] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这是公开页面。请勿上传原片、RAW 文件、包含 GPS / 设备序列号 / 个人路径的原始 EXIF，或任何未获授权的肖像与素材。**
+        This issue is public. Do not upload originals, RAW files, private EXIF (GPS, serial numbers, local paths), or unconsented portraits/third-party material.
+
+        投稿前请阅读[授权、隐私与撤下说明 / Rights, privacy and removal](https://github.com/moye12325/Vestige/blob/main/docs/showcase.md)。所有投稿均由人工审核，不会自动上线。
+  - type: input
+    id: credit
+    attributes:
+      label: 署名方式 / Credit name
+      description: 展示在作品旁的作者名或昵称，可选附个人主页链接。Name or handle to show beside the photo (optional link).
+      placeholder: Jane Doe (https://example.com)
+    validations:
+      required: true
+  - type: input
+    id: title_caption
+    attributes:
+      label: 作品标题与简短说明 / Title and short caption
+      description: 例如拍摄题材与在 Vestige 中做的主要调整。Short title and the main adjustments you made in Vestige.
+      placeholder: Dusk ridge · Exposure +0.3 EV, framed in Vestige
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 使用的 Vestige 版本 / Vestige version
+      placeholder: v0.1.0-preview.11
+    validations:
+      required: true
+  - type: textarea
+    id: preview
+    attributes:
+      label: 脱敏成片预览与调整简述 / Stripped preview image and workflow notes
+      description: 粘贴已移除隐私元数据的压缩成片预览（JPEG/WebP/PNG）。Paste a compressed preview with private metadata removed.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: 权利、隐私与撤下确认 / Rights, privacy and removal
+      options:
+        - label: 我确认自己是该照片的权利人（或已获得明确授权），其中不含未授权肖像、隐私位置或个人路径。 / I confirm I own the rights (or have explicit permission) to share this photo, and it contains no unconsented portraits, private locations, or local paths.
+          required: true
+        - label: 我授予 Vestige 在产品官网与项目文档中附署名免费、非独占展示该成片预览（含为网页适配进行的缩放与压缩）的许可，并知悉随时可通过 Issue 要求撤下。 / I grant Vestige a free, non-exclusive license to display this preview (including web resizing/compression) with credit on the product site and project docs, and I understand I can request removal at any time via an issue.
+          required: true
+        - label: 我知悉 GitHub Issue 为公开记录，投稿经人工审核后才可能展示。 / I understand GitHub Issues are public and submissions are manually reviewed before being featured.
+          required: true

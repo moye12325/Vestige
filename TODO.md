@@ -1,14 +1,24 @@
 # Vestige 进度、待办与功能清单
 
-当前预览版：[v0.1.0-preview.10](docs/releases/v0.1.0-preview.10.md)（Windows x64，现场验收尚未完成）。勾选表示对应工作已完成。真实照片、干净 Windows 和整阶段验收分别记录。
+当前预览版：[v0.1.0-preview.11](docs/releases/v0.1.0-preview.11.md)（Windows x64，现场验收尚未完成）。勾选表示对应工作已完成。真实照片、干净 Windows 和整阶段验收分别记录。
 
 ## 当前进度与下一步
 
-**2026-12-29 更新 · [Preview.10 预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.10)准备就绪（非 RC）。** 本版在 Preview.9 基础上纳入双语桌面界面与离线手册（#109）、批量调色与装裱恢复可靠性增强（#88–#106）、双语文档/官网机型查询（#81–#111）及离线调色基线扩展（#110）。
+**2026-12-29 更新 · [Preview.11 预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11)整合完毕（非 RC）。** 已将此前因网络波动停留在各工作区的阶段进展统一合入 `main`（含 `vestige-t12-storage` B9 恢复捕获与 6 点异常退出验证、`molly` 官网 60 秒演示与作品区，以及补齐的双语投稿表单与授权说明），并保持各并行工作区可无损续作。
 
-- **官网 · T5 / #21**：[双语官网](https://moye12325.github.io/Vestige/)及[分享图](docs/验收/产品官网.md)已启用。[国际化与摄影社区](docs/superpowers/plans/2026-12-29-international.md)：README 与英文入门 #103、[双语桌面](docs/验收/桌面国际化.md) #109、T7 [真实 RAW 14 份](docs/验收/真实RAW验收矩阵.md)与机型查询 #111 已合入；60 秒实操视频与作品区已合入主线，待补齐投稿表单、授权说明与线上核验。
+### 各并行线状态与网络恢复后续作入口
+
+| 路线 / 对应工作区 | 已合入 `main`（Preview.11 基线） | 当前未完成 / 网络恢复后的第一步 |
+| --- | --- | --- |
+| **T5 / #21 官网与社区**<br>`molly` (`codex/vestige-photo-stories`) | 双语桌面 #109、14 份 CC0 机型查询 #111、60 秒实操视频、作品演示区、[投稿表单](.github/ISSUE_TEMPLATE/showcase.yml)与[授权说明](docs/showcase.md) | 等 Pages 部署后用公开地址复核视频播放、字幕与作品区截图；按人工审核规范接收首批社区投稿。 |
+| **T12 B9 / #105 恢复可靠性**<br>`vestige-t12-storage` (`codex/t12-capture-r9`) | `BatchCaptureTests`（千项捕获约 215 MB）与 `tools/BatchCrashProof` 6 处子进程异常退出及二次恢复通过 | 验证一次建索引优化 `Rebuild`/`Capture` 分配；补低盘、真实 RAW 准备与 UI 响应；未达标前不切换正式任务库。 |
+| **T9 A9 / #32 自动调色**<br>`vestige-t9-d5` (`codex/t9-budget-r8`) | A8 候选验证完成并停止，反例已合入 #110，默认行为未改 | A9 先独立诊断量化端点区间与绿色单点饱和度、检查相邻色相换峰通道；不回调失败点、不扩实拍。 |
+| **T12 快速出片与 #107**<br>`brittlestar` (`codex/quick-print-workflow-r8`) | 模拟卡至分享后端闭环与 #107 品牌重复横竖对照已合入 #108 | 核实约 110 MB 成片格式/位深/尺寸与中间文件占用；确认 #107 仅处理自动机身行边界与 WPF 菜单对照。 |
+| **T7 / #29 RAW 与 T10 / #30 现场验收** | 14 份 CC0 样片基础流程与 `RawProbe` 已合入 | T7 补竖片、方向、色彩、压缩位深与失败隔离；T10 待干净 Windows 与授权实体卡副本完成现场验收后再评估 RC。 |
+
+- **官网 · T5 / #21**：[双语官网](https://moye12325.github.io/Vestige/)及[分享图](docs/验收/产品官网.md)已启用。[国际化与摄影社区](docs/superpowers/plans/2026-12-29-international.md)：README 与英文入门 #103、[双语桌面](docs/验收/桌面国际化.md) #109、T7 [真实 RAW 14 份](docs/验收/真实RAW验收矩阵.md)与机型查询 #111、60 秒实操视频、作品演示区、[投稿表单](.github/ISSUE_TEMPLATE/showcase.yml)及[授权说明](docs/showcase.md)已全部合入 `main`。下一步核实线上 Pages 展示并按规范处理社区投稿。
 - **下一步 · T9 / #32 自动调色**：三项 P0 离线诊断已随 [PR #82](https://github.com/moye12325/Vestige/pull/82) 合入，白点与亮部反差损失未修复。D5、A4、[A5](docs/验收/真实RAW验收矩阵.md#a5-独立合成复核)均已停止。A5 保住彩灯却压暗两组中灰。[A8](docs/superpowers/plans/2026-12-27-auto-tone.md) 灯带通过，但饱和度和中高调层次两处失败，停止，保留反例；[A6](docs/自动调色评测.md#a6-灰阶预算和彩灯余量)排除了统一 17 级和同倍率压灯保灰。51 个 JPEG 候选组保留，独立 RAW 配对缺失。暂停人工评审及相关功能，不改默认和保存结果。
-- **恢复可靠性 · T12**：[批量调色恢复](docs/验收/长任务进度与续做.md#第六轮调色恢复)已随 Preview.10 发布。新任务逐张记录，旧任务须显式重建；已占用目标不自动认领。[千项实写](docs/验收/批量调色任务开销.md#b8-逐项存储对照)累计约 2.34 GB（不是成片大小）。逐项存储原型缩小累计写量，但重开和个别写入仍慢；[#105](https://github.com/moye12325/Vestige/issues/105) [整批捕获](docs/验收/批量调色任务开销.md#b9-恢复时的整批重建与进度捕获)千项累计托管分配约 215 MB，继续查发布中断和异常退出；[装裱误认 #100](https://github.com/moye12325/Vestige/issues/100) 已通过取消重开和窗口回归，暂不接直连保存。
+- **恢复可靠性 · T12**：[批量调色恢复](docs/验收/长任务进度与续做.md#第六轮调色恢复)已随 Preview.10/11 发布。新任务逐张记录，旧任务须显式重建；已占用目标不自动认领。[千项实写](docs/验收/批量调色任务开销.md#b8-逐项存储对照)累计约 2.34 GB（不是成片大小）。逐项存储原型缩小累计写量，但重开和个别写入仍慢；[#105](https://github.com/moye12325/Vestige/issues/105) [整批捕获](docs/验收/批量调色任务开销.md#b9-恢复时的整批重建与进度捕获)千项累计托管分配约 215 MB，`tools/BatchCrashProof` 6 处子进程异常退出与二次恢复已通过；继续查优化分配、低盘与真实 RAW 准备；[装裱误认 #100](https://github.com/moye12325/Vestige/issues/100) 已通过取消重开和窗口回归，暂不接直连保存。
 - **可独立推进**：T7 继续 Sony RAW 全尺寸、方向和预览核对；T12 [按用途保存](docs/superpowers/plans/2026-12-27-editing-experience.md)已用横竖两张核对直连和两步的最终文件；[模拟卡到分享](docs/验收/快速出片工作流.md)横竖实拍后端各约 13 秒，改做同画布质量对照；待核实约 110 MB 成片的格式、位深、尺寸与中间文件占用。导入测试已等待首次绑定；开发机另查[签名像素间歇差异](docs/验收/长任务进度与续做.md)和 #14 [千张实拍初筛](docs/验收/千张连续初筛.md)；具备干净 Windows 和实体卡副本再做 T10。
 - **后续产品候选**：[自然人像](docs/superpowers/plans/2026-12-27-portrait-retouch.md)先验证单人局部效果与撤销，不在本轮接模型；[控件和铭牌](docs/设计草图/审片控件与相机铭牌提案.jpg)[品牌重复 #107](https://github.com/moye12325/Vestige/issues/107) 已用横竖图对照，待确认仅处理自动机身行的边界。其他 T12 候选仍需单独确认。见[修复与发布](docs/验收/拍摄后操作走查.md#preview9-修复与发布)。
 - **[快速出片路线与并行分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#快速出片执行顺序)**：P0 高光保护取舍 → P1 显影、明暗与色彩 → 按用途保存 → 单人自然修图 → P2 一键组合与界面打磨。首轮 [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。第二轮 [PR #85](https://github.com/moye12325/Vestige/pull/85) 已合入 `f22395b`。第三轮 [临时库验证 #86](https://github.com/moye12325/Vestige/pull/86) 与 [调色诊断 #87](https://github.com/moye12325/Vestige/pull/87) 已合入。主控[冲突保护 #88](https://github.com/moye12325/Vestige/pull/88) 已合入 `684a0d0`，未发布。第四轮：[成片归属 #89](https://github.com/moye12325/Vestige/pull/89) 与 [曝光保护 #90](https://github.com/moye12325/Vestige/pull/90) 已合入，[主控 #91](https://github.com/moye12325/Vestige/pull/91) 已合入 `555c316`，未启用实验。第五轮：[逐项快照 #92](https://github.com/moye12325/Vestige/pull/92) 与 [最终增益 #93](https://github.com/moye12325/Vestige/pull/93) 已合入，均未启用。[主控 #94](https://github.com/moye12325/Vestige/pull/94) 已合入 `0b4dd27`。第六轮：[逐张计划 #96](https://github.com/moye12325/Vestige/pull/96) 与[灰阶预算 #97](https://github.com/moye12325/Vestige/pull/97) 已合入。[主控 #98](https://github.com/moye12325/Vestige/pull/98) 已合入 `7e6c4d4`。第七轮：[主控 #101](https://github.com/moye12325/Vestige/pull/101) 已合入 `7ac8f78`，按[夜间分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#第七轮与后续夜间验证)推进，未发布。
@@ -154,7 +164,8 @@
         - [x] 异计划串用拒绝，千项 2,002 次全批提交，原型 WAL 20.81 MB、关闭后 2.66 MB；不是正式库。
       - [ ] B9 · #105：分离 `Capture` 整批重建开销、验证非正常退出及发布到进度之间的中断；先确认原片、已成功项、未知占位和旧任务不被改写，再看是否接入。
         - [x] 仅测实际恢复代码的整批重建和进度捕获；对照成功、失败、取消后重开是否保留原序号、摘要和输出。
-        - [ ] 子进程未正常关闭时重开隔离任务：核对预留、发布、完成三处边界及旧记录；非断电测试。
+        - [x] 子进程未正常关闭时重开隔离任务：`tools/BatchCrashProof` 覆盖预留、占用、落盘未登记、已登记发布、结果提交前/后 6 处边界与二次恢复，旧记录不变；非断电测试。
+        - [ ] 优化整批重建/捕获分配、补低盘与真实 RAW 准备及界面响应，评估后再决定是否切换正式存储。
     - [x] 主控7 · [#100](docs/验收/长任务进度与续做.md#第七轮装裱预留冲突)：装裱恢复不得凭非空文件或同源索引认领，验证多项、取消与重复恢复，保留已完成项和原索引。
       - [x] 拦截未登记、非图、同源异版与目录占位；不能证明归属的真正成片也不自动补登。
       - [x] 冲突后取消、重开两次和 WPF 结果核对通过；本机整套 Release 1217 通过、1 跳过。
@@ -454,6 +465,7 @@
 | 2026-12-29 | T12 B9 · [三轮恢复实测](docs/验收/批量调色任务开销.md#b9-恢复时的整批重建与进度捕获)均通过。千项两次重建中位 119.86 ms，1,003 次捕获中位 241.60 ms、累计线程分配 215 MB，不含存储和编解码。 | 隔离验证子进程异常退出后，保留已成功与待处理边界。 |
 | 2026-12-29 | 第九轮 · #109 与 A8 合并后全量 Release 1247 通过、0 失败、1 符号链接跳过。B9 隔离子进程在预留提交前、未知占位、已登记发布、结果提交前和提交后退出，五组重开通过。 | 加测文件已落盘且成片索引尚未登记的窗口；复核第二次恢复。 |
 | 2026-12-29 | T6 · [Preview.10（非 RC）已发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.10)（`f8a80e1`），[标签 CI](https://github.com/moye12325/Vestige/actions/runs/52481509729) 与[官网部署](https://github.com/moye12325/Vestige/actions/runs/52481509871)均成功；ZIP (`69,166,552` B) 与 `.sha256` 已上传。本机 Release 1247 通过、0 失败、1 符号链接跳过。 | 整合 `vestige-t12-storage`（B9）与 `molly`（60 秒演示与作品区）半成品到主线，补齐投稿表单与授权说明后发布 Preview.11。 |
+| 2026-12-29 | T6 · Preview.11（非 RC）全工作区整合：在 `codex/t12-capture-r9` (`57a1675`) 与 `codex/vestige-photo-stories` (`5a06180`) 保存阶段提交并合入 `main`（`1d301cf`、`73c1062`），补齐双语[投稿表单](.github/ISSUE_TEMPLATE/showcase.yml)、[授权与撤下说明](docs/showcase.md)及[素材说明](docs/设计草图/素材说明.md)；`tools/BatchCrashProof` 6/6、`check-release-docs.py`、相对链接、`git diff --check`、`node site/build.mjs`（35 文件）及 `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release`（1248 通过、0 失败、1 符号链接跳过）全部通过。 | 推送 `main` 与 `v0.1.0-preview.11` 标签、核验 Windows Release 与 Product site CI，并同步 4 个并行工作区以便网络恢复后继续开发。 |
 
 ## 已交付能力与历史验收
 

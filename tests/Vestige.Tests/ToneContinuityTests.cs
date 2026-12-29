@@ -6,7 +6,7 @@ using Vestige.Proof;
 namespace Vestige.Tests;
 
 [TestClass]
-public sealed class ToneContinuityTests
+public sealed partial class ToneContinuityTests
 {
     private const int Steps = 256;
     private const int Width = Steps + 1;

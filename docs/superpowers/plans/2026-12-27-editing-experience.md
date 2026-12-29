@@ -40,7 +40,7 @@
 
 ## T12 · 第二款「相机铭牌」
 
-[示例顺序](../../../src/Vestige/FrameWindow.xaml)确认第二款是「相机铭牌」。[默认布局](../../../src/Vestige/Imaging/FrameMat.cs)左下放机身和镜头，右下放徽标和参数；[机身文字](../../../src/Vestige/Imaging/FrameMetadata.cs)允许带品牌，[徽标](../../../src/Vestige/Imaging/FrameSlots.cs)没有图片时还能回退为品牌文字。两处都可能显示品牌，尚未用用户照片复现。
+[示例顺序](../../../src/Vestige/FrameWindow.xaml)确认第二款是「相机铭牌」。[默认布局](../../../src/Vestige/Imaging/FrameMat.cs)左下放机身和镜头，右下放徽标和参数；[机身文字](../../../src/Vestige/Imaging/FrameMetadata.cs)允许带品牌，[徽标](../../../src/Vestige/Imaging/FrameSlots.cs)没有图片时还能回退为品牌文字。[主控8](../../验收/快速出片工作流.md) 两组授权横竖实拍均复现两处显示品牌，已登记 [#107](https://github.com/moye12325/Vestige/issues/107)。
 
 建议默认效果：左下 `ILCE-7M4` 和镜头，右下 `SONY` 徽标或文字及拍摄参数。右侧实际显示同一品牌时，左侧自动生成的机身行只写型号；徽标关闭、隐藏或替换成个人签名时，左侧按用户设置保留品牌。不裁剪用户手填文字、不改写已有个人预设。验证型号自带品牌前缀、无品牌标识文件、缺 EXIF、混合机型批量导出；横竖图的预览和导出都应一致。
 

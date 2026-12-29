@@ -38,6 +38,29 @@ try {
         await page.screenshot({path:path+'-full.png',fullPage:true});
         await page.evaluate(()=>window.scrollTo(0,0));
       }
+      const film = page.locator('#walkthrough');
+      assert.equal(await film.count(),1);
+      assert.equal(await film.getAttribute('preload'),'none');
+      assert.equal(await page.locator('#showcase figure').count(),3);
+      assert.match(await page.locator('#submit-photo').getAttribute('href'), /template=showcase.yml$/);
+      if (width===390 || width===1440) {
+        await film.evaluate(video => video.play());
+        await page.waitForFunction(() => document.querySelector('video').currentTime > 0);
+        const info = await film.evaluate(video => {
+          video.pause();
+          return [video.duration,video.videoWidth,video.videoHeight,
+            [...video.textTracks].find(t=>t.mode==='showing')?.language];
+        });
+        assert.deepEqual(info,[60,1920,1080,lang]);
+        for (const track of ['zh-CN','en']) {
+          await film.evaluate((v,track) => {
+            for (const t of v.textTracks) t.mode = t.language===track ? 'showing' : 'disabled';
+          }, track);
+          await page.waitForFunction(track => [...document.querySelector('video').textTracks]
+            .some(t=>t.language===track && t.cues?.length===15 && t.cues[14].endTime===60), track);
+        }
+        await page.locator('#showcase').screenshot({path:folder+lang+'-'+width+'-showcase.png'});
+      }
       const search = page.locator('#camera-search');
       const results = page.locator('#camera-list li:visible');
       if (width===1440 || width===390) {

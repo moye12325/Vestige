@@ -32,7 +32,7 @@
     <a href="#cameras">Cameras</a>
     <a href="#performance">Performance</a>
     <a href="#start">Quick start</a>
-    <a href="#faq">FAQ</a>
+    <a href="#showcase">Gallery</a>
   </nav>
   <div class="tools">
     <a id="language" lang="zh-CN" href="./" aria-label="简体中文"><svg aria-hidden="true"><use href="assets/icons.svg#globe"/></svg>中文</a>
@@ -100,6 +100,18 @@
       </div>
     </div>
   </section>
+  <section class="wrap split story" id="film">
+    <video id="walkthrough" aria-label="Last light · one-minute walkthrough" controls playsinline preload="none" width="1920" height="1080" poster="assets/walk.webp" src="assets/walk.mp4">
+      <track kind="captions" src="assets/walk-zh.vtt" srclang="zh-CN" label="简体中文">
+      <track kind="captions" src="assets/walk-en.vtt" srclang="en" label="English" default>
+    </video>
+    <div>
+      <h2>Ten shots to one print</h2>
+      <p>Follow a ridge at sunset from import to a framed JPEG. Compare two shots, warm up the light and save a copy to share.</p>
+      <small>60 seconds · Edited Preview.9 captures, not a continuous recording. Silent, with English and Chinese captions.</small>
+      <a class="link" href="assets/walk.mp4" download>Download video · MP4</a>
+    </div>
+  </section>
   <section id="performance" class="band">
     <div class="wrap block pair">
       <div>
@@ -154,6 +166,21 @@ Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256</pre><button id="copy"
       <li>Open a folder (打开文件夹), select two shots and press C. Press F1 for offline help or follow the <a href="https://github.com/moye12325/Vestige/blob/main/docs/quick-start.en.md">English quick start <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>.</li>
     </ol>
   </section>
+  <section class="band" id="showcase">
+    <div class="wrap block">
+      <h2>Made with Vestige</h2>
+      <p>First collection · Project examples made with licensed photographs, not community submissions.</p>
+      <div class="prints">
+        <figure><img src="assets/print.webp" loading="lazy" alt="Sunlit ridge with an ivory border"><figcaption>Last light · Color and framing</figcaption></figure>
+        <figure><img src="assets/cabin.webp" loading="lazy" alt="Alpine cabin and peaks reflected in a lake"><figcaption>Still water · Temperature −8</figcaption></figure>
+        <figure><img src="assets/forest.webp" loading="lazy" alt="Fir trees receding into mist"><figcaption>Veil · Shadows +10</figcaption></figure>
+      </div>
+      <p>Have a photograph to share? Submit a finished preview without private details. GitHub submissions are public and reviewed by hand.</p>
+      <a class="link" id="submit-photo" href="https://github.com/moye12325/Vestige/issues/new?template=showcase.yml">Submit a photo</a> ·
+      <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/showcase.md#english">Rights and removal</a> ·
+      <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/设计草图/素材说明.md">Photo credits</a>
+    </div>
+  </section>
   <section id="faq" class="wrap block pair">
     <h2>Common questions</h2>
     <div>
@@ -197,6 +224,7 @@ Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256</pre><button id="copy"
     <img alt="" width="1440" height="900">
     <div class="transport">
       <span>Preview.9 · 15s screenshot tour</span>
+      <a class="link" href="#film" id="long-tour">Full tour</a>
       <button id="pause" data-play="Play" data-pause="Pause"></button>
     </div>
   </div>

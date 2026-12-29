@@ -131,3 +131,4 @@ $('#reset-camera').onclick = () => {
 };
 $('.filters').hidden = $('.results').hidden = false;
 filterSamples();
+$('#long-tour').onclick = () => dialog.close();

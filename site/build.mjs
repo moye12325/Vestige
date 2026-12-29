@@ -19,13 +19,13 @@ for (const file of ['index.html','en.html']) {
   assert(html.includes('<!-- camera rows -->'));
   pages.set(file,html.replace('<!-- camera rows -->', rows));
   assert(html.includes(`/releases/download/${version}/Vestige-${version}-win-x64.zip`), `Check download for ${file}`);
-  for (const [,path] of html.matchAll(/(?:href|src|srcset)="([^"#:]+)"/g)) {
+  for (const [,path] of html.matchAll(/(?:href|src|srcset|poster)="([^"#:]+)"/g)) {
     assert(path==='./' || files.includes(path) || /^assets\/[\w.-]+$/.test(path), path);
     if (path.startsWith('assets/')) await readFile(path);
   }
 }
 for (const asset of await readdir('assets',{withFileTypes:true})) {
-  assert(asset.isFile() && /^[\w-]+\.(png|webp|jpg|svg)$/.test(asset.name));
+  assert(asset.isFile() && /^[\w-]+\.(png|webp|jpg|svg|vtt|mp4)$/.test(asset.name));
   files.push('assets/'+asset.name);
 }
 await rm(out,{recursive:true,force:true});

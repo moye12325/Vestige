@@ -29,6 +29,7 @@
   <a class="brand" href="#home"><img src="assets/mark.png" width="40" height="34" alt="">Vestige</a>
   <nav id="nav" aria-label="Main navigation">
     <a href="#workflow">Workflow</a>
+    <a href="#cameras">Cameras</a>
     <a href="#performance">Performance</a>
     <a href="#start">Quick start</a>
     <a href="#faq">FAQ</a>
@@ -120,6 +121,24 @@
       </div>
     </div>
   </section>
+  <section id="cameras" class="wrap block pair">
+    <div>
+      <h2>Find your camera</h2>
+      <p>We tested individual RAW files through review, development, Auto, full-size JPEG and PNG export and framing. These are measured outputs, not a guarantee for every mode on a camera.</p>
+      <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/验收/真实RAW验收矩阵.md">Test log (Chinese)</a> &nbsp;·&nbsp;
+      <a class="link" href="https://github.com/moye12325/Vestige/issues/new?template=camera.yml">Report a camera</a>
+      <small>Preview.9 · Windows x64 · <a class="link" href="https://raw.pixls.us/">raw.pixls.us</a> / CC0<br>Numbers identify samples. Unlisted means untested here. Color and orientation still need visual checks.</small>
+    </div>
+    <div class="finder">
+      <div class="filters" hidden>
+        <select id="brand" aria-label="Camera brand"><option value="">All brands</option></select>
+        <input type="search" id="camera-search" aria-label="Search cameras, formats or sample IDs" placeholder="Model, format or ID">
+      </div>
+      <div class="results" hidden><output for="camera-search brand" aria-live="polite"></output><button class="link" id="reset-camera">Reset</button></div>
+      <p id="no-camera" hidden>No match in this batch. Try a brand or a shorter search.</p>
+      <ul tabindex="0" id="camera-list" aria-label="Tested samples"><!-- camera rows --></ul>
+    </div>
+  </section>
   <section id="start" class="wrap block pair">
     <div>
       <h2>Try your first shoot</h2>
@@ -132,7 +151,7 @@
 Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256</pre><button id="copy" data-done="Copied" data-failed="Copy manually" aria-live="polite"><svg aria-hidden="true"><use href="assets/icons.svg#copy"/></svg>Copy</button></div>
       </li>
       <li>Extract the entire ZIP to a new folder and run Vestige.exe. Back up %LOCALAPPDATA%\Vestige before upgrading.</li>
-      <li>Open a folder (打开文件夹), select two shots and press C. Press F1 for offline help or read the online <a href="https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md">Manual (中文) <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>.</li>
+      <li>Open a folder (打开文件夹), select two shots and press C. Press F1 for offline help or follow the <a href="https://github.com/moye12325/Vestige/blob/main/docs/quick-start.en.md">English quick start <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>.</li>
     </ol>
   </section>
   <section id="faq" class="wrap block pair">
@@ -148,11 +167,11 @@ Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256</pre><button id="copy"
         </details>
         <details>
           <summary>Is this stable? Will my camera work?</summary>
-          <p>This is a preview. RAW development, editing, framing and signatures are experimental. Real-camera and clean Windows testing is incomplete. Try copies from your camera first.</p>
+          <p>This is a preview. RAW development, editing, framing and signatures are experimental. Real-camera and clean Windows testing is incomplete. Try copies first. <a class="link" href="#cameras">Find tested samples</a>.</p>
         </details>
         <details>
           <summary>Is the desktop app in English?</summary>
-          <p>The app and offline manual are currently in Simplified Chinese. This page and the English README cover the first steps and shortcuts.</p>
+          <p>Preview.9 is in Simplified Chinese. Follow the <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/quick-start.en.md">illustrated English guide</a>. English menus and offline help are in the development build only.</p>
         </details>
     </div>
   </section>

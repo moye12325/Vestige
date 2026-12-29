@@ -29,6 +29,7 @@
   <a class="brand" href="#home"><img src="assets/mark.png" width="40" height="34" alt="">Vestige</a>
   <nav id="nav" aria-label="主导航">
     <a href="#workflow">产品功能</a>
+    <a href="#cameras">机型查询</a>
     <a href="#performance">性能实测</a>
     <a href="#start">快速开始</a>
     <a href="#faq">常见问题</a>
@@ -120,6 +121,24 @@
       </div>
     </div>
   </section>
+  <section id="cameras" class="wrap block pair">
+    <div>
+      <h2>我的相机能用吗？</h2>
+      <p>用真实 RAW 走完审片、显影、自动调色、全尺寸 JPEG 和 PNG 另存和装裱。这里列的是实测文件与导出尺寸，不是整款机型的兼容保证。</p>
+      <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/验收/真实RAW验收矩阵.md">查看测试记录</a> &nbsp;·&nbsp;
+      <a class="link" href="https://github.com/moye12325/Vestige/issues/new?template=camera.yml">反馈机型</a>
+      <small>Preview.9 · Windows x64 · <a class="link" href="https://raw.pixls.us/">raw.pixls.us</a> / CC0<br>编号为样片 ID。未列出不代表不支持，色彩与方向仍需人工核对。</small>
+    </div>
+    <div class="finder">
+      <div class="filters" hidden>
+        <select id="brand" aria-label="相机品牌"><option value="">全部品牌</option></select>
+        <input type="search" id="camera-search" aria-label="搜索机型、格式或编号" placeholder="机型、格式或编号">
+      </div>
+      <div class="results" hidden><output for="camera-search brand" aria-live="polite"></output><button class="link" id="reset-camera">重置</button></div>
+      <p id="no-camera" hidden>本批未找到匹配样片。请尝试品牌名或缩短关键词。</p>
+      <ul tabindex="0" id="camera-list" aria-label="已验证的样片"><!-- camera rows --></ul>
+    </div>
+  </section>
   <section id="start" class="wrap block pair">
     <div>
       <h2>从一组照片开始</h2>
@@ -148,11 +167,11 @@ Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256</pre><button id="copy"
         </details>
         <details>
           <summary>这是稳定版吗？支持哪些相机？</summary>
-          <p>目前是预览版。RAW 显影、调色、装裱和签名仍在实验阶段，实拍 RAW 与干净 Windows 验收尚未完成。请先用备份样片测试你的机型。</p>
+          <p>目前是预览版。RAW 显影、调色、装裱和签名仍在实验阶段，实拍 RAW 与干净 Windows 验收尚未完成。请先用备份样片测试你的机型。<a class="link" href="#cameras">查询实测机型</a>。</p>
         </details>
         <details>
           <summary>应用有英文界面吗？</summary>
-          <p>当前桌面界面和内置手册为简体中文。英文官网和英文 README 提供入门步骤与快捷键。</p>
+          <p>Preview.9 下载版为简体中文，可对照<a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/quick-start.en.md">英文图解入门</a>。英文菜单和离线帮助目前仅在开发版提供。</p>
         </details>
     </div>
   </section>

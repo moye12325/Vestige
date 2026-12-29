@@ -26,7 +26,7 @@ The downloadable preview has a **Simplified Chinese interface**. The [illustrate
 
 Pre-release [v0.1.0-preview.9](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9) · [SHA-256 checksum](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip.sha256) · [Release notes (Chinese)](docs/releases/v0.1.0-preview.9.md)
 
-- **Camera support.** RAW review is opt-in per folder. You can also open a JPEG’s matching RAW directly. File extensions alone don’t guarantee support for every compression mode. See the [camera test log (Chinese)](docs/验收/真实RAW验收矩阵.md).
+- **Camera support.** RAW review is opt-in per folder. You can also open a JPEG’s matching RAW directly. File extensions alone don’t guarantee support for every compression mode. [Search tested samples](https://moye12325.github.io/Vestige/en.html#cameras) or see the [camera test log (Chinese)](docs/验收/真实RAW验收矩阵.md).
 - **Output.** PNG is the default, with 16-bit sRGB per channel for RAW development. Choose 8-bit JPEG for smaller files. Development, framing and signatures are experimental. Keep a separate backup of your originals.
 - **Local data.** Decisions and edits stay in `%LOCALAPPDATA%\Vestige`. Exports go to Pictures → Vestige by default. [Back up the records](docs/wiki/备份与迁移.md) and copy photos separately when moving computers. `F1` opens the offline manual in Chinese.
 

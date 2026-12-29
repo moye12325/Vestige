@@ -1,0 +1,61 @@
+name: 相机兼容性 / Camera compatibility
+description: 反馈成功或失败的 RAW 工作流 · Report a working or failing RAW workflow
+title: "[RAW] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **公开页面，不要上传原片、照片链接、日志、EXIF、设备序列号、GPS 或路径。**
+        This report is public. No files, photo links, logs, EXIF, serial numbers, locations or local paths.
+        [实测记录 / Lab results](https://github.com/moye12325/Vestige/blob/main/docs/验收/真实RAW验收矩阵.md)
+        报告只作线索，不会自动计入实测。Reports are leads, not verified tests.
+  - type: input
+    id: model
+    attributes:
+      label: 品牌、机型与固件 / Make, model and firmware
+      placeholder: Nikon D750
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: 扩展名、压缩方式、位深和尺寸 / Extension, compression, bit depth and dimensions
+      description: 不确定的项目填 unknown。Mark unknown fields as such.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Vestige 版本或提交、Windows 版本 / Vestige version or commit and Windows version
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 首个异常阶段 / First issue
+      options:
+        - 未遇到异常 / None observed
+        - 扫描或配对 / Scan or pairing
+        - 缩略图 / Thumbnail
+        - 适应窗口 / Fit
+        - 100% / Actual size
+        - 显影或自动调色 / Develop or Auto
+        - 全尺寸另存 / Full-size export
+        - 装裱 / Framing
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: 操作、预期和实际结果 / Steps, expected and observed behavior
+      description: 列出已测步骤、输出格式、方向和色彩观察，注明未测。List stages tried, outputs, orientation, color and any untested steps.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私 / Privacy
+      options:
+        - label: 我已去除敏感信息，不附原片。 / I removed sensitive data and attached no originals.
+          required: true

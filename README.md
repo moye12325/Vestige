@@ -26,7 +26,7 @@ Vestige 是 Windows 上的开源摄影工作台。把照片复制到电脑，用
 
 预发布 [v0.1.0-preview.9](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9) · [SHA-256 校验文件](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip.sha256) · [发行说明](docs/releases/v0.1.0-preview.9.md)
 
-- **机型。** 默认先看普通图片，按目录开启「审查 RAW」。只想调某张 JPEG 的同名原片？用「处理 → 调色 RAW 原片…」。识别扩展名不代表所有压缩模式都能解码，见[实拍记录](docs/验收/真实RAW验收矩阵.md)。
+- **机型。** 默认先看普通图片，按目录开启「审查 RAW」。只想调某张 JPEG 的同名原片？用「处理 → 调色 RAW 原片…」。识别扩展名不代表所有压缩模式都能解码，可[查询机型](https://moye12325.github.io/Vestige/#cameras)或查看[实拍记录](docs/验收/真实RAW验收矩阵.md)。
 - **输出。** 默认 PNG，RAW 调色可输出每通道 16 位 sRGB；分享可选体积更小的 8 位 JPEG。调色、RAW 显影、装裱和签名仍属实验功能。请保留原片备份。
 - **数据。** 审片和编辑记录留在 `%LOCALAPPDATA%\Vestige`，成片默认放在「图片 → Vestige」。换电脑前先[备份本机记录](docs/wiki/备份与迁移.md)，照片另行复制。按 `F1` 可打开离线手册。
 

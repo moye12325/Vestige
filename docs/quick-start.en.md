@@ -57,7 +57,7 @@ Check only your favorite JPEG. Click **调色** (Develop). Press `Ctrl + U` for 
 
 ![Develop window with the photograph on the left and adjustments on the right](../site/assets/edit.webp)
 
-**Prefer the RAW?** With a JPEG selected, use **处理 → 调色 RAW 原片…** (Process → Develop matching RAW). Verify the filename. If there is no unique match, choose **文件 → 选择 RAW 调色…** (File → Choose RAW). **审查 RAW** enables RAW review for the folder; it is off by default. JPEG and RAW decisions are separate. Support depends on the camera and compression mode.
+**Prefer the RAW?** With a JPEG selected, use **处理 → 调色 RAW 原片…** (Process → Develop matching RAW). Verify the filename. If there is no unique match, choose **文件 → 选择 RAW 调色…** (File → Choose RAW). **审查 RAW** enables RAW review for the folder; it is off by default. JPEG and RAW decisions are separate. Support depends on the camera and compression mode. [Search the camera tests](https://moye12325.github.io/Vestige/en.html#cameras) for samples, not a blanket compatibility guarantee.
 
 ## 5. Save, frame and share
 

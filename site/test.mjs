@@ -4,7 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const base = process.env.SITE_URL || 'http://127.0.0.1:8080/Vestige/';
-const folder = fileURLToPath(new URL('../dist/screens/', import.meta.url));
+const folder = fileURLToPath(new URL('../dist/screens-lab/', import.meta.url));
 await mkdir(folder, {recursive:true});
 const version = (await readFile(new URL('../docs/releases/current.txt', import.meta.url),'utf8')).trim();
 const download = `https://github.com/moye12325/Vestige/releases/download/${version}/Vestige-${version}-win-x64.zip`;
@@ -38,6 +38,26 @@ try {
         await page.screenshot({path:path+'-full.png',fullPage:true});
         await page.evaluate(()=>window.scrollTo(0,0));
       }
+      const search = page.locator('#camera-search');
+      const results = page.locator('#camera-list li:visible');
+      if (width===1440 || width===390) {
+        await page.locator('#cameras').screenshot({path:folder+lang+'-'+width+'-cameras.png'});
+      }
+      await search.fill('D750');
+      assert.equal(await results.count(), 2);
+      await search.fill('x t4');
+      assert.match(await results.first().innerText(), /X-T4/);
+      await search.fill('not a camera');
+      assert.equal(await results.count(), 0);
+      assert.equal(await page.locator('#no-camera').isVisible(), true);
+      await page.click('#reset-camera');
+      assert.equal(await results.count(), 14);
+      await page.selectOption('#brand', 'Canon');
+      assert.equal(await results.count(), 3);
+      await search.fill('cr3');
+      assert.equal(await results.count(), 2);
+      await check();
+      await page.click('#reset-camera');
       await page.click('#next');
       await page.waitForFunction(()=>document.querySelector('.hero-photo').currentSrc.includes('lake'));
       await page.click('#prev');

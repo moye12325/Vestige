@@ -261,7 +261,7 @@ Expected: `Release documentation matches docs/releases/current.txt`.
 
 - [x] [独立双语站](../../../site/README.md)：核对 Preview.9 两附件、公开样片 WPF 运行截图、合成初筛和本地子路径浏览器检查。
 - [x] #95 已合入，Pages 部署、线上双语访问、下载与截图见[产品官网验收](../../验收/产品官网.md)。仓库 Social preview 已由维护者设置，GitHub API 已确认。
-- [ ] [国际化与摄影社区](2026-12-29-international.md)：双语 README 与英文入门已合入 #103 → [桌面双语开发机验证](../../验收/桌面国际化.md)（未发版） → T7 机型查询与反馈 → 60 秒演示与作品投稿；逐项验收，不作为 RC 结论。
+- [ ] [国际化与摄影社区](2026-12-29-international.md)：双语 README 与英文入门已合入 #103 → [桌面双语开发机验证](../../验收/桌面国际化.md)（#109 已合入，未发版） → T7 已有 [14 份公开样片实测](../../验收/真实RAW验收矩阵.md)与机型查询、反馈表单 → 60 秒演示与作品投稿；逐项验收，不作为 RC 结论。
 
 - [x] 按 `current.txt` 逐项对照 README、TODO、产品需求、需求对齐分析、离线手册与 Preview.8 发行说明，区分已发布、实验、未发布和待验收，见[核对表](../../验收/发布与开发版文档核对.md)。
 - [x] 复现 README 页首版本、日期、链接及重复说明的漏检；与手册共用校验，运行 `python -X utf8 tools/test-release-docs.py` 验证正反例，不修改历史发行说明或标签。
@@ -296,9 +296,9 @@ git diff --check
 **Files:** `docs/验收/真实RAW验收矩阵.md`, `README.md`, `docs/使用手册.md`, `docs/releases/v0.1.0-preview.8.md` after results are known.
 
 - [x] 首个 [Sony 实拍样本](../../验收/真实RAW验收矩阵.md)登记；仅覆盖预览显影和 Auto 建议。
-- [ ] 先建立可合法保存/测试的 Sony、Canon、Nikon、Fujifilm 样本；DNG 作为独立格式列，不算品牌。
+- [x] 已从 raw.pixls.us 取得并复核 CC0 的 Sony、Canon、Nikon、Fujifilm 样本；DNG 作为独立格式列，不算品牌。
 - [ ] 每个样本记录机型、扩展名、压缩模式、尺寸、位深、来源授权、SHA-256、Vestige commit、wrapper/LibRaw 版本、Windows/CPU/内存。
-- [ ] 对缩略图、适应窗口、100%、Auto、全尺寸 PNG 导出和装裱分别记录耗时、峰值内存、结果和失败阶段。
+- [x] 对本轮 14 份 CC0 样片的缩略图、适应窗口、100%、Auto、全尺寸 PNG 导出和装裱分别记录耗时、累计峰值工作集、结果；无阶段失败。
 - [ ] 将解码成功与主观曝光、颜色、肤色、高光、阴影、方向观察分开记录；不能用扩展名识别或合成 CFA DNG 代替样本验收。
 - [ ] 将实际失败记录到支持边界，并在文档中说明目前尚未覆盖的机型/压缩方式。
 

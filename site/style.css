@@ -217,3 +217,16 @@ dialog::backdrop {background:#030504de}
   .filters:not([hidden]) {flex-wrap:wrap}
   .filters input {flex-basis:9em}
 }
+.filters input::placeholder {color:#adb4ae}
+.story {padding-bottom:clamp(56px,8vw,120px)}
+.story video {display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:9px}
+.story p,#showcase p {margin:18px 0;color:var(--soft)}
+.story small {margin-bottom:12px}
+.prints {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:38px 0}
+.prints img {width:100%;aspect-ratio:1.35;object-fit:contain;background:#101211}
+.transport {flex-wrap:wrap;gap:12px}
+@media(max-width:670px){
+  .prints {grid-template-columns:100%}
+  .prints img {aspect-ratio:auto}
+  .transport {font-size:13px}
+}

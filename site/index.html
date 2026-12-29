@@ -32,7 +32,7 @@
     <a href="#cameras">机型查询</a>
     <a href="#performance">性能实测</a>
     <a href="#start">快速开始</a>
-    <a href="#faq">常见问题</a>
+    <a href="#showcase">作品</a>
   </nav>
   <div class="tools">
     <a id="language" lang="en" href="en.html" aria-label="English"><svg aria-hidden="true"><use href="assets/icons.svg#globe"/></svg>EN</a>
@@ -100,6 +100,18 @@
       </div>
     </div>
   </section>
+  <section class="wrap split story" id="film">
+    <video id="walkthrough" aria-label="暮光 · 一分钟实操" controls playsinline preload="none" width="1920" height="1080" poster="assets/walk.webp" src="assets/walk.mp4">
+      <track kind="captions" src="assets/walk-zh.vtt" srclang="zh-CN" label="简体中文" default>
+      <track kind="captions" src="assets/walk-en.vtt" srclang="en" label="English">
+    </video>
+    <div>
+      <h2>十张风光，一张成片</h2>
+      <p>看这张山脊如何从导入、并排选片，到调色、装裱，最后另存为可分享的 JPEG。</p>
+      <small>60 秒 · Preview.9 真实运行截图剪辑，非连续录屏。静音，可切换中英字幕。</small>
+      <a class="link" href="assets/walk.mp4" download>下载视频 · MP4</a>
+    </div>
+  </section>
   <section id="performance" class="band">
     <div class="wrap block pair">
       <div>
@@ -154,6 +166,21 @@ Get-Content .\Vestige-v0.1.0-preview.10-win-x64.zip.sha256</pre><button id="copy
       <li>打开照片文件夹，选中两张按 C 比较。按 F1 查看离线手册，或阅读在线 <a href="https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md">使用手册 <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>。</li>
     </ol>
   </section>
+  <section class="band" id="showcase">
+    <div class="wrap block">
+      <h2>用 Vestige 做的照片</h2>
+      <p>首辑 · 项目演示，使用公开授权照片制作，非用户投稿。</p>
+      <div class="prints">
+        <figure><img src="assets/print.webp" loading="lazy" alt="米白纸框内的金色山脊"><figcaption>暮光 · 调色后装裱</figcaption></figure>
+        <figure><img src="assets/cabin.webp" loading="lazy" alt="湖面映出的木屋与群山"><figcaption>镜湖 · 色温 −8</figcaption></figure>
+        <figure><img src="assets/forest.webp" loading="lazy" alt="云雾中的松林"><figcaption>雾林 · 阴影 +10</figcaption></figure>
+      </div>
+      <p>想展示你的作品？仅提交已去除隐私信息的成片预览。GitHub 投稿公开，人工审核后才会入选。</p>
+      <a class="link" id="submit-photo" href="https://github.com/moye12325/Vestige/issues/new?template=showcase.yml">公开投稿</a> ·
+      <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/showcase.md">授权与撤下</a> ·
+      <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/设计草图/素材说明.md">样片来源</a>
+    </div>
+  </section>
   <section id="faq" class="wrap block pair">
     <h2>常见问题</h2>
     <div>
@@ -197,6 +224,7 @@ Get-Content .\Vestige-v0.1.0-preview.10-win-x64.zip.sha256</pre><button id="copy
     <img alt="" width="1440" height="900">
     <div class="transport">
       <span>Preview.9 · 15 秒截图演示</span>
+      <a class="link" href="#film" id="long-tour">一分钟实操</a>
       <button id="pause" data-play="播放" data-pause="暂停"></button>
     </div>
   </div>

@@ -6,13 +6,13 @@
 
 Vestige 是 Windows 上的开源摄影工作台。把照片复制到电脑，用键盘选片、放大比焦，再把选中的一张调色、装裱，另存为新文件。全程可以离线，不需要账号。
 
-**[下载 Windows x64 便携版](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip)**　·　[产品官网](https://moye12325.github.io/Vestige/)　·　[15 秒演示](site/demo.gif)　·　[使用手册](docs/使用手册.md)
+**[下载 Windows x64 便携版](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.10/Vestige-v0.1.0-preview.10-win-x64.zip)**　·　[产品官网](https://moye12325.github.io/Vestige/)　·　[15 秒演示](site/demo.gif)　·　[使用手册](docs/使用手册.md)
 
 [![Vestige 审片网格，六张风光样片，左上第一张为当前焦点](site/assets/review.webp)](site/assets/review.webp)
 
 ## 第一次选片，先试两张 JPEG
 
-下载版为简体中文。开发版新增「文件 → Language / 语言」和[英文离线帮助](docs/guide.en.md)，重启后切换，尚未发布。
+应用支持简体中文与 English，首次跟随系统显示语言。可在「文件 → Language / 语言」随时切换并重启生效，按 `F1` 打开对应语言的离线手册（[英文离线帮助](docs/guide.en.md)）。
 
 1. **打开。** Windows 10 / 11 x64 上完整解压 ZIP，运行 `Vestige.exe`。按 `Ctrl + O` 打开照片文件夹。照片还在卡上？用「文件 → 读卡器导入…」复制，核对结果后再退卡。
 2. **比焦。** 单击勾选两张，按 `C` 并排看，`1` 看原大，`S` 切换同步缩放。按 `Esc` 回到网格。取消勾选后，用方向键移动，按 `P` 保留、`X` 标记淘汰、`U` 恢复待定。
@@ -24,7 +24,7 @@ Vestige 是 Windows 上的开源摄影工作台。把照片复制到电脑，用
 
 ## 下载前须知
 
-预发布 [v0.1.0-preview.9](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9) · [SHA-256 校验文件](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip.sha256) · [发行说明](docs/releases/v0.1.0-preview.9.md)
+预发布 [v0.1.0-preview.10](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.10) · [SHA-256 校验文件](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.10/Vestige-v0.1.0-preview.10-win-x64.zip.sha256) · [发行说明](docs/releases/v0.1.0-preview.10.md)
 
 - **机型。** 默认先看普通图片，按目录开启「审查 RAW」。只想调某张 JPEG 的同名原片？用「处理 → 调色 RAW 原片…」。识别扩展名不代表所有压缩模式都能解码，可[查询机型](https://moye12325.github.io/Vestige/#cameras)或查看[实拍记录](docs/验收/真实RAW验收矩阵.md)。
 - **输出。** 默认 PNG，RAW 调色可输出每通道 16 位 sRGB；分享可选体积更小的 8 位 JPEG。调色、RAW 显影、装裱和签名仍属实验功能。请保留原片备份。
@@ -36,8 +36,8 @@ Vestige 是 Windows 上的开源摄影工作台。把照片复制到电脑，用
 将 ZIP 和校验文件放在同一文件夹。在该目录打开 PowerShell，比较两行中的 SHA-256。不同就不要运行。包内已带运行库，请勿单独移动 EXE。
 
 ```powershell
-Get-FileHash .\Vestige-v0.1.0-preview.9-win-x64.zip -Algorithm SHA256
-Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256
+Get-FileHash .\Vestige-v0.1.0-preview.10-win-x64.zip -Algorithm SHA256
+Get-Content .\Vestige-v0.1.0-preview.10-win-x64.zip.sha256
 ```
 
 </details>
@@ -58,4 +58,4 @@ python -X utf8 tools/check-release-docs.py
 
 Vestige 源码采用 [MIT](LICENSE)。LibRaw 按 CDDL 1.0 分发；依赖、许可和对应源码见[第三方声明](THIRD-PARTY-NOTICES.md)。
 
-文档更新：2026-12-29。当前预览版：[v0.1.0-preview.9](docs/releases/v0.1.0-preview.9.md)。
+文档更新：2026-12-29。当前预览版：[v0.1.0-preview.10](docs/releases/v0.1.0-preview.10.md)。

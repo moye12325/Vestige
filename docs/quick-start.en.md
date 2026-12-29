@@ -2,9 +2,9 @@
 
 [English overview](../README.en.md) · [简体中文手册](使用手册.md) · [Watch the 15-second tour](../site/demo.gif)
 
-This walkthrough follows the **Simplified Chinese interface** in the Windows x64 preview [v0.1.0-preview.9](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.9). Start with copies of a few JPEGs. You can finish this exercise without a card reader, a RAW file or an internet connection after download.
+This walkthrough covers the Windows x64 preview [v0.1.0-preview.10](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.10). Start with copies of a few JPEGs. You can finish this exercise without a card reader, a RAW file or an internet connection after download.
 
-**Building from source?** The development build adds English menus and [offline help](guide.en.md). Under **File (文件) → Language / 语言**, choose **English** and restart. This does not change existing file or folder names. The screenshot below is from development, not the Preview.9 ZIP.
+**English interface included:** Preview.10 includes English menus and [offline help](guide.en.md) (following Windows display language by default, or switch under **File (文件) → Language / 语言 → English** and restart). Switching language does not change existing file or folder names. Screenshots below still show earlier Chinese review captures alongside the English Develop workspace.
 
 <details>
 <summary>Preview the English Develop workspace</summary>
@@ -15,11 +15,11 @@ This walkthrough follows the **Simplified Chinese interface** in the Windows x64
 
 ## 1. Get the portable build
 
-Download the [Windows ZIP](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip) and [SHA-256 file](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.9/Vestige-v0.1.0-preview.9-win-x64.zip.sha256) to the same folder. Skip the “Source code” archives. Open PowerShell in that folder:
+Download the [Windows ZIP](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.10/Vestige-v0.1.0-preview.10-win-x64.zip) and [SHA-256 file](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.10/Vestige-v0.1.0-preview.10-win-x64.zip.sha256) to the same folder. Skip the “Source code” archives. Open PowerShell in that folder:
 
 ```powershell
-Get-FileHash .\Vestige-v0.1.0-preview.9-win-x64.zip -Algorithm SHA256
-Get-Content .\Vestige-v0.1.0-preview.9-win-x64.zip.sha256
+Get-FileHash .\Vestige-v0.1.0-preview.10-win-x64.zip -Algorithm SHA256
+Get-Content .\Vestige-v0.1.0-preview.10-win-x64.zip.sha256
 ```
 
 Compare the two 64-character hashes, ignoring case. If they differ, stop and download again. On Windows 10 or 11 x64, choose **Extract All**, then launch `Vestige.exe` from the extracted folder. Keep the bundled runtime and DLLs alongside the app.
@@ -72,4 +72,4 @@ Check only your favorite JPEG. Click **调色** (Develop). Press `Ctrl + U` for 
 
 - **No RAW thumbnails?** Check **审查 RAW**. A listed extension does not guarantee decoding. Try the matching JPEG and see the [camera test log](验收/真实RAW验收矩阵.md).
 - **Need to move to another PC?** Use **文件 → 导出完整备份…** to export a `.vbackup` of local records. Copy your photos and exports separately. **恢复完整备份…** restores records; review merge versus overwrite before confirming.
-- **Need help?** `F1` opens the offline Chinese manual and shows your build. Include the build, Windows version and reproduction steps in an [issue](https://github.com/moye12325/Vestige/issues), without private images, paths or serial numbers. See also the [release notes](releases/v0.1.0-preview.9.md) and [sample credits](设计草图/素材说明.md).
+- **Need help?** `F1` opens the offline manual in your active UI language and shows your build. Include the build, Windows version and reproduction steps in an [issue](https://github.com/moye12325/Vestige/issues), without private images, paths or serial numbers. See also the [release notes](releases/v0.1.0-preview.10.md) and [sample credits](设计草图/素材说明.md).

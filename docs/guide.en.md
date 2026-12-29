@@ -10,7 +10,7 @@ Extract the entire portable package, keep its libraries together, then run Vesti
 
 Press F1 in review, Develop or Frame for help. The title bar shows your build. Press Esc to close this guide.
 
-Language: File → Language / 语言. Choose English, 简体中文 or System default and restart Vestige. System default uses Simplified Chinese for Chinese Windows display languages and English otherwise. This preference stays on this PC. Existing output paths and file suffixes do not change. The Preview.9 download predates language selection.
+Language: File → Language / 语言. Choose English, 简体中文 or System default and restart Vestige. System default uses Simplified Chinese for Chinese Windows display languages and English otherwise. This preference stays on this PC. Existing output paths and file suffixes do not change.
 
 ## Import and open
 

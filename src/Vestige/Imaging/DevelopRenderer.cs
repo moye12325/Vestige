@@ -159,7 +159,7 @@ internal static partial class DevelopRenderer
         token.ThrowIfCancellationRequested();
         edit.Validate();
         if ((long)source.PixelWidth * source.PixelHeight > ImageThumbnails.MaxActualSizePixels)
-            throw new ArgumentException("照片超过 7200 万像素。", nameof(source));
+            throw new ArgumentException(Ui.Text("照片超过 7200 万像素。"), nameof(source));
         int fullWidth = source.PixelWidth, fullHeight = source.PixelHeight;
         var bounds = edit.Crop.PixelBounds(fullWidth, fullHeight);
         bool highDepth = source.Format == PixelFormats.Rgb48;

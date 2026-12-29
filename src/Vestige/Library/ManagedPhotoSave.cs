@@ -50,7 +50,7 @@ internal sealed class ManagedPhotoSave
     {
         string catalogSource = library.ResolveSource(inputPath);
         try { register(catalogSource, inputPath, outputPath, kind); }
-        catch (Exception error) { return $"文件已保存，但成片索引未能更新：{error.Message}"; }
+        catch (Exception error) { return Ui.Format($"文件已保存，但成片索引未能更新：{error.Message}"); }
         return null;
     }
 }

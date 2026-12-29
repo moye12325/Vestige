@@ -53,13 +53,13 @@ internal sealed class RawDevelopDecoder
         string root = Path.GetDirectoryName(source.Photo.FullPath)!;
         if (pins.PinDirectory(root) != parent) throw Changed();
         using var input = KeptRawFiles.OpenVerified(root, source);
-        var throttled = progress == null ? null : new RawProgressThrottle(() => progress("正在显影 RAW"), TimeSpan.FromMilliseconds(100));
-        progress?.Invoke("正在解码 RAW");
+        var throttled = progress == null ? null : new RawProgressThrottle(() => progress(Ui.Text("正在显影 RAW")), TimeSpan.FromMilliseconds(100));
+        progress?.Invoke(Ui.Text("正在解码 RAW"));
         var frame = await DecodeCoreAsync(0, 16, token,
             afterUnpack: () => throttled?.Report(force: true),
             onProgress: () => throttled?.Report()).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        progress?.Invoke("正在渲染并保存");
+        progress?.Invoke(Ui.Text("正在渲染并保存"));
         return use(source.Photo, frame);
     }
 
@@ -95,14 +95,14 @@ internal sealed class RawDevelopDecoder
         finally { RawImageDecoder.Worker.Release(); }
     }
 
-    private static IOException Changed() => new("RAW 源文件已变化，请重新选择。");
+    private static IOException Changed() => new(Ui.Text("RAW 源文件已变化，请重新选择。"));
 
     private static string LocalRawPath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         path = path.Replace('/', '\\');
         if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' ||
-            !RawFormats.Supports(Path.GetExtension(path))) throw new ArgumentException("请选择本地 RAW 文件。", nameof(path));
+            !RawFormats.Supports(Path.GetExtension(path))) throw new ArgumentException(Ui.Text("请选择本地 RAW 文件。"), nameof(path));
         foreach (string part in path[3..].Split('\\'))
         {
             string stem = part.Split('.')[0].TrimEnd().ToUpperInvariant();
@@ -110,10 +110,10 @@ internal sealed class RawDevelopDecoder
                 part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 stem is "CON" or "CONIN$" or "CONOUT$" or "PRN" or "AUX" or "NUL" ||
                 (stem.Length == 4 && stem[..3] is "COM" or "LPT" && "0123456789¹²³".Contains(stem[3])))
-                throw new ArgumentException("拒绝不安全的 RAW 路径。", nameof(path));
+                throw new ArgumentException(Ui.Text("拒绝不安全的 RAW 路径。"), nameof(path));
         }
         if (new DriveInfo(path).DriveType is not (DriveType.Fixed or DriveType.Removable))
-            throw new ArgumentException("请选择本地磁盘或读卡器上的 RAW 文件。", nameof(path));
+            throw new ArgumentException(Ui.Text("请选择本地磁盘或读卡器上的 RAW 文件。"), nameof(path));
         return Path.GetFullPath(path);
     }
 
@@ -132,12 +132,12 @@ internal sealed class RawDevelopDecoder
             CheckSize(raw.Sizes.RawWidth, raw.Sizes.RawHeight);
             int width = raw.Sizes.Width, height = raw.Sizes.Height;
             CheckSize(width, height);
-            if (raw.ImageParameters.RawCount != 1) throw new InvalidDataException("需要单帧 RAW 文件。");
+            if (raw.ImageParameters.RawCount != 1) throw new InvalidDataException(Ui.Text("需要单帧 RAW 文件。"));
             // LibRaw flip codes include mirror transforms even though the enum names only rotations.
             int orientation = (int)raw.Sizes.Flip switch
             {
                 0 => 1, 1 => 2, 2 => 4, 3 => 3, 4 => 5, 5 => 8, 6 => 6, 7 => 7,
-                _ => throw new InvalidDataException("不支持的 RAW 方向。")
+                _ => throw new InvalidDataException(Ui.Text("不支持的 RAW 方向。"))
             };
             if (orientation >= 5) (width, height) = (height, width);
             var options = raw.OutputParameters;
@@ -155,7 +155,7 @@ internal sealed class RawDevelopDecoder
                 e.Cancel = token.IsCancellationRequested;
             };
             token.ThrowIfCancellationRequested();
-            if (raw.ErrorCount != 0) throw new InvalidDataException("RAW 数据不完整。");
+            if (raw.ErrorCount != 0) throw new InvalidDataException(Ui.Text("RAW 数据不完整。"));
             // Wrapper 1.0.2.3 can ignore processing errors in GetProcessedBitmap alone.
 #pragma warning disable CS0612
             raw.DcrawProcess();
@@ -164,13 +164,13 @@ internal sealed class RawDevelopDecoder
 #pragma warning restore CS0612
             CheckSize(w, h);
             if (channels != 3 || depth != bits || raw.ErrorCount != 0)
-                throw new InvalidDataException("未能生成指定精度的 RGB 图像。");
-            var bitmap = raw.GetProcessedBitmap() ?? throw new InvalidDataException("RAW 未生成图像。");
+                throw new InvalidDataException(Ui.Text("未能生成指定精度的 RGB 图像。"));
+            var bitmap = raw.GetProcessedBitmap() ?? throw new InvalidDataException(Ui.Text("RAW 未生成图像。"));
             token.ThrowIfCancellationRequested();
             if (!options.HalfSize) (width, height) = (bitmap.PixelWidth, bitmap.PixelHeight);
             var format = bits == 8 ? PixelFormats.Rgb24 : PixelFormats.Rgb48;
             if (bitmap.Format != format || bitmap.PixelWidth != w || bitmap.PixelHeight != h)
-                throw new InvalidDataException("RAW 图像格式或尺寸异常。");
+                throw new InvalidDataException(Ui.Text("RAW 图像格式或尺寸异常。"));
             var other = raw.Other;
             var stamp = other.Timestamp;
             var capture = new CaptureMetadata(CaptureMetadata.Clean(raw.ImageParameters.Make),
@@ -184,18 +184,18 @@ internal sealed class RawDevelopDecoder
         }
         catch (Exception ex) when (token.IsCancellationRequested && ex is not OperationCanceledException)
         {
-            throw new OperationCanceledException("已取消 RAW 解码。", ex, token);
+            throw new OperationCanceledException(Ui.Text("已取消 RAW 解码。"), ex, token);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException)
         {
-            throw new InvalidDataException("RAW 无法解码。", ex);
+            throw new InvalidDataException(Ui.Text("RAW 无法解码。"), ex);
         }
     }
 
     private static void CheckSize(int width, int height)
     {
         if (width <= 0 || height <= 0 || (long)width * height > ImageThumbnails.MaxActualSizePixels)
-            throw new InvalidDataException("RAW 图像尺寸无效或超过 7200 万像素。");
+            throw new InvalidDataException(Ui.Text("RAW 图像尺寸无效或超过 7200 万像素。"));
     }
 
     private static BitmapSource Detach(BitmapSource bitmap, int maxEdge, CancellationToken token)
@@ -211,7 +211,7 @@ internal sealed class RawDevelopDecoder
             if (format == PixelFormats.Rgb48) return Reduce48(bitmap, targetW, targetH, token);
             bitmap = new TransformedBitmap(bitmap, new ScaleTransform((double)targetW / w, (double)targetH / h));
             if (bitmap.Format != format || bitmap.PixelWidth != targetW || bitmap.PixelHeight != targetH)
-                throw new InvalidDataException("缩放未保留 RAW 输出格式或尺寸。");
+                throw new InvalidDataException(Ui.Text("缩放未保留 RAW 输出格式或尺寸。"));
         }
         // Block copies into a WPF-owned buffer avoid a second full-size managed pixel array.
         var copy = new WriteableBitmap(bitmap.PixelWidth, bitmap.PixelHeight, 96, 96, format, null);

@@ -15,15 +15,15 @@ internal static partial class SignatureArt
     public static void SaveVector(string path, SignatureRecipe recipe)
     {
         if (!string.Equals(Path.GetExtension(path), ".svg", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("请将矢量签名保存为 .svg 文件。");
+            throw new InvalidDataException(Ui.Text("请将矢量签名保存为 .svg 文件。"));
         FrameMark.WriteNew(path, EncodeVector(VectorOutline(recipe)));
     }
 
     public static void SaveBundle(string path, SignatureRecipe recipe)
     {
         if (!string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("请将三色签名包保存为 .zip 文件。");
-        if (File.Exists(path)) throw new IOException("文件已存在，请使用新名称。");
+            throw new InvalidDataException(Ui.Text("请将三色签名包保存为 .zip 文件。"));
+        if (File.Exists(path)) throw new IOException(Ui.Text("文件已存在，请使用新名称。"));
         var mark = Create(recipe.Name, recipe.Kind, recipe.Variant, recipe.Weight);
         var pixels = new byte[checked(mark.PixelWidth * mark.PixelHeight * 4)];
         mark.CopyPixels(pixels, mark.PixelWidth * 4, 0);
@@ -75,14 +75,14 @@ internal static partial class SignatureArt
                 foreach (var child in group.Children) Add(child, transform);
                 return;
             }
-            if (part is not GeometryDrawing shape) throw new NotSupportedException("无法导出这款签名。");
+            if (part is not GeometryDrawing shape) throw new NotSupportedException(Ui.Text("无法导出这款签名。"));
             if (shape.Brush is not null) Outline(shape.Geometry, shape.Brush, transform);
             if (shape.Pen is { } pen) Outline(shape.Geometry.GetWidenedPathGeometry(pen, .01, ToleranceType.Absolute), pen.Brush, transform);
         }
 
         void Outline(Geometry geometry, Brush brush, Matrix transform)
         {
-            if (brush is not SolidColorBrush { Color: { A: 255 } ink }) throw new NotSupportedException("无法转换签名墨色。");
+            if (brush is not SolidColorBrush { Color: { A: 255 } ink }) throw new NotSupportedException(Ui.Text("无法转换签名墨色。"));
             var shaped = new GeometryGroup { FillRule = PathGeometry.CreateFromGeometry(geometry).FillRule,
                 Transform = new MatrixTransform(transform), Children = { geometry } };
             var outline = shaped.GetFlattenedPathGeometry(.1, ToleranceType.Absolute);
@@ -96,7 +96,7 @@ internal static partial class SignatureArt
                     if (segment is LineSegment line) PointAt('L', line.Point);
                     else if (segment is PolyLineSegment lines)
                         foreach (var point in lines.Points) PointAt('L', point);
-                    else throw new NotSupportedException("无法转换签名轮廓。");
+                    else throw new NotSupportedException(Ui.Text("无法转换签名轮廓。"));
                 }
                 data.Append('Z');
             }

@@ -13,7 +13,9 @@
   <ItemGroup>
     <PackageReference Include="HurlbertVisionLab.LibRawWrapper" Version="1.0.2.3" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <EmbeddedResource Include="Localization/English.json" LogicalName="Vestige.English.json" />
     <EmbeddedResource Include="../../docs/使用手册.md" LogicalName="Vestige.UserGuide.md" />
+    <EmbeddedResource Include="../../docs/guide.en.md" WithCulture="false" LogicalName="Vestige.UserGuide.en.md" />
     <Resource Include="Assets/Vestige.ico" />
     <Resource Include="Assets/Vestige.png" />
     <InternalsVisibleTo Include="Vestige.Tests" />

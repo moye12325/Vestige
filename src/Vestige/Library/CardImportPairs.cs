@@ -32,7 +32,7 @@ internal sealed partial class CardImportPlan
                     !stem.Equals(Path.GetFileNameWithoutExtension(other.Name), StringComparison.OrdinalIgnoreCase)) continue;
                 string relative = Path.GetRelativePath(plan.Destination, other.FullName);
                 if (!input.TryGetValue(relative, out var expected))
-                    throw new CardImportConflict($"目标有源清单以外的同主名照片，可能造成错误配对。请选择独立目录。{relative}");
+                    throw new CardImportConflict(Ui.Format($"目标有源清单以外的同主名照片，可能造成错误配对。请选择独立目录。{relative}"));
                 var current = Snapshot(plan.Destination, other.FullName);
                 // Windows enumeration preserves the on-disk case. The path used to open it may differ.
                 if (checkedFiles.TryGetValue(relative, out var previous) && current.Id == previous.Id &&
@@ -40,11 +40,11 @@ internal sealed partial class CardImportPlan
                     current.Photo.ModifiedTicks == previous.Photo.ModifiedTicks) continue;
                 // A retry can encounter an existing half before its normal turn in the sorted list.
                 if (!allowVerification || current.Id == expected.Id)
-                    throw new CardImportConflict($"同组文件已改变或尚未核对，请重新核对。{relative}");
+                    throw new CardImportConflict(Ui.Format($"同组文件已改变或尚未核对，请重新核对。{relative}"));
                 using var source = OpenVerified(plan.Root, expected);
                 using var destination = OpenVerified(plan.Destination, current);
                 if (!CardImportTransfer.Compare(source, destination, false, _ => { }, token))
-                    throw new CardImportConflict($"同组文件与源卡内容不同，不混合两次拍摄。{relative}");
+                    throw new CardImportConflict(Ui.Format($"同组文件与源卡内容不同，不混合两次拍摄。{relative}"));
                 Remember(current);
             }
         }

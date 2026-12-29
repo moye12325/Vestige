@@ -51,7 +51,7 @@ internal sealed class KeptRawFiles : IDisposable
         try
         {
             if (ReadSource(handle, root, path) != expected)
-                throw new IOException($"文件身份已变化，请重新扫描 {path}");
+                throw new IOException(Ui.Format($"文件身份已变化，请重新扫描 {path}"));
             return new FileStream(handle, FileAccess.Read);
         }
         catch
@@ -78,7 +78,7 @@ internal sealed class KeptRawFiles : IDisposable
                 {
                     if (bytes <= length) progress(bytes);
                 }, token))
-                throw new IOException("临时副本回读核对失败，未发布。");
+                throw new IOException(Ui.Text("临时副本回读核对失败，未发布。"));
             recheck();
             token.ThrowIfCancellationRequested();
             DeleteOnClose(handle, staging, false);
@@ -94,7 +94,7 @@ internal sealed class KeptRawFiles : IDisposable
     private static void DeleteOnClose(SafeFileHandle handle, string staging, bool delete)
     {
         if (!SetFileInformationByHandle(handle, 4 /* FileDispositionInfo */, [delete ? (byte)1 : (byte)0], 1))
-            throw new IOException($"无法设置临时文件清理状态，请检查 {staging}", Error(staging));
+            throw new IOException(Ui.Format($"无法设置临时文件清理状态，请检查 {staging}"), Error(staging));
     }
 
     // FILE_RENAME_INFO with ReplaceIfExists = false and an absolute name. Same-directory rename only.
@@ -126,7 +126,7 @@ internal sealed class KeptRawFiles : IDisposable
         if (!GetFileInformationByHandle(handle, out var info)) throw Error(path);
         if ((info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Device)) != 0 ||
             info.Attributes.HasFlag(FileAttributes.Directory) != directory)
-            throw new IOException($"拒绝重解析点或非普通路径 {path}");
+            throw new IOException(Ui.Format($"拒绝重解析点或非普通路径 {path}"));
         return info;
     }
 

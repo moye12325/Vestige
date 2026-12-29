@@ -31,7 +31,7 @@ internal sealed class VestigeDataLock : IDisposable
         }
 
         if (!gate.Wait(timeout))
-            throw new IOException("Vestige 数据正在被另一个窗口或进程使用，请稍后重试。");
+            throw new IOException(Ui.Text("Vestige 数据正在被另一个窗口或进程使用，请稍后重试。"));
         try
         {
             string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32];
@@ -39,7 +39,7 @@ internal sealed class VestigeDataLock : IDisposable
             try
             {
                 if (!mutex.WaitOne(timeout))
-                    throw new IOException("Vestige 数据正在被另一个窗口或进程使用，请稍后重试。");
+                    throw new IOException(Ui.Text("Vestige 数据正在被另一个窗口或进程使用，请稍后重试。"));
             }
             catch (AbandonedMutexException)
             {

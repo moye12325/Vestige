@@ -48,7 +48,7 @@ public partial class DevelopWindow
         detailRequest = null;
         BeforeDetail.Source = DetailImage.Source = null;
         BeforeFastDetail.Visibility = FastDetail.Visibility = Visibility.Visible;
-        if (detailZoom > 0) DetailLabel.Text = "正在加载原尺寸细节…";
+        if (detailZoom > 0) DetailLabel.Text = Ui.Text("正在加载原尺寸细节…");
     }
 
     // Keep the quick proof and its histogram independent. Only this optional inspection
@@ -96,7 +96,7 @@ public partial class DevelopWindow
             if (token.IsCancellationRequested) return;
             if (result.After.PixelWidth != expected.Width || result.After.PixelHeight != expected.Height ||
                 result.Before.PixelWidth != expected.Width || result.Before.PixelHeight != expected.Height)
-                throw new InvalidDataException("解码尺寸与预览不一致。");
+                throw new InvalidDataException(Ui.Text("解码尺寸与预览不一致。"));
             BeforeDetail.Source = result.Before;
             DetailImage.Source = result.After;
             BeforeFastDetail.Visibility = FastDetail.Visibility = Visibility.Hidden;
@@ -107,7 +107,7 @@ public partial class DevelopWindow
         {
             if (token.IsCancellationRequested) return;
             FitDetail();
-            Status.Text = $"无法载入原尺寸细节，已恢复适屏。{UserError.Format(ex)}";
+            Status.Text = Ui.Format($"无法载入原尺寸细节，已恢复适屏。{UserError.Format(ex)}");
         }
         finally { if (detailRequest == request) detailRequest = null; }
     }
@@ -143,7 +143,7 @@ public partial class DevelopWindow
         var sampling = detailZoom >= 1 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality;
         RenderOptions.SetBitmapScalingMode(DetailImage, sampling);
         RenderOptions.SetBitmapScalingMode(BeforeDetail, sampling);
-        DetailLabel.Text = DetailImage.Source == null ? "正在加载原尺寸细节…" : $"{detailZoom:P0}  ·  拖动平移  ·  Z 适屏";
+        DetailLabel.Text = DetailImage.Source == null ? Ui.Text("正在加载原尺寸细节…") : Ui.Format($"{detailZoom:P0}  ·  拖动平移  ·  Z 适屏");
         var map = FitBounds(NavigatorMap);
         if (map.IsEmpty) return;
         Canvas.SetLeft(NavigatorRect, map.Left + offset.X / size.Width * map.Width);

@@ -41,7 +41,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
     private static async Task<(string Digest, RawDevelopDecoder? Raw)> IdentifyAsync(PhotoFile file, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!PhotoSelection.CanDevelop(file)) throw new InvalidDataException("调色仅支持 JPEG 和可解码的 RAW。");
+        if (!PhotoSelection.CanDevelop(file)) throw new InvalidDataException(Ui.Text("调色仅支持 JPEG 和可解码的 RAW。"));
         if (RawFormats.Supports(Path.GetExtension(file.FullPath)))
         {
             var raw = await RawDevelopDecoder.SelectAsync(file, token);
@@ -55,7 +55,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
     {
         var (digest, _) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
-        if (expectedKey != null && key != expectedKey) throw new IOException("照片内容已改变，请重新打开。");
+        if (expectedKey != null && key != expectedKey) throw new IOException(Ui.Text("照片内容已改变，请重新打开。"));
         var entry = archive.Load(key, file.FullPath, digest);
         var session = new DevelopSession();
         if (entry != null) session.Restore(entry.State);
@@ -74,7 +74,7 @@ internal sealed class DevelopBatch(DevelopArchive archive)
     {
         var (digest, raw) = await IdentifyAsync(file, token);
         string key = DevelopArchive.Key(file.FullPath, digest);
-        if (expectedKey != null && key != expectedKey) throw new IOException("照片内容已改变，请重新打开。");
+        if (expectedKey != null && key != expectedKey) throw new IOException(Ui.Text("照片内容已改变，请重新打开。"));
         var edit = frozenSettings ?? archive.Load(key, file.FullPath, digest)?.State.Current ?? new DevelopSettings();
         async Task<string> Write(string path, CancellationToken cancellation)
         {

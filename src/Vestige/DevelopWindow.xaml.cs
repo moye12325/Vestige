@@ -82,7 +82,7 @@ public partial class DevelopWindow : Window
         {
             if (RawFormats.Supports(Path.GetExtension(file.FullPath)))
             {
-                Status.Text = "正在解码单张 RAW，关闭窗口可取消…";
+                Status.Text = Ui.Text("正在解码单张 RAW，关闭窗口可取消…");
                 raw = currentPhoto.Raw ??= await RawDevelopDecoder.SelectAsync(file, token);
                 var frame = await raw.DecodeAsync(1600, bitsPerChannel: 16, token: token);
                 (sourceWidth, sourceHeight) = (frame.SourceWidth, frame.SourceHeight);
@@ -92,7 +92,7 @@ public partial class DevelopWindow : Window
                     return new Proof(image, DevelopHistogram.Measure(image, token));
                 }, token);
                 if (closed) return;
-                CameraInfo.Text = "RAW    ·    16 位 sRGB    ·    相机白平衡";
+                CameraInfo.Text = Ui.Text("RAW    ·    16 位 sRGB    ·    相机白平衡");
                 rawInput = frame.Image;
                 original = edited = proof;
             }
@@ -106,7 +106,7 @@ public partial class DevelopWindow : Window
                 if (closed) return;
                 CameraInfo.Text = string.Join("   ", new[] { photo.CameraLabel(false), photo.Parameters }.Where(x => x.Length > 0));
                 if (currentPhoto.Digest != null && currentPhoto.Digest != photo.SourceDigest)
-                    throw new IOException("源照片内容已改变，无法继续套用上次的调整。");
+                    throw new IOException(Ui.Text("源照片内容已改变，无法继续套用上次的调整。"));
                 sourceDigest = currentPhoto.Digest = photo.SourceDigest;
                 (sourceWidth, sourceHeight) = (photo.Width, photo.Height);
                 original = edited = proof;
@@ -118,7 +118,7 @@ public partial class DevelopWindow : Window
             if (session.Current != new DevelopSettings()) { RequestPreview(); return; }
             Display();
             UpdateButtons();
-            Status.Text = raw == null ? "另存配方可将调整应用到其他照片。" : "RAW · 相机白平衡 · 16 位 sRGB 输入和 PNG 输出，保留原片。";
+            Status.Text = raw == null ? Ui.Text("另存配方可将调整应用到其他照片。") : Ui.Text("RAW · 相机白平衡 · 16 位 sRGB 输入和 PNG 输出，保留原片。");
         }
         catch (Exception ex) { if (!closed) Status.Text = UserError.Format(ex); }
         finally
@@ -150,10 +150,10 @@ public partial class DevelopWindow : Window
         FrameSaved.ToolTip = SavedPath;
         bool stale = SavedPath != null && session.Current != currentPhoto.ExportedSettings;
         FrameSaved.Content = currentPhoto.FromBatch
-            ? (stale ? "装裱上次批量副本" : "装裱批量副本")
-            : (stale ? "装裱上次副本" : "直接去装裱");
+            ? (stale ? Ui.Text("装裱上次批量副本") : Ui.Text("装裱批量副本"))
+            : (stale ? Ui.Text("装裱上次副本") : Ui.Text("直接去装裱"));
         if (SavedPath != null)
-            SaveStatus.Text = (stale ? "当前修改尚未导出 · 上次副本：" : "") + single.SavedMessage;
+            SaveStatus.Text = (stale ? Ui.Text("当前修改尚未导出 · 上次副本：") : "") + single.SavedMessage;
         ChooseFolder.IsEnabled = JpegOutput.IsEnabled = !single.Running;
         ExportButton.IsEnabled = !single.Running && CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
     }
@@ -443,7 +443,7 @@ public partial class DevelopWindow : Window
         SyncBand(edit);
         FinishTools.IsEnabled = SelectedLayer == null;
         FinishTools.Opacity = SelectedLayer == null ? 1 : .5;
-        FinishTools.ToolTip = SelectedLayer == null ? null : "切换至全局调整后可用";
+        FinishTools.ToolTip = SelectedLayer == null ? null : Ui.Text("切换至全局调整后可用");
         var finish = session.Current.Finish;
         PresenceTools.IsEnabled = FinishTools.IsEnabled;
         PresenceTools.Opacity = FinishTools.Opacity;
@@ -483,7 +483,7 @@ public partial class DevelopWindow : Window
         Compare.IsChecked = false;
         RefreshLabels();
         UpdateButtons();
-        Status.Text = "正在更新预览…";
+        Status.Text = Ui.Text("正在更新预览…");
         try
         {
             await Task.Delay(45, token);
@@ -558,8 +558,8 @@ public partial class DevelopWindow : Window
         var hist = proof.Histogram;
         double total = (double)proof.Image.PixelWidth * proof.Image.PixelHeight;
         string Percent(int count) => count == 0 ? "0%" : count / total < .0001 ? "<0.01%" : $"{100 * count / total:0.##}%";
-        BlackPixels.Text = $"纯黑 {Percent(hist.BlackCount)}";
-        WhitePixels.Text = $"纯白 {Percent(hist.WhiteCount)}";
+        BlackPixels.Text = Ui.Format($"纯黑 {Percent(hist.BlackCount)}");
+        WhitePixels.Text = Ui.Format($"纯白 {Percent(hist.WhiteCount)}");
         double peak = Math.Max(1, Math.Max(hist.Red.Max(), Math.Max(hist.Green.Max(), hist.Blue.Max())));
         PointCollection Curve(int[] channel)
         {
@@ -633,7 +633,7 @@ public partial class DevelopWindow : Window
         e.Handled = true;
     }
 
-    private const string RecipeFilter = "Vestige 调色配方|*.vestige-edit";
+    private static string RecipeFilter => Ui.Text("Vestige 调色配方|*.vestige-edit");
     private void OnLoadRecipe(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = RecipeFilter, AddToRecent = false };
@@ -644,11 +644,11 @@ public partial class DevelopWindow : Window
 
     private void OnSaveRecipe(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Filter = RecipeFilter, FileName = "调色配方", DefaultExt = ".vestige-edit",
+        var dialog = new SaveFileDialog { Filter = RecipeFilter, FileName = Ui.Text("调色配方"), DefaultExt = ".vestige-edit",
             AddToRecent = false, OverwritePrompt = false };
         if (dialog.ShowDialog(this) != true) return;
-        try { DevelopRecipe.SaveNew(dialog.FileName, session.Current); Status.Text = "已保存调色配方。"; }
-        catch (IOException) when (File.Exists(dialog.FileName)) { Status.Text = "配方文件已存在，请使用新名称。"; }
+        try { DevelopRecipe.SaveNew(dialog.FileName, session.Current); Status.Text = Ui.Text("已保存调色配方。"); }
+        catch (IOException) when (File.Exists(dialog.FileName)) { Status.Text = Ui.Text("配方文件已存在，请使用新名称。"); }
         catch (Exception ex) { Status.Text = UserError.Format(ex); }
     }
 
@@ -662,7 +662,7 @@ public partial class DevelopWindow : Window
         PhotoFile input;
         try
         {
-            if (!FramePhoto.Supports(info.FullName)) throw new IOException("仅支持 JPG、JPEG 和 PNG 成片。");
+            if (!FramePhoto.Supports(info.FullName)) throw new IOException(Ui.Text("仅支持 JPG、JPEG 和 PNG 成片。"));
             using var stream = File.OpenRead(info.FullName);
             input = new(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
             FramePhoto.Verify(input);
@@ -672,7 +672,7 @@ public partial class DevelopWindow : Window
             currentPhoto.ExportedSettings = null;
             var feedback = currentPhoto.Save;
             feedback.File = null;
-            feedback.Message = $"无法装裱，请检查成片或重新保存 · {ex.Message}";
+            feedback.Message = Ui.Format($"无法装裱，请检查成片或重新保存 · {ex.Message}");
             feedback.Tooltip = $"{info.FullName}\n{feedback.Message}";
             single.Show(feedback);
             UpdateButtons();
@@ -702,7 +702,7 @@ public partial class DevelopWindow : Window
         if (single.WaitBeforeClose()) { e.Cancel = true; return; }
         FinishGesture();
         if (!FlushArchive())
-            e.Cancel = MessageBox.Show(this, ArchiveStatus.ToolTip + "\n关闭会丢失未保存的修改。仍要关闭吗？",
-                "未能保存调色历史", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
+            e.Cancel = MessageBox.Show(this, ArchiveStatus.ToolTip + Ui.Text("\n关闭会丢失未保存的修改。仍要关闭吗？"),
+                Ui.Text("未能保存调色历史"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
     }
 }

@@ -138,7 +138,7 @@ internal static class FrameRenderer
             bool TooWide() => text.Width + Math.Max(0, text.OverhangTrailing) > width;
             if (previousSize > 0 && TooWide()) text.SetFontSize(Math.Max(1, previousSize * unit * typeScale));
             if (TooWide() || value.Contains('\n') || value.Contains('\r'))
-                throw new InvalidDataException("文字超出画面宽度，请缩短文字或关闭部分字段。");
+                throw new InvalidDataException(Ui.Text("文字超出画面宽度，请缩短文字或关闭部分字段。"));
             return text;
         }
         void Row(FormattedText left, FormattedText? right = null)
@@ -493,7 +493,7 @@ internal static class FrameRenderer
         };
         int n = Math.Max((width + x - 1) / x, (height + y - 1) / y);
         if ((long)n * x * n * y > 150_000_000 || n * Math.Max(x, y) > 65535)
-            throw new InvalidDataException("扩展后的画布过大，请缩小边宽或更改输出画幅。");
+            throw new InvalidDataException(Ui.Text("扩展后的画布过大，请缩小边宽或更改输出画幅。"));
         return (x * n, y * n);
     }
 }

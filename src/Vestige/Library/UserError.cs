@@ -12,25 +12,25 @@ internal static partial class UserError
     {
         if (error is FileNotFoundException fileNotFound)
         {
-            if (LooksChinese(fileNotFound.Message))
+            if (!Ui.IsEnglish && LooksChinese(fileNotFound.Message))
                 return Clean(fileNotFound.Message);
             string target = string.IsNullOrWhiteSpace(fileNotFound.FileName)
                 ? ""
-                : $"（{Path.GetFileName(fileNotFound.FileName)}）";
-            return $"找不到指定文件{target}，文件可能已被移动、重命名或删除。";
+                : Ui.IsEnglish ? $" ({Path.GetFileName(fileNotFound.FileName)})" : $"（{Path.GetFileName(fileNotFound.FileName)}）";
+            return Ui.Format($"找不到指定文件{target}，文件可能已被移动、重命名或删除。");
         }
         if (error is DirectoryNotFoundException dirNotFound)
-            return LooksChinese(dirNotFound.Message)
+            return !Ui.IsEnglish && LooksChinese(dirNotFound.Message)
                 ? Clean(dirNotFound.Message)
-                : "找不到指定目录，请检查文件夹路径是否仍然存在。";
+                : Ui.Text("找不到指定目录，请检查文件夹路径是否仍然存在。");
         if (error is UnauthorizedAccessException unauthorized)
-            return LooksChinese(unauthorized.Message)
+            return !Ui.IsEnglish && LooksChinese(unauthorized.Message)
                 ? Clean(unauthorized.Message)
-                : "没有访问该文件或目录的权限，请检查权限设置或是否被其他程序占用。";
+                : Ui.Text("没有访问该文件或目录的权限，请检查权限设置或是否被其他程序占用。");
         if (error is PathTooLongException pathTooLong)
-            return LooksChinese(pathTooLong.Message)
+            return !Ui.IsEnglish && LooksChinese(pathTooLong.Message)
                 ? Clean(pathTooLong.Message)
-                : "文件路径过长，请将照片放到更浅的目录后重试。";
+                : Ui.Text("文件路径过长，请将照片放到更浅的目录后重试。");
         if (error is ArgumentException arg)
             return Clean(arg.Message);
 
@@ -40,9 +40,9 @@ internal static partial class UserError
     private static string Clean(string? message)
     {
         if (string.IsNullOrWhiteSpace(message))
-            return "操作未能完成，请重试。";
+            return Ui.Text("操作未能完成，请重试。");
         string cleaned = ParameterSuffix().Replace(message.Trim(), "").Trim();
-        return cleaned.Length == 0 ? "操作未能完成，请重试。" : cleaned;
+        return cleaned.Length == 0 ? Ui.Text("操作未能完成，请重试。") : cleaned;
     }
 
     private static bool LooksChinese(string? text) =>

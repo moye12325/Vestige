@@ -142,7 +142,7 @@ public partial class DevelopWindow
         PhotoLabel.Text = file.RelativePath;
         PhotoLabel.ToolTip = file.FullPath;
         Display();
-        Status.Text = "正在准备预览…";
+        Status.Text = Ui.Text("正在准备预览…");
         RefreshFilmstrip();
         await LoadPhotoAsync();
     }
@@ -163,8 +163,8 @@ public partial class DevelopWindow
             currentPhoto.FromBatch = output != null;
             var feedback = currentPhoto.Save;
             feedback.File = output?.File;
-            feedback.Message = output == null ? "本次批量未导出当前照片。" :
-                $"批量已保存 {Dimensions(output.Settings.Crop)}  {output.File.Name}" +
+            feedback.Message = output == null ? Ui.Text("本次批量未导出当前照片。") :
+                Ui.Format($"批量已保存 {Dimensions(output.Settings.Crop)}  {output.File.Name}") +
                 (output.Warning == null ? "" : "；" + output.Warning);
             feedback.Tooltip = output?.File.FullName ?? feedback.Message;
             single.Show(feedback);
@@ -172,7 +172,7 @@ public partial class DevelopWindow
         }
         // Force a fresh read of the updated history when returning to any synced photo.
         foreach (var target in dialog.Synced) visited.Remove(target);
-        if (dialog.Synced.Count > 0) Status.Text = $"已同步 {dialog.Synced.Count} 张，切换到目标照片后可单独撤销。";
+        if (dialog.Synced.Count > 0) Status.Text = Ui.Format($"已同步 {dialog.Synced.Count} 张，切换到目标照片后可单独撤销。");
     }
 
     private void OnCopyDevelop(object sender, RoutedEventArgs e)
@@ -180,7 +180,7 @@ public partial class DevelopWindow
         FinishGesture();
         copiedSettings = session.Current with { Crop = new(), Layers = DevelopLayers.Empty };
         UpdateFilmControls();
-        Status.Text = "已复制全局调整，切换照片后可粘贴。目标照片的裁剪和蒙版将保留。";
+        Status.Text = Ui.Text("已复制全局调整，切换照片后可粘贴。目标照片的裁剪和蒙版将保留。");
     }
 
     private void OnPasteDevelop(object sender, RoutedEventArgs e)

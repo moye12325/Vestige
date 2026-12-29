@@ -22,23 +22,23 @@ internal sealed class PhotoshopHandoff
     {
         string path = photo.FullPath;
         if (!Path.IsPathFullyQualified(path) || !RawFileAssociations.IsJpeg(Path.GetExtension(path)))
-            throw new ArgumentException("请选择一张 JPG 或 JPEG。", nameof(photo));
+            throw new ArgumentException(Ui.Text("请选择一张 JPG 或 JPEG。"), nameof(photo));
         string directory = Path.GetDirectoryName(path)!;
         using var files = new KeptRawFiles();
         files.PinDirectory(directory);
         var jpg = KeptRawFiles.Snapshot(directory, path);
         if (jpg.Photo.Length != photo.Length || jpg.Photo.ModifiedTicks != photo.ModifiedTicks)
-            throw new IOException("当前 JPG 已变化，请重新扫描后再试。");
+            throw new IOException(Ui.Text("当前 JPG 已变化，请重新扫描后再试。"));
         try
         {
             var match = RawFileAssociations.Find(photo);
             if (match.MatchedRawPath is { } rawPath)
                 return new(jpg, KeptRawFiles.Snapshot(directory, rawPath), "");
-            return new(jpg, null, match.IsAmbiguous ? "同名 JPG 与 RAW 匹配不唯一，请整理后再试。" : "同目录未找到同名 RAW。");
+            return new(jpg, null, match.IsAmbiguous ? Ui.Text("同名 JPG 与 RAW 匹配不唯一，请整理后再试。") : Ui.Text("同目录未找到同名 RAW。"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new(jpg, null, "无法核对 RAW，请检查目录与文件权限后重试。");
+            return new(jpg, null, Ui.Text("无法核对 RAW，请检查目录与文件权限后重试。"));
         }
     }
 
@@ -54,10 +54,10 @@ internal sealed class PhotoshopHandoff
             return;
         }
         if (choice != PhotoshopChoice.Raw || raw == null)
-            throw new InvalidOperationException("请明确选择当前 JPG 或唯一匹配的 RAW。");
+            throw new InvalidOperationException(Ui.Text("请明确选择当前 JPG 或唯一匹配的 RAW。"));
         using var original = KeptRawFiles.OpenVerified(directory, raw);
         if (RawFileAssociations.Find(jpeg.Photo).MatchedRawPath != raw.Photo.FullPath)
-            throw new IOException("RAW 匹配已变化，请关闭窗口后重新核对。");
+            throw new IOException(Ui.Text("RAW 匹配已变化，请关闭窗口后重新核对。"));
         open(raw.Photo.FullPath);
     }
 }

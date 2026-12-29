@@ -11,18 +11,18 @@ internal static class FrameMark
     public static BitmapSource Load(string path)
     {
         if (!string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("请选择 PNG 签名或标识。");
+            throw new InvalidDataException(Ui.Text("请选择 PNG 签名或标识。"));
         using var stream = File.OpenRead(path);
         return Decode(stream);
     }
 
     public static BitmapSource Decode(Stream stream)
     {
-        if (stream.Length > 16 * 1024 * 1024) throw new InvalidDataException("PNG 文件不能超过 16 MB。");
+        if (stream.Length > 16 * 1024 * 1024) throw new InvalidDataException(Ui.Text("PNG 文件不能超过 16 MB。"));
         var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
         var frame = decoder.Frames[0];
         if ((long)frame.PixelWidth * frame.PixelHeight > 16_000_000)
-            throw new InvalidDataException("PNG 图片不能超过 1600 万像素。");
+            throw new InvalidDataException(Ui.Text("PNG 图片不能超过 1600 万像素。"));
         var mark = new WriteableBitmap(FrameEffects.Reduce(frame, 2048));
         mark.Freeze();
         return mark;
@@ -31,7 +31,7 @@ internal static class FrameMark
     public static void SaveNew(string path, BitmapSource mark)
     {
         if (!string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("请将签名保存为 .png 文件。");
+            throw new InvalidDataException(Ui.Text("请将签名保存为 .png 文件。"));
         WriteNew(path, Encode(mark));
     }
 
@@ -78,7 +78,7 @@ internal sealed class FramePresets(string path)
         if (!File.Exists(path)) return new(StringComparer.OrdinalIgnoreCase);
         using var stream = File.OpenRead(path);
         var entries = JsonSerializer.Deserialize<Dictionary<string, Entry>>(stream, Options)
-            ?? throw new InvalidDataException("无法读取个人预设。");
+            ?? throw new InvalidDataException(Ui.Text("无法读取个人预设。"));
         return new(entries, StringComparer.OrdinalIgnoreCase);
     }
 
@@ -94,7 +94,7 @@ internal sealed class FramePresets(string path)
             || !Enum.IsDefined(style.MarkInk) || style.MarkScale is < 50 or > 175
             || !Enum.IsDefined(style.Ratio) || style.Border is < 0 or > 25 || style.BottomBorder is < 0 or > 35 || style.Blur is < 1 or > 10
             || style.Font is null || style.Title is null || style.Signature is null)
-            throw new InvalidDataException("预设内容无效，请重新保存。");
+            throw new InvalidDataException(Ui.Text("预设内容无效，请重新保存。"));
         if (entry.Png is null) return style;
         using var stream = new MemoryStream(entry.Png);
         return style with { Mark = FrameMark.Decode(stream) };
@@ -102,7 +102,7 @@ internal sealed class FramePresets(string path)
 
     public void Save(string name, FrameStyle style)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException("请填写预设名称。");
+        if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException(Ui.Text("请填写预设名称。"));
         var entry = new Entry(style with { Number = 1 }, style.Mark is null ? null : FrameMark.Encode(style.Mark));
         Change(entries => entries[name.Trim()] = entry);
     }

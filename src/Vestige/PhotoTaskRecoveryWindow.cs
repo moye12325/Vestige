@@ -19,12 +19,12 @@ internal sealed class PhotoTaskRecoveryWindow : Window
     private readonly DevelopArchive? archive;
     private readonly ListBox tasks = new();
     private readonly ListBox results = new() { MaxHeight = 110, Visibility = Visibility.Collapsed };
-    private readonly Button close = new() { Content = "稍后", MinWidth = 90, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly Button close = new() { Content = Ui.Text("稍后"), MinWidth = 90, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
     private readonly TextBlock details = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 10) };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     private readonly ProgressBar progress = new() { Height = 5, Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0) };
-    private readonly Button resume = new() { Content = "继续任务", MinWidth = 110, IsEnabled = false };
-    private readonly Button discard = new() { Content = "放弃任务", MinWidth = 110, IsEnabled = false };
+    private readonly Button resume = new() { Content = Ui.Text("继续任务"), MinWidth = 110, IsEnabled = false };
+    private readonly Button discard = new() { Content = Ui.Text("放弃任务"), MinWidth = 110, IsEnabled = false };
     private CancellationTokenSource? running;
 
     internal PhotoTaskRecoveryWindow(PhotoTaskStore store, ProcessedLibrary? library = null, DevelopArchive? archive = null)
@@ -32,7 +32,7 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         this.store = store;
         this.library = library;
         this.archive = archive;
-        Title = "恢复批量任务 · Vestige";
+        Title = Ui.Text("恢复批量任务 · Vestige");
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Vestige;component/Assets/Vestige.ico", UriKind.Absolute));
         Width = 740;
         Height = 520;
@@ -68,7 +68,7 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         results.Background = tasks.Background;
         results.Foreground = tasks.Foreground;
         results.BorderBrush = tasks.BorderBrush;
-        AutomationProperties.SetName(results, "本次恢复结果");
+        AutomationProperties.SetName(results, Ui.Text("本次恢复结果"));
         tasks.SelectionChanged += (_, _) =>
         {
             if (Selected != null)
@@ -108,7 +108,7 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var heading = new TextBlock
         {
-            Text = "批量任务恢复",
+            Text = Ui.Text("批量任务恢复"),
             FontSize = 21,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 12)
@@ -145,17 +145,17 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         tasks.ItemsSource = store.LoadPending().Select(task => new Row(task, Describe(task))).ToArray();
         if (resumeId != null) tasks.SelectedItem = tasks.Items.OfType<Row>().FirstOrDefault(r => r.Task.Id == resumeId);
         RefreshSelection();
-        if (tasks.Items.Count == 0) details.Text = "没有待恢复任务。已完成任务不会重复执行。";
+        if (tasks.Items.Count == 0) details.Text = Ui.Text("没有待恢复任务。已完成任务不会重复执行。");
     }
 
     internal static string Describe(PhotoTaskRecord task)
     {
         PhotoTaskItem? first = task.Items.FirstOrDefault(item => item.Status is "pending" or "failed") ?? task.Items.FirstOrDefault();
-        string sample = first == null ? "无照片" : Path.GetFileName(first.FullPath);
+        string sample = first == null ? Ui.Text("无照片") : Path.GetFileName(first.FullPath);
         int pending = task.Items.Count(item => item.Status is "pending" or "failed");
         string destination = string.IsNullOrWhiteSpace(task.OutputDirectory)
-            ? "同步到历史记录" : $"输出到 {Path.GetFileName(Path.TrimEndingDirectorySeparator(task.OutputDirectory))}";
-        return $"{task.Operation} · {sample} 等 {task.Items.Length} 张 · 待处理 {pending} · {destination} · {task.UpdatedAt.ToLocalTime():MM-dd HH:mm}";
+            ? Ui.Text("同步到历史记录") : Ui.Format($"输出到 {Path.GetFileName(Path.TrimEndingDirectorySeparator(task.OutputDirectory))}");
+        return Ui.Format($"{Ui.Text(task.Operation)} · {sample} 等 {task.Items.Length} 张 · 待处理 {pending} · {destination} · {task.UpdatedAt.ToLocalTime():MM-dd HH:mm}");
     }
 
     private PhotoTaskRecord? Selected => (tasks.SelectedItem as Row)?.Task;
@@ -166,14 +166,14 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         resume.IsEnabled = task != null && running == null;
         discard.IsEnabled = task != null && running == null;
         bool rebuild = task != null && DevelopExportPlan.IsLegacy(task);
-        resume.Content = rebuild ? "按当前调色重建" : "继续任务";
+        resume.Content = rebuild ? Ui.Text("按当前调色重建") : Ui.Text("继续任务");
         if (task == null) { details.Text = ""; return; }
         int succeeded = task.Items.Count(item => item.Status == "succeeded");
         int failed = task.Items.Count(item => item.Status == "failed");
         int skipped = task.Items.Count(item => item.Status == "skipped");
-        details.Text = (rebuild ? "旧任务未记录逐张配方。重建仅为未完成项记录当前调色（无历史用默认值），可能与原计划不同。已完成的成片不变，重建后需再点继续任务。" + Environment.NewLine : "") +
-            $"已完成 {succeeded} · 待处理 {task.Items.Count(item => item.Status == "pending")} · 失败 {failed} · 跳过 {skipped}" +
-            (task.OutputDirectory == null ? "" : Environment.NewLine + $"输出目录：{task.OutputDirectory}");
+        details.Text = (rebuild ? Ui.Text("旧任务未记录逐张配方。重建仅为未完成项记录当前调色（无历史用默认值），可能与原计划不同。已完成的成片不变，重建后需再点继续任务。") + Environment.NewLine : "") +
+            Ui.Format($"已完成 {succeeded} · 待处理 {task.Items.Count(item => item.Status == "pending")} · 失败 {failed} · 跳过 {skipped}") +
+            (task.OutputDirectory == null ? "" : Environment.NewLine + Ui.Format($"输出目录：{task.OutputDirectory}"));
     }
 
     private async void OnResume(object sender, RoutedEventArgs e)
@@ -181,7 +181,7 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         if (Selected is not { } task || running != null) return;
         using var request = new CancellationTokenSource();
         running = request;
-        close.Content = "取消恢复";
+        close.Content = Ui.Text("取消恢复");
         results.Visibility = Visibility.Collapsed;
         results.ItemsSource = null;
         string report;
@@ -189,7 +189,7 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         resume.IsEnabled = discard.IsEnabled = tasks.IsEnabled = false;
         progress.Visibility = Visibility.Visible;
         progress.Value = 0;
-        status.Text = "正在恢复任务…";
+        status.Text = Ui.Text("正在恢复任务…");
         try
         {
             using var updates = new DispatcherProgressCoalescer<TaskProgress>(Dispatcher, update =>
@@ -197,17 +197,17 @@ internal sealed class PhotoTaskRecoveryWindow : Window
                 if (request.IsCancellationRequested) return;
                 progress.Maximum = Math.Max(1, update.Total);
                 progress.Value = update.Completed;
-                status.Text = update.CurrentFile == null ? update.Phase :
-                    $"{update.Phase} · {update.CurrentNumber}/{update.Total} · {Path.GetFileName(update.CurrentFile)}";
+                status.Text = update.CurrentFile == null ? Ui.Text(update.Phase) :
+                    $"{Ui.Text(update.Phase)} · {update.CurrentNumber}/{update.Total} · {Path.GetFileName(update.CurrentFile)}";
             });
             if (DevelopExportPlan.IsLegacy(task))
             {
-                status.Text = "正在核对原片并记录当前调色…";
+                status.Text = Ui.Text("正在核对原片并记录当前调色…");
                 var frozen = await DevelopExportPlan.FreezeAsync(task, archive ?? DevelopArchive.Local, request.Token);
                 request.Token.ThrowIfCancellationRequested();
                 _ = DevelopExportPlan.Read(frozen);
                 store.Save(frozen);
-                report = "已按当前调色重建未完成项，尚未导出。点“继续任务”按已记录的配方导出。";
+                report = Ui.Text("已按当前调色重建未完成项，尚未导出。点“继续任务”按已记录的配方导出。");
             }
             else
             {
@@ -217,15 +217,15 @@ internal sealed class PhotoTaskRecoveryWindow : Window
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
-        { report = "任务已取消；已完成项目已保存，可稍后继续。"; }
+        { report = Ui.Text("任务已取消；已完成项目已保存，可稍后继续。"); }
         catch (Exception error)
-        { report = $"无法恢复任务：{UserError.Format(error)}"; }
+        { report = Ui.Format($"无法恢复任务：{UserError.Format(error)}"); }
         finally
         {
             running = null;
             progress.Visibility = Visibility.Collapsed;
             tasks.IsEnabled = true;
-            close.Content = "稍后";
+            close.Content = Ui.Text("稍后");
             close.IsEnabled = true;
             Reload(task.Id);
         }
@@ -243,7 +243,7 @@ internal sealed class PhotoTaskRecoveryWindow : Window
         store.Remove(task.Id);
         results.Visibility = Visibility.Collapsed;
         results.ItemsSource = null;
-        status.Text = "已放弃此任务记录；已经生成的成片不会删除。";
+        status.Text = Ui.Text("已放弃此任务记录；已经生成的成片不会删除。");
         Reload();
     }
 
@@ -258,6 +258,6 @@ internal sealed class PhotoTaskRecoveryWindow : Window
     {
         close.IsEnabled = false;
         running?.Cancel();
-        status.Text = "正在取消并保存已完成项目…";
+        status.Text = Ui.Text("正在取消并保存已完成项目…");
     }
 }

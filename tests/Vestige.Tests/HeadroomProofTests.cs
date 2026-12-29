@@ -10,7 +10,7 @@ public sealed class HeadroomProofTests
     // Same complete reset-based Auto recipe derived in ExposureProofTests.
     private static readonly DevelopSettings Auto = new(122, 22, Shadows: 15, Blacks: -14, Whites: 4,
         Saturation: 2) { Vibrance = 14 };
-    private static readonly byte[] Lamps =
+    internal static readonly byte[] Lamps =
     [
         255,0,0, 0,255,0, 0,0,255, 255,255,0, 0,255,255, 255,0,255, 255,98,16,
         0,0,253, 253,98,16, 253,248,241, 251,219,237, 235,242,253, 240,64,160,

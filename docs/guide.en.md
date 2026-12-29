@@ -4,80 +4,101 @@
 
 Extract the entire portable package, keep its libraries together, then run Vestige.exe. Start with copies of a few JPEGs. RAW processing, editing, framing and signatures are experimental.
 
-1. Press Ctrl+O and choose a folder. Double-click a photo to inspect it. Press P to keep, X to reject or U to clear a flag. These keys do not move files.
-2. Select just one JPEG. Open Develop, press Ctrl+U for a starting point, then adjust exposure. Press Y to compare.
-3. Press Ctrl+S to save a copy. Find it in the output library. To add a border, open the saved file in Frame and save another copy.
+1. If your photos are on a memory card, use File → Import from card… first. If they are already on your computer, press Ctrl+O and choose a folder.
+2. Double-click a photo to inspect it, or check two photos and press C to compare. Press P to keep, X to reject or U to clear a flag. These keys do not move files.
+3. Select one JPEG and click Develop (or Process → Develop matching RAW… for its paired RAW). Press Ctrl+U for Auto, then Z to inspect detail.
+4. Press Ctrl+S to save a copy into the output library. Click Frame now right after a single export, or open Output library / Choose another photo… in Frame to add a border and save another copy.
 
-Press F1 in review, Develop or Frame for help. The title bar shows your build. Press Esc to close this guide.
+Press F1 in review, Develop or Frame for help (or File → User guide in the main window). The title bar shows your build. Press Esc to close this guide.
 
-Language: File → Language / 语言. Choose English, 简体中文 or System default and restart Vestige. System default uses Simplified Chinese for Chinese Windows display languages and English otherwise. This preference stays on this PC. Existing output paths and file suffixes do not change.
+Language: File → Language / 语言. Choose English, 简体中文 or System default and restart Vestige. System default uses Simplified Chinese for Chinese Windows display languages and English otherwise. This preference stays on this PC and is not included in backups. Changing language does not rename existing output paths, and newly exported subfolder names (调色 / 装裱) and file suffixes (-调色 / -装裱) stay fixed. User titles, signatures and old task errors are not translated.
 
 ## Import and open
 
-For a memory card, select Import from card in File. Choose the card root to include files outside DCIM, then choose a separate folder on the computer. Check the plan and available space. Use the same locations to retry an interrupted transfer. Matching files are verified; different files with the same name are not overwritten. Check conflicts, failures and pending items before ejecting the card. Keep another backup.
+For a memory card, choose File → Import from card…. Select the card root to copy normal files outside DCIM as well (including hidden files, videos and empty subfolders), preserving relative folders. Do not choose a destination inside the source, on the same removable card volume, at a drive root or on a network path. Directory links are skipped, and paths with reserved names, case-only collisions or potential same-stem pairing conflicts are rejected. Check the space estimate, plan, conflicts, failures and pending items. Use the same locations to retry an interrupted transfer: matching files are verified by content, while different files with the same name are skipped without overwriting. Once everything is verified, click Review imported photos to open the copy on your computer, then eject the card safely. Keep another backup.
 
-Ctrl+O opens a folder including subfolders, skipping directory links. Ctrl+Shift+O starts from a file in its folder. Esc stops a scan. Review supports JPEG, PNG, BMP, the first GIF frame and the first TIFF page. RAW review is optional per folder. Open the copy on your computer, not the card.
+Press Ctrl+O to open a folder (including subfolders, skipping directory links), or Ctrl+Shift+O / Open photo to open a single file in its folder. You can also drag and drop a folder or supported image onto the main window, or pass a path on the command line. Press Esc or Cancel scan to stop scanning. Review supports JPEG, PNG, BMP, the first GIF frame and the first TIFF page. RAW review is optional per folder. Develop supports JPEG and decodable RAW; Frame accepts JPG, JPEG and PNG.
 
 ## Review and compare
 
-Use arrows to focus, Space or a click to check, Enter or double-click to inspect. In the grid, checked photos take priority over focus, even on other pages. Return to all photos to review hidden checks before acting. With nothing checked, flagging advances through the shoot. Ctrl+Z undoes flag changes from this session, not file operations. Switch back to all photos if a filter hides a flagged photo.
+The grid defaults to 2 rows × 3 columns (adjustable from 1–5 rows and 1–6 columns). Scroll the wheel to move one row at a time, and use Page Up / Page Down to step by screen (non-aligned views show an item range instead of page numbers). Use arrows to focus, Space or a click to check, or hover a card and click ✓ / × / ○ to flag that single photo without changing checks or advancing. Enter or double-click opens the single preview.
 
-Check exactly two photos and press C. Use [ and ] to choose the active side. Flags apply only to that side and do not advance. Press S for linked zoom and pan, 1 for actual pixels, F to fit and Esc to return. Wait for full detail before judging focus.
+In the grid, checked photos take priority over focus, including off-page checks. Hidden checks outside the active filter pause Develop, Frame and Photoshop handoff, and stop batch flagging if hidden photos would change; switch back to all photos or clear checks first. The footer separates off-page checks from hidden checks. With nothing checked, pressing P, X or U advances to the next unflagged shot (even when re-pressing the same flag, without rewriting or adding an undo step; holding a key does not repeat, and clicking the same button stays put). Ctrl+Z undoes session flag changes (not file operations). If a filter hides all shots, click Show all photos without losing sort, checks or undo history. Toggling Review RAW in the same folder keeps undo history when files are unchanged. Scan errors report failed subfolders and unreadable files separately.
 
-Capture time sorting uses JPEG camera time without timezone or clock correction. Files without a usable timestamp, including RAW files, come last. Reopening the folder restores path order.
+Check exactly two photos and press C to compare. Link zoom and pan (S) is enabled by default. Use [ and ] to switch the active side; flags apply only to that side and do not advance. In single preview or compare: Ctrl+wheel or + / - zooms, double-click or 1 / Ctrl+1 shows Actual size (100%), F / 0 / Ctrl+0 returns to Fit, and drag or arrow keys pan when zoomed in. In single preview at Fit, ← / →, Page Up / Page Down, Home / End and the mouse wheel step between photos. Press F11 for borderless fullscreen, H (or Tab when hidden, or hover the top edge) to toggle toolbars, and Esc to exit fullscreen first before returning to the grid. Wait for full detail before judging focus.
+
+Capture time sorting (Relative path, Oldest first, Newest first) orders JPEGs by camera timestamp and subseconds without timezone or clock correction; equal times sort by relative path. Files without a usable timestamp, including RAW files, come last. Press Esc or Cancel sort to keep the previous order. Reopening or rescanning the folder restores path order.
 
 ## Backup
 
-Use the full backup command in File to save local records to a .vbackup archive. Store it privately: records can include paths and editing history. It is not a backup of originals or exports. Copy those separately. Back up the destination before restoring. Merge keeps local conflicts; overwrite replaces local data. Read the counts and warnings before confirming. A review-only backup is not a full backup.
+Local records (flags, browsing positions, RAW folder preference, edit history, framing presets, output index and tool paths) live in %LOCALAPPDATA%\Vestige. Use File → Open data folder to inspect them. File → Export full backup… saves these records to a .vbackup archive. Store it privately: records can include paths and editing history. It does not back up originals, exports, saved .vestige-edit recipes or pending batch task files in tasks/. Copy photos separately.
 
-If a moved file matches an existing edit history by content, check the old and new paths before confirming migration. Ambiguous matches are not applied automatically.
+File → Restore full backup… previews backup date and counts before asking for Merge or Overwrite. Merge keeps existing local records and adds missing flags, positions, edit history, output index entries and presets (single-value settings keep a non-empty local value and import from backup when local is empty). Overwrite replaces local data with the backup. Vestige automatically writes a pre-restore .vbackup safety archive before applying changes and rolls back on cancellation or failure. Importing a legacy .db review backup via Restore full backup… always overwrites local review records after saving a review-before-restore-*.db copy.
+
+Edit history matches first by exact path and content digest. If a moved file uniquely matches one existing edit history by content, Vestige asks before migrating it; ambiguous or changed matches are never applied automatically. Moving folders does not automatically transfer review flags or rewrite output index paths.
 
 ## RAW originals
 
-With a JPEG selected, open the RAW command under Process. Check the proposed filename. If no unique match exists, choose the RAW file directly under File. Enabling RAW review shows JPEG and RAW separately, with independent flags. A recognized extension does not guarantee decoding. Support varies with camera, firmware and compression mode.
+Hover Develop, Process → Develop matching RAW… or Process → Open in Photoshop… to verify the full path and scanned pairing before acting. With a JPEG selected, choose Process → Develop matching RAW… to open its unique same-stem RAW in the same folder without enabling Review RAW. If no unique match exists, choose File → Choose RAW to develop… or Process → Choose another RAW…. Enabling Review RAW shows JPEG and RAW separately with independent flags, including RAW-only shots.
 
-Vestige uses camera white balance and 16-bit sRGB for RAW development. The preview and histogram use a smaller image. Export decodes again at full size. A camera JPEG may look different. Adjustments cannot recover highlights already clipped by decoding.
+Vestige recognizes ARW, CR2, CR3, NEF, NRW, RAF, ORF, RW2, PEF, DNG and other RAW extensions, but a recognized extension does not guarantee decoding. Support varies with camera, firmware and compression mode; check the online camera matrix on the website for tested samples. Only local single-frame RAW files up to 72 MP (sensor and output) are processed. Ordinary TIF/TIFF files do not auto-pair with RAW.
+
+Vestige uses camera white balance and 16-bit sRGB for RAW development. Preview and histogram use a smaller display image (up to 1600 px on the long edge); export decodes again at full size. A camera JPEG may look different, and adjustments cannot recover highlights already clipped by decoding.
 
 ## Develop
 
-Start with a JPEG or decodable RAW. Ctrl+U computes exposure, contrast, highlights, shadows, whites, blacks, vibrance and saturation from the original preview. Repeating it replaces those eight values but preserves white balance, curves, masks and crop. Undo with Ctrl+Z and redo with Ctrl+Y.
+Open Develop from a single photo to load all developable photos in the active filter into the bottom filmstrip (when 2 or more exist). Press Tab to toggle both sidebars, Shift+Tab to also toggle the filmstrip, and F6 / F7 / F8 for filmstrip, left panel (Navigator, Presets, Snapshots, History) and right panel.
 
-Use Y to compare, Z for detail and drag to pan. Drag a crop and release to apply. Use gradients or brush masks for local light and color. Switch back to global adjustments for controls that are unavailable on a layer. Save a .vestige-edit recipe to reuse adjustments on other photos.
+Press Ctrl+U for Auto: it computes exposure, contrast, highlights, shadows, whites, blacks, vibrance and saturation from the original preview (zeroing vibrance/saturation in B&W mode, and returning to global adjustments if a layer is selected). Repeating Auto recalculates those eight sliders while preserving white balance, curves, crop and masks. Four built-in presets are in the left panel (preserving crop, masks and effects), and Reset restores defaults. Undo with Ctrl+Z (up to 100 steps) and redo with Ctrl+Y.
 
-Local history is not an exported image. After further adjustments, save again with Ctrl+S. A shortcut to a previous copy opens the file already on disk, not the current preview. Check the path before framing.
+Compare before and after with Y (Side by side), Alt+Y (Stacked) or Shift+Y (Split with draggable divider; double-click divider to center), and toggle Original with \. Use Ctrl+Shift+U for Auto WB, W for the WB picker (Esc cancels), or As shot for camera WB. Press J to toggle shadow/highlight clipping overlay. Use Z, double-click, or the Navigator (Fit / 100% / 200%, Ctrl+wheel up to 800%, Esc to fit) and drag to pan.
+
+Drag the five histogram zones vertically to adjust blacks, shadows, exposure, highlights and whites (double-click resets to 0; when focused, arrows / Shift+arrows / Home adjust and reset). Double-click any slider or color wheel to reset. Basic includes Exposure (-3.00 to +3.00 EV), B&W and global Presence (Texture, Clarity, Dehaze). Tone Curve offers Parametric (the only curve mode on local layers) and Point curves (RGB / Red / Green / Blue, up to 16 knots; click to add, Shift to fine-drag, arrows to nudge, double-click / right-click / drag off / Delete / Reset channel to remove). Continue with Color mixer (HSL), Color grading wheels, Detail (Sharpen, Denoise), Manual lens corrections and global Effects (Post-crop vignette, Grain).
+
+Press R to drag a crop (free or 7 aspect ratios, Center crop, Rotate 90°, Clear crop while keeping rotation). Press K for brush, M for linear gradient, Shift+M for radial gradient, and O to show the mask overlay. Up to 16 local layers and 16,384 brush points are supported, with strength, feather, invert, visible, remove, brush radius, Paint and Esc to finish. Global-only controls are disabled while a local layer is selected. Exit Original (\), mask drawing and mask overlay before saving.
+
+History and snapshots (up to 20 per photo) save locally. Save a .vestige-edit recipe (up to 2 MiB; never overwrites an existing file) to reuse settings elsewhere. Local history is not an exported image; when edits differ from the last export, Changes not exported is shown. After saving, Frame now opens the new copy directly, while Frame last copy / Frame batch / Frame last batch open the exact last exported file on disk without reverting to an older single export. Hover to check the full path.
 
 ## Frame and sign
 
-Choose a JPG, JPEG or PNG, not a RAW file. To frame your edits, open the exported copy. Select a layout and check the border, font, title and signature at output size.
+Choose one or more JPG, JPEG or PNG files (up to 72 MP, not RAW) and open Process → Frame…, or click Frame now right after saving a PNG/JPEG in Develop (labeled Developed copy until Choose another photo… is used). With multiple files, use Previous / Next to step through and Show original to compare (saving is disabled while Show original is checked).
 
-Camera settings are read per photo. Missing details may appear as sample values and can be printed. Replace or hide them before saving. Manual overrides apply to the whole batch. Use only logos and signatures you are authorized to reproduce.
+Start from the 6 Frame samples (Classic gallery, Camera, Museum print, Cinema, 120 film rebate, Minimal float) or fine-tune any of the 12 layouts and 9 expand-only output aspect ratios (never crops; up to 150 MP or 65,535 px per side). Adjust paper/glass color, border and bottom margins (or lock equal margins), Fine inset line, corner radius (0–12%), drop shadow, glass haze or Collector's print. Six top/bottom slots support 14 content types (including title, camera details, text or PNG signature, brand mark and date), with reset/clear/keep-layout helpers (0% margin hides slots on that edge). Pick any installed font and adjust PNG ink mode (Original, Auto B&W, Vermilion) and PNG size (50–175%; PNG marks up to 16 MB / 16 MP). Save reusable personal presets locally.
 
-Enter a name to try signature styles. Use the numbered cards, arrow keys and Enter to select a style. Check contrast on both dark and light backgrounds. Transparent PNG is suitable for reuse. The signature tool also supports SVG and a three-color pack.
+Plate icons offer SLR, Rangefinder, Aperture, None or Brand logo · Match photo. Manage brand logos… supports Sony, Canon, Nikon, FUJIFILM and Leica: import a local transparent PNG (up to 4 MiB, 4096 px per side), or optionally check the authorization box to download and SHA-256-verify an official logo (network is used only when you click download or open terms; no photos or shooting data are sent). Shooting details are read per photo; missing details may print as sample values unless replaced or hidden. Manual text edits affect only the printed border, not embedded EXIF/XMP, and apply to the whole batch.
+
+Signature Studio (Create signature… in Frame): enter 1–24 characters to explore four style families (Cursive with 14 styles across 2 pages, Connected, Handwritten, Seal), Weight (60–160%), Previous set / Next set, and Light paper / Charcoal samples. Press Ctrl+G for All scripts or Ctrl+I for All seals; inside an overview sheet, use keys 1–7, Page Up / Page Down, arrows and Enter / Space to pick a style (in the main preview, Enter applies Use signature into an available signature or empty slot). Press Ctrl+P for On photo proof mode with stroke magnification, Keep draft and Swap (Ctrl+D). Save signature… exports a 2048 px transparent PNG, font-independent SVG, or a 3-color .zip pack (containing 墨黑 / 象牙白 / 朱砂 PNG + SVG files without overwriting existing files).
 
 ## Save and share
 
-Ctrl+S saves a new file. PNG is the default. Allow extra space for high bit depth files. JPEG is smaller and lossy. A 16-bit frame input must be an sRGB color PNG without transparency. Check the actual saved file before sharing, including any visible camera data, caption and embedded metadata. Share the file yourself; Vestige does not publish it.
+Press Ctrl+S (Save copy) to export a new file in the background (one active export per window; you can keep editing or switch photos, and closing waits for an active export unless cancelled). PNG is the default lossless format: RAW Develop exports 16-bit sRGB PNG, and framing a 16-bit sRGB color PNG without transparency preserves 16-bit photo pixels while mat, text and rounded corners render at 8-bit. JPEG Develop and 8-bit inputs export 8-bit PNG. Checking JPEG outputs quality-95 8-bit JPEG for smaller files. Check the saved file before sharing; Vestige does not upload photos.
 
-The default output root is Pictures → Vestige. Change it in File for future exports. The output library indexes saved files and their sources. Clearing missing entries does not delete files on disk. If indexing failed, check the output folder before retrying.
+Outputs preserve an 8-field metadata allowlist (Make, Model, Lens, FocalLength, Aperture, Exposure, ISO, DateTimeOriginal) via EXIF + Unicode XMP (JPEG) or XMP (PNG), while stripping GPS, serial numbers, MakerNote, thumbnails and old Orientation.
+
+The default output root is Pictures → Vestige. Change it via Folder…, File → Set output root…, Output library → Set output root…, or when picking a batch export folder; open windows update their destination hint immediately for future saves. Outputs are isolated per source folder under 调色 / 装裱; single and batch Develop auto-number duplicates, while batch Frame pre-checks same-stem conflicts and skips them without overwriting. Output library (toolbar or File) searches original/input/output paths, filters by Develop/Frame, double-clicks to open, locates source or export in Explorer, and closes with Esc. Clear missing entries removes broken index rows without deleting files on disk. If indexing failed, check the output folder before retrying.
 
 ## Batch and handoff
 
-Review all selected files and the destination first. Sync applies edits to history; export writes files. After interruption, check pending items before resuming. Older tasks without individual recipes may need rebuilding from current edits. This can change pending results. Completed files are not recreated by rebuilding.
+Checking 2 or more photos in the grid disables Develop; open a single photo in Develop to load the filmstrip (when 2+ developable photos exist in the active filter). Use Page Up / Page Down to step through the filmstrip, Ctrl+Shift+C / Ctrl+Shift+V to copy/paste global edits (preserving crop and masks), and click Batch… to sync or export multiple photos.
 
-For Lightroom, review kept RAW pairs and the destination. Only confirmed originals are copied. Missing, conflicting and ambiguous matches require review. Wait for verification and import the destination folder into Lightroom manually. For Photoshop, choose the installed Photoshop.exe and verify which file will open.
+In Batch…, hover targets to check full paths, use JPEG only or Clear, choose among 8 sync parameter groups (5 checked by default) to update history, or export each photo's current edits (optionally Include this photo and/or quality-95 JPEG; sync never includes the current photo). Batch framing uses Save all and skips conflicting targets. After cancellation or failure, click Resume remaining ({N}) in the same window; completed items are not redone.
+
+Vestige prompts on startup for unfinished batch tasks, or open File → Resume batch jobs…. New batch Develop export tasks verify inputs and freeze per-photo recipes before saving the first file (cancellable before writing). Older tasks without frozen recipes require Rebuild with current edits (records current edits for pending items without exporting yet; never recovers lost recipes) before clicking Resume. Damaged plans never fall back automatically. During recovery, items with missing/changed sources are skipped or failed by SHA-256; neither Develop nor Frame recovery overwrites or auto-claims an existing file at a reserved output path (it fails with Reserved output exists so you can inspect the folder and catalog). Discard task removes only the task record, never saved files.
+
+For Lightroom, File → Copy kept RAW files… copies unique RAW pairs of kept JPEGs plus standalone kept RAWs from Review RAW mode (blocking pairs whose RAW is rejected, and flagging same-stem target JPEGs as conflicts). Flat layout is default; check Keep subfolders to separate identical filenames when needed, wait for verification and import manually in Lightroom. For Photoshop, select a single JPEG and choose Process → Open in Photoshop… to send either the JPEG or its unique RAW; Vestige verifies Photoshop.exe's Adobe signature and remembers the path after a successful launch.
 
 ## Recycle bin
 
-X marks a reject only. Review rejects checks the entire folder, not just the visible grid. Check every path and back up first. Some paired RAW files may not have been rejected individually. Only confirm their inclusion if you intend to recycle them too. Changed or ambiguous groups may be skipped.
+X marks a reject only. Review rejects checks the entire folder, not just the visible grid. Recycling requires a local fixed drive (network and removable drives are unsupported). Check every path and back up first. Unique paired RAWs are listed with rejected JPEGs; if a paired RAW is marked Kept, the entire group is skipped. Paired RAWs that were not individually rejected require an extra confirmation checkbox before proceeding. RAW-only and other supported formats are listed individually; ambiguous or changed groups are skipped.
 
-Recycling requires a local fixed drive. Restore recycled files from the Windows Recycle Bin, not with Ctrl+Z. Review failures and skipped groups before retrying.
+Confirmed groups recycle the paired RAW before the JPEG (if the RAW fails, the JPEG is kept). Do not close the main window while recycling is active; afterward the folder rescans automatically (resetting sort and session undo). Restore recycled files from the Windows Recycle Bin, not with Ctrl+Z. Vestige never empties the Recycle Bin or falls back to permanent deletion.
 
 ## Troubleshooting
 
-Missing previews: wait for the scan, check permissions and try a matching JPEG. For RAW, enable review for this folder and check your exact camera and compression mode.
+Missing previews: wait for the scan, check permissions and try a matching JPEG. For RAW, enable Review RAW for this folder and check your exact camera and compression mode.
 
-Unexpected target: inspect the checked count, other pages, filters and filename under Process. Clear checks and select one file again.
+Unexpected target: inspect the checked count, other pages, hidden filters and filename under Process. Clear checks and select one file again.
 
-Cannot save: check free space, permissions, duplicate names and source changes. Preserve completed files. If history cannot be saved, save a recipe separately.
+Cannot save: wait for preview or the active save to finish, exit Original (\), mask drawing or mask overlay (or uncheck Show original in Frame), and check free space, permissions, duplicate names and source changes. Preserve completed files. If history cannot be saved, save a .vestige-edit recipe separately.
 
-For a bug report, include the build shown above, Windows version and reproducible steps. Omit private photos, paths, serial numbers and location data.
+For a bug report, include the build shown in the title bar, Windows version and reproducible steps. Omit private photos, paths, serial numbers and location data.

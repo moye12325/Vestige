@@ -83,7 +83,7 @@ public partial class DevelopWindow
         curveValue = Math.Clamp(curveValue - ReadCurveMotion(p).Y * 200 / PlotSize, -100, 100);
         curveTarget.Value = Math.Round(curveValue);
         double x = Math.Clamp(p.X / PlotSize, 0, 1);
-        ShowCurveHint(p, $"输入  {Math.Round(x * 255)}     输出  {Math.Round(ActiveColor.Curve.Map(x) * 255)}");
+        ShowCurveHint(p, Ui.Format($"输入  {Math.Round(x * 255)}     输出  {Math.Round(ActiveColor.Curve.Map(x) * 255)}"));
         e.Handled = true;
     }
 
@@ -140,7 +140,7 @@ public partial class DevelopWindow
         var before = session.Current;
         var after = original.Histogram.AutoAdjust(before);
         session.Set(after);
-        Status.Text = $"自动调色：{string.Join(" · ", DevelopHistogram.ChangedParameters(before, after))}";
+        Status.Text = Ui.Format($"自动调色：{string.Join(" · ", DevelopHistogram.ChangedParameters(before, after))}");
         ScheduleArchive();
         SyncControls();
     }
@@ -155,7 +155,7 @@ public partial class DevelopWindow
 
     private void AddSnapshotButton(DevelopSettings saved)
     {
-        var button = new Button { Content = $"快照  {Snapshots.Children.Count + 1:00}", Style = (Style)FindResource("Preset") };
+        var button = new Button { Content = Ui.Format($"快照  {Snapshots.Children.Count + 1:00}"), Style = (Style)FindResource("Preset") };
         button.Click += (_, _) => ApplyRecipe(saved);
         Snapshots.Children.Add(button);
         NewSnapshot.IsEnabled = Snapshots.Children.Count < 20;
@@ -163,31 +163,31 @@ public partial class DevelopWindow
 
     private static string DescribeChange(DevelopSettings previous, DevelopSettings edit)
     {
-        if (previous.Crop != edit.Crop) return "裁剪与旋转";
-        if (previous.Layers != edit.Layers) return "局部调整";
-        if ((previous.Finish.Presence?.Texture ?? 0) != (edit.Finish.Presence?.Texture ?? 0)) return $"纹理   {edit.Finish.Presence?.Texture ?? 0}";
-        if ((previous.Finish.Presence?.Clarity ?? 0) != (edit.Finish.Presence?.Clarity ?? 0)) return $"清晰度   {edit.Finish.Presence?.Clarity ?? 0}";
-        if ((previous.Finish.Presence?.Dehaze ?? 0) != (edit.Finish.Presence?.Dehaze ?? 0)) return $"去朦胧   {edit.Finish.Presence?.Dehaze ?? 0}";
-        if (previous.Finish.Lens != edit.Finish.Lens) return "镜头校正";
-        if (previous.Finish.Points != edit.Finish.Points) return "点曲线";
-        if (previous.Finish.Grade != edit.Finish.Grade) return "颜色分级";
-        if (previous.Finish.Sharpen != edit.Finish.Sharpen) return $"锐化   {edit.Finish.Sharpen}";
-        if (previous.Finish.Denoise != edit.Finish.Denoise) return $"明度降噪   {edit.Finish.Denoise}";
-        if (previous.Finish.Vignette != edit.Finish.Vignette) return $"暗角   {edit.Finish.Vignette}";
-        if (previous.Finish.Grain != edit.Finish.Grain) return $"颗粒   {edit.Finish.Grain}";
-        if (previous.Monochrome != edit.Monochrome) return edit.Monochrome ? "黑白" : "彩色";
-        if (previous.Mixer != edit.Mixer) return "混色器";
-        if (previous.Curve != edit.Curve) return "色调曲线";
-        if (previous.Exposure != edit.Exposure) return $"曝光   {edit.Exposure / 100d:+0.00;-0.00;0.00} EV";
-        if (previous.Contrast != edit.Contrast) return $"对比度   {edit.Contrast}";
-        if (previous.Highlights != edit.Highlights) return $"高光   {edit.Highlights}";
-        if (previous.Shadows != edit.Shadows) return $"阴影   {edit.Shadows}";
-        if (previous.Whites != edit.Whites) return $"白色色阶   {edit.Whites}";
-        if (previous.Blacks != edit.Blacks) return $"黑色色阶   {edit.Blacks}";
-        if (previous.Temperature != edit.Temperature) return $"色温   {edit.Temperature}";
-        if (previous.Tint != edit.Tint) return $"色调   {edit.Tint}";
-        if (previous.Vibrance != edit.Vibrance) return $"自然饱和度   {edit.Vibrance}";
-        return $"饱和度   {edit.Saturation}";
+        if (previous.Crop != edit.Crop) return Ui.Text("裁剪与旋转");
+        if (previous.Layers != edit.Layers) return Ui.Text("局部调整");
+        if ((previous.Finish.Presence?.Texture ?? 0) != (edit.Finish.Presence?.Texture ?? 0)) return Ui.Format($"纹理   {edit.Finish.Presence?.Texture ?? 0}");
+        if ((previous.Finish.Presence?.Clarity ?? 0) != (edit.Finish.Presence?.Clarity ?? 0)) return Ui.Format($"清晰度   {edit.Finish.Presence?.Clarity ?? 0}");
+        if ((previous.Finish.Presence?.Dehaze ?? 0) != (edit.Finish.Presence?.Dehaze ?? 0)) return Ui.Format($"去朦胧   {edit.Finish.Presence?.Dehaze ?? 0}");
+        if (previous.Finish.Lens != edit.Finish.Lens) return Ui.Text("镜头校正");
+        if (previous.Finish.Points != edit.Finish.Points) return Ui.Text("点曲线");
+        if (previous.Finish.Grade != edit.Finish.Grade) return Ui.Text("颜色分级");
+        if (previous.Finish.Sharpen != edit.Finish.Sharpen) return Ui.Format($"锐化   {edit.Finish.Sharpen}");
+        if (previous.Finish.Denoise != edit.Finish.Denoise) return Ui.Format($"明度降噪   {edit.Finish.Denoise}");
+        if (previous.Finish.Vignette != edit.Finish.Vignette) return Ui.Format($"暗角   {edit.Finish.Vignette}");
+        if (previous.Finish.Grain != edit.Finish.Grain) return Ui.Format($"颗粒   {edit.Finish.Grain}");
+        if (previous.Monochrome != edit.Monochrome) return edit.Monochrome ? Ui.Text("黑白") : Ui.Text("彩色");
+        if (previous.Mixer != edit.Mixer) return Ui.Text("混色器");
+        if (previous.Curve != edit.Curve) return Ui.Text("色调曲线");
+        if (previous.Exposure != edit.Exposure) return Ui.Format($"曝光   {edit.Exposure / 100d:+0.00;-0.00;0.00} EV");
+        if (previous.Contrast != edit.Contrast) return Ui.Format($"对比度   {edit.Contrast}");
+        if (previous.Highlights != edit.Highlights) return Ui.Format($"高光   {edit.Highlights}");
+        if (previous.Shadows != edit.Shadows) return Ui.Format($"阴影   {edit.Shadows}");
+        if (previous.Whites != edit.Whites) return Ui.Format($"白色色阶   {edit.Whites}");
+        if (previous.Blacks != edit.Blacks) return Ui.Format($"黑色色阶   {edit.Blacks}");
+        if (previous.Temperature != edit.Temperature) return Ui.Format($"色温   {edit.Temperature}");
+        if (previous.Tint != edit.Tint) return Ui.Format($"色调   {edit.Tint}");
+        if (previous.Vibrance != edit.Vibrance) return Ui.Format($"自然饱和度   {edit.Vibrance}");
+        return Ui.Format($"饱和度   {edit.Saturation}");
     }
 
     private void RefreshHistory()
@@ -203,7 +203,7 @@ public partial class DevelopWindow
             labels.Add(DescribeChange(history[i], current));
             current = history[i];
         }
-        labels.Add(current == new DevelopSettings() ? "原始照片" : "较早的调整");
+        labels.Add(current == new DevelopSettings() ? Ui.Text("原始照片") : Ui.Text("较早的调整"));
         updatingHistory = true;
         EditHistory.ItemsSource = labels;
         EditHistory.SelectedIndex = 0;

@@ -15,7 +15,7 @@ internal static partial class SignatureArt
     {
         if (string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) || name.Trim().Length > 24 ||
             !name.EnumerateRunes().Any(Rune.IsLetterOrDigit))
-            throw new ArgumentException("请输入 1 到 24 个字符的名字，至少包含一个汉字、字母或数字。");
+            throw new ArgumentException(Ui.Text("请输入 1 到 24 个字符的名字，至少包含一个汉字、字母或数字。"));
         if (edge is < 128 or > 2048 || weight is < 60 or > 160 || variant < 0)
             throw new ArgumentOutOfRangeException(nameof(edge));
         name = name.Trim().Normalize();
@@ -242,7 +242,7 @@ internal static partial class SignatureArt
     private static Geometry Lettering(FormattedText text, double pressure)
     {
         var glyphs = text.BuildGeometry(new Point());
-        if (glyphs.Bounds.IsEmpty) throw new ArgumentException("本机字体无法显示该名字，请换用连笔。");
+        if (glyphs.Bounds.IsEmpty) throw new ArgumentException(Ui.Text("本机字体无法显示该名字，请换用连笔。"));
         double extra = (pressure - .6) * 3;
         if (extra <= .001) return glyphs;
         var nib = new Pen(Brushes.Black, extra) { LineJoin = PenLineJoin.Round };

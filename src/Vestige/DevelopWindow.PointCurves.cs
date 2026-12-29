@@ -41,7 +41,7 @@ public partial class DevelopWindow
         PointPanel.Visibility = parametric ? Visibility.Collapsed : Visibility.Visible;
         ParametricPanel.Visibility = parametric ? Visibility.Visible : Visibility.Collapsed;
         CurvePlot.Cursor = parametric ? Cursors.SizeNS : Cursors.Cross;
-        CurvePlot.ToolTip = parametric ? "上下拖动调整对应明暗区域，双击归零" : "单击加点，Shift 慢调，方向键微调。双击、拖出、右键或 Delete 删除。";
+        CurvePlot.ToolTip = parametric ? Ui.Text("上下拖动调整对应明暗区域，双击归零") : Ui.Text("单击加点，Shift 慢调，方向键微调。双击、拖出、右键或 Delete 删除。");
         CurveLine.Stroke = CurveChannels.SelectedIndex switch
         {
             2 => Brushes.Salmon, 3 => Brushes.LightGreen, 4 => Brushes.CornflowerBlue, _ => Brushes.WhiteSmoke
@@ -108,7 +108,7 @@ public partial class DevelopWindow
             KnotMarkers.Children.Add(dot);
         }
         var k = curve.Knots[selectedKnot];
-        PointValues.Text = $"输入  {k.X}     输出  {k.Y}";
+        PointValues.Text = Ui.Format($"输入  {k.X}     输出  {k.Y}");
         if (movingKnot) ShowCurveHint(ToPlot(k), PointValues.Text);
     }
 
@@ -169,7 +169,7 @@ public partial class DevelopWindow
         int hit = HitKnot(p);
         if (clicks == 2 && hit >= 0) { RemoveKnot(hit); return; }
         if (hit < 0) hit = knots.FindIndex(k => k.X == next.X);
-        if (hit < 0 && knots.Count >= DevelopPointCurve.MaxKnots) { Status.Text = "每条曲线最多 16 个点。"; return; }
+        if (hit < 0 && knots.Count >= DevelopPointCurve.MaxKnots) { Status.Text = Ui.Text("每条曲线最多 16 个点。"); return; }
         if (!CurvePlot.CaptureMouse()) return;
         movingKnot = true;
         KnotHover.Visibility = Visibility.Collapsed;
@@ -190,7 +190,7 @@ public partial class DevelopWindow
     {
         // Keep the grab offset and subpixel remainder even when Shift changes mid-drag.
         draggedPoint += ReadCurveMotion(p);
-        if (DraggedOutside(p)) { ShowCurveHint(p, "松开删除控制点"); return; }
+        if (DraggedOutside(p)) { ShowCurveHint(p, Ui.Text("松开删除控制点")); return; }
         MoveKnot(FromPlot(draggedPoint));
         ShowCurveHint(draggedPoint, PointValues.Text);
     }

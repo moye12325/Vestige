@@ -135,7 +135,7 @@ internal sealed class ProcessedLibrary
         string safeName = Path.GetFileNameWithoutExtension(fileName);
         string safeExtension = extension.StartsWith('.') ? extension : "." + extension;
         if (safeName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || safeExtension.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new ArgumentException("输出文件名包含无效字符。", nameof(fileName));
+            throw new ArgumentException(Ui.Text("输出文件名包含无效字符。"), nameof(fileName));
         string type = kind == ProcessedKind.Develop ? "调色" : "装裱";
         return Path.Combine(Path.GetFullPath(root), SourceFolderName(sourcePath), type, safeName + safeExtension);
     }

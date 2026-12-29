@@ -33,6 +33,7 @@ public partial class App : Application
             Shutdown(exitCode);
             return;
         }
+        Ui.Initialize(new LanguageSettings().Read());
         MainWindow = new MainWindow(e.Args.FirstOrDefault());
         MainWindow.Show();
         var taskStore = new PhotoTaskStore();

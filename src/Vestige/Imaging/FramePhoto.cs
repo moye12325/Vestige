@@ -36,7 +36,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
     public static FramePhoto Load(PhotoFile file, int previewEdge = 0)
     {
         if (!Supports(file.FullPath))
-            throw new InvalidDataException("装裱仅支持 JPG / JPEG / PNG 成片。");
+            throw new InvalidDataException(Ui.Text("装裱仅支持 JPG / JPEG / PNG 成片。"));
         using var stream = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         return Load(file, stream, previewEdge);
     }
@@ -51,17 +51,17 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
             digest = Convert.ToHexString(SHA256.HashData(stream));
             stream.Position = 0;
             if (expectedDigest != null && expectedDigest != digest)
-                throw new IOException("源照片内容与预览不一致，请重新选择照片。");
+                throw new IOException(Ui.Text("源照片内容与预览不一致，请重新选择照片。"));
         }
         bool png = PhotoExport.IsPng(file.FullPath);
         var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnDemand);
         if (png ? decoder is not PngBitmapDecoder : decoder is not JpegBitmapDecoder)
-            throw new InvalidDataException("文件内容与扩展名不一致。");
+            throw new InvalidDataException(Ui.Text("文件内容与扩展名不一致。"));
         var frame = decoder.Frames[0];
         int orientation = ImageThumbnails.ReadOrientation(frame);
         int width = frame.PixelWidth, height = frame.PixelHeight;
         if ((long)width * height > ImageThumbnails.MaxActualSizePixels)
-            throw new InvalidDataException("照片超过 7200 万像素，无法全尺寸装裱。");
+            throw new InvalidDataException(Ui.Text("照片超过 7200 万像素，无法全尺寸装裱。"));
         // Reapplying the output sRGB profile changes some 8-bit samples by one level.
         // Only skip conversion for the exact working profile or untagged PNG files.
         bool workingPng = png && frame.ColorContexts?.Any(c => !IsSrgb(c)) != true;
@@ -69,7 +69,7 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
         if (png && (frame.Format.BitsPerPixel > 32 || frame.Format == PixelFormats.Gray16))
         {
             if (frame.Format != PixelFormats.Rgb48 || !workingPng)
-                throw new InvalidDataException("高位深装裱仅支持无透明通道的 16 位 sRGB 彩色 PNG。");
+                throw new InvalidDataException(Ui.Text("高位深装裱仅支持无透明通道的 16 位 sRGB 彩色 PNG。"));
             if (previewEdge == 0)
             {
                 var copy = new WriteableBitmap(frame);
@@ -112,6 +112,6 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
     {
         var info = new FileInfo(file.FullPath);
         if (!info.Exists || info.Length != file.Length || info.LastWriteTimeUtc.Ticks != file.ModifiedTicks)
-            throw new IOException("源文件已变化，请重新选择照片。");
+            throw new IOException(Ui.Text("源文件已变化，请重新选择照片。"));
     }
 }

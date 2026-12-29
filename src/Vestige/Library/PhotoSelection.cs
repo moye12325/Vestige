@@ -16,9 +16,9 @@ internal static class PhotoSelection
     {
         if (RawFormats.Supports(Path.GetExtension(photo.FullPath))) return photo;
         var pair = RawFileAssociations.Find(photo);
-        if (pair.IsAmbiguous) throw new InvalidDataException("有多张同名照片或原片，无法确定配对。请用「文件 → 选择 RAW 调色」指定原片。");
+        if (pair.IsAmbiguous) throw new InvalidDataException(Ui.Text("有多张同名照片或原片，无法确定配对。请用「文件 → 选择 RAW 调色」指定原片。"));
         if (pair.MatchedRawPath is not { } path)
-            throw new FileNotFoundException("未找到同目录同名 RAW。可用「文件 → 选择 RAW 调色」从其他位置打开。");
+            throw new FileNotFoundException(Ui.Text("未找到同目录同名 RAW。可用「文件 → 选择 RAW 调色」从其他位置打开。"));
         var info = new FileInfo(path);
         var relative = Path.Combine(Path.GetDirectoryName(photo.RelativePath) ?? "", info.Name);
         return new(relative, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);

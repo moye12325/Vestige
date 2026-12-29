@@ -82,7 +82,7 @@ public partial class MainWindow : Window
         string path;
         try { path = Path.GetFullPath(startupPath); }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
-        { ShowEmpty($"启动路径无效：{startupPath} · {error.Message}"); return; }
+        { ShowEmpty(Ui.Format($"启动路径无效：{startupPath} · {error.Message}")); return; }
         if (Directory.Exists(path))
         {
             await OpenFolderAsync(path);
@@ -92,7 +92,7 @@ public partial class MainWindow : Window
         {
             if (!ImageFormats.Supports(Path.GetExtension(path)))
             {
-                ShowEmpty($"不支持打开此图片格式：{Path.GetExtension(path)}");
+                ShowEmpty(Ui.Format($"不支持打开此图片格式：{Path.GetExtension(path)}"));
                 return;
             }
             if (Path.GetDirectoryName(path) is { } parent)
@@ -101,7 +101,7 @@ public partial class MainWindow : Window
                 return;
             }
         }
-        ShowEmpty("找不到文件或文件夹：" + path);
+        ShowEmpty(Ui.Text("找不到文件或文件夹：") + path);
     }
 
     private void OnRecoverTasks(object sender, RoutedEventArgs e) =>
@@ -140,7 +140,7 @@ public partial class MainWindow : Window
             return;
         var dialog = new OpenFolderDialog
         {
-            Title = "选择图片所在的文件夹（这里只显示文件夹）",
+            Title = Ui.Text("选择图片所在的文件夹（这里只显示文件夹）"),
             InitialDirectory = folder ?? "",
             AddToRecent = false
         };
@@ -154,7 +154,7 @@ public partial class MainWindow : Window
             return;
         var dialog = new OpenFileDialog
         {
-            Title = "选择一张图片，浏览它所在的文件夹",
+            Title = Ui.Text("选择一张图片，浏览它所在的文件夹"),
             InitialDirectory = folder ?? "",
             Filter = ImageFormats.FileDialogFilter,
             AddToRecent = false
@@ -217,7 +217,7 @@ public partial class MainWindow : Window
         rawPairs = new();
         RawModeCheckBox.IsEnabled = false;
         FrameButton.IsEnabled = false;
-        ShowEmpty("正在读取文件夹…", false);
+        ShowEmpty(Ui.Text("正在读取文件夹…"), false);
         UpdateFilterCounts();
         UpdateReviewControls();
         var duration = Stopwatch.StartNew();
@@ -229,8 +229,8 @@ public partial class MainWindow : Window
             FolderHeader.Visibility = Visibility.Visible;
             FolderDetails.Text = folder;
             NextAction.Text = "";
-            WorkflowHint.Text = "步骤 1 / 4 · 正在读取照片";
-            WorkflowHint.ToolTip = "正在扫描照片。扫描完成后可以开始审片。";
+            WorkflowHint.Text = Ui.Text("步骤 1 / 4 · 正在读取照片");
+            WorkflowHint.ToolTip = Ui.Text("正在扫描照片。扫描完成后可以开始审片。");
             FolderDetails.ToolTip = requestedFolder;
             ReviewSnapshot? snapshot = previous;
             if (snapshot is null)
@@ -254,7 +254,7 @@ public partial class MainWindow : Window
             var progress = new Progress<int>(count =>
             {
                 if (ReferenceEquals(request, scanRequest) && !request.IsCancellationRequested)
-                    EmptyMessage.Text = $"正在扫描 · 已检查 {count:N0} 个文件";
+                    EmptyMessage.Text = Ui.Format($"正在扫描 · 已检查 {count:N0} 个文件");
             });
             var scan = await Task.Run(
                 () => FolderCatalog.Scan(requestedFolder, request.Token, scanIncludesRaw, pairs, progress), request.Token);
@@ -265,27 +265,27 @@ public partial class MainWindow : Window
             if (beforeScan > 0) checkedPhotos.IntersectWith(result.Select(PhotoIdentity.From));
             string warning = scan.FailureSummary.Length == 0 ? "" : scan.FailureSummary + " · ";
             FolderDetails.ToolTip = warning + requestedFolder;
-            FolderDetails.Text = $"{warning}{result.Length:N0} 张 · RAW {pairs.RawCount:N0} 个{(includeRaw ? "（独立标记）" : "（未显示）")} · {folder}";
+            FolderDetails.Text = Ui.Format($"{warning}{result.Length:N0} 张 · RAW {pairs.RawCount:N0} 个{(includeRaw ? Ui.Text("（独立标记）") : Ui.Text("（未显示）"))} · {folder}");
             StartReview(requestedFolder, result, snapshot, selectedImage, duration);
             foreach (var changes in previousUndo) undo.Push(changes);
             string notice = beforeScan > checkedPhotos.Count && snapshot != null
-                ? $"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。" : "";
+                ? Ui.Format($"已取消勾选 {beforeScan - checkedPhotos.Count:N0} 张不再显示或已变化的照片，请核对操作范围。") : "";
             if (undo.TryPeek(out var latest)) notice += UndoWarning(latest);
             if (notice.Length > 0) SetReviewMessage(notice);
             if (result.Length == 0)
                 EmptyMessage.Text = warning + (!includeRaw && pairs.RawCount > 0
-                    ? $"发现 {pairs.RawCount:N0} 个 RAW，开启「审查 RAW」即可浏览并独立标记。"
-                    : "此文件夹没有找到支持的图片");
+                    ? Ui.Format($"发现 {pairs.RawCount:N0} 个 RAW，开启「审查 RAW」即可浏览并独立标记。")
+                    : Ui.Text("此文件夹没有找到支持的图片"));
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            if (ReferenceEquals(request, scanRequest)) ShowEmpty("已取消扫描，可重新打开文件夹");
+            if (ReferenceEquals(request, scanRequest)) ShowEmpty(Ui.Text("已取消扫描，可重新打开文件夹"));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             if (!request.IsCancellationRequested)
             {
-                ShowEmpty("无法打开文件夹：" + error.Message);
+                ShowEmpty(Ui.Text("无法打开文件夹：") + error.Message);
             }
         }
         finally
@@ -343,7 +343,7 @@ public partial class MainWindow : Window
         PhotoGrid.SelectedIndex = Math.Clamp(selected, 0, tiles.Length - 1);
         PageNumber.Text = startIndex % PageSize == 0 || startIndex == MaximumGridStart
             ? $"{page + 1} / {PageCount}"
-            : $"{startIndex + 1}–{startIndex + tiles.Length} 张";
+            : Ui.Format($"{startIndex + 1}–{startIndex + tiles.Length} 张");
         PageControls.Visibility = Visibility.Visible;
         PreviousButton.IsEnabled = startIndex > 0;
         NextButton.IsEnabled = startIndex < MaximumGridStart;
@@ -397,9 +397,9 @@ public partial class MainWindow : Window
         void ReportPage()
         {
             if (!ReferenceEquals(visible, tiles) || request.IsCancellationRequested) return;
-            string status = completed < visible.Length ? $" · 预览 {completed}/{visible.Length}" : "";
-            if (failed > 0) status += $" · 本页失败 {failed} 张";
-            PageStatus.Text = $"{firstPhoto:N0}–{firstPhoto + visible.Length - 1:N0} / {photos.Length:N0} 张{status}";
+            string status = completed < visible.Length ? Ui.Format($" · 预览 {completed}/{visible.Length}") : "";
+            if (failed > 0) status += Ui.Format($" · 本页失败 {failed} 张");
+            PageStatus.Text = Ui.Format($"{firstPhoto:N0}–{firstPhoto + visible.Length - 1:N0} / {photos.Length:N0} 张{status}");
             PageStatus.ToolTip = PageStatus.Text;
         }
         ReportPage();
@@ -527,13 +527,13 @@ public partial class MainWindow : Window
         var settings = ProcessedLibrarySettings.Local;
         var picker = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "选择成片根目录",
+            Title = Ui.Text("选择成片根目录"),
             InitialDirectory = settings.Root,
             AddToRecent = false
         };
         if (picker.ShowDialog(this) != true) return;
-        try { settings.SetRoot(picker.FolderName); SetReviewMessage($"成片根目录已设为 {settings.Root}", false); }
-        catch (Exception error) { MessageBox.Show(this, error.Message, "无法保存成片目录设置", MessageBoxButton.OK, MessageBoxImage.Error); }
+        try { settings.SetRoot(picker.FolderName); SetReviewMessage(Ui.Format($"成片根目录已设为 {settings.Root}"), false); }
+        catch (Exception error) { MessageBox.Show(this, error.Message, Ui.Text("无法保存成片目录设置"), MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
     private void OnUserGuide(object sender, RoutedEventArgs e) => UserGuide.Open(this);
@@ -595,7 +595,7 @@ public partial class MainWindow : Window
         if (!recycling)
             return;
         e.Cancel = true;
-        SetReviewMessage("正在移入回收站，请等待操作完成后关闭窗口。");
+        SetReviewMessage(Ui.Text("正在移入回收站，请等待操作完成后关闭窗口。"));
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -613,9 +613,9 @@ public partial class MainWindow : Window
         public event PropertyChangedEventHandler? PropertyChanged;
         public PhotoFile File { get; } = file;
         public BitmapSource? Image { get; private set; }
-        public string Placeholder { get; private set; } = "加载中…";
+        public string Placeholder { get; private set; } = Ui.Text("加载中…");
         public Decision Decision { get; private set; } = decision;
-        public string DecisionLabel => Decision switch { Decision.Kept => "保留", Decision.Rejected => "淘汰", _ => "待定" };
+        public string DecisionLabel => Decision switch { Decision.Kept => Ui.Text("保留"), Decision.Rejected => Ui.Text("淘汰"), _ => Ui.Text("待定") };
         public bool IsChecked { get; private set; }
 
         public void SetDecision(Decision value)
@@ -637,7 +637,7 @@ public partial class MainWindow : Window
         {
             Image = image;
             Placeholder = image is null
-                ? RawFormats.Supports(Path.GetExtension(File.FullPath)) ? "RAW 预览不可用" : "无法读取预览"
+                ? RawFormats.Supports(Path.GetExtension(File.FullPath)) ? Ui.Text("RAW 预览不可用") : Ui.Text("无法读取预览")
                 : "";
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Placeholder)));

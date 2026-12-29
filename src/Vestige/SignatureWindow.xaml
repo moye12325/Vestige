@@ -1,7 +1,8 @@
 <Window Icon="/Vestige;component/Assets/Vestige.ico" x:Class="Vestige.SignatureWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:Vestige"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="签名工坊 · Vestige" Width="780" Height="610" MinWidth="620" MinHeight="520"
+        Title="{loc:Text '签名工坊 · Vestige'}" Width="780" Height="610" MinWidth="620" MinHeight="520"
         WindowStartupLocation="CenterOwner" UseLayoutRounding="True" Background="{DynamicResource Paper}"
         Foreground="{DynamicResource Ink}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" PreviewKeyDown="OnStudioKey">
     <Window.Resources>
@@ -22,44 +23,44 @@
             <DockPanel>
                 <Button x:Name="OverviewButton" TabIndex="2" DockPanel.Dock="Right" Style="{DynamicResource ToolButton}"
                         Foreground="{DynamicResource Accent}" BorderBrush="{DynamicResource Accent}"
-                        Content="草签一览" Click="OnToggleOverview" AutomationProperties.AcceleratorKey="Ctrl+G"
-                        ToolTip="比较十四组草签 (Ctrl+G)" />
+                        Content="{loc:Text '草签一览'}" Click="OnToggleOverview" AutomationProperties.AcceleratorKey="Ctrl+G"
+                        ToolTip="{loc:Text '比较十四组草签 (Ctrl+G)'}" />
                 <Button x:Name="SealButton" DockPanel.Dock="Right" Margin="0,0,8,0" Style="{DynamicResource ToolButton}"
-                        Content="印章一览" Click="OnToggleSeals" AutomationProperties.AcceleratorKey="Ctrl+I"
-                        ToolTip="比较印章 (Ctrl+I)" />
+                        Content="{loc:Text '印章一览'}" Click="OnToggleSeals" AutomationProperties.AcceleratorKey="Ctrl+I"
+                        ToolTip="{loc:Text '比较印章 (Ctrl+I)'}" />
                 <Button x:Name="ProofButton" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,8,0"
-                        Style="{DynamicResource ToolButton}" Content="照片试签" Click="OnToggleProof"
-                        ToolTip="切换笔迹与照片试签 (Ctrl+P)" AutomationProperties.AcceleratorKey="Ctrl+P" />
-                <TextBlock x:Name="Heading" Text="签名工坊" FontFamily="Georgia, SimSun" FontSize="26" />
+                        Style="{DynamicResource ToolButton}" Content="{loc:Text '照片试签'}" Click="OnToggleProof"
+                        ToolTip="{loc:Text '切换笔迹与照片试签 (Ctrl+P)'}" AutomationProperties.AcceleratorKey="Ctrl+P" />
+                <TextBlock x:Name="Heading" Text="{loc:Text '签名工坊'}" FontFamily="Georgia, SimSun" FontSize="26" />
             </DockPanel>
             <TextBlock x:Name="Hint" Margin="0,6,0,16" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                       Text="输入名字或缩写，选择一款笔迹。生成过程在本机完成。" />
+                       Text="{loc:Text '输入名字或缩写，选择一款笔迹。生成过程在本机完成。'}" />
             <DockPanel x:Name="ProofComparison" Margin="0,4,0,5" Visibility="Collapsed">
-                <Button x:Name="SwapProof" DockPanel.Dock="Right" Content="切换对照" Click="OnSwapProof" IsEnabled="False"
+                <Button x:Name="SwapProof" DockPanel.Dock="Right" Content="{loc:Text '切换对照'}" Click="OnSwapProof" IsEnabled="False"
                         Style="{DynamicResource ToolButton}" AutomationProperties.AcceleratorKey="Ctrl+D"
-                        ToolTip="交换当前款与暂存款，包含笔重、大小和墨色 (Ctrl+D)" />
-                <Button x:Name="PinProof" DockPanel.Dock="Right" Content="暂存这款" Click="OnPinProof" IsEnabled="False"
-                        Style="{DynamicResource ToolButton}" Margin="0,0,6,0" ToolTip="仅在本次工坊窗口内保留一款签名" />
-                <TextBlock x:Name="ComparisonHint" Text="暂存一款，再调整笔迹或墨色。" VerticalAlignment="Center"
+                        ToolTip="{loc:Text '交换当前款与暂存款，包含笔重、大小和墨色 (Ctrl+D)'}" />
+                <Button x:Name="PinProof" DockPanel.Dock="Right" Content="{loc:Text '暂存这款'}" Click="OnPinProof" IsEnabled="False"
+                        Style="{DynamicResource ToolButton}" Margin="0,0,6,0" ToolTip="{loc:Text '仅在本次工坊窗口内保留一款签名'}" />
+                <TextBlock x:Name="ComparisonHint" Text="{loc:Text '暂存一款，再调整笔迹或墨色。'}" VerticalAlignment="Center"
                            Foreground="{DynamicResource Muted}" Margin="0,0,8,0" TextTrimming="CharacterEllipsis"
                            AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
             <DockPanel>
                 <StackPanel x:Name="GroupNavigation" DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Style="{DynamicResource ToolButton}" x:Name="PreviousGroup" Content="上一组" Margin="12,0,0,0" Click="OnPrevious" IsEnabled="False" TabIndex="3" />
-                    <Button Style="{DynamicResource ToolButton}" x:Name="NextGroup" Content="下一组" Margin="6,0,0,0" Click="OnNext" IsEnabled="False" TabIndex="4" />
+                    <Button Style="{DynamicResource ToolButton}" x:Name="PreviousGroup" Content="{loc:Text '上一组'}" Margin="12,0,0,0" Click="OnPrevious" IsEnabled="False" TabIndex="3" />
+                    <Button Style="{DynamicResource ToolButton}" x:Name="NextGroup" Content="{loc:Text '下一组'}" Margin="6,0,0,0" Click="OnNext" IsEnabled="False" TabIndex="4" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="笔重" />
+                    <TextBlock Text="{loc:Text '笔重'}" />
                     <Slider x:Name="WeightSlider" TabIndex="1" Minimum="60" Maximum="160" Value="100" IsSnapToTickEnabled="True" TickFrequency="5"
-                            Width="122" Margin="8,0" AutomationProperties.Name="签名笔重" />
+                            Width="122" Margin="8,0" AutomationProperties.Name="{loc:Text '签名笔重'}" />
                     <TextBlock Text="{Binding ElementName=WeightSlider, Path=Value, StringFormat={}{0:0}%}" Width="44" />
                 </StackPanel>
                 <Grid>
                     <TextBox x:Name="NameInput" TabIndex="0" Padding="10,6" FontSize="16" Background="#23262D" Foreground="{DynamicResource Ink}"
                              CaretBrush="{DynamicResource Ink}" BorderBrush="{DynamicResource Line}" MaxLength="24"
-                             AutomationProperties.Name="名字或缩写" />
-                    <TextBlock Text="输入姓名或英文缩写…" Foreground="#7D8593" FontSize="15" Margin="12,0,0,0"
+                             AutomationProperties.Name="{loc:Text '名字或缩写'}" />
+                    <TextBlock Text="{loc:Text '输入姓名或英文缩写…'}" Foreground="#7D8593" FontSize="15" Margin="12,0,0,0"
                                VerticalAlignment="Center" IsHitTestVisible="False">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -80,56 +81,56 @@
             <Border x:Name="InkPanel" Background="#FAF8F2" CornerRadius="3">
                 <Grid>
                     <Image x:Name="LargePreview" Margin="20,10" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                    <TextBlock x:Name="Prompt" Text="在上方输入名字" Foreground="#7A7366" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="Prompt" Text="{loc:Text '在上方输入名字'}" Foreground="#7A7366" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>
             <Grid x:Name="ProofPanel" Grid.RowSpan="2" Visibility="Collapsed">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
                 <Border Background="#333635" CornerRadius="4" Padding="10" Margin="0,0,6,0">
                     <Grid>
-                        <Image x:Name="PrintProof" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="当前照片试签" />
+                        <Image x:Name="PrintProof" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{loc:Text '当前照片试签'}" />
                         <TextBlock x:Name="ProofPrompt" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Foreground="WhiteSmoke" AutomationProperties.LiveSetting="Polite" />
                     </Grid>
                 </Border>
                 <DockPanel Grid.Column="1" Margin="8,0,0,0">
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <TextBlock Text="大小" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:Text '大小'}" VerticalAlignment="Center" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=ProofSize, Path=Value, StringFormat={}{0:0}%}" Width="40" TextAlignment="Right" VerticalAlignment="Center" />
                         <Slider x:Name="ProofSize" Minimum="50" Maximum="175" Value="100" TickFrequency="5" IsSnapToTickEnabled="True"
-                                Margin="5,0" AutomationProperties.Name="照片上的落款大小" />
+                                Margin="5,0" AutomationProperties.Name="{loc:Text '照片上的落款大小'}" />
                     </DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,7">
                         <ComboBox x:Name="ProofInk" DockPanel.Dock="Right" Width="100" Padding="6,3" SelectedIndex="1"
-                                  AutomationProperties.Name="照片上的落款墨色" ToolTip="仅调整装裱墨色，另存签名保留原色">
-                            <ComboBoxItem Content="原色" />
-                            <ComboBoxItem Content="自动黑白" />
-                            <ComboBoxItem Content="朱砂" />
+                                  AutomationProperties.Name="{loc:Text '照片上的落款墨色'}" ToolTip="{loc:Text '仅调整装裱墨色，另存签名保留原色'}">
+                            <ComboBoxItem Content="{loc:Text '原色'}" />
+                            <ComboBoxItem Content="{loc:Text '自动黑白'}" />
+                            <ComboBoxItem Content="{loc:Text '朱砂'}" />
                         </ComboBox>
-                        <TextBlock Text="笔迹放大" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13" />
+                        <TextBlock Text="{loc:Text '笔迹放大'}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13" />
                     </DockPanel>
                     <Border Background="#E6E5E0" CornerRadius="3">
-                        <Image x:Name="InkDetail" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="当前纸色上的签名放大图" />
+                        <Image x:Name="InkDetail" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{loc:Text '当前纸色上的签名放大图'}" />
                     </Border>
                 </DockPanel>
             </Grid>
             <UniformGrid x:Name="PaperSamples" Columns="2" Grid.Row="1" Margin="0,5,0,0">
                 <Border Background="#F3EFE5">
                     <Grid>
-                        <TextBlock Text="浅纸" VerticalAlignment="Center" Margin="12,0" Foreground="#6D685C" FontSize="12" />
+                        <TextBlock Text="{loc:Text '浅纸'}" VerticalAlignment="Center" Margin="12,0" Foreground="#6D685C" FontSize="12" />
                         <Image x:Name="LightInk" Width="78" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Grid>
                 </Border>
                 <Border Background="#242424">
                     <Grid>
-                        <TextBlock Text="炭黑" VerticalAlignment="Center" Margin="12,0" Foreground="#BCBCBC" FontSize="12" />
-                        <Image x:Name="DarkInk" ToolTip="炭黑纸小样使用亮朱砂印章或白色笔迹。照片上的墨色请在试签中查看。" Width="78" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <TextBlock Text="{loc:Text '炭黑'}" VerticalAlignment="Center" Margin="12,0" Foreground="#BCBCBC" FontSize="12" />
+                        <Image x:Name="DarkInk" ToolTip="{loc:Text '炭黑纸小样使用亮朱砂印章或白色笔迹。照片上的墨色请在试签中查看。'}" Width="78" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Grid>
                 </Border>
             </UniformGrid>
             <ListBox x:Name="Choices" Grid.Row="2" Margin="-4,8,-4,0" Background="Transparent" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                     SelectionChanged="OnSelection" AutomationProperties.Name="笔迹风格">
+                     SelectionChanged="OnSelection" AutomationProperties.Name="{loc:Text '笔迹风格'}">
                 <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="4" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
@@ -160,7 +161,7 @@
             </ListBox>
         </Grid>
         <UniformGrid x:Name="OverviewCards" Grid.Row="1" Visibility="Collapsed" Rows="2" Columns="4" Margin="-5,13,-5,7"
-                     KeyboardNavigation.DirectionalNavigation="Contained" AutomationProperties.Name="七组草签">
+                     KeyboardNavigation.DirectionalNavigation="Contained" AutomationProperties.Name="{loc:Text '七组草签'}">
             <UniformGrid.Resources>
                 <Style TargetType="Button">
                     <Setter Property="Margin" Value="5" />
@@ -175,7 +176,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <Image Source="{Binding Preview}" Margin="0,3,0,8" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                                        <TextBlock x:Name="Unavailable" Text="暂不可用" Visibility="Collapsed" VerticalAlignment="Center"
+                                        <TextBlock x:Name="Unavailable" Text="{loc:Text '暂不可用'}" Visibility="Collapsed" VerticalAlignment="Center"
                                                    HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12" />
                                         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
                                             <Border x:Name="Badge" CornerRadius="4" Background="#E4E9EF" Width="21" Height="21" Margin="0,0,7,0">
@@ -183,9 +184,9 @@
                                                            VerticalAlignment="Center" HorizontalAlignment="Center" />
                                             </Border>
                                             <TextBlock Text="{Binding Label}" Foreground="#24292E" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="Selected" Visibility="Collapsed" Text="已选" Foreground="#29528E"
+                                            <TextBlock x:Name="Selected" Visibility="Collapsed" Text="{loc:Text '已选'}" Foreground="#29528E"
                                                        FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="Shortcut" Text="{Binding Shortcut, StringFormat='按 {0}'}" Visibility="Collapsed"
+                                            <TextBlock x:Name="Shortcut" Text="{Binding Shortcut, StringFormat={loc:Text '按 {0}'}}" Visibility="Collapsed"
                                                        Foreground="#666D76" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Grid>
@@ -223,7 +224,7 @@
             </UniformGrid.Resources>
             <Border x:Name="LightReferenceCard" Visibility="Collapsed" CornerRadius="6" Margin="5" Background="#F3EFE5">
                 <DockPanel Margin="11,12,11,11">
-                    <TextBlock DockPanel.Dock="Bottom" Foreground="#6D685C" TextAlignment="Center" FontSize="13" Text="当前 · 浅纸" />
+                    <TextBlock DockPanel.Dock="Bottom" Foreground="#6D685C" TextAlignment="Center" FontSize="13" Text="{loc:Text '当前 · 浅纸'}" />
                     <Image x:Name="LightReference" Margin="0,0,0,10" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                 </DockPanel>
             </Border>
@@ -238,16 +239,16 @@
                    VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
         <DockPanel Grid.Row="2" Margin="0,6,0,0" MinHeight="34">
             <StackPanel x:Name="PageNavigation" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
-                <Button x:Name="PreviousPage" Style="{DynamicResource ToolButton}" Content="上一页" Click="OnPreviousPage"
-                        ToolTip="上一页 (PageUp)" AutomationProperties.AcceleratorKey="PageUp" />
+                <Button x:Name="PreviousPage" Style="{DynamicResource ToolButton}" Content="{loc:Text '上一页'}" Click="OnPreviousPage"
+                        ToolTip="{loc:Text '上一页 (PageUp)'}" AutomationProperties.AcceleratorKey="PageUp" />
                 <TextBlock x:Name="PageRange" Width="90" VerticalAlignment="Center" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-                <Button x:Name="NextPage" Style="{DynamicResource ToolButton}" Content="下一页" Click="OnNextPage"
-                        ToolTip="下一页 (PageDown)" AutomationProperties.AcceleratorKey="PageDown" />
+                <Button x:Name="NextPage" Style="{DynamicResource ToolButton}" Content="{loc:Text '下一页'}" Click="OnNextPage"
+                        ToolTip="{loc:Text '下一页 (PageDown)'}" AutomationProperties.AcceleratorKey="PageDown" />
             </StackPanel>
             <StackPanel x:Name="Actions" Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="另存签名…" ToolTip="另存透明 PNG、矢量 SVG 或三色签名包（ZIP）" IsEnabled="False" Click="OnSave" />
-                <Button Style="{DynamicResource ToolButton}" Content="取消" IsCancel="True" Margin="8,0" />
-                <Button Style="{DynamicResource ToolButton}" x:Name="ApplyButton" Content="用作落款" Click="OnApply" IsDefault="True" IsEnabled="False"
+                <Button Style="{DynamicResource ToolButton}" x:Name="SaveButton" Content="{loc:Text '另存签名…'}" ToolTip="{loc:Text '另存透明 PNG、矢量 SVG 或三色签名包（ZIP）'}" IsEnabled="False" Click="OnSave" />
+                <Button Style="{DynamicResource ToolButton}" Content="{loc:Text '取消'}" IsCancel="True" Margin="8,0" />
+                <Button Style="{DynamicResource ToolButton}" x:Name="ApplyButton" Content="{loc:Text '用作落款'}" Click="OnApply" IsDefault="True" IsEnabled="False"
                         Foreground="White" Background="#315FA1" FontWeight="SemiBold" />
             </StackPanel>
             <TextBlock x:Name="Note" AutomationProperties.LiveSetting="Polite" MaxHeight="44" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" />

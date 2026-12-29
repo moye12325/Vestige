@@ -1,5 +1,6 @@
 <Window x:Class="Vestige.DevelopBatchWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="批量处理 · Vestige" Icon="/Vestige;component/Assets/Vestige.ico"
+        xmlns:loc="clr-namespace:Vestige"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="{loc:Text '批量处理 · Vestige'}" Icon="/Vestige;component/Assets/Vestige.ico"
         Width="780" Height="640" MinHeight="560" MinWidth="720" WindowStartupLocation="CenterOwner"
         Background="#15171A" Foreground="#F2F3F6" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
         PreviewKeyDown="OnKey" Closing="OnClosing">
@@ -16,17 +17,17 @@
     </Window.Resources>
     <DockPanel Margin="22,18">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <TextBlock Text="批量处理" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock Text="{loc:Text '批量处理'}" FontSize="20" FontWeight="SemiBold" />
             <TextBlock x:Name="SourceLabel" VerticalAlignment="Center" Margin="20,3,0,0" Foreground="#A6B0BE" TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <ProgressBar x:Name="Progress" Height="3" Visibility="Hidden" Foreground="#8CB8FF" Background="#2E343B" BorderThickness="0" />
             <DockPanel Margin="0,10,0,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="ContinueButton" Content="继续未完成项" Click="OnContinue" Visibility="Collapsed" Margin="0,0,8,0" />
-                    <Button x:Name="Dismiss" Content="关闭" Click="OnDismiss" Width="78" />
+                    <Button x:Name="ContinueButton" Content="{loc:Text '继续未完成项'}" Click="OnContinue" Visibility="Collapsed" Margin="0,0,8,0" />
+                    <Button x:Name="Dismiss" Content="{loc:Text '关闭'}" Click="OnDismiss" Width="78" />
                 </StackPanel>
-                <TextBlock x:Name="Report" Text="只处理所选文件，不自动加入同名 RAW。" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0" Foreground="#BCC6D5" />
+                <TextBlock x:Name="Report" Text="{loc:Text '只处理所选文件，不自动加入同名 RAW。'}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0" Foreground="#BCC6D5" />
             </DockPanel>
             <ListBox x:Name="Failures" Visibility="Collapsed" MaxHeight="72" Background="#181B20" Foreground="#FFBAAE" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto" />
@@ -35,12 +36,12 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="344" /></Grid.ColumnDefinitions>
             <DockPanel Margin="0,0,20,0">
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                    <Button Content="清空" DockPanel.Dock="Right" Click="OnClear" />
-                    <Button x:Name="Jpegs" Content="仅选 JPG 目标" DockPanel.Dock="Right" Margin="0,0,6,0" Click="OnJpegs" />
+                    <Button Content="{loc:Text '清空'}" DockPanel.Dock="Right" Click="OnClear" />
+                    <Button x:Name="Jpegs" Content="{loc:Text '仅选 JPG 目标'}" DockPanel.Dock="Right" Margin="0,0,6,0" Click="OnJpegs" />
                     <TextBlock x:Name="Count" VerticalAlignment="Center" Foreground="#AFCDFF" />
                 </DockPanel>
                 <ListBox x:Name="Targets" SelectionMode="Multiple" SelectionChanged="OnSelection" BorderThickness="0" Background="#1E2126"
-                         AutomationProperties.Name="目标照片" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+                         AutomationProperties.Name="{loc:Text '目标照片'}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
                             <Setter Property="ToolTip" Value="{Binding FullPath}" />
@@ -65,24 +66,24 @@
             </DockPanel>
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="同步当前照片的调整" FontSize="15" FontWeight="SemiBold" Margin="0,5,0,6" />
+                    <TextBlock Text="{loc:Text '同步当前照片的调整'}" FontSize="15" FontWeight="SemiBold" Margin="0,5,0,6" />
                     <UniformGrid Columns="2" x:Name="Groups">
-                        <CheckBox Tag="Tones" IsChecked="True" Content="曝光与明暗" />
-                        <CheckBox Tag="Balance" IsChecked="True" Content="白平衡" />
-                        <CheckBox Tag="Color" IsChecked="True" Content="色彩、HSL 与分级" />
-                        <CheckBox Tag="Curves" IsChecked="True" Content="曲线" />
-                        <CheckBox Tag="Presence" IsChecked="True" Content="质感与去朦胧" />
-                        <CheckBox Tag="Detail" Content="锐化与降噪" />
-                        <CheckBox Tag="Effects" Content="暗角与颗粒" />
-                        <CheckBox Tag="Lens" Content="镜头校正" />
+                        <CheckBox Tag="Tones" IsChecked="True" Content="{loc:Text '曝光与明暗'}" />
+                        <CheckBox Tag="Balance" IsChecked="True" Content="{loc:Text '白平衡'}" />
+                        <CheckBox Tag="Color" IsChecked="True" Content="{loc:Text '色彩、HSL 与分级'}" />
+                        <CheckBox Tag="Curves" IsChecked="True" Content="{loc:Text '曲线'}" />
+                        <CheckBox Tag="Presence" IsChecked="True" Content="{loc:Text '质感与去朦胧'}" />
+                        <CheckBox Tag="Detail" Content="{loc:Text '锐化与降噪'}" />
+                        <CheckBox Tag="Effects" Content="{loc:Text '暗角与颗粒'}" />
+                        <CheckBox Tag="Lens" Content="{loc:Text '镜头校正'}" />
                     </UniformGrid>
-                    <TextBlock Text="覆盖所选参数，保留各图的裁切和蒙版。可逐张撤销。" Foreground="#A7AFBD" TextWrapping="Wrap" Margin="0,4,0,8" />
+                    <TextBlock Text="{loc:Text '覆盖所选参数，保留各图的裁切和蒙版。可逐张撤销。'}" Foreground="#A7AFBD" TextWrapping="Wrap" Margin="0,4,0,8" />
                     <Button x:Name="Sync" Background="#335F9E" Click="OnSync" />
                     <Border Height="1" Background="#30353D" Margin="0,14" />
-                    <TextBlock Text="导出各自的修改版" FontSize="15" FontWeight="SemiBold" />
-                    <CheckBox x:Name="IncludeSource" Content="同时导出当前照片" Checked="OnSelection" Unchecked="OnSelection" />
-                    <TextBlock x:Name="ExportHint" Text="使用各图现有调整。默认全尺寸 PNG 无损编码，同名时自动编号。" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,6" />
-                    <CheckBox x:Name="JpegOutput" Content="改用 JPEG（8 位有损，质量 95）" />
+                    <TextBlock Text="{loc:Text '导出各自的修改版'}" FontSize="15" FontWeight="SemiBold" />
+                    <CheckBox x:Name="IncludeSource" Content="{loc:Text '同时导出当前照片'}" Checked="OnSelection" Unchecked="OnSelection" />
+                    <TextBlock x:Name="ExportHint" Text="{loc:Text '使用各图现有调整。默认全尺寸 PNG 无损编码，同名时自动编号。'}" TextWrapping="Wrap" Foreground="#A7AFBD" Margin="0,0,0,6" />
+                    <CheckBox x:Name="JpegOutput" Content="{loc:Text '改用 JPEG（8 位有损，质量 95）'}" />
                     <Button x:Name="Export" Click="OnExport" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>

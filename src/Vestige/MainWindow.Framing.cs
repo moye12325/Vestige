@@ -29,7 +29,7 @@ public partial class MainWindow
     {
         var picker = new OpenFileDialog
         {
-            Title = "选择要装裱的 JPG / JPEG / PNG 成片", Filter = "照片|*.jpg;*.jpeg;*.png",
+            Title = Ui.Text("选择要装裱的 JPG / JPEG / PNG 成片"), Filter = Ui.Text("照片|*.jpg;*.jpeg;*.png"),
             InitialDirectory = directory ?? "", Multiselect = true, AddToRecent = false
         };
         if (picker.ShowDialog(owner) != true) return [];
@@ -43,7 +43,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(owner, ex.Message, "无法读取所选文件");
+            MessageBox.Show(owner, ex.Message, Ui.Text("无法读取所选文件"));
             return [];
         }
     }

@@ -90,11 +90,11 @@ internal sealed partial class KeptRawPlan
                         if (keptStems.Contains(Path.GetFileNameWithoutExtension(image.Name))) continue;
                         if (matches.Length != 1 || matches[0].FullName != image.FullPath || matches[0].Attributes.HasFlag(FileAttributes.ReparsePoint))
                         {
-                            entries.Add(new(image, KeptRawStatus.Blocked, "不是独立 RAW，请核对同名文件与 JPG 保留标记。\n" + Paths(matches)));
+                            entries.Add(new(image, KeptRawStatus.Blocked, Ui.Text("不是独立 RAW，请核对同名文件与 JPG 保留标记。\n") + Paths(matches)));
                             continue;
                         }
                         var raw = Snapshot(root, image.FullPath);
-                        if (raw.Photo != image) throw new IOException("RAW 身份已变化，请重新扫描。");
+                        if (raw.Photo != image) throw new IOException(Ui.Text("RAW 身份已变化，请重新扫描。"));
                         entries.Add(CheckTarget(image, null, raw, Decision.Kept, destination, preserveFolders, token));
                     }
                     else entries.Add(Review(root, image, matches, review, catalog, destination, preserveFolders, token));
@@ -109,7 +109,7 @@ internal sealed partial class KeptRawPlan
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < entries.Count; i++)
             if (entries[i].Target is { } target && duplicates.Contains(target))
-                entries[i] = entries[i] with { Status = KeptRawStatus.Conflict, Message = "同批目标重名，全部跳过。" };
+                entries[i] = entries[i] with { Status = KeptRawStatus.Conflict, Message = Ui.Text("同批目标重名，全部跳过。") };
         return new(root, destination, destinationId, entries);
     }
 
@@ -118,7 +118,7 @@ internal sealed partial class KeptRawPlan
         string relative = Path.GetRelativePath(root, image.FullPath);
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith("..\\", StringComparison.Ordinal) ||
             relative != image.RelativePath || Path.Combine(root, relative) != image.FullPath)
-            throw new IOException($"审片路径不一致，请重新扫描 {image.FullPath}");
+            throw new IOException(Ui.Format($"审片路径不一致，请重新扫描 {image.FullPath}"));
     }
 
     // Unlike the default catalog, do not hide symlinks or inaccessible candidates from the uniqueness check.
@@ -136,18 +136,18 @@ internal sealed partial class KeptRawPlan
         ILookup<string, PhotoFile> catalog, string destination, bool preserveFolders, CancellationToken token)
     {
         var jpeg = Snapshot(root, image.FullPath);
-        if (jpeg.Photo != image) return new(image, KeptRawStatus.Blocked, "JPG 身份已变化，请重新扫描。");
+        if (jpeg.Photo != image) return new(image, KeptRawStatus.Blocked, Ui.Text("JPG 身份已变化，请重新扫描。"));
         if (matches.Any(f => f.Attributes.HasFlag(FileAttributes.ReparsePoint)))
-            return new(image, KeptRawStatus.Blocked, "候选中有重解析点，请检查原始路径。\n" + Paths(matches));
+            return new(image, KeptRawStatus.Blocked, Ui.Text("候选中有重解析点，请检查原始路径。\n") + Paths(matches));
         var raws = matches.Where(f => RawFormats.Supports(f.Extension)).ToArray();
-        if (raws.Length == 0) return new(image, KeptRawStatus.Missing, "缺少同目录同主名的 RAW。");
+        if (raws.Length == 0) return new(image, KeptRawStatus.Missing, Ui.Text("缺少同目录同主名的 RAW。"));
         if (matches.Length != 2 || raws.Length != 1 || !matches.Any(f => f.FullName == image.FullPath))
-            return new(image, KeptRawStatus.Ambiguous, "JPG 或 RAW 配对有歧义。\n" + Paths(matches));
+            return new(image, KeptRawStatus.Ambiguous, Ui.Text("JPG 或 RAW 配对有歧义。\n") + Paths(matches));
         var raw = Snapshot(root, raws[0].FullName);
         if (catalog[Path.ChangeExtension(raw.Photo.FullPath, null)].Any(p => p != raw.Photo))
-            return new(image, KeptRawStatus.Blocked, "RAW 身份已变化，请重新扫描。", jpeg, raw);
+            return new(image, KeptRawStatus.Blocked, Ui.Text("RAW 身份已变化，请重新扫描。"), jpeg, raw);
         var mark = review.Decisions.GetValueOrDefault(PhotoIdentity.From(raw.Photo));
-        if (mark == Decision.Rejected) return new(image, KeptRawStatus.Blocked, "RAW 已标记淘汰，请复查决定。", jpeg, raw);
+        if (mark == Decision.Rejected) return new(image, KeptRawStatus.Blocked, Ui.Text("RAW 已标记淘汰，请复查决定。"), jpeg, raw);
         return CheckTarget(image, jpeg, raw, mark, destination, preserveFolders, token);
     }
 
@@ -157,10 +157,10 @@ internal sealed partial class KeptRawPlan
         string target = Path.Combine(destination, preserveFolders ? raw.Photo.RelativePath : raw.Photo.Name);
         using var pins = new KeptRawFiles();
         var parent = PinTargetParent(pins, destination, target, create: false);
-        if (parent != null && Exists(target)) return new(image, KeptRawStatus.Conflict, "目标已存在，不覆盖。", jpeg, raw, target);
+        if (parent != null && Exists(target)) return new(image, KeptRawStatus.Conflict, Ui.Text("目标已存在，不覆盖。"), jpeg, raw, target);
         if (parent != null && TargetJpeg(target, token) is { } other)
             return new(image, KeptRawStatus.Conflict, PairWarning(other), jpeg, raw, target);
-        return new(image, KeptRawStatus.Ready, "待复制", jpeg, raw, target, mark, parent);
+        return new(image, KeptRawStatus.Ready, Ui.Text("待复制"), jpeg, raw, target, mark, parent);
     }
 
     // Destination itself is already pinned. Never traverse an unchecked intermediate directory.
@@ -169,7 +169,7 @@ internal sealed partial class KeptRawPlan
         string relative = Path.GetRelativePath(destination, target);
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith("..\\", StringComparison.Ordinal) ||
             !string.Equals(Path.Combine(destination, relative), target, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("交接目标超出所选目录。");
+            throw new IOException(Ui.Text("交接目标超出所选目录。"));
         string parent = destination;
         var id = pins.PinDirectory(parent);
         foreach (string part in Path.GetDirectoryName(relative)!.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
@@ -190,7 +190,7 @@ internal sealed partial class KeptRawPlan
         if (TargetJpeg(target, token) is { } other) throw new IOException(PairWarning(other));
     }
 
-    private static string PairWarning(string jpeg) => $"目标目录有同主名 JPG，可能造成错误配对。请选择其他目录。\n{jpeg}";
+    private static string PairWarning(string jpeg) => Ui.Format($"目标目录有同主名 JPG，可能造成错误配对。请选择其他目录。\n{jpeg}");
 
     private static string? TargetJpeg(string target, CancellationToken token)
     {

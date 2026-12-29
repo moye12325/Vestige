@@ -28,6 +28,6 @@ internal sealed record TaskSummary(
     string? OutputDirectory = null)
 {
     internal string Describe() =>
-        $"{(Cancelled ? "已取消 · " : "")}{Operation}：成功 {Succeeded} · 跳过 {Skipped} · 失败 {Failed} · 未处理 {Pending}" +
-        (OutputDirectory == null ? "" : $" · 输出目录 {OutputDirectory}");
+        Ui.Format($"{(Cancelled ? Ui.Text("已取消 · ") : "")}{Ui.Text(Operation)}：成功 {Succeeded} · 跳过 {Skipped} · 失败 {Failed} · 未处理 {Pending}") +
+        (OutputDirectory == null ? "" : Ui.Format($" · 输出目录 {OutputDirectory}"));
 }

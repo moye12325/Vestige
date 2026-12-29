@@ -26,22 +26,22 @@ public partial class MainWindow
         PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = canSend;
         DevelopToolbarButton.IsEnabled = DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = canDevelop;
         PreviewRawDevelopButton.IsEnabled = RawDevelopToolbarButton.IsEnabled = canDevelop;
-        string input = target?.RelativePath.Replace("_", "__") ?? "请选择一张照片";
-        DevelopButton.Header = $"调色 · {input}";
+        string input = target?.RelativePath.Replace("_", "__") ?? Ui.Text("请选择一张照片");
+        DevelopButton.Header = Ui.Format($"调色 · {input}");
         string pairing = target is null ? "" : rawPairs.Describe(target);
         DevelopToolbarButton.ToolTip = PreviewDevelopButton.ToolTip = canDevelop
-            ? target!.FullPath : "请只选择一张 JPEG 或 RAW";
-        RawDevelopToolbarButton.Header = target == null ? "调色 RAW 原片" :
-            $"调色 RAW 原片 · {input} · {pairing.Replace("_", "__")}";
-        string sourceHint = $"{target?.FullPath}\n扫描提示：{pairing}";
+            ? target!.FullPath : Ui.Text("请只选择一张 JPEG 或 RAW");
+        RawDevelopToolbarButton.Header = target == null ? Ui.Text("调色 RAW 原片") :
+            Ui.Format($"调色 RAW 原片 · {input} · {pairing.Replace("_", "__")}");
+        string sourceHint = Ui.Format($"{target?.FullPath}\n扫描提示：{pairing}");
         PreviewRawDevelopButton.ToolTip = canDevelop
-            ? $"{sourceHint}\n从 JPEG 打开时会重新核对 RAW 配对。" : "请只选择一张 JPEG 或 RAW";
+            ? Ui.Format($"{sourceHint}\n从 JPEG 打开时会重新核对 RAW 配对。") : Ui.Text("请只选择一张 JPEG 或 RAW");
         PreviewPhotoshopButton.ToolTip = canSend
-            ? $"{sourceHint}\n在确认窗口选择实际交接文件。" : "请只选择一张 JPEG";
-        PhotoshopButton.Header = $"用 Photoshop 打开 · {input}";
+            ? Ui.Format($"{sourceHint}\n在确认窗口选择实际交接文件。") : Ui.Text("请只选择一张 JPEG");
+        PhotoshopButton.Header = Ui.Format($"用 Photoshop 打开 · {input}");
         int frameCount = checkedPhotos.Count(photo => FramePhoto.Supports(photo.Path));
-        FrameButton.Header = frameCount > 0 ? $"装裱 · 可装裱 {frameCount:N0} / {checkedPhotos.Count:N0} 张" :
-            checkedPhotos.Count == 0 && target != null && FramePhoto.Supports(target.FullPath) ? $"装裱 · {input}" : "另选照片装裱…";
+        FrameButton.Header = frameCount > 0 ? Ui.Format($"装裱 · 可装裱 {frameCount:N0} / {checkedPhotos.Count:N0} 张") :
+            checkedPhotos.Count == 0 && target != null && FramePhoto.Supports(target.FullPath) ? Ui.Format($"装裱 · {input}") : Ui.Text("另选照片装裱…");
         SelectRawButton.IsEnabled = OpenRawDevelopButton.IsEnabled = CanOpenEditor;
     }
 
@@ -64,7 +64,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
-            if (IsVisible) MessageBox.Show(this, ex.Message, "打开 RAW", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (IsVisible) MessageBox.Show(this, ex.Message, Ui.Text("打开 RAW"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally { if (IsVisible) UpdatePhotoshopControls(); }
     }
@@ -72,19 +72,19 @@ public partial class MainWindow
     private void OnOpenRawDevelop(object sender, RoutedEventArgs e)
     {
         if (!CanOpenEditor) return;
-        var dialog = new OpenFileDialog { Title = "选择一张 RAW 调色", Filter = "相机 RAW|" + RawFormats.FileFilter,
+        var dialog = new OpenFileDialog { Title = Ui.Text("选择一张 RAW 调色"), Filter = Ui.Text("相机 RAW|") + RawFormats.FileFilter,
             AddToRecent = false, Multiselect = false, CheckFileExists = true };
         if (dialog.ShowDialog(this) != true || !CanOpenEditor) return;
         try
         {
             var info = new FileInfo(dialog.FileName);
-            if (!RawFormats.Supports(info.Extension)) throw new InvalidDataException("请选择一张 RAW 文件。");
+            if (!RawFormats.Supports(info.Extension)) throw new InvalidDataException(Ui.Text("请选择一张 RAW 文件。"));
             var photo = new PhotoFile(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
             new DevelopWindow(photo, archive: DevelopArchive.Local) { Owner = this }.ShowDialog();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            MessageBox.Show(this, ex.Message, "打开 RAW", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, ex.Message, Ui.Text("打开 RAW"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

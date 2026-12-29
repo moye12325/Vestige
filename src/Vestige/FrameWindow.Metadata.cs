@@ -24,6 +24,9 @@ public partial class FrameWindow
         OnStyleChanged(sender, e);
     }
 
+    private static string ExampleNames(IEnumerable<string> fields) =>
+        string.Join(Ui.IsEnglish ? ", " : "、", fields.Select(Ui.Text));
+
     private void UpdateMetadata()
     {
         PreviewNotice.Visibility = Visibility.Collapsed;
@@ -38,12 +41,12 @@ public partial class FrameWindow
         LensInput.Text = edits.Lens ?? values.Lens;
         ParametersInput.Text = edits.Parameters ?? values.Parameters;
         DateInput.Text = edits.Date ?? values.Date;
-        ExifNote.Text = values.Examples.Count == 0 ? "自动逐张读取 EXIF。" : $"示例值 · {string.Join("、", values.Examples)}。";
-        ExifNote.Text += "手填内容整批共用，不修改原片。";
-        if (edits.Parameters == null && values.Parameters.Length == 0) ExifNote.Text += "请勾选拍摄参数，或直接手填。";
+        ExifNote.Text = values.Examples.Count == 0 ? Ui.Text("自动逐张读取 EXIF。") : Ui.Format($"示例值 · {ExampleNames(values.Examples)}。");
+        ExifNote.Text += Ui.Text("手填内容整批共用，不修改原片。");
+        if (edits.Parameters == null && values.Parameters.Length == 0) ExifNote.Text += Ui.Text("请勾选拍摄参数，或直接手填。");
         var examples = values.VisibleExamples(style);
         if (examples.Length == 0 || OriginalToggle.IsChecked == true) return;
         PreviewNotice.Visibility = Visibility.Visible;
-        ExampleNotice.Text = $"{string.Join("、", examples)}使用示例值，将印在副本上。可在拍摄信息中修改。";
+        ExampleNotice.Text = Ui.Format($"{ExampleNames(examples)}使用示例值，将印在副本上。可在拍摄信息中修改。");
     }
 }

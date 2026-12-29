@@ -32,13 +32,13 @@ internal sealed class RawPairIndex
     public string Describe(PhotoFile photo)
     {
         string extension = Path.GetExtension(photo.FullPath);
-        if (RawFormats.Supports(extension)) return "RAW 原片";
+        if (RawFormats.Supports(extension)) return Ui.Text("RAW 原片");
         if (!RawFileAssociations.IsJpeg(extension)) return "";
         return stems.GetValueOrDefault(Path.ChangeExtension(photo.FullPath, null)) switch
         {
-            { Raws: 0 } => "无 RAW",
-            { Raws: 1, Jpegs: 1 } match => $"配对 RAW：{match.Raw}",
-            _ => "RAW 配对不明确"
+            { Raws: 0 } => Ui.Text("无 RAW"),
+            { Raws: 1, Jpegs: 1 } match => Ui.Format($"配对 RAW：{match.Raw}"),
+            _ => Ui.Text("RAW 配对不明确")
         };
     }
 }
@@ -46,7 +46,7 @@ internal sealed class RawPairIndex
 internal sealed record FolderScan(PhotoFile[] Photos, int FailedDirectories, int FailedFiles)
 {
     public string FailureSummary => FailedDirectories == 0 && FailedFiles == 0 ? "" :
-        $"扫描失败：{FailedDirectories:N0} 个子目录，{FailedFiles:N0} 个文件";
+        Ui.Format($"扫描失败：{FailedDirectories:N0} 个子目录，{FailedFiles:N0} 个文件");
 }
 
 internal static class FolderCatalog

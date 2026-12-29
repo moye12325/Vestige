@@ -224,7 +224,7 @@ internal sealed record CaptureMetadata(string Make = "", string Model = "", stri
         output.Position = output.Length - 12;
         output.ReadExactly(end);
         if (!end.AsSpan().SequenceEqual(new byte[] { 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130 }))
-            throw new InvalidDataException("PNG 缺少结束标记，无法保存拍摄信息。");
+            throw new InvalidDataException(Ui.Text("PNG 缺少结束标记，无法保存拍摄信息。"));
         byte[] data = Encoding.UTF8.GetBytes("iTXtXML:com.adobe.xmp\0\0\0\0\0" + ToXmp());
         uint crc = uint.MaxValue;
         foreach (byte b in data)

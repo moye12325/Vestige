@@ -63,13 +63,13 @@ internal sealed class DevelopArchive(string databasePath)
         }
         using var input = new MemoryStream(payload, writable: false);
         using var reader = new BinaryReader(input);
-        if (reader.ReadByte() != 1) throw new InvalidDataException("无法读取此版本的调色历史。");
+        if (reader.ReadByte() != 1) throw new InvalidDataException(Ui.Text("无法读取此版本的调色历史。"));
         int undo = reader.ReadByte(), redo = reader.ReadByte(), snapshots = reader.ReadByte();
-        if (undo + redo > 100 || snapshots > 20) throw new InvalidDataException("调色历史长度无效。");
+        if (undo + redo > 100 || snapshots > 20) throw new InvalidDataException(Ui.Text("调色历史长度无效。"));
         DevelopSettings Read()
         {
             int size = reader.ReadInt32();
-            if (size is <= 0 or > 2 * 1024 * 1024) throw new InvalidDataException("调色历史记录大小无效。");
+            if (size is <= 0 or > 2 * 1024 * 1024) throw new InvalidDataException(Ui.Text("调色历史记录大小无效。"));
             byte[] bytes = reader.ReadBytes(size);
             if (bytes.Length != size) throw new EndOfStreamException();
             using var recipe = new MemoryStream(bytes);
@@ -77,7 +77,7 @@ internal sealed class DevelopArchive(string databasePath)
         }
         DevelopSettings[] ReadMany(int count) => Enumerable.Range(0, count).Select(_ => Read()).ToArray();
         var state = new DevelopSession.State(Read(), ReadMany(undo), ReadMany(redo), ReadMany(snapshots));
-        if (input.ReadByte() != -1) throw new InvalidDataException("调色历史包含多余数据。");
+        if (input.ReadByte() != -1) throw new InvalidDataException(Ui.Text("调色历史包含多余数据。"));
         return new(revision, state);
     }
 
@@ -127,7 +127,7 @@ internal sealed class DevelopArchive(string databasePath)
         command.Parameters.AddWithValue("$path", Path.GetFullPath(sourcePath));
         command.Parameters.AddWithValue("$digest", digest);
         if (command.ExecuteNonQuery() != 1)
-            throw new IOException("调色历史未迁移：目标已有记录、原历史已变化或同内容历史不再唯一。请重新打开照片核对。");
+            throw new IOException(Ui.Text("调色历史未迁移：目标已有记录、原历史已变化或同内容历史不再唯一。请重新打开照片核对。"));
         transaction.Commit();
     }
 
@@ -149,7 +149,7 @@ internal sealed class DevelopArchive(string databasePath)
     {
         using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
         if (state.Undo.Length + state.Redo.Length > 100 || state.Snapshots.Length > 20)
-            throw new InvalidDataException("调色历史长度无效。");
+            throw new InvalidDataException(Ui.Text("调色历史长度无效。"));
         using var buffer = new MemoryStream();
         using var writer = new BinaryWriter(buffer);
         writer.Write((byte)1);
@@ -172,6 +172,6 @@ internal sealed class DevelopArchive(string databasePath)
         command.Parameters.AddWithValue("$payload", buffer.ToArray());
         command.Parameters.AddWithValue("$path", (object?)(sourcePath == null ? null : Path.GetFullPath(sourcePath)) ?? DBNull.Value);
         command.Parameters.AddWithValue("$digest", (object?)digest ?? DBNull.Value);
-        if (command.ExecuteNonQuery() != 1) throw new IOException("其他窗口已更改这张照片的历史。请另存配方。");
+        if (command.ExecuteNonQuery() != 1) throw new IOException(Ui.Text("其他窗口已更改这张照片的历史。请另存配方。"));
     }
 }

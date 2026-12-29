@@ -16,6 +16,7 @@ public partial class DevelopWindow
     {
         if (archive == null) return;
         string? migrationNotice = null;
+        bool ambiguous = false;
         if (currentPhoto.ArchiveKey == null)
         {
             string key = DevelopArchive.Key(file.FullPath, digest);
@@ -30,12 +31,12 @@ public partial class DevelopWindow
                     if (matches.Count == 1 && !string.Equals(matches[0].SourcePath, file.FullPath, StringComparison.OrdinalIgnoreCase))
                     {
                         var match = matches[0];
-                        string from = match.SourcePath ?? "未知路径";
+                        string from = match.SourcePath ?? Ui.Text("未知路径");
                         var choice = MessageBox.Show(this,
-                            $"发现一条与当前文件内容一致的调色历史。{Environment.NewLine}{Environment.NewLine}" +
-                            $"原路径：{from}{Environment.NewLine}当前路径：{file.FullPath}{Environment.NewLine}{Environment.NewLine}" +
-                            "仅在唯一匹配且你确认后迁移，不会自动猜测。是否迁移并加载？",
-                            "迁移调色历史", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                            Ui.Format($"发现一条与当前文件内容一致的调色历史。{Environment.NewLine}{Environment.NewLine}") +
+                            Ui.Format($"原路径：{from}{Environment.NewLine}当前路径：{file.FullPath}{Environment.NewLine}{Environment.NewLine}") +
+                            Ui.Text("仅在唯一匹配且你确认后迁移，不会自动猜测。是否迁移并加载？"),
+                            Ui.Text("迁移调色历史"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
                         if (choice == MessageBoxResult.Yes)
                         {
                             await Task.Run(() => archive.Migrate(match.Key, match.Revision, key, file.FullPath, digest));
@@ -43,12 +44,13 @@ public partial class DevelopWindow
                         }
                         else
                         {
-                            migrationNotice = $"原路径：{from}{Environment.NewLine}未迁移。可稍后重新打开此文件再确认。";
+                            migrationNotice = Ui.Format($"原路径：{from}{Environment.NewLine}未迁移。可稍后重新打开此文件再确认。");
                         }
                     }
                     else if (matches.Count > 1)
                     {
-                        migrationNotice = $"发现 {matches.Count} 条内容摘要相同的历史，已保守跳过，不会自动套用。";
+                        ambiguous = true;
+                        migrationNotice = Ui.Format($"发现 {matches.Count} 条内容摘要相同的历史，已保守跳过，不会自动套用。");
                     }
                 }
                 if (entry != null)
@@ -59,7 +61,7 @@ public partial class DevelopWindow
                     foreach (var snapshot in entry.State.Snapshots) AddSnapshotButton(snapshot);
                 }
             }
-            catch (Exception ex) { currentPhoto.ArchiveError = $"无法读取调色历史，已暂停自动保存。{UserError.Format(ex)}"; }
+            catch (Exception ex) { currentPhoto.ArchiveError = Ui.Format($"无法读取调色历史，已暂停自动保存。{UserError.Format(ex)}"); }
             currentPhoto.ArchiveKey = key;
             currentPhoto.ArchiveDigest = digest;
             currentPhoto.LastSaved = session.Capture(currentPhoto.Snapshots);
@@ -67,7 +69,7 @@ public partial class DevelopWindow
         ShowArchiveStatus();
         if (migrationNotice != null)
         {
-            ArchiveStatus.Text = migrationNotice.StartsWith("发现 ", StringComparison.Ordinal) ? "历史匹配不明确" : "发现可迁移历史";
+            ArchiveStatus.Text = ambiguous ? Ui.Text("历史匹配不明确") : Ui.Text("发现可迁移历史");
             ArchiveStatus.ToolTip = migrationNotice;
         }
     }
@@ -75,8 +77,8 @@ public partial class DevelopWindow
     private void ShowArchiveStatus(string? error = null)
     {
         error ??= currentPhoto.ArchiveError;
-        ArchiveStatus.Text = error != null ? "未保存 · 另存配方" : currentPhoto.Revision > 0 ? "编辑历史已存本机" : "自动保存编辑历史";
-        ArchiveStatus.ToolTip = error ?? "在本机保存调整、撤销记录和快照。移动照片后只在唯一匹配且确认后迁移。";
+        ArchiveStatus.Text = error != null ? Ui.Text("未保存 · 另存配方") : currentPhoto.Revision > 0 ? Ui.Text("编辑历史已存本机") : Ui.Text("自动保存编辑历史");
+        ArchiveStatus.ToolTip = error ?? Ui.Text("在本机保存调整、撤销记录和快照。移动照片后只在唯一匹配且确认后迁移。");
     }
 
     private bool NeedsWrite() => currentPhoto.LastSaved is { } saved &&
@@ -89,7 +91,7 @@ public partial class DevelopWindow
         archiveDelay.Stop();
         if (pendingWrite == null && !NeedsWrite()) { ShowArchiveStatus(); return; }
         if (currentPhoto.ArchiveError != null) { ShowArchiveStatus(); return; }
-        ArchiveStatus.Text = "正在保存编辑历史…";
+        ArchiveStatus.Text = Ui.Text("正在保存编辑历史…");
         archiveDelay.Start();
     }
 

@@ -26,7 +26,7 @@ internal sealed class PhotoshopSettings(string directory)
     public void Save(string program)
     {
         using var dataLock = VestigeDataLock.Acquire(directory);
-        if (!PhotoshopLauncher.IsProgramPath(program)) throw new ArgumentException("请选择本机 Photoshop.exe。");
+        if (!PhotoshopLauncher.IsProgramPath(program)) throw new ArgumentException(Ui.Text("请选择本机 Photoshop.exe。"));
         Directory.CreateDirectory(directory);
         string staging = Path.Combine(directory, $"photoshop-{Guid.NewGuid():N}.tmp");
         try

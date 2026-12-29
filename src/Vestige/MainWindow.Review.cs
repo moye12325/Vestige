@@ -50,7 +50,7 @@ public partial class MainWindow
         FilterPicker.SelectedIndex = (int)filter;
         ReviewBar.Visibility = Visibility.Visible;
         settingReviewControls = false;
-        SetReviewMessage(snapshot is null ? "审片记录不可用，请重新打开文件夹后重试。" : "");
+        SetReviewMessage(snapshot is null ? Ui.Text("审片记录不可用，请重新打开文件夹后重试。") : "");
 
         string? anchor = selectedImage is null ? position?.Image : Path.GetRelativePath(path, selectedImage);
         ShowFiltered(anchor, selectedImage is null ? position?.Page ?? 0 : 0, opening);
@@ -72,11 +72,11 @@ public partial class MainWindow
         }
         ReviewProgress.Maximum = Math.Max(1, allPhotos.Length);
         ReviewProgress.Value = kept + rejected;
-        ProgressLabel.Text = $"已审 {kept + rejected:N0} / {allPhotos.Length:N0}";
-        AllFilter.Content = $"全部 · {allPhotos.Length:N0}";
-        PendingFilter.Content = $"待定 · {allPhotos.Length - kept - rejected:N0}";
-        KeptFilter.Content = $"保留 · {kept:N0}";
-        RejectedFilter.Content = $"淘汰 · {rejected:N0}";
+        ProgressLabel.Text = Ui.Format($"已审 {kept + rejected:N0} / {allPhotos.Length:N0}");
+        AllFilter.Content = Ui.Format($"全部 · {allPhotos.Length:N0}");
+        PendingFilter.Content = Ui.Format($"待定 · {allPhotos.Length - kept - rejected:N0}");
+        KeptFilter.Content = Ui.Format($"保留 · {kept:N0}");
+        RejectedFilter.Content = Ui.Format($"淘汰 · {rejected:N0}");
     }
 
     private void ShowFiltered(string? anchor, int fallbackPage, Stopwatch? opening = null)
@@ -86,7 +86,7 @@ public partial class MainWindow
         if (photos.Length == 0)
         {
             pageRequest?.Cancel();
-            ShowEmpty("当前筛选下没有图片", false);
+            ShowEmpty(Ui.Text("当前筛选下没有图片"), false);
             page = 0;
             startIndex = 0;
             UpdateReviewControls();
@@ -152,7 +152,7 @@ public partial class MainWindow
     private void UpdateScope()
     {
         int count = checkedPhotos.Count;
-        CheckedCount.Text = count > 0 ? $"操作范围：已勾选 {count:N0} 张" : CurrentTile != null ? "范围：当前照片" : "暂无照片";
+        CheckedCount.Text = count > 0 ? Ui.Format($"操作范围：已勾选 {count:N0} 张") : CurrentTile != null ? Ui.Text("范围：当前照片") : Ui.Text("暂无照片");
         string prefix = "";
         if (count > 0)
         {
@@ -162,13 +162,13 @@ public partial class MainWindow
             int onPage = tiles.Count(t => t.IsChecked && (filter == ReviewFilter.All || t.Decision == expected));
             int otherPages = count - hidden - onPage;
             if (hidden > 0)
-                prefix = $"{count - onPage:N0} 张不在本页（其他页 {otherPages:N0} 张，筛选外 {hidden:N0} 张） · ";
+                prefix = Ui.Format($"{count - onPage:N0} 张不在本页（其他页 {otherPages:N0} 张，筛选外 {hidden:N0} 张） · ");
             else if (otherPages > 0)
-                prefix = $"其他页 {otherPages:N0} 张 · ";
+                prefix = Ui.Format($"其他页 {otherPages:N0} 张 · ");
         }
         var file = CurrentTile?.File;
         string pair = file == null ? "" : rawPairs.Describe(file);
-        FocusLabel.Text = prefix + (file == null ? "当前筛选为空" : $"焦点：{file.RelativePath}") +
+        FocusLabel.Text = prefix + (file == null ? Ui.Text("当前筛选为空") : Ui.Format($"焦点：{file.RelativePath}")) +
             (pair.Length > 0 ? " · " + pair : "");
     }
 
@@ -178,38 +178,38 @@ public partial class MainWindow
             return;
         if (allPhotos.Length == 0)
         {
-            WorkflowHint.Text = "步骤 1 / 4 · 打开或导入照片";
+            WorkflowHint.Text = Ui.Text("步骤 1 / 4 · 打开或导入照片");
             WorkflowHint.ToolTip = null;
-            NextAction.Text = !includeRaw && rawPairs.RawCount > 0 ? "开启「审查 RAW」" : "Ctrl+O 打开其他文件夹";
+            NextAction.Text = !includeRaw && rawPairs.RawCount > 0 ? Ui.Text("开启「审查 RAW」") : Ui.Text("Ctrl+O 打开其他文件夹");
             return;
         }
 
-        WorkflowHint.Text = "步骤 2 / 4 · 审片照片";
-        WorkflowHint.ToolTip = "从「处理」进入调色或装裱，在编辑窗口按 Ctrl+S 保存副本。";
+        WorkflowHint.Text = Ui.Text("步骤 2 / 4 · 审片照片");
+        WorkflowHint.ToolTip = Ui.Text("从「处理」进入调色或装裱，在编辑窗口按 Ctrl+S 保存副本。");
         if (HiddenGridChecks)
         {
-            string scope = checkedPhotos.Count == 1 ? $"勾选：{target?.RelativePath}" :
-                checkedPhotos.Count == 2 ? "可按 C 对比" : "批量标记";
-            NextAction.Text = $"有筛选外勾选，请切回全部或取消勾选 · {scope}";
+            string scope = checkedPhotos.Count == 1 ? Ui.Format($"勾选：{target?.RelativePath}") :
+                checkedPhotos.Count == 2 ? Ui.Text("可按 C 对比") : Ui.Text("批量标记");
+            NextAction.Text = Ui.Format($"有筛选外勾选，请切回全部或取消勾选 · {scope}");
             return;
         }
-        NextAction.Text = photos.Length == 0 ? "点「查看全部照片」恢复网格" :
-            activeReviewFolder == null ? "重新打开文件夹以恢复标记" :
-            checkedPhotos.Count == 2 ? "按 C 对比两张照片 · P / X / U 批量标记" :
-            checkedPhotos.Count > 2 ? "P / X / U 批量标记 · 只勾选一张可单独处理" :
+        NextAction.Text = photos.Length == 0 ? Ui.Text("点「查看全部照片」恢复网格") :
+            activeReviewFolder == null ? Ui.Text("重新打开文件夹以恢复标记") :
+            checkedPhotos.Count == 2 ? Ui.Text("按 C 对比两张照片 · P / X / U 批量标记") :
+            checkedPhotos.Count > 2 ? Ui.Text("P / X / U 批量标记 · 只勾选一张可单独处理") :
             target is null ? "" :
-            (checkedPhotos.Count == 1 ? $"已勾选：{target.RelativePath} · " : "") + SinglePhotoHint(target);
+            (checkedPhotos.Count == 1 ? Ui.Format($"已勾选：{target.RelativePath} · ") : "") + SinglePhotoHint(target);
     }
 
     private string SinglePhotoHint(PhotoFile target) => GetDecision(target) switch
     {
-        Decision.Pending => "P 保留 · X 标记淘汰 · U 待定",
-        Decision.Rejected => "U 恢复待定 · 复查淘汰项针对整个目录",
+        Decision.Pending => Ui.Text("P 保留 · X 标记淘汰 · U 待定"),
+        Decision.Rejected => Ui.Text("U 恢复待定 · 复查淘汰项针对整个目录"),
         _ when PhotoSelection.CanDevelop(target) && FramePhoto.Supports(target.FullPath) =>
-            "处理 → 调色或装裱 · 在编辑窗口按 Ctrl+S 保存副本",
-        _ when PhotoSelection.CanDevelop(target) => "处理 → 调色 · 按 Ctrl+S 保存副本后可装裱",
-        _ when FramePhoto.Supports(target.FullPath) => "处理 → 装裱 · 在装裱窗口按 Ctrl+S 保存副本",
-        _ => "已保留 · 继续审片或切换到「待定」"
+            Ui.Text("处理 → 调色或装裱 · 在编辑窗口按 Ctrl+S 保存副本"),
+        _ when PhotoSelection.CanDevelop(target) => Ui.Text("处理 → 调色 · 按 Ctrl+S 保存副本后可装裱"),
+        _ when FramePhoto.Supports(target.FullPath) => Ui.Text("处理 → 装裱 · 在装裱窗口按 Ctrl+S 保存副本"),
+        _ => Ui.Text("已保留 · 继续审片或切换到「待定」")
     };
 
     private void UpdateReviewControls()
@@ -289,12 +289,12 @@ public partial class MainWindow
             if (advanceIfUnchanged && advanceInGrid && targets.Length == 1)
                 AdvanceGridFocusAfterMark(markedIndex);
             if (targets.Length > 0)
-                SetReviewMessage($"所选 {targets.Length:N0} 张已是“{DecisionLabel(decision)}”，无需更改。", false);
+                SetReviewMessage(Ui.Format($"所选 {targets.Length:N0} 张已是“{DecisionLabel(decision)}”，无需更改。"), false);
             return single is not null;
         }
         if (single == null && changes.Any(c => OutsideFilter(c.Photo)))
         {
-            SetReviewMessage("未更改任何标记：本次会改动筛选外的勾选照片。请切回全部核对，或取消勾选后重选。");
+            SetReviewMessage(Ui.Text("未更改任何标记：本次会改动筛选外的勾选照片。请切回全部核对，或取消勾选后重选。"));
             return false;
         }
         if (!SaveDecisions(changes))
@@ -305,9 +305,9 @@ public partial class MainWindow
         RefreshDecisions(changes, removedByFilter ? nextVisibleAnchor : null);
         if (advanceInGrid && !removedByFilter && markedIndex >= 0)
             AdvanceGridFocusAfterMark(markedIndex);
-        string unchanged = targets.Length == changes.Length ? "" : $"另有 {targets.Length - changes.Length:N0} 张已是该状态。";
-        SetReviewMessage($"已将 {changes.Length:N0} 张标记为“{DecisionLabel(decision)}”。" + unchanged +
-            (decision == Decision.Rejected ? "仅记录决定，未移动文件。" : ""), false);
+        string unchanged = targets.Length == changes.Length ? "" : Ui.Format($"另有 {targets.Length - changes.Length:N0} 张已是该状态。");
+        SetReviewMessage(Ui.Format($"已将 {changes.Length:N0} 张标记为“{DecisionLabel(decision)}”。") + unchanged +
+            (decision == Decision.Rejected ? Ui.Text("仅记录决定，未移动文件。") : ""), false);
         return true;
     }
 
@@ -345,9 +345,9 @@ public partial class MainWindow
 
     private static string DecisionLabel(Decision decision) => decision switch
     {
-        Decision.Kept => "保留",
-        Decision.Rejected => "淘汰",
-        _ => "待定"
+        Decision.Kept => Ui.Text("保留"),
+        Decision.Rejected => Ui.Text("淘汰"),
+        _ => Ui.Text("待定")
     };
 
     private void OnUndoClick(object sender, RoutedEventArgs e) => UndoMark();
@@ -355,9 +355,9 @@ public partial class MainWindow
     private string UndoWarning(DecisionChange[] operation)
     {
         if (!includeRaw && operation.Any(c => RawFormats.Supports(Path.GetExtension(c.Photo.Path))))
-            return "最近标记包含隐藏的 RAW，请开启「审查 RAW」后再撤销。";
+            return Ui.Text("最近标记包含隐藏的 RAW，请开启「审查 RAW」后再撤销。");
         var available = allPhotos.Select(PhotoIdentity.From).ToHashSet();
-        return operation.All(c => available.Contains(c.Photo)) ? "" : "照片已缺失或身份发生变化，不能撤销这次标记。";
+        return operation.All(c => available.Contains(c.Photo)) ? "" : Ui.Text("照片已缺失或身份发生变化，不能撤销这次标记。");
     }
 
     private void UndoMark()
@@ -387,7 +387,7 @@ public partial class MainWindow
             if (undoneIndex >= 0)
                 SelectPhotoInGrid(undoneIndex, restoreGridFocus);
         }
-        SetReviewMessage(reverse.Length == 1 ? "已撤销最近一次标记。" : $"已撤销最近一次标记，共 {reverse.Length:N0} 张。", false);
+        SetReviewMessage(reverse.Length == 1 ? Ui.Text("已撤销最近一次标记。") : Ui.Format($"已撤销最近一次标记，共 {reverse.Length:N0} 张。"), false);
     }
 
     private bool SaveDecisions(DecisionChange[] changes)
@@ -403,12 +403,12 @@ public partial class MainWindow
                 SetReviewMessage("");
                 return true;
             }
-            SetReviewMessage("标记已被另一窗口更新，请重新打开此文件夹。");
+            SetReviewMessage(Ui.Text("标记已被另一窗口更新，请重新打开此文件夹。"));
         }
         catch (Exception error) when (IsReviewStoreError(error))
         {
             Trace.WriteLine(error);
-            SetReviewMessage("未能保存标记，请重试。");
+            SetReviewMessage(Ui.Text("未能保存标记，请重试。"));
         }
         return false;
     }
@@ -519,7 +519,7 @@ public partial class MainWindow
         catch (Exception error) when (IsReviewStoreError(error))
         {
             Trace.WriteLine(error);
-            SetReviewMessage("未能保存浏览位置，标记记录独立保存。");
+            SetReviewMessage(Ui.Text("未能保存浏览位置，标记记录独立保存。"));
         }
     }
 

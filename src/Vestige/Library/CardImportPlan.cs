@@ -24,7 +24,7 @@ internal sealed partial class CardImportPlan
             (new DriveInfo(root).DriveType == DriveType.Removable ||
              !string.Equals(Path.GetPathRoot(root), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase) ||
              Includes(root, destinationId) || Includes(destination, sourceId)))
-            throw new IOException("源卡与目标位置重叠，请在电脑上另选目录。");
+            throw new IOException(Ui.Text("源卡与目标位置重叠，请在电脑上另选目录。"));
 
         Scan(token);
         Files = Array.AsReadOnly(sources.Select(f => f.Photo).ToArray());
@@ -46,7 +46,7 @@ internal sealed partial class CardImportPlan
         root = LocalPath(root);
         destination = LocalPath(destination);
         if (Path.GetPathRoot(destination) == destination)
-            throw new IOException("请选择电脑上的文件夹作为目标，不能直接写入卷根目录。");
+            throw new IOException(Ui.Text("请选择电脑上的文件夹作为目标，不能直接写入卷根目录。"));
         return new(root, destination, token);
     }
 
@@ -54,11 +54,11 @@ internal sealed partial class CardImportPlan
     {
         path = Path.TrimEndingDirectorySeparator(path.Replace('/', '\\'));
         if (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\')
-            throw new IOException("请选择带盘符的本地绝对路径。");
+            throw new IOException(Ui.Text("请选择带盘符的本地绝对路径。"));
         if (path.Length > 3)
             foreach (var part in path[3..].Split('\\')) CheckName(part);
         if (new DriveInfo(path).DriveType is not (DriveType.Fixed or DriveType.Removable))
-            throw new IOException("请选择本地磁盘或读卡器上的目录。");
+            throw new IOException(Ui.Text("请选择本地磁盘或读卡器上的目录。"));
         return Path.GetFullPath(path);
     }
 
@@ -69,7 +69,7 @@ internal sealed partial class CardImportPlan
             name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             stem is "CON" or "CONIN$" or "CONOUT$" or "PRN" or "AUX" or "NUL" ||
             (stem.Length == 4 && stem[..3] is "COM" or "LPT" && "0123456789¹²³".Contains(stem[3])))
-            throw new IOException($"拒绝不安全的路径分量 “{name}”。");
+            throw new IOException(Ui.Format($"拒绝不安全的路径分量 “{name}”。"));
     }
 
     // Walk one level at a time, with each ancestor pinned before enumerating its children.
@@ -88,9 +88,9 @@ internal sealed partial class CardImportPlan
             {
                 token.ThrowIfCancellationRequested();
                 CheckName(item.Name);
-                if (!names.Add(item.Name)) throw new IOException($"同目录有大小写重名：{item.FullName}");
+                if (!names.Add(item.Name)) throw new IOException(Ui.Format($"同目录有大小写重名：{item.FullName}"));
                 if ((item.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Device)) != 0)
-                    throw new IOException($"拒绝重解析点或非普通文件：{item.FullName}");
+                    throw new IOException(Ui.Format($"拒绝重解析点或非普通文件：{item.FullName}"));
                 if (item is DirectoryInfo) pending.Push(item.FullName);
                 else sources.Add(Snapshot(Root, item.FullName));
             }

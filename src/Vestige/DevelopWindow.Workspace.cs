@@ -21,8 +21,8 @@ public partial class DevelopWindow
             FitDetail();
             pickingBalance = true;
             Viewport.Cursor = Cursors.Cross;
-            PickBalance.Content = "取消  Esc";
-            Status.Text = "在照片中点击中性灰区域，避开过曝或纯黑。Esc 取消。";
+            PickBalance.Content = Ui.Text("取消  Esc");
+            Status.Text = Ui.Text("在照片中点击中性灰区域，避开过曝或纯黑。Esc 取消。");
             UpdateDetailControls();
             return;
         }
@@ -34,7 +34,7 @@ public partial class DevelopWindow
     {
         if (!pickingBalance) return;
         pickingBalance = false;
-        PickBalance.Content = "吸管  W";
+        PickBalance.Content = Ui.Text("吸管  W");
         Viewport.Cursor = null;
         UpdateDetailControls();
     }
@@ -56,7 +56,7 @@ public partial class DevelopWindow
         });
         if (DevelopRenderer.Balance(ungraded, location) is not { } balance)
         {
-            Status.Text = "没有找到可用的中性灰，请换一处取样。";
+            Status.Text = Ui.Text("没有找到可用的中性灰，请换一处取样。");
             return;
         }
         ApplyRecipe(edit with { Temperature = balance.Temperature, Tint = balance.Tint });

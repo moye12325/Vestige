@@ -108,10 +108,10 @@ public partial class MainWindow
     {
         bool single = rightPreviewTile is null;
         int index = startIndex + PhotoGrid.SelectedIndex;
-        PreviewTitle.Text = single ? $"大图浏览  {index + 1:N0} / {photos.Length:N0}" : "并排对比";
+        PreviewTitle.Text = single ? Ui.Format($"大图浏览  {index + 1:N0} / {photos.Length:N0}") : Ui.Text("并排对比");
         PreviewShortcutHint.Text = single
-            ? "P 保留 · X 标记淘汰 · U 待定 · 标记后前进"
-            : "[ / ] 切换左右操作侧 · P/X/U 标记当前侧 · S 同步缩放";
+            ? Ui.Text("P 保留 · X 标记淘汰 · U 待定 · 标记后前进")
+            : Ui.Text("[ / ] 切换左右操作侧 · P/X/U 标记当前侧 · S 同步缩放");
         PreviewShortcutHint.Visibility = Visibility.Visible;
         LeftPreview.Navigation.Visibility = single ? Visibility.Visible : Visibility.Collapsed;
         LeftPreview.PreviousPhoto.IsEnabled = index > 0;
@@ -174,7 +174,7 @@ public partial class MainWindow
         }
         SetViewerTools(beforeFullScreen == null);
         LeftPreview.FullScreenButton.Content = RightPreview.FullScreenButton.Content =
-            beforeFullScreen is null ? "全屏" : "退出全屏";
+            beforeFullScreen is null ? Ui.Text("全屏") : Ui.Text("退出全屏");
         activePreview?.FocusImage();
     }
 

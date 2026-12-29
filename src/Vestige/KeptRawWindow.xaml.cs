@@ -28,12 +28,12 @@ public partial class KeptRawWindow : Window
         this.photos = photos;
         this.loadReview = loadReview;
         InitializeComponent();
-        FileList.Text = $"审片目录  {root}";
+        FileList.Text = Ui.Format($"审片目录  {root}");
     }
 
     private async void OnChoose(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFolderDialog { Title = "选择 RAW 交接目录", AddToRecent = false, DereferenceLinks = false };
+        var picker = new OpenFolderDialog { Title = Ui.Text("选择 RAW 交接目录"), AddToRecent = false, DereferenceLinks = false };
         if (picker.ShowDialog(this) == true) await ReviewAsync(picker.FolderName);
     }
 
@@ -50,8 +50,8 @@ public partial class KeptRawWindow : Window
         Destination.Text = folder;
         plan = null;
         remaining = 0;
-        ConfirmButton.Content = "确认复制";
-        Summary.Text = "正在核对文件、配对与目标目录…";
+        ConfirmButton.Content = Ui.Text("确认复制");
+        Summary.Text = Ui.Text("正在核对文件、配对与目标目录…");
         FileList.Clear();
         await RunAsync(async token =>
         {
@@ -65,9 +65,9 @@ public partial class KeptRawWindow : Window
             plan = reviewed;
             remaining = plan.ReadyCount;
             ShowList(plan, []);
-            ConfirmButton.Content = $"确认复制 {remaining} 份";
-            Status.Text = remaining > 0 ? "请核对每组路径。确认后仅复制清单中标为待复制的原片。" :
-                "没有可复制的原片。请检查目标目录、配对和保留标记，必要时重新打开审片目录。";
+            ConfirmButton.Content = Ui.Format($"确认复制 {remaining} 份");
+            Status.Text = remaining > 0 ? Ui.Text("请核对每组路径。确认后仅复制清单中标为待复制的原片。") :
+                Ui.Text("没有可复制的原片。请检查目标目录、配对和保留标记，必要时重新打开审片目录。");
         });
     }
 
@@ -87,7 +87,7 @@ public partial class KeptRawWindow : Window
                     ProgressBar.IsIndeterminate = false;
                     double total = p.Entry.Raw!.Photo.Length * (p.Checking ? 2d : 1d);
                     ProgressBar.Value = p.Bytes / Math.Max(1, total);
-                    Status.Text = $"{(p.Checking ? "正在核对" : "正在复制")} {p.Entry.Raw.Photo.RelativePath}  {ProgressBar.Value:P0}";
+                    Status.Text = $"{(p.Checking ? Ui.Text("正在核对") : Ui.Text("正在复制"))} {p.Entry.Raw.Photo.RelativePath}  {ProgressBar.Value:P0}";
                 });
             void Report(KeptRawEntry entry, long bytes, bool checking)
             {
@@ -100,7 +100,7 @@ public partial class KeptRawWindow : Window
             reporting = false;
             remaining = results.Count(r => r.Status != KeptRawResultStatus.Copied);
             ShowList(confirmed, results);
-            ConfirmButton.Content = remaining > 0 ? "重试并重新核对" : "已完成";
+            ConfirmButton.Content = remaining > 0 ? Ui.Text("重试并重新核对") : Ui.Text("已完成");
             if (!token.IsCancellationRequested)
             {
                 try
@@ -117,14 +117,14 @@ public partial class KeptRawWindow : Window
             bool verificationFailed = results.Any(r => r.Published && r.Status == KeptRawResultStatus.Failed);
             if (results.Any(r => r.DiskFull))
             {
-                Status.Text = (verificationFailed ? "副本核对失败，请暂勿交接。" : "交接未完成。") +
-                    "磁盘空间不足，已暂停新增写入。请释放空间后重试，已发布项只核对，不会补写。";
+                Status.Text = (verificationFailed ? Ui.Text("副本核对失败，请暂勿交接。") : Ui.Text("交接未完成。")) +
+                    Ui.Text("磁盘空间不足，已暂停新增写入。请释放空间后重试，已发布项只核对，不会补写。");
                 return;
             }
             Status.Text = verificationFailed
-                ? "副本核对失败，请暂勿交接。重试只核对已发布项，不会补写或覆盖。缺失或变更时请重新复查。"
-                : remaining > 0 ? "交接未完成。重试会复制未发布项，已发布项只重新核对。配对或决定变化时请重新复查。"
-                : "本次确认的 RAW 已全部核对一致。请从上方目录手动导入 Lightroom。";
+                ? Ui.Text("副本核对失败，请暂勿交接。重试只核对已发布项，不会补写或覆盖。缺失或变更时请重新复查。")
+                : remaining > 0 ? Ui.Text("交接未完成。重试会复制未发布项，已发布项只重新核对。配对或决定变化时请重新复查。")
+                : Ui.Text("本次确认的 RAW 已全部核对一致。请从上方目录手动导入 Lightroom。");
         });
     }
 
@@ -132,21 +132,21 @@ public partial class KeptRawWindow : Window
     {
         var entries = reviewed.Entries;
         int Count(KeptRawStatus status) => entries.Count(e => e.Status == status);
-        string totals = results.Count == 0 ? $"待复制 {reviewed.ReadyCount}" :
-            $"已核对 {results.Count - remaining}   失败 {results.Count(r => r.Status == KeptRawResultStatus.Failed)}   取消 {results.Count(r => r.Status == KeptRawResultStatus.Cancelled)}";
+        string totals = results.Count == 0 ? Ui.Format($"待复制 {reviewed.ReadyCount}") :
+            Ui.Format($"已核对 {results.Count - remaining}   失败 {results.Count(r => r.Status == KeptRawResultStatus.Failed)}   取消 {results.Count(r => r.Status == KeptRawResultStatus.Cancelled)}");
         int deferred = results.Count(r => r.Status == KeptRawResultStatus.Deferred);
-        if (deferred > 0) totals += $"   未写入 {deferred}";
+        if (deferred > 0) totals += Ui.Format($"   未写入 {deferred}");
         int direct = entries.Count(e => e.Direct);
-        Summary.Text = $"保留 JPG {entries.Count - direct}   直接保留 RAW {direct}   {totals}   缺失 {Count(KeptRawStatus.Missing)}   歧义 {Count(KeptRawStatus.Ambiguous)}   冲突 {Count(KeptRawStatus.Conflict)}   其他跳过 {Count(KeptRawStatus.Blocked)}";
+        Summary.Text = Ui.Format($"保留 JPG {entries.Count - direct}   直接保留 RAW {direct}   {totals}   缺失 {Count(KeptRawStatus.Missing)}   歧义 {Count(KeptRawStatus.Ambiguous)}   冲突 {Count(KeptRawStatus.Conflict)}   其他跳过 {Count(KeptRawStatus.Blocked)}");
         var outcomes = results.ToDictionary(r => r.Entry);
         var text = new StringBuilder();
         foreach (var entry in entries)
         {
             text.AppendLine(outcomes.TryGetValue(entry, out var result) ? result.Message :
-                entry.Status == KeptRawStatus.Ready ? entry.Message : "跳过 · " + entry.Message);
-            text.AppendLine((entry.Direct ? "直接保留 RAW   " : "JPG   ") + entry.Image.FullPath);
+                entry.Status == KeptRawStatus.Ready ? entry.Message : Ui.Text("跳过 · ") + entry.Message);
+            text.AppendLine((entry.Direct ? Ui.Text("直接保留 RAW   ") : "JPG   ") + entry.Image.FullPath);
             if (!entry.Direct && entry.Raw != null) text.AppendLine("RAW  " + entry.Raw.Photo.FullPath);
-            if (entry.Target != null) text.AppendLine("目标  " + entry.Target);
+            if (entry.Target != null) text.AppendLine(Ui.Text("目标  ") + entry.Target);
             text.AppendLine();
         }
         FileList.Text = text.ToString();
@@ -159,15 +159,15 @@ public partial class KeptRawWindow : Window
         work = request;
         SpaceHint.DataContext = null;
         PreserveFolders.IsEnabled = ChooseButton.IsEnabled = RefreshButton.IsEnabled = ConfirmButton.IsEnabled = false;
-        CancelButton.Content = "取消操作";
+        CancelButton.Content = Ui.Text("取消操作");
         ProgressBar.Visibility = Visibility.Visible;
         ProgressBar.IsIndeterminate = true;
         Status.Text = "";
         try { await action(request.Token); }
-        catch (OperationCanceledException) when (request.IsCancellationRequested) { Summary.Text = "复查已取消。"; }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { Summary.Text = Ui.Text("复查已取消。"); }
         catch (Exception error) when (KeptRawPlan.IsFileError(error) || error is SqliteException)
         {
-            Summary.Text = "无法核对文件或审片记录，请检查后重新复查。";
+            Summary.Text = Ui.Text("无法核对文件或审片记录，请检查后重新复查。");
             FileList.Text = error.Message;
             remaining = 0;
         }
@@ -175,7 +175,7 @@ public partial class KeptRawWindow : Window
         {
             work = null;
             ProgressBar.Visibility = Visibility.Collapsed;
-            CancelButton.Content = "关闭";
+            CancelButton.Content = Ui.Text("关闭");
             PreserveFolders.IsEnabled = ChooseButton.IsEnabled = RefreshButton.IsEnabled = true;
             ConfirmButton.IsEnabled = remaining > 0;
         }
@@ -195,6 +195,6 @@ public partial class KeptRawWindow : Window
         if (work == null) return;
         e.Cancel = true;
         work.Cancel();
-        Status.Text = "正在取消，请等待当前操作结束。";
+        Status.Text = Ui.Text("正在取消，请等待当前操作结束。");
     }
 }

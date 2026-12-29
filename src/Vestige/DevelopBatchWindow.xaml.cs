@@ -40,7 +40,7 @@ public partial class DevelopBatchWindow : Window
         this.archive = archive;
         batch = new(archive);
         InitializeComponent();
-        SourceLabel.Text = $"当前照片    {source.RelativePath}";
+        SourceLabel.Text = Ui.Format($"当前照片    {source.RelativePath}");
         SourceLabel.ToolTip = IncludeSource.ToolTip = source.FullPath;
         Targets.ItemsSource = film.Where(x => !string.Equals(x.FullPath, source.FullPath, StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (CheckBox box in Groups.Children) { box.Checked += OnSelection; box.Unchecked += OnSelection; }
@@ -54,13 +54,13 @@ public partial class DevelopBatchWindow : Window
     private void UpdateCounts()
     {
         int count = Targets.SelectedItems.Count;
-        Count.Text = $"已选 {count} / {Targets.Items.Count}";
+        Count.Text = Ui.Format($"已选 {count} / {Targets.Items.Count}");
         Sync.IsEnabled = count > 0 && SelectedGroups != 0;
-        Sync.Content = $"同步到 {count} 张照片";
+        Sync.Content = Ui.Format($"同步到 {count} 张照片");
         bool includeCurrent = IncludeSource.IsChecked == true;
         if (includeCurrent) count++;
         Export.IsEnabled = count > 0;
-        Export.Content = includeCurrent ? $"导出 {count} 张（含当前照片）…" : $"导出 {count} 张到文件夹…";
+        Export.Content = includeCurrent ? Ui.Format($"导出 {count} 张（含当前照片）…") : Ui.Format($"导出 {count} 张到文件夹…");
     }
 
     private void OnClear(object sender, RoutedEventArgs e) => Targets.UnselectAll();
@@ -74,7 +74,7 @@ public partial class DevelopBatchWindow : Window
     private async void OnSync(object sender, RoutedEventArgs e) => await RunAsync(null);
     private async void OnExport(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = ProcessedLibrarySettings.Local.Root };
+        var picker = new OpenFolderDialog { Title = Ui.Text("选择成片根目录"), AddToRecent = false, InitialDirectory = ProcessedLibrarySettings.Local.Root };
         if (picker.ShowDialog(this) == true)
         {
             ProcessedLibrarySettings.Local.SetRoot(picker.FolderName);
@@ -124,8 +124,8 @@ public partial class DevelopBatchWindow : Window
             {
                 running = request;
                 Inputs.IsEnabled = false;
-                Dismiss.Content = "取消";
-                Report.Text = $"正在确认 {selected.Count} 张照片和调色配方…";
+                Dismiss.Content = Ui.Text("取消");
+                Report.Text = Ui.Format($"正在确认 {selected.Count} 张照片和调色配方…");
                 Failures.Visibility = Visibility.Collapsed;
                 try
                 {
@@ -142,7 +142,7 @@ public partial class DevelopBatchWindow : Window
                         var item = frozen.Items[i];
                         if (expectedKey(selected[i]) is { } openedKey &&
                             openedKey != DevelopArchive.Key(item.FullPath, item.SourceDigest!))
-                            throw new IOException("照片内容已改变，请重新打开。");
+                            throw new IOException(Ui.Text("照片内容已改变，请重新打开。"));
                         contentDigests.Add(item.FullPath, item.SourceDigest!);
                     }
                     taskPayload = frozen.Payload;
@@ -150,18 +150,18 @@ public partial class DevelopBatchWindow : Window
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested)
                 {
-                    Report.Text = "已取消 · 已保存 0 张，未创建导出任务。";
+                    Report.Text = Ui.Text("已取消 · 已保存 0 张，未创建导出任务。");
                     return;
                 }
                 catch (Exception error)
                 {
-                    Report.Text = $"未开始导出 · 已保存 0 张：{UserError.Format(error)}";
+                    Report.Text = Ui.Format($"未开始导出 · 已保存 0 张：{UserError.Format(error)}");
                     return;
                 }
                 finally
                 {
                     running = null;
-                    Dismiss.Content = "关闭";
+                    Dismiss.Content = Ui.Text("关闭");
                     Inputs.IsEnabled = true;
                 }
             }
@@ -171,7 +171,7 @@ public partial class DevelopBatchWindow : Window
                 {
                     string digest = await PhotoTaskFingerprint.ComputeAsync(photo.FullPath, token);
                     if (contentDigests.TryGetValue(photo.FullPath, out string? expected) && expected != digest)
-                        throw new IOException("源文件内容已变化，请重新选择照片后再处理。");
+                        throw new IOException(Ui.Text("源文件内容已变化，请重新选择照片后再处理。"));
                     contentDigests[photo.FullPath] = digest;
                 }
                 string? target = null;
@@ -218,11 +218,11 @@ public partial class DevelopBatchWindow : Window
         Inputs.IsEnabled = false;
         ContinueButton.Visibility = Visibility.Collapsed;
         Failures.Visibility = Visibility.Collapsed;
-        Dismiss.Content = "取消";
+        Dismiss.Content = Ui.Text("取消");
         Progress.Visibility = Visibility.Visible;
         Progress.Maximum = operation.Remaining;
         Progress.Value = 0;
-        string action = activeSync ? "同步" : "整理成片";
+        string action = activeSync ? Ui.Text("同步") : Ui.Text("整理成片");
         try
         {
             await operation.RunWithProgressAsync(request.Token, action, activeDirectory, progress =>
@@ -230,7 +230,7 @@ public partial class DevelopBatchWindow : Window
                 Progress.Maximum = Math.Max(1, progress.Total);
                 Progress.Value = progress.Completed;
                 if (!request.IsCancellationRequested && progress.CurrentFile != null)
-                    Report.Text = $"正在{action}   {progress.CurrentNumber} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
+                    Report.Text = Ui.Format($"正在{action}   {progress.CurrentNumber} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}");
                 if (progress.Phase == "项目已完成") PersistTask();
             });
         }
@@ -238,7 +238,7 @@ public partial class DevelopBatchWindow : Window
         {
             running = null;
             Progress.Visibility = Visibility.Hidden;
-            Dismiss.Content = "关闭";
+            Dismiss.Content = Ui.Text("关闭");
             PersistTask();
             Report.Text = operation.Summary(activeSync, request.IsCancellationRequested, activeDirectory);
             Failures.ItemsSource = operation.Rows;
@@ -246,7 +246,7 @@ public partial class DevelopBatchWindow : Window
                 ? Visibility.Visible : Visibility.Collapsed;
             if (operation.Remaining > 0)
             {
-                ContinueButton.Content = $"继续未完成的 {operation.Remaining} 张";
+                ContinueButton.Content = Ui.Format($"继续未完成的 {operation.Remaining} 张");
                 ContinueButton.Visibility = Visibility.Visible;
             }
             else
@@ -273,6 +273,6 @@ public partial class DevelopBatchWindow : Window
         if (running == null) return;
         e.Cancel = true;
         running.Cancel();
-        Report.Text = "正在取消，保留已完成的照片…";
+        Report.Text = Ui.Text("正在取消，保留已完成的照片…");
     }
 }

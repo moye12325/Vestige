@@ -46,7 +46,7 @@ internal sealed class PhotoTaskStore(string directory)
         ArgumentException.ThrowIfNullOrWhiteSpace(task.Id);
         ArgumentException.ThrowIfNullOrWhiteSpace(task.Operation);
         if (task.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new ArgumentException("任务编号包含无效字符。", nameof(task));
+            throw new ArgumentException(Ui.Text("任务编号包含无效字符。"), nameof(task));
         Directory.CreateDirectory(root);
         string target = Path.Combine(root, task.Id + ".json");
         string pending = target + $".{Guid.NewGuid():N}.tmp";
@@ -108,7 +108,7 @@ internal static class PhotoTaskFingerprint
     {
         var before = new FileInfo(path);
         before.Refresh();
-        if (!before.Exists) throw new FileNotFoundException("源文件不存在。", path);
+        if (!before.Exists) throw new FileNotFoundException(Ui.Text("源文件不存在。"), path);
         long length = before.Length, modified = before.LastWriteTimeUtc.Ticks;
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             bufferSize: 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -116,7 +116,7 @@ internal static class PhotoTaskFingerprint
         var after = new FileInfo(path);
         after.Refresh();
         if (!after.Exists || after.Length != length || after.LastWriteTimeUtc.Ticks != modified)
-            throw new IOException("计算任务摘要期间源文件发生变化。");
+            throw new IOException(Ui.Text("计算任务摘要期间源文件发生变化。"));
         return digest;
     }
 }
@@ -135,12 +135,12 @@ internal static class PhotoTaskRecovery
             try
             {
                 var info = new FileInfo(item.FullPath);
-                if (!info.Exists) invalid[item.FullPath] = "源文件已不存在，已跳过。";
+                if (!info.Exists) invalid[item.FullPath] = Ui.Text("源文件已不存在，已跳过。");
                 else if (info.Length != item.Length || info.LastWriteTimeUtc.Ticks != item.ModifiedTicks)
-                    invalid[item.FullPath] = "源文件在任务中断后发生变化，已跳过。";
+                    invalid[item.FullPath] = Ui.Text("源文件在任务中断后发生变化，已跳过。");
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
-            { invalid[item.FullPath] = $"无法核对源文件，已跳过：{error.Message}"; }
+            { invalid[item.FullPath] = Ui.Format($"无法核对源文件，已跳过：{error.Message}"); }
         }
 
         var batch = new PhotoBatch(files, process, file => saved[file.FullPath].Status == "skipped" ||
@@ -181,7 +181,7 @@ internal static class PhotoTaskRecovery
             var batch = new DevelopBatch(archive ?? DevelopArchive.Local);
             if (plan == null)
             {
-                if (!root.GetProperty("Sync").GetBoolean()) throw new InvalidDataException("调色任务类型不匹配。");
+                if (!root.GetProperty("Sync").GetBoolean()) throw new InvalidDataException(Ui.Text("调色任务类型不匹配。"));
                 SyncGroup groups = (SyncGroup)root.GetProperty("Groups").GetInt32();
                 using var recipe = new MemoryStream(Convert.FromBase64String(root.GetProperty("Settings").GetString()!));
                 DevelopSettings settings = DevelopRecipe.Decode(recipe);
@@ -211,7 +211,7 @@ internal static class PhotoTaskRecovery
         {
             bool jpeg = root.GetProperty("Jpeg").GetBoolean();
             FrameStyle style = root.GetProperty("Style").Deserialize<FrameStyle>()
-                ?? throw new InvalidDataException("装裱任务样式记录无效，请重新创建任务。");
+                ?? throw new InvalidDataException(Ui.Text("装裱任务样式记录无效，请重新创建任务。"));
             if (root.TryGetProperty("MarkPng", out JsonElement markElement) && markElement.ValueKind == JsonValueKind.String &&
                 markElement.GetString() is { Length: > 0 } encodedMark)
             {
@@ -220,7 +220,7 @@ internal static class PhotoTaskRecovery
                 style = style with { Mark = FrameMark.Decode(markStream) };
             }
             string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
-                ?? throw new InvalidDataException("装裱任务缺少输出目录。");
+                ?? throw new InvalidDataException(Ui.Text("装裱任务缺少输出目录。"));
             var save = new ManagedPhotoSave(library);
             process = async (file, number, cancellation, preferredOutputPath) =>
             {
@@ -231,7 +231,7 @@ internal static class PhotoTaskRecovery
                 return new BatchOutput(result.Path, result.Warning);
             };
         }
-        else throw new InvalidDataException($"不支持恢复此类任务：{task.Operation}");
+        else throw new InvalidDataException(Ui.Format($"不支持恢复此类任务：{task.Operation}"));
 
         PhotoTaskRecord durableTask = task;
         async Task<BatchOutput> ResumeItemAsync(PhotoFile file, int number, CancellationToken cancellation)
@@ -241,11 +241,11 @@ internal static class PhotoTaskRecovery
                 string.Equals(item.FullPath, file.FullPath, StringComparison.OrdinalIgnoreCase));
             string? expected = item.SourceDigest;
             if (expected != null && !string.Equals(expected, digest, StringComparison.Ordinal))
-                throw new IOException("源文件内容在任务中断后发生变化，已停止处理此项。");
+                throw new IOException(Ui.Text("源文件内容在任务中断后发生变化，已停止处理此项。"));
             // Neither a matching input nor a catalog row proves who published this version.
             // Only persisted successes bypass this check; never claim a pending or failed output.
             if (task.Operation is "批量调色导出" or "批量装裱导出" && Path.Exists(item.OutputPath))
-                throw new IOException($"预留输出已存在，无法确认属于本任务。请核对成片和索引，必要时另建任务：{item.OutputPath}");
+                throw new IOException(Ui.Format($"预留输出已存在，无法确认属于本任务。请核对成片和索引，必要时另建任务：{item.OutputPath}"));
             string? target = item.OutputPath;
             if (plan != null && target == null)
             {
@@ -256,7 +256,7 @@ internal static class PhotoTaskRecovery
             {
                 bool jpeg = root.GetProperty("Jpeg").GetBoolean();
                 string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
-                    ?? throw new InvalidDataException("装裱任务缺少输出目录。");
+                    ?? throw new InvalidDataException(Ui.Text("装裱任务缺少输出目录。"));
                 target = FrameExport.ManagedDestination(file, directory, jpeg, library);
             }
             if (item.OutputPath != target || expected == null)

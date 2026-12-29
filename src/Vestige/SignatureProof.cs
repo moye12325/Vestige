@@ -24,10 +24,10 @@ public partial class SignatureWindow
         bool changed = pinned == null || Recipe != pinned.Recipe || ProofScale != pinned.Scale || customInk != pinned.CustomInk;
         PinProof.IsEnabled = ready && changed;
         SwapProof.IsEnabled = ready && changed && pinned != null;
-        PinProof.Content = pinned == null ? "暂存这款" : "更新暂存";
+        PinProof.Content = pinned == null ? Ui.Text("暂存这款") : Ui.Text("更新暂存");
         if (pinned == null) return;
         string label = pinned.Choices.First(c => c.Kind == pinned.Recipe.Kind).Label;
-        ComparisonHint.Text = $"已暂存  ·  第 {pinned.Recipe.Variant + 1L} 组  {label}  ·  {pinned.Scale}%";
+        ComparisonHint.Text = Ui.Format($"已暂存  ·  第 {pinned.Recipe.Variant + 1L} 组  {label}  ·  {pinned.Scale}%");
     }
 
     private ProofSnapshot CaptureProof() => new(Recipe, (Choice[])Choices.ItemsSource, (int)ProofSize.Value,
@@ -100,7 +100,7 @@ public partial class SignatureWindow
     private void UpdateProofPanels()
     {
         ProofButton.Visibility = proofPhoto != null && !overview ? Visibility.Visible : Visibility.Collapsed;
-        ProofButton.Content = showingProof ? "返回笔迹" : "照片试签";
+        ProofButton.Content = showingProof ? Ui.Text("返回笔迹") : Ui.Text("照片试签");
         ProofComparison.Visibility = showingProof && !overview ? Visibility.Visible : Visibility.Collapsed;
         Hint.Visibility = showingProof && !overview ? Visibility.Collapsed : Visibility.Visible;
         ProofPanel.Visibility = showingProof ? Visibility.Visible : Visibility.Collapsed;
@@ -112,7 +112,7 @@ public partial class SignatureWindow
         proofRevision++;
         PrintProof.Source = InkDetail.Source = null;
         UpdateComparison();
-        ProofPrompt.Text = string.IsNullOrWhiteSpace(NameInput.Text) ? "在上方输入名字" : "正在试签…";
+        ProofPrompt.Text = string.IsNullOrWhiteSpace(NameInput.Text) ? Ui.Text("在上方输入名字") : Ui.Text("正在试签…");
     }
 
     private async void RefreshProof()

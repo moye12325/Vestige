@@ -40,9 +40,9 @@ public partial class DevelopWindow
     {
         CompareLayout.Content = comparisonLayout switch
         {
-            ComparisonLayout.Stacked => "上下",
-            ComparisonLayout.Wipe => "分屏",
-            _ => "左右"
+            ComparisonLayout.Stacked => Ui.Text("上下"),
+            ComparisonLayout.Wipe => Ui.Text("分屏"),
+            _ => Ui.Text("左右")
         };
         bool paired = enabled && comparisonLayout == ComparisonLayout.Paired;
         bool stacked = enabled && comparisonLayout == ComparisonLayout.Stacked;

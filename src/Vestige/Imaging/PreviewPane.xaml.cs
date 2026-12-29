@@ -59,7 +59,7 @@ public partial class PreviewPane : UserControl
         SetDecision(decision);
         if (!new ReviewMode(includeRaw).Supports(Path.GetExtension(photo.FullPath)))
         {
-            Status.Text = "未启用此格式的预览";
+            Status.Text = Ui.Text("未启用此格式的预览");
             return;
         }
         session = new PreviewSession(thumbnails, photo, includeRaw);
@@ -79,7 +79,7 @@ public partial class PreviewPane : UserControl
         EndPan();
         Center = Middle;
         zoom = null;
-        ScaleLabel.Text = "适应";
+        ScaleLabel.Text = Ui.Text("适应");
         EndActualView();
         FitImage.Source = null;
         Status.Text = "";
@@ -124,7 +124,7 @@ public partial class PreviewPane : UserControl
             FitImage.Width = size.Width;
             FitImage.Height = size.Height;
         }
-        ScaleLabel.Text = zoom is double value ? $"{value * 100:0.#}%" : "适应";
+        ScaleLabel.Text = zoom is double value ? $"{value * 100:0.#}%" : Ui.Text("适应");
         if (zoom is not double manual || sourceWidth == 0) return;
         var image = DisplaySize(manual);
         ActualImage.Width = image.Width;
@@ -179,9 +179,9 @@ public partial class PreviewPane : UserControl
     {
         DecisionText.Text = decision switch
         {
-            Decision.Kept => "✓ 保留",
-            Decision.Rejected => "× 淘汰",
-            _ => "待定"
+            Decision.Kept => Ui.Text("✓ 保留"),
+            Decision.Rejected => Ui.Text("× 淘汰"),
+            _ => Ui.Text("待定")
         };
         DecisionText.Foreground = decision switch
         {
@@ -268,7 +268,7 @@ public partial class PreviewPane : UserControl
         request = pending;
         bool actual = !IsFit;
         bool isRaw = RawFormats.Supports(Path.GetExtension(photo.FullPath));
-        Status.Text = actual ? "正在读取原尺寸…" : "正在读取大图…";
+        Status.Text = actual ? Ui.Text("正在读取原尺寸…") : Ui.Text("正在读取大图…");
         try
         {
             var dpi = VisualTreeHelper.GetDpi(Viewport);
@@ -279,16 +279,16 @@ public partial class PreviewPane : UserControl
             pending.Token.ThrowIfCancellationRequested();
             if (preview is null)
             {
-                Status.Text = isRaw ? "RAW 预览不可用：文件可能不受支持或无法读取" :
-                    FitImage.Source is null ? "无法读取图片" : "无法读取大图，保留已有预览";
+                Status.Text = isRaw ? Ui.Text("RAW 预览不可用：文件可能不受支持或无法读取") :
+                    FitImage.Source is null ? Ui.Text("无法读取图片") : Ui.Text("无法读取大图，保留已有预览");
                 return;
             }
 
             string details = $"{Path.GetExtension(photo.Name)[1..].ToUpperInvariant()} · " +
-                $"{preview.SourceWidth:N0} × {preview.SourceHeight:N0} 像素";
+                Ui.Format($"{preview.SourceWidth:N0} × {preview.SourceHeight:N0} 像素");
             if (preview.Image is null)
             {
-                Status.Text = $"{details} · 超出原尺寸上限，仅可查看预览";
+                Status.Text = Ui.Format($"{details} · 超出原尺寸上限，仅可查看预览");
                 return;
             }
 
@@ -299,7 +299,7 @@ public partial class PreviewPane : UserControl
             else
                 FitImage.Source = preview.Image;
             LayoutImages();
-            Status.Text = $"{details} · {(actual ? "拖动查看细节" : "适应窗口")}";
+            Status.Text = $"{details} · {(actual ? Ui.Text("拖动查看细节") : Ui.Text("适应窗口"))}";
         }
         catch (OperationCanceledException) when (pending.IsCancellationRequested)
         {
@@ -308,7 +308,7 @@ public partial class PreviewPane : UserControl
         {
             Trace.WriteLine(error);
             if (!pending.IsCancellationRequested)
-                Status.Text = isRaw ? "RAW 预览不可用" : "无法读取大图";
+                Status.Text = isRaw ? Ui.Text("RAW 预览不可用") : Ui.Text("无法读取大图");
         }
         finally
         {

@@ -55,8 +55,8 @@ public partial class FrameWindow : Window
         InitializeComponent();
         single = new(this, SaveStatus, CancelButton, RevealFolder, ChooseFolder, RefreshSaveActions);
         slots = [TopLeftSlot, TopCenterSlot, TopRightSlot, BottomLeftSlot, BottomCenterSlot, BottomRightSlot];
-        string[] labels = ["留空", "作品标题", "相机机身", "完整拍摄参数", "镜头", "作者签名", "PNG 签名", "品牌徽标", "序号",
-            "机身与参数", "相机与镜头", "拍摄日期", "徽标与参数", "标题与年份"];
+        string[] labels = [Ui.Text("留空"), Ui.Text("作品标题"), Ui.Text("相机机身"), Ui.Text("完整拍摄参数"), Ui.Text("镜头"), Ui.Text("作者签名"), Ui.Text("PNG 签名"), Ui.Text("品牌徽标"), Ui.Text("序号"),
+            Ui.Text("机身与参数"), Ui.Text("相机与镜头"), Ui.Text("拍摄日期"), Ui.Text("徽标与参数"), Ui.Text("标题与年份")];
         foreach (var slot in slots)
         {
             slot.ItemsSource = labels;
@@ -65,7 +65,7 @@ public partial class FrameWindow : Window
         }
         presets = new(presetPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Vestige", "frame-presets.json"));
-        FontPicker.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order().Prepend("版式默认字体").ToArray();
+        FontPicker.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order().Prepend(Ui.Text("版式默认字体")).ToArray();
         FontPicker.SelectedIndex = 0;
         try { PresetName.ItemsSource = presets.Names; }
         catch (Exception ex) { SettingsNote.Text = UserError.Format(ex); }
@@ -115,14 +115,14 @@ public partial class FrameWindow : Window
         photo = null;
         foreach (Button card in Examples.Children) CardImage(card).Source = null;
         PhotoPreview.Source = null;
-        PreviewMessage.Text = "正在读取照片…";
-        FileLabel.Text = (skipped > 0 ? $"已跳过 {skipped} 张非 JPEG / PNG 图片    ·    " : "") + file.RelativePath;
+        PreviewMessage.Text = Ui.Text("正在读取照片…");
+        FileLabel.Text = (skipped > 0 ? Ui.Format($"已跳过 {skipped} 张非 JPEG / PNG 图片    ·    ") : "") + file.RelativePath;
         FileLabel.ToolTip = file.FullPath;
         PositionLabel.Text = $"{index + 1} / {files.Length}";
         PreviousPhoto.IsEnabled = index > 0;
         NextPhoto.IsEnabled = index + 1 < files.Length;
         SaveAll.Visibility = files.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
-        SaveAll.Content = $"另存全部 {files.Length} 张…";
+        SaveAll.Content = Ui.Format($"另存全部 {files.Length} 张…");
         SaveOne.IsEnabled = false;
         SaveAll.IsEnabled = OriginalToggle.IsChecked != true;
         ExifNote.Text = "";
@@ -306,7 +306,7 @@ public partial class FrameWindow : Window
         if (layout.HasSlotLayout && slots.All(slot => (FrameSlotContent)slot.SelectedIndex is not
                 (FrameSlotContent.Mark or FrameSlotContent.Signature or FrameSlotContent.None)))
         {
-            SettingsNote.Text = "请先选择一个 PNG 签名位置，或留出一个空位。";
+            SettingsNote.Text = Ui.Text("请先选择一个 PNG 签名位置，或留出一个空位。");
             return;
         }
         var studio = new SignatureWindow { Owner = this };
@@ -319,13 +319,13 @@ public partial class FrameWindow : Window
         if (studio.ProofScale is int size) MarkScaleSlider.Value = size;
         MarkInkPicker.SelectedIndex = (int)studio.Ink;
         MarkArea.IsExpanded = true;
-        SettingsNote.Text = "已应用签名。保存为个人预设后可再次使用。";
+        SettingsNote.Text = Ui.Text("已应用签名。保存为个人预设后可再次使用。");
         OnStyleChanged(sender, e);
     }
 
     private void OnMark(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Filter = "PNG 签名或标识|*.png", AddToRecent = false };
+        var picker = new OpenFileDialog { Filter = Ui.Text("PNG 签名或标识|*.png"), AddToRecent = false };
         if (picker.ShowDialog(this) != true) return;
         try
         {
@@ -333,7 +333,7 @@ public partial class FrameWindow : Window
             if (!usingPlate && !Has(FrameSlotContent.Mark))
             {
                 var layout = SignatureLayout();
-                if (!layout.HasMarkSlot) throw new InvalidDataException("请选一个 PNG 签名位置，或留出一个空位。");
+                if (!layout.HasMarkSlot) throw new InvalidDataException(Ui.Text("请选一个 PNG 签名位置，或留出一个空位。"));
                 SetSlots(layout);
             }
             SetMark(image);
@@ -370,7 +370,7 @@ public partial class FrameWindow : Window
             var style = FrameExamples.Upgrade(presets.Get(PresetName.Text.Trim()));
             ApplyStyle(style);
             SettingsNote.Text = style.Font.Length > 0 && FontPicker.SelectedIndex == 0
-                ? "该字体未安装，已使用版式默认字体。" : "已应用预设。";
+                ? Ui.Text("该字体未安装，已使用版式默认字体。") : Ui.Text("已应用预设。");
         }
         catch (Exception ex) { SettingsNote.Text = UserError.Format(ex); }
     }
@@ -384,14 +384,14 @@ public partial class FrameWindow : Window
         {
             string name = PresetName.Text.Trim();
             bool exists = presets.Names.Contains(name, StringComparer.OrdinalIgnoreCase);
-            if (delete && !exists) { SettingsNote.Text = "请先选择已有预设。"; return; }
-            if (exists && MessageBox.Show(this, $"确认{(delete ? "删除" : "覆盖")}预设「{name}」？", "个人预设",
+            if (delete && !exists) { SettingsNote.Text = Ui.Text("请先选择已有预设。"); return; }
+            if (exists && MessageBox.Show(this, Ui.Format($"确认{(delete ? Ui.Text("删除") : Ui.Text("覆盖"))}预设「{name}」？"), Ui.Text("个人预设"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             if (delete) presets.Delete(name);
             else presets.Save(name, StyleOptions());
             PresetName.ItemsSource = presets.Names;
             PresetName.Text = delete ? "" : name;
-            SettingsNote.Text = delete ? "预设已删除。" : "预设已保存到本机。";
+            SettingsNote.Text = delete ? Ui.Text("预设已删除。") : Ui.Text("预设已保存到本机。");
         }
         catch (Exception ex) { SettingsNote.Text = UserError.Format(ex); }
     }
@@ -413,7 +413,7 @@ public partial class FrameWindow : Window
             await PrepareAsync([files[index]], single.Folder);
             return;
         }
-        var picker = new OpenFolderDialog { Title = "选择成片根目录", AddToRecent = false, InitialDirectory = single.Folder };
+        var picker = new OpenFolderDialog { Title = Ui.Text("选择成片根目录"), AddToRecent = false, InitialDirectory = single.Folder };
         if (picker.ShowDialog(this) == true)
         {
             ProcessedLibrarySettings.Local.SetRoot(picker.FolderName);
@@ -452,10 +452,10 @@ public partial class FrameWindow : Window
         Editor.Visibility = Visibility.Collapsed;
         ExportPanel.Visibility = Visibility.Visible;
         FolderLabel.Text = folder;
-        ProgressLabel.Text = "正在检查目标文件…";
+        ProgressLabel.Text = Ui.Text("正在检查目标文件…");
         BatchProgress.Visibility = Visibility.Collapsed;
         ExportList.ItemsSource = null;
-        StartButton.Content = "开始另存";
+        StartButton.Content = Ui.Text("开始另存");
         StartButton.Visibility = Visibility.Visible;
         StartButton.IsEnabled = BackButton.IsEnabled = false;
         try
@@ -481,7 +481,7 @@ public partial class FrameWindow : Window
                 string digest = await PhotoTaskFingerprint.ComputeAsync(file.FullPath, token);
                 if (contentDigests.TryGetValue(file.FullPath, out string? expectedDigest) &&
                     !string.Equals(expectedDigest, digest, StringComparison.Ordinal))
-                    throw new IOException("源文件内容已变化，请重新选择照片后再装裱。");
+                    throw new IOException(Ui.Text("源文件内容已变化，请重新选择照片后再装裱。"));
                 contentDigests[file.FullPath] = digest;
                 PersistFrameTask();
                 string targetPath = plannedOutputs.GetValueOrDefault(file.FullPath) ?? paths[file];
@@ -493,10 +493,10 @@ public partial class FrameWindow : Window
             }, file => conflicts.Contains(paths[file]));
             PersistFrameTask();
             ExportList.ItemsSource = batch.Select(file =>
-                $"{(conflicts.Contains(paths[file]) ? "冲突，跳过" : "待另存")}    {file.FullPath}   →   {Path.GetRelativePath(folder, paths[file])}").ToArray();
-            ProgressLabel.Text = $"共 {batch.Length} 张，将另存 {frameBatch.Remaining} 张。冲突项跳过，标题与署名在本批次共用。";
+                $"{(conflicts.Contains(paths[file]) ? Ui.Text("冲突，跳过") : Ui.Text("待另存"))}    {file.FullPath}   →   {Path.GetRelativePath(folder, paths[file])}").ToArray();
+            ProgressLabel.Text = Ui.Format($"共 {batch.Length} 张，将另存 {frameBatch.Remaining} 张。冲突项跳过，标题与署名在本批次共用。");
             if (batchStyle.UsesMetadata)
-                ProgressLabel.Text += " 自动字段逐张读取，缺失时会印上示例值。手填字段整批共用。";
+                ProgressLabel.Text += Ui.Text(" 自动字段逐张读取，缺失时会印上示例值。手填字段整批共用。");
             StartButton.IsEnabled = frameBatch.Remaining > 0;
         }
         catch (Exception ex) { ProgressLabel.Text = UserError.Format(ex); }
@@ -510,19 +510,19 @@ public partial class FrameWindow : Window
         if (export != null || frameBatch is not { Remaining: > 0 } batch) return;
         using var request = new CancellationTokenSource();
         export = request;
-        BackButton.Content = "取消另存";
+        BackButton.Content = Ui.Text("取消另存");
         StartButton.Visibility = Visibility.Collapsed;
         BatchProgress.Visibility = Visibility.Visible;
         BatchProgress.Maximum = batch.Remaining;
         BatchProgress.Value = 0;
         try
         {
-            await batch.RunWithProgressAsync(request.Token, "装裱导出", FolderLabel.Text, progress =>
+            await batch.RunWithProgressAsync(request.Token, Ui.Text("装裱导出"), FolderLabel.Text, progress =>
             {
                 BatchProgress.Maximum = Math.Max(1, progress.Total);
                 BatchProgress.Value = progress.Completed;
                 if (!request.IsCancellationRequested && progress.CurrentFile != null)
-                    ProgressLabel.Text = $"正在另存 {progress.CurrentNumber} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}";
+                    ProgressLabel.Text = Ui.Format($"正在另存 {progress.CurrentNumber} / {progress.Total}    {Path.GetFileName(progress.CurrentFile)}");
                 if (progress.Phase == "项目已完成") PersistFrameTask();
             });
         }
@@ -533,9 +533,9 @@ public partial class FrameWindow : Window
             PersistFrameTask();
             ProgressLabel.Text = batch.Summary(false, request.IsCancellationRequested, FolderLabel.Text);
             ExportList.ItemsSource = batch.Rows;
-            BackButton.Content = "返回装裱";
+            BackButton.Content = Ui.Text("返回装裱");
             BackButton.IsEnabled = true;
-            StartButton.Content = $"继续未完成的 {batch.Remaining} 张";
+            StartButton.Content = Ui.Format($"继续未完成的 {batch.Remaining} 张");
             StartButton.Visibility = batch.Remaining > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (batch.Remaining == 0 && taskId != null)
             {
@@ -549,7 +549,7 @@ public partial class FrameWindow : Window
     private void CancelExport()
     {
         BackButton.IsEnabled = false;
-        ProgressLabel.Text = "正在取消，已完成的副本会保留…";
+        ProgressLabel.Text = Ui.Text("正在取消，已完成的副本会保留…");
         export?.Cancel();
     }
 

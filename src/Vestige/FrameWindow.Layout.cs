@@ -147,21 +147,21 @@ public partial class FrameWindow
             if (locked) BottomBorderSlider.Value = BorderSlider.Value;
             TemplateNote.Text = template switch
             {
-                FrameTemplate.Camera => "左侧机身与镜头，右侧品牌徽标与参数。",
-                FrameTemplate.Editorial => "用标题和署名编排一组作品。",
-                FrameTemplate.Frost => "可调玻璃雾度、圆角与投影。",
-                FrameTemplate.Palette => "从照片提取色彩，按明暗排列。",
-                FrameTemplate.Film => $"深黑底片与边孔，按选片顺序编号  {index + 1:00}。",
-                FrameTemplate.Adaptive => "提取画面主色，自动生成低饱和纸色。",
-                FrameTemplate.Museum => "暖白艺术纸，压痕与小号展签。",
-                FrameTemplate.Signature => "可直接生成签名，或使用透明 PNG。",
-                FrameTemplate.Float => "柔影让照片轻轻浮起，适合明亮的画面。",
-                FrameTemplate.Cinema when !locked => "左右贴边，基础边宽控制上方黑边。",
-                FrameTemplate.Cinema => "四边等宽，解除锁定后左右贴边。",
-                FrameTemplate.Linen => "细密织纹纸面，适合静物与柔和色调。",
-                _ => "纯白留边，适合标题、拍摄参数与签名。"
+                FrameTemplate.Camera => Ui.Text("左侧机身与镜头，右侧品牌徽标与参数。"),
+                FrameTemplate.Editorial => Ui.Text("用标题和署名编排一组作品。"),
+                FrameTemplate.Frost => Ui.Text("可调玻璃雾度、圆角与投影。"),
+                FrameTemplate.Palette => Ui.Text("从照片提取色彩，按明暗排列。"),
+                FrameTemplate.Film => Ui.Format($"深黑底片与边孔，按选片顺序编号  {index + 1:00}。"),
+                FrameTemplate.Adaptive => Ui.Text("提取画面主色，自动生成低饱和纸色。"),
+                FrameTemplate.Museum => Ui.Text("暖白艺术纸，压痕与小号展签。"),
+                FrameTemplate.Signature => Ui.Text("可直接生成签名，或使用透明 PNG。"),
+                FrameTemplate.Float => Ui.Text("柔影让照片轻轻浮起，适合明亮的画面。"),
+                FrameTemplate.Cinema when !locked => Ui.Text("左右贴边，基础边宽控制上方黑边。"),
+                FrameTemplate.Cinema => Ui.Text("四边等宽，解除锁定后左右贴边。"),
+                FrameTemplate.Linen => Ui.Text("细密织纹纸面，适合静物与柔和色调。"),
+                _ => Ui.Text("纯白留边，适合标题、拍摄参数与签名。")
             };
-            PaperLabel.Text = frost ? "玻璃底色" : "纸色";
+            PaperLabel.Text = frost ? Ui.Text("玻璃底色") : Ui.Text("纸色");
             BlurArea.Visibility = frost ? Visibility.Visible : Visibility.Collapsed;
             LiftArea.Visibility = frost || template == FrameTemplate.Float ? Visibility.Visible : Visibility.Collapsed;
             PaperArea.Visibility = template is FrameTemplate.Film or FrameTemplate.Adaptive or FrameTemplate.Cinema ? Visibility.Collapsed : Visibility.Visible;
@@ -171,16 +171,16 @@ public partial class FrameWindow
             CollectorsCheck.Visibility = template == FrameTemplate.Signature ? Visibility.Visible : Visibility.Collapsed;
             CollectorsCheck.IsChecked = template == FrameTemplate.Signature && BottomRightSlot.SelectedIndex == (int)Mark
                 && BottomLeftSlot.SelectedIndex == (int)Signature;
-            MarkArea.Header = usingPlate ? "字体与 PNG 标识" : "字体与 PNG 签名 / 标识";
+            MarkArea.Header = usingPlate ? Ui.Text("字体与 PNG 标识") : Ui.Text("字体与 PNG 签名 / 标识");
             BadgePicker.IsEnabled = !usingPlate || mark == null;
-            BadgeNote.Text = BadgePicker.IsEnabled ? "品牌徽标和 PNG 签名可分别放置。" :
-                Has(Badge) || Has(BadgeAndParameters) ? "正在使用自选 PNG，移除后可按品牌匹配。" :
-                "请选择一个「品牌徽标」或「徽标与参数」位置来显示自选 PNG。";
+            BadgeNote.Text = BadgePicker.IsEnabled ? Ui.Text("品牌徽标和 PNG 签名可分别放置。") :
+                Has(Badge) || Has(BadgeAndParameters) ? Ui.Text("正在使用自选 PNG，移除后可按品牌匹配。") :
+                Ui.Text("请选择一个「品牌徽标」或「徽标与参数」位置来显示自选 PNG。");
             ExifArea.Visibility = ShowMetadataCheck.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-            SlotNote.Text = BorderSlider.Value == 0 && slots.Take(3).Any(x => x.SelectedIndex > 0) ? "顶部留白为 0，顶部内容暂不显示。" :
-                BottomBorderSlider.Value == 0 && slots.Skip(3).Any(x => x.SelectedIndex > 0) ? "底部留白为 0，底部内容暂不显示。" :
-                Has(Mark) && mark == null ? "请生成签名或选择一张透明 PNG。" :
-                ShowMetadataCheck.IsChecked != true ? "相机信息已隐藏，位置设置已保留。" : "留空的位置不会印字。手动修改的文字可跨版式沿用。";
+            SlotNote.Text = BorderSlider.Value == 0 && slots.Take(3).Any(x => x.SelectedIndex > 0) ? Ui.Text("顶部留白为 0，顶部内容暂不显示。") :
+                BottomBorderSlider.Value == 0 && slots.Skip(3).Any(x => x.SelectedIndex > 0) ? Ui.Text("底部留白为 0，底部内容暂不显示。") :
+                Has(Mark) && mark == null ? Ui.Text("请生成签名或选择一张透明 PNG。") :
+                ShowMetadataCheck.IsChecked != true ? Ui.Text("相机信息已隐藏，位置设置已保留。") : Ui.Text("留空的位置不会印字。手动修改的文字可跨版式沿用。");
             UpdateMetadata();
         }
         finally { switchingTemplate = false; }

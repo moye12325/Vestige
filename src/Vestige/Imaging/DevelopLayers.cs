@@ -16,7 +16,7 @@ internal sealed record DevelopLayers : IReadOnlyList<DevelopLocalLayer>
     public DevelopLayers(IEnumerable<DevelopLocalLayer> layers)
     {
         items = layers.ToImmutableArray();
-        if (items.Length > MaxCount) throw new ArgumentException($"局部调整最多支持 {MaxCount} 层。", nameof(layers));
+        if (items.Length > MaxCount) throw new ArgumentException(Ui.Format($"局部调整最多支持 {MaxCount} 层。"), nameof(layers));
         foreach (var layer in items)
         {
             ArgumentNullException.ThrowIfNull(layer);
@@ -24,7 +24,7 @@ internal sealed record DevelopLayers : IReadOnlyList<DevelopLocalLayer>
             foreach (var path in brush.Strokes)
             {
                 if (path.Length > MaxPoints - PointCount)
-                    throw new ArgumentException($"画笔采样点不能超过 {MaxPoints} 个。", nameof(layers));
+                    throw new ArgumentException(Ui.Format($"画笔采样点不能超过 {MaxPoints} 个。"), nameof(layers));
                 PointCount += path.Length;
             }
         }

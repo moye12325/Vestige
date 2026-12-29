@@ -99,3 +99,35 @@ copy.onclick = async () => {
   clearTimeout(reset);
   reset = setTimeout(() => { copy.innerHTML = label; }, 3000);
 };
+
+// Rows are baked into both pages; JS only narrows the public list.
+const list = $('#camera-list');
+const samples = [...list.children];
+const brand = $('#brand');
+const search = $('#camera-search');
+const normalize = text => text.toLowerCase().replace(/[\s#._-]+/g, '');
+for (const name of new Set(samples.map(item => item.dataset.brand))) {
+  brand.add(new Option(name, name));
+}
+function filterSamples() {
+  const query = normalize(search.value);
+  let count = 0;
+  for (const item of samples) {
+    item.hidden = Boolean((brand.value && brand.value !== item.dataset.brand) ||
+      !normalize(item.textContent).includes(query));
+    if (!item.hidden) count++;
+  }
+  $('.results output').value = document.documentElement.lang === 'en'
+    ? `${count} of ${samples.length} samples` : `样片 ${count} / ${samples.length}`;
+  $('#no-camera').hidden = count !== 0;
+  list.hidden = count === 0;
+  list.scrollTop = 0;
+}
+brand.onchange = search.oninput = filterSamples;
+$('#reset-camera').onclick = () => {
+  brand.value = search.value = '';
+  filterSamples();
+  search.focus();
+};
+$('.filters').hidden = $('.results').hidden = false;
+filterSamples();

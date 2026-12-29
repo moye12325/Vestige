@@ -200,3 +200,20 @@ dialog::backdrop {background:#030504de}
   :lang(en) .version {word-spacing:-.12em}
 }
 @media(max-width:370px){.actions .platform {display:none}}
+
+#cameras {border-bottom:1px solid var(--rule)}
+.finder {min-width:0}
+.filters:not([hidden]),.results:not([hidden]) {display:flex;gap:12px;justify-content:space-between}
+.filters select,.filters input {font:inherit;background:#1c201e;border:1px solid #ffffff45;padding:9px 12px;border-radius:6px;min-width:0}
+.filters input {flex:1}
+.results {color:var(--soft);font-size:var(--small);margin-block:16px}
+#camera-list {max-height:22rem;overflow:auto;margin:0;padding:0 12px 0 0;scrollbar-color:#817963 var(--ink)}
+#camera-list li:not([hidden]) {display:grid;grid-template-columns:1fr 8em 6em;align-items:center;gap:6px;margin:0;border-top:1px solid var(--rule);padding:16px 0}
+#camera-list span {font-variant-numeric:tabular-nums;font-size:var(--small);color:var(--soft)}
+#camera-list span:last-child {text-align:right}
+@media(max-width:570px) {
+  #camera-list li:not([hidden]) {grid-template-columns:auto auto;gap:2px}
+  #camera-list b {grid-column:1/-1}
+  .filters:not([hidden]) {flex-wrap:wrap}
+  .filters input {flex-basis:9em}
+}

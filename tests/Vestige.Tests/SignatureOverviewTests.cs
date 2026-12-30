@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -13,6 +14,28 @@ namespace Vestige.Tests;
 [TestClass, DoNotParallelize]
 public sealed class SignatureOverviewTests
 {
+    [TestMethod]
+    [DataRow(Key.NumPad4)]
+    [DataRow(Key.Escape)]
+    [DataRow(Key.PageDown)]
+    public void PlainOverviewKeysAreIndependentOfAmbientShift(Key key) => InStudio(async studio =>
+    {
+        studio.NameInput.Text = "Sky";
+        Click(studio.OverviewButton);
+        var cards = Cards(studio);
+        await Until(() => cards.All(c => c.IsEnabled));
+        var shift = new byte[256];
+        const int virtualShift = 0x10;
+        shift[virtualShift] = shift[KeyInterop.VirtualKeyFromKey(Key.LeftShift)] = 0x80;
+        WithThreadKeys(shift, () =>
+        {
+            Assert.AreEqual(ModifierKeys.Shift, Keyboard.Modifiers);
+            Assert.IsFalse(RaiseKey(cards[0], key));
+            Assert.IsTrue(KeyDown(cards[0], key));
+            Assert.AreEqual(ModifierKeys.Shift, Keyboard.Modifiers);
+        });
+    });
+
     [TestMethod]
     public void SealSheetChoosesMoonByKeyboardAndKeepsCurrentComparison() => InStudio(async studio =>
     {
@@ -503,7 +526,30 @@ public sealed class SignatureOverviewTests
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+    [DllImport("user32.dll")]
+    private static extern bool GetKeyboardState([Out] byte[] state);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetKeyboardState(byte[] state);
+
+    // Only the fixture STA's input queue; never send keys or yield with the synthetic state set.
+    private static void WithThreadKeys(byte[] state, Action dispatch)
+    {
+        var saved = new byte[256];
+        Assert.IsTrue(GetKeyboardState(saved));
+        Assert.IsTrue(SetKeyboardState(state));
+        try { dispatch(); }
+        finally { Assert.IsTrue(SetKeyboardState(saved)); }
+    }
+
     private static bool KeyDown(UIElement studio, Key key)
+    {
+        bool handled = false;
+        WithThreadKeys(new byte[256], () => handled = RaiseKey(studio, key));
+        return handled;
+    }
+
+    private static bool RaiseKey(UIElement studio, Key key)
     {
         var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(studio)!, 0, key)
             { RoutedEvent = Keyboard.PreviewKeyDownEvent };

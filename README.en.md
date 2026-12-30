@@ -6,13 +6,13 @@
 
 Vestige is an open-source photo workspace for Windows. Copy a shoot, compare focus at 100%, then develop and frame your pick without overwriting the original. Work offline, without an account.
 
-**[Download for Windows x64](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip)**　·　[Website](https://moye12325.github.io/Vestige/en.html)　·　[Tour (15&nbsp;s)](site/demo.gif)　·　[English quick start](docs/quick-start.en.md)
+**[Download for Windows x64](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.12/Vestige-v0.1.0-preview.12-win-x64.zip)**　·　[Website](https://moye12325.github.io/Vestige/en.html)　·　[Tour (15&nbsp;s)](site/demo.gif)　·　[English quick start](docs/quick-start.en.md)
 
 [![Vestige’s review grid showing six landscapes with the first photo in focus](site/assets/review.webp)](site/assets/review.webp)
 
 ## Try it with two JPEGs
 
-Preview.11 includes **English and Simplified Chinese** menus plus [offline help](docs/guide.en.md). On first launch it follows your Windows display language (Simplified Chinese on Chinese Windows, English otherwise), or choose **File → Language / 语言 → English** and restart. The [illustrated guide](docs/quick-start.en.md) walks through the first shoot step by step.
+Preview.12 includes **English and Simplified Chinese** menus plus [offline help](docs/guide.en.md). On first launch it follows your Windows display language (Simplified Chinese on Chinese Windows, English otherwise), or choose **File → Language / 语言 → English** and restart. The [illustrated guide](docs/quick-start.en.md) walks through the first shoot step by step.
 
 1. **Open a shoot.** Extract the entire ZIP on Windows 10 or 11 x64. Launch `Vestige.exe` and press `Ctrl + O` to open a folder. For a memory card, choose 文件 → 读卡器导入… (File → Import from card). Verify the copy before ejecting.
 2. **Compare focus.** Click two photos to check them. Press `C` for a side-by-side view, `1` for actual pixels and `S` to toggle linked zoom. Press `Esc` to return. Clear the checkmarks, then use the arrow keys and `P` to keep, `X` to reject or `U` to clear a flag.
@@ -24,7 +24,7 @@ Preview.11 includes **English and Simplified Chinese** menus plus [offline help]
 
 ## Before you download
 
-Pre-release [v0.1.0-preview.11](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11) · [SHA-256 checksum](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip.sha256) · [Release notes (Chinese)](docs/releases/v0.1.0-preview.11.md)
+Pre-release [v0.1.0-preview.12](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.12) · [SHA-256 checksum](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.12/Vestige-v0.1.0-preview.12-win-x64.zip.sha256) · [Release notes (Chinese)](docs/releases/v0.1.0-preview.12.md)
 
 - **Camera support.** RAW review is opt-in per folder. You can also open a JPEG’s matching RAW directly. File extensions alone don’t guarantee support for every compression mode. [Search tested samples](https://moye12325.github.io/Vestige/en.html#cameras) or see the [camera test log (Chinese)](docs/验收/真实RAW验收矩阵.md).
 - **Output.** PNG is the default, with 16-bit sRGB per channel for RAW development. Choose 8-bit JPEG for smaller files. Development, framing and signatures are experimental. Keep a separate backup of your originals.

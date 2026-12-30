@@ -4,6 +4,8 @@
 
 ## 当前进度与下一步
 
+**2026-12-31 · T6 [Preview.12 收敛](docs/验收/发布与开发版文档核对.md#preview12-工作区收敛与版本核对)（非 RC）：** 本地整合 T5、#19、T12、T9，核实已合入与本地资料备份后清理四个独立工作区；相关及全量 Release、文档和包验收分别登记。远端发布另核对。
+
 **2026-12-29 更新 · [Preview.11 预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11)整合完毕（非 RC）。** 已将此前因网络波动停留在各工作区的阶段进展统一合入 `main`（含 `vestige-t12-storage` B9 恢复捕获与 6 点异常退出验证、`molly` 官网 60 秒演示与作品区，以及补齐的双语投稿表单与授权说明），并保持各并行工作区可无损续作。
 
 ### 各并行线状态与网络恢复后续作入口
@@ -172,6 +174,14 @@
     - [ ] 直连接入前：固定当次配方与样式，识别本次发布件，冲突时保留原索引。单张无待办，批量装裱不能从 DNG 补渲染。
 - [ ] T12 · 一键组合：调色、自然人像、装裱和保存分别验证后，再比较首张成片操作数、用时、整组成功与返工；不把单项通过写成整条流程已完成。
 - 其他[候选方案](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#task-12按价值拆分选片和装裱候选)：WebP 与 HEIC 分开验证依赖和色彩、高 DPI 与字号偏好、装裱预设分享的格式与资产边界。暂不立项。
+
+### T6 · Preview.12（非 RC）
+
+- [ ] 保留四条线的代码、测试、方案和交接，合入本地主线后核对。
+- [x] 已在仓库外备份四个独立工作区的忽略文件，逐文件核对 SHA-256。
+- [ ] 确认提交已合入、工作区空闲再清理。
+- [ ] 主线定向及全量 Release、版本入口和 Windows x64 便携包分别验证。
+- [ ] 远端标签、构建、预发布附件及校验值核对后才能记为已发布。
 
 ### 最近交接
 
@@ -467,6 +477,8 @@
 | 2026-12-29 | T6 · [Preview.10（非 RC）已发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.10)（`f8a80e1`），[标签 CI](https://github.com/moye12325/Vestige/actions/runs/52481509729) 与[官网部署](https://github.com/moye12325/Vestige/actions/runs/52481509871)均成功；ZIP (`69,166,552` B) 与 `.sha256` 已上传。本机 Release 1247 通过、0 失败、1 符号链接跳过。 | 整合 `vestige-t12-storage`（B9）与 `molly`（60 秒演示与作品区）半成品到主线，补齐投稿表单与授权说明后发布 Preview.11。 |
 | 2026-12-29 | T6 · Preview.11（非 RC）全工作区整合：在 `codex/t12-capture-r9` (`57a1675`) 与 `codex/vestige-photo-stories` (`5a06180`) 保存阶段提交并合入 `main`（`1d301cf`、`73c1062`），补齐双语[投稿表单](.github/ISSUE_TEMPLATE/showcase.yml)、[授权与撤下说明](docs/showcase.md)及[素材说明](docs/设计草图/素材说明.md)；`tools/BatchCrashProof` 6/6、`check-release-docs.py`、相对链接、`git diff --check`、`node site/build.mjs`（35 文件）及 `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release`（1248 通过、0 失败、1 符号链接跳过）全部通过。 | 推送 `main` 与 `v0.1.0-preview.11` 标签、核验 Windows Release 与 Product site CI，并同步 4 个并行工作区以便网络恢复后继续开发。 |
 | 2026-12-29 | T5 / #21 文档审计与增量更新：对照 `v0.1.0-preview.11`（`4e69f83`）源码完成[使用手册](docs/使用手册.md)、[英文离线手册](docs/guide.en.md)、[英文快速入门](docs/quick-start.en.md)与[素材说明](docs/设计草图/素材说明.md)增量更新（补齐签名工坊、品牌标识、12 版式/9 画幅/14 槽位、调色质感/预设/曲线/快捷键、审片全屏与交互边界，移除过时“开发版，尚未发布”及矛盾恢复句，中英 11 章对等）。`check-release-docs.py`、相对链接、`git diff --check` 及 `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release`（1248 通过、0 失败、1 符号链接跳过）全部通过。 | 审阅改动后提交并按 `quick-start.en.md` 中 `TODO` 标注补齐英文界面与签名/品牌标识截图。 |
+| 2026-12-31 | T6 [Preview.12 收敛](docs/验收/发布与开发版文档核对.md#preview12-工作区收敛与版本核对) · 已复核主线与四条线基线 `adaf51f`；Preview.11 为上次预发布。 | 先备份忽略资料、保留分支提交，再整合验证。 |
+| 2026-12-31 | T6 [Preview.12 收敛](docs/验收/发布与开发版文档核对.md#preview12-工作区收敛与版本核对) · 四个工作区的 4,453 个忽略文件已在仓库外备份并比对摘要。 | 提交每条线并核对主线整合结果。 |
 
 ## 已交付能力与历史验收
 

@@ -470,12 +470,13 @@
                     <StackPanel>
                         <ListBox x:Name="CurveChannels" Background="Transparent" BorderThickness="0" SelectionChanged="OnCurveChannel"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:Text '色调曲线模式'}">
-                            <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
+                                    <Setter Property="MinWidth" Value="43" />
                                     <Setter Property="Foreground" Value="#EBEBEB" />
                                     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Tab" Padding="0,4" CornerRadius="3" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" /></Border>
+                                        <Border x:Name="Tab" Padding="4" CornerRadius="3" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" /></Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#43464C" /></Trigger>
                                             <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="#505866" /></Trigger>
@@ -483,7 +484,7 @@
                                     </ControlTemplate></Setter.Value></Setter>
                                 </Style>
                             </ListBox.ItemContainerStyle>
-                            <ListBoxItem Content="{loc:Text '参数'}" /><ListBoxItem>RGB</ListBoxItem>
+                            <ListBoxItem Content="{loc:Text '参数曲线'}" /><ListBoxItem>RGB</ListBoxItem>
                             <ListBoxItem Foreground="#FF9994" Content="{loc:Text '红'}" /><ListBoxItem Foreground="#94E5AB" Content="{loc:Text '绿'}" /><ListBoxItem Foreground="#98BBFF" Content="{loc:Text '蓝'}" />
                         </ListBox>
                         <Border BorderBrush="#54565A" BorderThickness="1" HorizontalAlignment="Center" Margin="0,5,0,0">

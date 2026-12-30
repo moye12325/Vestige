@@ -21,6 +21,7 @@ public class LocalizationTests
                 var window = new MainWindow(null, new Library.ReviewStore(Path.Combine(temp.FullName, "review.db")));
                 try
                 {
+                    Assert.AreEqual(english ? "Choose RAW to develop…" : "选择 RAW 调色…", window.OpenRawDevelopButton.Header);
                     Assert.AreEqual(english ? "Import from card…" : "读卡器导入…", window.CardImportButton.Header);
                     Assert.AreEqual(english ? "Choose a photo folder" : "选择照片文件夹",
                         System.Windows.Automation.AutomationProperties.GetName(window.EmptyOpenButton));
@@ -63,25 +64,38 @@ public class LocalizationTests
     }
 
     [STATestMethod]
-    public void EnglishWorkspacesUseLocalizedActionsAndEscapeShortcut()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WorkspacesUseLocalizedActionsAndEscapeShortcut(bool english)
     {
         using var ws = new TestWorkspace();
         var file = FramingTests.Sample(ws);
         try
         {
-            Ui.Initialize(LanguagePreference.English);
+            Ui.Initialize(english ? LanguagePreference.English : LanguagePreference.Chinese);
             var editor = new DevelopWindow(file);
             try
             {
-                Assert.AreEqual("Auto", editor.AutoTone.Content);
-                Assert.AreEqual(@"Toggle original and edited view (\)", editor.Compare.ToolTip);
+                Assert.AreEqual(english ? "Auto" : "自动调色", editor.AutoTone.Content);
+                var mode = (System.Windows.Controls.ListBoxItem)editor.CurveChannels.Items[0];
+                Assert.AreEqual(english ? "Parametric" : "参数曲线", mode.Content);
+                // The five labels must fit above the plot without horizontal scrolling.
+                editor.CurveChannels.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+                Assert.IsGreaterThan(0d, editor.CurveChannels.DesiredSize.Width);
+                Assert.IsLessThanOrEqualTo(editor.CurvePlot.Width, editor.CurveChannels.DesiredSize.Width);
+                Assert.AreEqual(english ? @"Toggle original and edited view (\)" : @"切换原图与调整效果 (\)", editor.Compare.ToolTip);
             }
             finally { editor.Close(); }
             var frame = new FrameWindow([file], presetPath: Path.Combine(ws.Root, "presets.json"),
                 taskStore: new Library.PhotoTaskStore(Path.Combine(ws.Root, "tasks")));
             try
             {
-                Assert.AreEqual("Save copy", frame.SaveOne.Content);
+                Assert.AreEqual(english ? "Save copy" : "保存副本", frame.SaveOne.Content);
+                Assert.AreEqual(english ? "Settings" : "参数", System.Windows.Automation.AutomationProperties.GetName(frame.ParametersInput));
+                Assert.AreEqual(System.Windows.TextWrapping.Wrap, frame.ExportNote.TextWrapping);
+                StringAssert.Contains(frame.ExportNote.Text, english ? "up to 8" : "最多保留 8 项");
+                StringAssert.Contains(frame.ExportNote.Text, english ? "date and time taken" : "拍摄时间");
+                StringAssert.Contains(frame.ExportNote.Text, english ? "no GPS coordinates or serial numbers" : "不保留 GPS 位置或序列号");
                 frame.TitleInput.Text = "打开文件夹";
                 Assert.AreEqual("打开文件夹", frame.TitleInput.Text);
             }
@@ -163,6 +177,46 @@ public class LocalizationTests
             }
         }
         finally { temp.Delete(true); }
+    }
+
+    [TestMethod]
+    public void EnglishCommandsMatchRecoveryAndDistinguishCurveFromFrameSettings()
+    {
+        var english = new UiStrings(true);
+        string recovery = english.Text("批量任务恢复");
+        Assert.AreEqual("Resume batch tasks", recovery);
+        Assert.AreEqual(recovery + "…", english.Text("恢复批量任务…"));
+        Assert.AreEqual(recovery + " · Vestige", english.Text("恢复批量任务 · Vestige"));
+        StringAssert.StartsWith(english.Text("已取消 · 已保存 0 张，未创建导出任务。"), english.Text("已取消 · "));
+        Assert.AreEqual("Parametric", english.Text("参数曲线"));
+        Assert.AreEqual("Settings", english.Text("参数"));
+
+        using var guide = new StreamReader(typeof(Ui).Assembly.GetManifestResourceStream("Vestige.UserGuide.en.md")!);
+        string text = guide.ReadToEnd();
+        StringAssert.Contains(text, "File → " + english.Text("恢复批量任务…"));
+        StringAssert.Contains(text, "File → " + english.Text("选择 RAW 调色…"));
+        StringAssert.Contains(text, english.Text("参数曲线"));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MissingAndAmbiguousRawErrorsUseTheFullLocalizedMenuCommand(bool english)
+    {
+        using var ws = new TestWorkspace();
+        var jpeg = new Library.PhotoFile("photo.jpg", ws.CreateFile("photo.jpg"), 3, 0);
+        try
+        {
+            Ui.Initialize(english ? LanguagePreference.English : LanguagePreference.Chinese);
+            string command = english ? "File → Choose RAW to develop…" : "文件 → 选择 RAW 调色…";
+            var missing = Assert.Throws<FileNotFoundException>(() => Library.PhotoSelection.RawForDevelop(jpeg));
+            StringAssert.Contains(missing.Message, command);
+            ws.CreateFile("photo.NEF");
+            ws.CreateFile("photo.CR3");
+            var ambiguous = Assert.Throws<InvalidDataException>(() => Library.PhotoSelection.RawForDevelop(jpeg));
+            StringAssert.Contains(ambiguous.Message, command);
+        }
+        finally { Ui.Initialize(LanguagePreference.Chinese); }
     }
 
     [TestMethod]

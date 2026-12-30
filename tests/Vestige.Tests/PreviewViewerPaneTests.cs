@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -164,10 +163,10 @@ public sealed class PreviewViewerPaneTests
             WaitFor(() => pane.ActualImage.Source is BitmapSource { PixelWidth: 400 });
             window.UpdateLayout();
             var center = new Point(pane.Viewport.ActualWidth / 2, pane.Viewport.ActualHeight / 2);
-            var stamp = Environment.TickCount;
-            void Send(Point point, string action) => SendMouse(window,
-                pane.Viewport.TranslatePoint(point, pane), action, stamp += 20);
-            Send(center, "AbsoluteMove, Activate");
+            var pointer = new WpfTestPointer(window);
+            void Send(Point point, string action) => pointer.Send(pane.Viewport.TranslatePoint(point, pane), action);
+            Send(center, "AbsoluteMove");
+            Assert.IsNull(Mouse.Captured);
             Send(center, "Button1Press");
             Assert.IsTrue(pane.ActualImage.IsMouseCaptured);
             var destination = center + new Vector(36, -48);
@@ -187,22 +186,6 @@ public sealed class PreviewViewerPaneTests
             pane.Reset();
             window.Close();
         }
-    }
-
-    // Exercise WPF capture and routing on this STA without moving the system pointer.
-    private static void SendMouse(Window window, Point point, string action, int stamp)
-    {
-        var source = PresentationSource.FromVisual(window)!;
-        var pixel = source.CompositionTarget.TransformToDevice.Transform(point);
-        static Type Input(string name) => typeof(Mouse).Assembly.GetType("System.Windows.Input." + name)!;
-        static object Create(string type, params object?[] args) => Activator.CreateInstance(Input(type),
-            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, args, null)!;
-        var report = Create("RawMouseInputReport", Enum.Parse(Input("InputMode"), "Foreground"), stamp,
-            source, Enum.Parse(Input("RawMouseActions"), action), (int)pixel.X, (int)pixel.Y, 0, IntPtr.Zero);
-        var input = (InputEventArgs)Create("InputReportEventArgs", null, report);
-        input.RoutedEvent = (RoutedEvent)typeof(InputManager).GetField("PreviewInputReportEvent",
-            BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
-        InputManager.Current.ProcessInput(input);
     }
 
     private static void Arrange(PreviewPane pane, double width, double height)

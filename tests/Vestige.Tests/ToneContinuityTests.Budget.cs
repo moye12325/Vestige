@@ -48,22 +48,31 @@ public sealed partial class ToneContinuityTests
             };
         }
 
-        public Pixel Map(ushort r, ushort g, ushort b, bool protect = true)
+        public double Limit(double inputPeak)
+        {
+            double code = Ceiling(inputPeak) / 255;
+            return code <= .04045 ? code / 12.92 : Math.Pow((code + .055) / 1.055, 2.4);
+        }
+
+        public static Rgb Attenuate(Rgb p, double limit, double strength)
+        {
+            float peak = Math.Max(p.R, Math.Max(p.G, p.B));
+            if (peak <= limit) return p;
+            float scale = (float)(1 + strength * (limit / peak - 1));
+            return (p.R * scale, p.G * scale, p.B * scale);
+        }
+
+        public Rgb MapLinear(ushort r, ushort g, ushort b, bool protect)
         {
             var p = Original(r, g, b);
-            if (protect && strength > 0)
-            {
-                double code = Ceiling(Math.Max(r, Math.Max(g, b)) / 257d) / 255;
-                double limit = code <= .04045 ? code / 12.92 : Math.Pow((code + .055) / 1.055, 2.4);
-                float peak = Math.Max(p.R, Math.Max(p.G, p.B));
-                if (peak > limit)
-                {
-                    float scale = (float)(1 + strength * (limit / peak - 1));
-                    p = (p.R * scale, p.G * scale, p.B * scale);
-                }
-            }
-            return new(DevelopRenderer.Channel(p.R), DevelopRenderer.Channel(p.G), DevelopRenderer.Channel(p.B));
+            return protect && strength > 0
+                ? Attenuate(p, Limit(Math.Max(r, Math.Max(g, b)) / 257d), strength) : p;
         }
+
+        public static Pixel Display(Rgb p) =>
+            new(DevelopRenderer.Channel(p.R), DevelopRenderer.Channel(p.G), DevelopRenderer.Channel(p.B));
+
+        public Pixel Map(ushort r, ushort g, ushort b, bool protect = true) => Display(MapLinear(r, g, b, protect));
 
         public Pixel Map8(Pixel p, bool protect = true) =>
             Map((ushort)(257 * p.R), (ushort)(257 * p.G), (ushort)(257 * p.B), protect);

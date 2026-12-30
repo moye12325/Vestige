@@ -52,6 +52,75 @@ public sealed partial class ToneContinuityTests
         CollectionAssert.AreEqual(new[] { 8 }, deficits);
     }
 
+    private readonly record struct GrayCode(float Linear, double Direct, int Index, double Lookup, byte Final)
+    {
+        public int Rounded => (int)Math.Round(Direct);
+        public override string ToString() => $"{Linear:R} {Direct:F6} [{Index}] {Lookup:F6} {Final}";
+    }
+
+    [TestMethod]
+    public void TraceNeutralLevelsThroughLinearLimitAndSrgbLookup()
+    {
+        static GrayCode Trace(float linear)
+        {
+            float bounded = Math.Clamp(linear, 0f, 1f);
+            int index = (int)(bounded * 32768 + .5f);
+            double direct = 255 * DevelopRenderer.Encode(bounded);
+            double lookup = 255 * DevelopRenderer.Encode(index / 32768d);
+            byte actual = DevelopRenderer.Channel(linear);
+            Assert.AreEqual((byte)Math.Round(lookup), actual, $"linear={linear:R} index={index}");
+            return new(linear, direct, index, lookup, actual);
+        }
+
+        int row = 0;
+        foreach (var edit in DiagnosticCases())
+        {
+            row++;
+            var original = Prepare(edit);
+            var budget = new Budget(edit);
+            var before = new GrayCode[96];
+            var after = new GrayCode[96];
+            for (int i = 0; i < before.Length; i++)
+            {
+                byte gray = (byte)(160 + i);
+                ushort x = (ushort)(gray * 257);
+                var input = new Pixel(gray, gray, gray);
+                var raw = budget.MapLinear(x, x, x, false);
+                var limited = budget.MapLinear(x, x, x, true);
+                Assert.AreEqual(original(input), Budget.Display(raw), $"row={row} gray={gray}");
+                before[i] = Trace(raw.R);
+                after[i] = Trace(limited.R);
+                if (row == 8 || before[i].Rounded != before[i].Final || after[i].Rounded != after[i].Final)
+                    Console.WriteLine($"A12 row={row} gray={gray}: {before[i]} -> {after[i]}");
+            }
+            foreach (var (start, end) in new[] { (0, 65), (64, 96) })
+            {
+                foreach (var series in new[] { before, after })
+                {
+                    var span = series[start..end];
+                    var direct = Inspect(span.Select(p => p.Rounded).ToArray());
+                    var codes = span.Select(p => (int)p.Final).ToArray();
+                    var actual = Inspect(codes);
+                    var changes = Enumerable.Range(1, codes.Length - 1).Where(i => codes[i] != codes[i - 1])
+                        .Select(i => 160 + start + i).ToArray();
+                    Assert.HasCount(actual.Levels - 1, changes);
+                    Console.WriteLine($"A12 row={row} protect={series == after} from={160 + start} " +
+                        $"direct={direct} actual={actual} steps=[{string.Join(',', changes)}]");
+                    if (row != 8) continue;
+                    int expected = series == before ? (start == 0 ? 11 : 1) : (start == 0 ? 10 : 9);
+                    Assert.AreEqual(expected, direct.Levels, "Direct encoding retains the same loss.");
+                    Assert.AreEqual(expected, actual.Levels);
+                    if (series == after && start == 0)
+                    {
+                        Assert.AreEqual(10, actual.Capacity);
+                        CollectionAssert.AreEqual(new[] { 167, 173, 180, 187, 193, 200, 206, 213, 220 }, changes);
+                    }
+                }
+            }
+        }
+        Assert.AreEqual(15, row);
+    }
+
     [TestMethod]
     public void IdentifyNewSaturationErrorsBeforeDisplayQuantization()
     {

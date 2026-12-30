@@ -63,8 +63,8 @@
 
 依据：[自动调色方案](2026-12-27-auto-tone.md)和[A11 结论](../../自动调色评测.md#a11-色彩调整归因)。A9 已知端点容量不足，A10 排除只靠后段等比衰减，A11 旁路增加暗部反例。下一步不是重跑同一张级数表。
 
-- [ ] 在 [ToneContinuityTests.Diagnostics.cs](../../../tests/Vestige.Tests/ToneContinuityTests.Diagnostics.cs) 复用 `DiagnosticCases()` 的 12 组与 3 个对照、[Budget.MapLinear](../../../tests/Vestige.Tests/ToneContinuityTests.Budget.cs)。原版和固定 A8 使用相同 RGB48 输入；核对 `protect=false` 和原通道输出，起点不同就停。
-- [ ] 对灰 160…255 逐码记录限峰前后线性值、直接 sRGB 浮点码、实际查表索引与最终字节。先独立重算 `Channel` 的两次量化，再与真实返回值逐码比较；把码值的改变定位到限峰、查表或取整，不能只比较浮点端点。
+- [x] 在 [ToneContinuityTests.Diagnostics.cs](../../../tests/Vestige.Tests/ToneContinuityTests.Diagnostics.cs) 复用 `DiagnosticCases()` 的 12 组与 3 个对照、[Budget.MapLinear](../../../tests/Vestige.Tests/ToneContinuityTests.Budget.cs)。原版和固定 A8 使用相同 RGB48 输入；核对 `protect=false` 和原通道输出，起点不同就停。
+- [x] 对灰 160…255 逐码记录限峰前后线性值、直接 sRGB 浮点码、实际查表索引与最终字节。先独立重算 `Channel` 的两次量化，再与真实返回值逐码比较；把码值的改变定位到限峰、查表或取整，不能只比较浮点端点。
 
 ```csharp
 // 仅供测试核对当前渲染器；linear 为 MapLinear 返回的单通道 float。
@@ -74,8 +74,8 @@ double lookup = 255 * DevelopRenderer.Encode(index / 32768d);
 Assert.AreEqual((byte)Math.Round(lookup), DevelopRenderer.Channel(linear));
 ```
 
-- [ ] 分开统计 160…224 和 224…255 的实际级数、缺码与相邻输入合并位置，224 是共享端点。复现第 8 组原版 242…255 有 11 级、A8 238…247 只有 10 级、亮段 9 级，并保留第 2 组绿色和第 8 组暗点反例。结果写回[评测](../../自动调色评测.md)。复现拒绝也算诊断完成，不是算法通过。
-- [ ] 若仍有未解释的偏差，保存首个分歧和两条计算路径。无论结果如何，本轮不调曲线或阈值，不碰默认、预览、保存、51 个 JPEG 候选组和独立 RAW。另有预登记的新假设后才考虑下一候选。
+- [x] 分开统计 160…224 和 224…255 的实际级数、缺码与相邻输入合并位置，224 是共享端点。复现第 8 组原版 242…255 有 11 级、A8 238…247 只有 10 级、亮段 9 级，并保留第 2 组绿色和第 8 组暗点反例。结果写回[评测](../../自动调色评测.md)。复现拒绝也算诊断完成，不是算法通过。
+[A12 结果](../../自动调色评测.md#a12-灰阶量化归因)：第 8 组已定位，停止。若仍有未解释的偏差，保存首个分歧和两条计算路径。无论结果如何，本轮不调曲线或阈值，不碰默认、预览、保存、51 个 JPEG 候选组和独立 RAW。另有预登记的新假设后才考虑下一候选。
 
 **这一步不能关闭 [#32](https://github.com/moye12325/Vestige/issues/32)。** 未来通过离线门槛且另获实拍授权后，JPEG 与 RAW 分开报告参数、剪裁、直方图、用时和峰值内存。覆盖常规、逆光、夜景、肤色、雾景、高饱和和低对比；核对撤销、重复执行和同组相邻帧稳定性，观感盲评与客观指标都要有独立证据。
 

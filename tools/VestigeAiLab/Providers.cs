@@ -50,6 +50,7 @@ internal sealed class Rules : IProvider
 internal sealed class Service(string vendor, string model, string variable, Func<string,string?> readKey,
     HttpMessageHandler? transport) : IProvider
 {
+    public const int MaxTokens = 4096;
     public static string Endpoint(string vendor) => vendor switch
     {
         "openai" => "https://api.openai.com/v1/responses",
@@ -83,8 +84,8 @@ internal sealed class Service(string vendor, string model, string variable, Func
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c < 33 || c > 126)) throw new LabError("key-unavailable");
         bool open = vendor == "openai";
         var prompt = Prompt(request);
-        var body = open ? Wire.Json(new { model, input = prompt, store = false, max_output_tokens = 4096 })
-            : Wire.Json(new { model, messages = new[] { new { role = "user", content = prompt } }, max_tokens = 4096 });
+        var body = open ? Wire.Json(new { model, input = prompt, store = false, max_output_tokens = MaxTokens })
+            : Wire.Json(new { model, messages = new[] { new { role = "user", content = prompt } }, max_tokens = MaxTokens });
         using var message = new HttpRequestMessage(HttpMethod.Post, Endpoint(vendor));
         message.Content = new StringContent(body, Encoding.UTF8, "application/json");
         if (open) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);

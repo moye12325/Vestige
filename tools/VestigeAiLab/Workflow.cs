@@ -152,11 +152,17 @@ internal static class Cli
                 var model = Take("model") ?? "";
                 var variable = Take("key-env") ?? "";
                 Service.Check(vendor, model, variable, Take("endpoint"));
+                var endpoint = Service.Endpoint(vendor);
+                var prompt = Service.Prompt(request);
+                // Local change detector only. Never include the key or send this digest to the service.
+                var reviewed = Wire.Json(new { batch.Snapshot, endpoint, model, variable, prompt, maxTokens = Service.MaxTokens });
+                var review = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(reviewed)));
                 if (Take("send-features") == null)
                 {
                     Done();
-                    return Wire.Json(new { status = "dry-run", endpoint = Service.Endpoint(vendor), model, prompt = Service.Prompt(request) });
+                    return Wire.Json(new { status = "dry-run", endpoint, model, prompt, maxTokens = Service.MaxTokens, review });
                 }
+                if (Take("review") != review) throw new LabError("review-required");
                 provider = new Service(vendor, model, variable, key, transport);
             }
             Done();

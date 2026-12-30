@@ -84,6 +84,45 @@ public class WorkflowTests
 
     private static string[] Api(string vendor) => [.. Demo, "--provider", vendor, "--model", "test-only", "--key-env", "LAB_TEST_KEY"];
 
+    private static string[] Approve(string vendor, string dry)
+    {
+        using var doc = JsonDocument.Parse(dry);
+        return [.. Api(vendor), "--send-features", "--review", doc.RootElement.GetProperty("review").GetString()!];
+    }
+
+    [TestMethod]
+    public async Task NoSendOnUnreviewedBatchOrChangedModel()
+    {
+        var fake = new Fake((_, _) => throw new AssertFailedException());
+        var dry = await Run(Api("openai"), handler:fake);
+        await Assert.ThrowsAsync<LabError>(() => Run([.. Api("openai"), "--send-features"], handler:fake));
+        var approved = Approve("openai",dry);
+        foreach (var option in new[] { "test-only", "1", "openai", "LAB_TEST_KEY" })
+        {
+            var changed = approved.Select(x => x != option ? x : option switch
+            {
+                "1" => "2", "openai" => "anthropic", "LAB_TEST_KEY" => "LAB_OTHER", _ => "new-model"
+            }).ToArray();
+            var error = await Assert.ThrowsAsync<LabError>(() => Run(changed, handler:fake));
+            Assert.AreEqual("review-required",error.Message);
+        }
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var image = Inputs.Samples().First().Bitmap();
+            image.Save(Path.Combine(root.FullName,"one.png"),System.Drawing.Imaging.ImageFormat.Png);
+            string[] options = ["plan","--input",root.FullName,..Api("openai").Skip(2)];
+            using var summary = JsonDocument.Parse(await Run(options,handler:fake));
+            image.SetPixel(0,0,Color.Aqua);
+            image.Save(Path.Combine(root.FullName,"two.png"),System.Drawing.Imaging.ImageFormat.Png);
+            var error = await Assert.ThrowsAsync<LabError>(() => Run([.. options,"--send-features","--review",
+                summary.RootElement.GetProperty("review").GetString()!], handler:fake));
+            Assert.AreEqual("review-required", error.Message);
+        }
+        finally { root.Delete(true); }
+        Assert.AreEqual(0,fake.Calls);
+    }
+
     [TestMethod]
     [DataRow("openai")]
     [DataRow("anthropic")]
@@ -108,7 +147,7 @@ public class WorkflowTests
         var dry = await Run(Api(vendor), handler:fake);
         Assert.AreEqual(0, fake.Calls);
         StringAssert.Contains(dry, "dry-run");
-        var json = await Run([.. Api(vendor), "--send-features"], handler:fake);
+        var json = await Run(Approve(vendor,dry), handler:fake);
         Assert.AreEqual(1, fake.Calls);
         Assert.AreEqual(-30, Wire.Read<Plan>(json).Picks.Single().Exposure);
         var root = Directory.CreateTempSubdirectory();
@@ -129,11 +168,12 @@ public class WorkflowTests
     [TestMethod]
     public async Task NoSilentFallbackOrSecretEcho()
     {
+        var approved = Approve("openai",await Run(Api("openai")));
         foreach (var status in new[] { 200, 401, 429, 503, 0 })
         {
             var fake = new Fake((_, _) => status == 0 ? throw new TaskCanceledException("synthetic-sentinel") :
                 Task.FromResult(new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent("synthetic-sentinel") }));
-            var error = await Assert.ThrowsAsync<LabError>(() => Run([.. Api("openai"), "--send-features"], handler: fake));
+            var error = await Assert.ThrowsAsync<LabError>(() => Run(approved, handler: fake));
             Assert.DoesNotContain("sentinel", error.Message);
             if (status == 0) Assert.AreEqual("timeout", error.Message);
             Assert.AreEqual(1, fake.Calls);

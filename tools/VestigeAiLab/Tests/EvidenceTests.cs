@@ -104,7 +104,9 @@ public class EvidenceTests
     [TestMethod]
     public async Task RefuseMissingKeyAndInvalidOptionsBeforeTransport()
     {
-        string[] args = ["plan","--demo","--provider","openai","--model","test","--key-env","LAB_TEST","--send-features"];
+        string[] args = ["plan","--demo","--provider","openai","--model","test","--key-env","LAB_TEST"];
+        using var dry = System.Text.Json.JsonDocument.Parse(await Cli.Run(args,TextReader.Null,null,_ => throw new AssertFailedException(),default));
+        args = [.. args, "--send-features", "--review", dry.RootElement.GetProperty("review").GetString()!];
         var error = await Assert.ThrowsAsync<LabError>(() => Cli.Run(args,TextReader.Null,null,_ => null,default));
         Assert.AreEqual("key-unavailable",error.Message);
         await Assert.ThrowsAsync<LabError>(() => Cli.Run([..args,"--confirm-write"],TextReader.Null,null,_ => throw new AssertFailedException(),default));

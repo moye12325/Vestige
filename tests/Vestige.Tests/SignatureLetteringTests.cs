@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vestige.Imaging;
@@ -63,29 +65,62 @@ public sealed class SignatureLetteringTests
         foreach (var kind in new[] { SignatureKind.Script, SignatureKind.Seal })
         for (int group = 0; group < 6; group++)
         {
-            BitmapSource Ink(int weight) => SignatureArt.Create(name, kind, group, weight, 128);
-            var first = Ink(60);
+            BitmapSource Ink(int weight, out DrawingGroup drawing) => SignatureArt.Create(name, kind, group, weight, 128, out drawing);
+            var first = Ink(60, out var firstDrawing);
             var light = Alpha(first);
-            var heavy = Alpha(Ink(160));
+            var heavy = Alpha(Ink(160, out _));
             string context = $"{name}, {kind}, {group}";
             Assert.IsGreaterThan(70, light.Count(a => a >= 64), context);
-            var second = Ink(60);
+            var second = Ink(60, out var secondDrawing);
             var repeat = Alpha(second);
             context += $"; 60/160/60: {first.PixelWidth}x{first.PixelHeight} vs {second.PixelWidth}x{second.PixelHeight}";
             Assert.AreEqual(first.PixelWidth, second.PixelWidth, context);
             Assert.AreEqual(first.PixelHeight, second.PixelHeight, context);
             if (!light.AsSpan().SequenceEqual(repeat))
             {
-                int count = 0, index = -1;
+                int width = first.PixelWidth, height = first.PixelHeight;
+                int count = 0, index = -1, left = width, top = height, right = 0, bottom = 0;
                 for (int i = 0; i < light.Length; i++)
                 {
                     if (light[i] == repeat[i]) continue;
                     if (count++ == 0) index = i;
+                    left = Math.Min(left, i % width);
+                    right = Math.Max(right, i % width);
+                    top = Math.Min(top, i / width);
+                    bottom = Math.Max(bottom, i / width);
                 }
-                context += $"; {count} alpha differences; first [{index}] {light[index]} vs {repeat[index]}";
+                context += $"; {count} alpha differences; first [{index}] {light[index]} vs {repeat[index]}" +
+                    $"; x={left}..{right}, y={top}..{bottom}" +
+                    ReplayEvidence(firstDrawing, secondDrawing, width, height, light, repeat);
             }
             CollectionAssert.AreEqual(light, repeat, context);
             CollectionAssert.AreNotEqual(light, heavy, context);
+        }
+    }
+
+    // Replay the two original light drawings, not two newly composed substitutes. Never retry the assertion.
+    private static string ReplayEvidence(DrawingGroup first, DrawingGroup second, int width, int height,
+        byte[] light, byte[] repeat)
+    {
+        string Match(DrawingGroup drawing)
+        {
+            var pixels = Alpha(SignatureArt.Render(drawing, width, height));
+            if (pixels.AsSpan().SequenceEqual(light)) return "first";
+            if (pixels.AsSpan().SequenceEqual(repeat)) return "second";
+            return "neither";
+        }
+
+        string environment = $"; Windows {Environment.OSVersion.Version}, .NET {Environment.Version}, " +
+            $"{CultureInfo.CurrentUICulture.Name}, {Thread.CurrentThread.GetApartmentState()}, CPUs={Environment.ProcessorCount}";
+        try
+        {
+            bool same = XamlWriter.Save(first) == XamlWriter.Save(second);
+            return $"; drawing XAML={(same ? "same" : "different")}; replays={Match(first)}/{Match(second)}" + environment;
+        }
+        catch (Exception ex)
+        {
+            // A diagnostic failure must not replace the original pixel mismatch.
+            return $"; replay unavailable: {ex.GetType().Name}" + environment;
         }
     }
 

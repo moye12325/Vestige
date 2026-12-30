@@ -27,6 +27,15 @@ public partial class FrameWindow
     private static string ExampleNames(IEnumerable<string> fields) =>
         string.Join(Ui.IsEnglish ? ", " : "、", fields.Select(Ui.Text));
 
+    internal static string MetadataHint(IReadOnlyList<string> examples, bool suggestParameters)
+    {
+        var text = examples.Count == 0 ? Ui.Text("自动逐张读取 EXIF。") : Ui.Format($"示例值 · {ExampleNames(examples)}。");
+        string separator = Ui.IsEnglish ? " " : "";
+        text += separator + Ui.Text("手填内容整批共用，不修改原片。");
+        if (suggestParameters) text += separator + Ui.Text("请勾选拍摄参数，或直接手填。");
+        return text;
+    }
+
     private void UpdateMetadata()
     {
         PreviewNotice.Visibility = Visibility.Collapsed;
@@ -41,9 +50,7 @@ public partial class FrameWindow
         LensInput.Text = edits.Lens ?? values.Lens;
         ParametersInput.Text = edits.Parameters ?? values.Parameters;
         DateInput.Text = edits.Date ?? values.Date;
-        ExifNote.Text = values.Examples.Count == 0 ? Ui.Text("自动逐张读取 EXIF。") : Ui.Format($"示例值 · {ExampleNames(values.Examples)}。");
-        ExifNote.Text += Ui.Text("手填内容整批共用，不修改原片。");
-        if (edits.Parameters == null && values.Parameters.Length == 0) ExifNote.Text += Ui.Text("请勾选拍摄参数，或直接手填。");
+        ExifNote.Text = MetadataHint(values.Examples, edits.Parameters == null && values.Parameters.Length == 0);
         var examples = values.VisibleExamples(style);
         if (examples.Length == 0 || OriginalToggle.IsChecked == true) return;
         PreviewNotice.Visibility = Visibility.Visible;

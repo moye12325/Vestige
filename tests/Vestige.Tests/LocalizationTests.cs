@@ -105,6 +105,23 @@ public class LocalizationTests
     }
 
     [TestMethod]
+    public void FrameMetadataSentencesFollowTheInterfaceLanguage()
+    {
+        try
+        {
+            Ui.Initialize(LanguagePreference.English);
+            Assert.AreEqual("Sample values · Settings. Manual entries apply to the batch. Originals are unchanged. Select camera settings or enter them manually.",
+                FrameWindow.MetadataHint(["参数"], true));
+            Assert.AreEqual("Read EXIF from each photo. Manual entries apply to the batch. Originals are unchanged.",
+                FrameWindow.MetadataHint([], false));
+            Ui.Initialize(LanguagePreference.Chinese);
+            Assert.AreEqual("示例值 · 参数。手填内容整批共用，不修改原片。请勾选拍摄参数，或直接手填。",
+                FrameWindow.MetadataHint(["参数"], true));
+        }
+        finally { Ui.Initialize(LanguagePreference.Chinese); }
+    }
+
+    [TestMethod]
     public async Task ResumeChineseTaskInEnglishWithoutChangingEventKeysOrFileNames()
     {
         using var ws = new TestWorkspace();

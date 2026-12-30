@@ -71,6 +71,10 @@ Signature Studio (Create signature… in Frame): enter 1–24 characters to expl
 
 ## Save and share
 
+Choose the file you mean to send. If you want a border, save a PNG in Develop, click Frame now, then select JPEG in Frame and save once. In Output library, filter by Frame and open the new copy. The developed PNG under 调色 and the framed file under 装裱 are separate; the folder size is not the attachment size. A border adds pixels. Keep the PNG for further edits instead of repeatedly saving a JPEG.
+
+Before sharing, check the title, signature and camera line at full size. A warning about sample values means the example text can appear on the print. Replace it under Shooting details or hide the field. Hiding it does not strip metadata.
+
 Press Ctrl+S (Save copy) to export a new file in the background (one active export per window; you can keep editing or switch photos, and closing waits for an active export unless canceled). PNG is the default lossless format: RAW Develop exports 16-bit sRGB PNG, and framing a 16-bit sRGB color PNG without transparency preserves 16-bit photo pixels while mat, text and rounded corners render at 8-bit. JPEG Develop and 8-bit inputs export 8-bit PNG. Checking JPEG outputs quality-95 8-bit JPEG for smaller files. Check the saved file before sharing; Vestige does not upload photos.
 
 Even if you hide shooting details on the frame, the exported file can retain up to 8 details from the original: camera make, model, lens, focal length, aperture, shutter speed, ISO and the date and time taken. JPEG uses EXIF plus XMP for non-ASCII text; PNG uses XMP. GPS coordinates, serial numbers, MakerNotes, thumbnails and the original orientation tag are not copied.

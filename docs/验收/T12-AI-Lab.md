@@ -1,5 +1,7 @@
 # T12 AI Lab 验收｜未发布
 
+**只试单张交接**：直接到[第 6 步](#6-s5-单张交给-vestige-继续调色)。先审阅，再单独授权；手动导入前先备份现有设置。
+
 2026-12-31，按[独立方案](../superpowers/plans/2026-12-31-t12-ai-lab.md)执行。S1：git status -sb、log -3、worktree list、branch、顶层目录核对为空净独立 codex/t12-ai-lab，初始 f562a6b；SDK 10.0.405。读过现有工作流、调色 A11、人像与发布边界。文档阶段无代码测试、实拍或服务调用。
 
 S2：对照 10 款工具、一篇论文、两个服务契约及 QuickPrintWorkflowTests → Develop → Frame 的实现。原型与产品的边界、未知项、协议提案见方案。已核对本地源码链接；无代码测试、无服务调用，未验第三方实机与费用。
@@ -142,6 +144,68 @@ Get-ChildItem -LiteralPath $out
 
 退出码 0 成功，1 时看标准错误的 `error`，不回显异常正文。`review-required` 重新预演、复核而非跳过授权；`key-unavailable`/`config`/`endpoint` 核对变量名、模型 ID 和服务；`http-401/403` 查项目权限，`http-429` 查额度，`network`/`timeout`/`http-5xx` 先查用量与网络。`json`/`response`/`incomplete`/`count`/`selection`/`range` 表示结构、数量或取值不合格，勿直接执行远端文本。`stale` 重新 inspect 并重新拟定计划；`exists` 换新目录；`sibling-required` 输出须与副本目录同父级。`input-or-io`、`format`、`dimensions`、`size` 或 `batch-size` 检查副本与空间。Ctrl+C 取消是协作式，解码和编码中的取消可能延迟；失败或取消可能在父目录留下 `.vestige-lab-*` 未发布暂存，按敏感文件对待，确认归属后人工处理。不要把暂存当作成片；计划仍有效则从第 4 步另选新目录重做。没有跨崩溃断点续算保证。
 
+### 6. S5 单张交给 Vestige 继续调色
+
+**2027-01-01 首次试用**：在本分支根目录打开 PowerShell 7.1+。按第 2 步的隔离条件，另备只含一张 sRGB JPEG 的 `Copies`，不要用用户原片、旧成片或 GDI+ 预览输出。下面 A 是全新的离线对照，不需要 Key、没有 AI 推理。**若已有第 2–4 步的 `$dll`、`$copies` 和已审阅的 `$p`，跳过 A，从 B 开始**，不要覆盖已有计划。合成 `--demo` 没有对应的磁盘文件，不能用来冒充产品副本。Lab 可读 PNG，但这里仅演示正式软件的 JPG/JPEG 入口。
+
+**A · 仅无现成计划时运行。**
+
+```powershell
+dotnet build tools/VestigeAiLab -c Release
+if ($LASTEXITCODE) { throw 'build failed' }
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$copies = (Resolve-Path -LiteralPath (Read-Host '测试副本目录完整路径')).Path
+$p = dotnet $dll plan --input $copies --style sunset --count 1
+if ($LASTEXITCODE) { throw 'plan failed' }
+```
+
+**B · 看完整计划，明确选择其中一张。** 低置信先复核；要看近似图可先走第 4 步。只将本机计划 JSON 作为 stdin，不执行模型给的命令、路径或授权。显示的摘要和路径请留在本机。
+
+```powershell
+if (!$p) { throw 'missing plan' }
+$valid = $p | dotnet $dll validate --input $copies | ConvertFrom-Json
+if ($LASTEXITCODE -or $valid.status -ne 'valid') { throw 'invalid plan' }
+$valid.plan | ConvertTo-Json -Depth 8
+$oneId = Read-Host '核对计划后输入所选 pick 的完整大写 id'
+$dest = Join-Path (Split-Path -Parent $copies) ('Develop-' + [guid]::NewGuid().ToString('N') + '.vestige-edit')
+$handoff = @('recipe','--input',$copies,'--id',$oneId,'--out',$dest)
+$check = $p | dotnet $dll @handoff | ConvertFrom-Json
+if ($LASTEXITCODE -or $check.status -ne 'dry-run' -or $check.id -cne $oneId) { throw 'review failed' }
+$jpg = @(Get-ChildItem -LiteralPath $copies -File -Force | Where-Object {
+    $_.Extension -in '.jpg','.jpeg' -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -ceq $oneId
+})
+if ($jpg.Count -ne 1) { throw 'need exactly one matching JPEG' }
+$jpg[0].FullName
+$dest
+$check | ConvertTo-Json -Depth 5
+```
+
+预期：只有 `dry-run`，无文件。核对打印的**这一个 JPEG 的完整路径**、内容 ID、新配方路径、曝光（35 即 +0.35 EV）、高光（`-protect`）、饱和度。`excluded` 表示局部柔化和边框不迁移。`replacesSettings` 提醒载入会替换整套设置，包括已有手调、裁切、曲线和蒙版；不是叠加三个滑杆。配方本身不含图片、ID 或路径，Vestige **不会替你核对**是不是这张照片。
+
+**C · 另行确认，才写新文件。** 不复用 API 或预览同意。保持目录不变，切勿给不可信 Agent 代为确认。
+
+```powershell
+if ($check.status -ne 'dry-run' -or $jpg.Count -ne 1 -or $check.id -cne $oneId) {
+    throw 'repeat B first'
+} elseif ((Read-Host '确认仅新建上面的单张配方？输入 RECIPE') -ceq 'RECIPE') {
+    $saved = $p | dotnet $dll @handoff --confirm-recipe --review $check.review | ConvertFrom-Json
+    if ($LASTEXITCODE -or $saved.status -ne 'written') { throw 'recipe not written' }
+    if ((Get-FileHash -LiteralPath $jpg[0].FullName).Hash -cne $saved.id) { throw 'source changed; do not import' }
+    $jpg[0].FullName
+    $dest
+    Get-Content -LiteralPath $dest -Raw
+} else { '未授权，不写文件。' }
+```
+
+**D · 用户手动导入和撤销。**
+
+1. 核对落盘的 `Schema:1` 和三值与 B 一致，其他字段为零。在 Vestige 打开 `Copies`，取消其他勾选，只勾选上面打印的 JPEG，核对文件名与画面，点「调色」。不要改选 RAW、预览 PNG、原片或同名不同路径的图。若文件或目录有变，停止并重新核对。
+2. **已有设置先用「另存配方…」备份到另一个新文件**；不愿替换就停止。点「载入配方…」选 `$dest`，查看全局曝光、高光、饱和度，再按需要手调。正式 Develop 与 GDI+ 算法不同，不保证视觉或像素一致。不是自动点击、后台改库、自动导出或本地模型。
+3. 若载入改变了设置，**在调色窗口**立即「撤销」或 `Ctrl+Z`；若设置完全相同则没有新增历史，不要盲撤上一步。后续又改过可逐步撤销或载入备份。产品可能自动保存本机编辑历史，丢弃配方文件不能回滚已载入的设置；未载入时直接不用即可。见[调色说明](../调色与局部编辑实验.md)。
+
+**恢复**：`selection` 只用已有 picks 的完整 ID，`ambiguous` 将同内容 JPEG 留在单独的新测试集再制订计划，勿删除原件；`stale` 从第 2 步或 A 重做。`recipe-path`/`sibling-required` 只选副本目录同父级的全新 `.vestige-edit`，`exists`/`review-required` 从 B 重新核对，不覆盖、不复用旧授权。误选取消就停在 B。异常退出先查 `$dest` 是否已存在、内容是否正确，未发布的 `.vestige-lab-*.tmp` 不要导入。既有有效计划无需重新请求 API。
+
 ## S5a · 2026-12-31 交接基线
 
 独立工作区与远端同名分支均为 d5cd483，开工时无改动。只读核对：DevelopRecipe.Decode 接受无构图/图层的 Schema 1；DevelopWindow.OnLoadRecipe → ApplyRecipe → session.Set 是整套替换，不是增量叠加。CLI 现有预览按内容去重，交接时还须拒绝所选内容对应多份副本。计划阶段只查源码、分支和文档，不算产品读回、渲染、交互或实拍通过。恢复：`dotnet build tools/VestigeAiLab/VestigeAiLab.csproj -c Release`，随后在隔离桌面执行新增测试。
@@ -163,3 +227,7 @@ $artifacts = Join-Path (Resolve-Path tools/VestigeAiLab/obj).Path 'engine-proof'
 dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --artifacts-path $artifacts "-p:CustomAfterMicrosoftCommonTargets=$fixture" --filter FullyQualifiedName~LabRecipeProof --logger 'console;verbosity=detailed'
 dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 ```
+
+## S5c · 2026-12-31 手册复跑
+
+在非输入桌面与互斥内用临时 192×128 合成 JPEG，分两次执行第 6 步 A–C（将交互回答替换为隔离目录、该唯一 ID 和核对后确认的测试值）。Release 构建 0 警告 0 错误。离线 rules 给出 −5/50/5；先验证并按 ID 找到唯一 JPEG，预演与明确拒绝写入均无目标文件，确认后实际配方为 −5/−50/5，无局部柔化/边框，源摘要不变。重放退出 1、`exists`、旧配方摘要不变。D 只核对正式源码、手册与上面的真实引擎/会话测试，未自动操作 UI，不算实拍或外部服务推理。

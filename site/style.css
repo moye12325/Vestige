@@ -230,3 +230,19 @@ dialog::backdrop {background:#030504de}
   .prints img {aspect-ratio:auto}
   .transport {font-size:13px}
 }
+
+/* Follow along with two photos, even without JavaScript. */
+.follow {display:inline-block;margin-inline-end:1.25rem}
+#guide {padding-bottom:clamp(56px,8vw,120px)}
+#guide > p {margin-top:14px}
+.guide-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4%;margin:32px 0}
+.guide-steps > div {display:flex;flex-direction:column;align-items:start;border-block:1px solid var(--rule);padding-block:24px}
+.guide-steps h3 {margin:0;font-size:1.25rem;line-height:1.4;text-wrap:balance}
+.guide-steps h3 span {margin-inline-end:.85rem;color:var(--gold);font:500 1rem/1.4 Consolas,monospace}
+.guide-steps p {margin:14px 0 18px}
+.guide-steps a {margin-top:auto}
+.guide-steps kbd {display:inline-block;font:500 .9em/1.45 Consolas,monospace;padding:0 .36em;color:white;border:1px solid #ffffff54;border-radius:4px}
+@media(max-width:900px) {
+  .guide-steps {grid-template-columns:1fr;gap:0;margin:22px 0}
+  .guide-steps > div + div {border-top:0}
+}

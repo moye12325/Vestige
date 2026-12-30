@@ -52,7 +52,7 @@
         <p>An open-source photo workflow for Windows.<br>Import, cull, edit and frame your photos offline.</p>
         <div class="actions">
           <a class="download" href="https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip"><svg aria-hidden="true"><use href="assets/icons.svg#windows"/></svg><span>Download<span class="platform"> for Windows</span></span></a>
-          <button id="play" aria-haspopup="dialog"><svg aria-hidden="true"><use href="assets/icons.svg#play"/></svg>Watch demo</button>
+          <button id="play" aria-haspopup="dialog"><svg aria-hidden="true"><use href="assets/icons.svg#play"/></svg>15s demo</button>
         </div>
         <a class="version" href="https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11">v0.1.0-preview.11 &nbsp;·&nbsp; Windows x64 &nbsp;·&nbsp; Open source</a>
       </div>
@@ -76,26 +76,26 @@
     <div class="split">
       <figure>
         <button id="zoom" aria-label="Enlarge screenshot">
-          <img id="workspace" width="1440" height="900" loading="lazy" src="assets/review.webp" alt="Start with the JPEGs"><svg aria-hidden="true"><use href="assets/icons.svg#zoom"/></svg>
+          <img id="workspace" width="1298" height="819" loading="lazy" src="assets/guide-grid-en.webp" alt="Start with the JPEGs"><svg aria-hidden="true"><use href="assets/icons.svg#zoom"/></svg>
         </button>
-        <figcaption>Preview.9 in Chinese. Editing, RAW development, framing and signatures are experimental.</figcaption>
+        <figcaption>English development build. Labels may differ in the download. RAW editing, framing and signatures are experimental. <a class="link" href="#film">Watch the 60-second walkthrough</a></figcaption>
       </figure>
       <div class="steps">
-        <details name="steps" data-image="review" open>
+        <details name="steps" data-image="guide-grid-en" open>
           <summary>Start with the JPEGs</summary>
           <p>Copy a card or open a folder you already have. Browse JPEGs first, then find the matching RAW by filename when a shot deserves a closer look.</p>
         </details>
-        <details name="steps" data-image="compare">
+        <details name="steps" data-image="guide-compare-en">
           <summary>Pick the sharpest frame</summary>
           <p>Select two shots and press C. Pan and zoom in sync at 1:1 to check focus. Press P to keep, X to reject or U to clear a mark.</p>
         </details>
-        <details name="steps" data-image="edit">
+        <details name="steps" data-image="guide-edit-en">
           <summary>Edit without overwriting</summary>
           <p>Start with Ctrl+U for an automatic adjustment, then fine-tune exposure, curves and local color. Edits are stored separately. Ctrl+S exports a new copy from the original.</p>
         </details>
-        <details name="steps" data-image="frame">
+        <details name="steps" data-image="guide-frame-en">
           <summary>Frame the copy you just saved</summary>
-          <p>After export, choose 直接去装裱 to open that exact copy. Add a border, title or signature, then save the framed photo as a separate file.</p>
+          <p>After saving a PNG, choose Frame now to open that exact copy. Add a border, title or signature, then save the framed photo as a separate file.</p>
         </details>
       </div>
     </div>
@@ -109,6 +109,7 @@
       <h2>Ten shots to one print</h2>
       <p>Follow a ridge at sunset from import to a framed JPEG. Compare two shots, warm up the light and save a copy to share.</p>
       <small>60 seconds · Edited Preview.9 captures, not a continuous recording. Silent, with English and Chinese captions.</small>
+      <a class="link follow" href="#guide">Try it with your own photos</a>
       <a class="link" href="assets/walk.mp4" download>Download video · MP4</a>
     </div>
   </section>
@@ -163,8 +164,30 @@
 Get-Content .\Vestige-v0.1.0-preview.11-win-x64.zip.sha256</pre><button id="copy" data-done="Copied" data-failed="Copy manually" aria-live="polite"><svg aria-hidden="true"><use href="assets/icons.svg#copy"/></svg>Copy</button></div>
       </li>
       <li>Extract the entire ZIP to a new folder and run Vestige.exe. Back up %LOCALAPPDATA%\Vestige before upgrading.</li>
-      <li>Open a folder (打开文件夹), select two shots and press C. Press F1 for offline help or follow the <a href="https://github.com/moye12325/Vestige/blob/main/docs/quick-start.en.md">English quick start <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>.</li>
+      <li>Open a folder, check two shots and press C. Press F1 for offline help or follow the <a href="https://github.com/moye12325/Vestige/blob/main/docs/quick-start.en.md">English quick start <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>.</li>
     </ol>
+  </section>
+  <section class="wrap" id="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">Two JPEGs to one print</h2>
+    <p>Start with copies. Follow along offline with F1.</p>
+    <div class="guide-steps">
+      <div>
+        <h3><span aria-hidden="true">01</span>Pick the sharper shot</h3>
+        <p>Check two photos. Press <kbd>C</kbd> to compare, then <kbd>1</kbd> to inspect focus at 100%. Mark the keeper with <kbd>P</kbd>.</p>
+        <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/quick-start.en.md#3-compare-then-flag">Compare and flag</a>
+      </div>
+      <div>
+        <h3><span aria-hidden="true">02</span>Save the framed copy</h3>
+        <p>Select only your pick. In Develop, try <kbd>Ctrl+U</kbd> and save a PNG. Choose Frame now, then save a JPEG to share.</p>
+        <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/guide.en.md#save-and-share">Choose an export</a>
+      </div>
+      <div>
+        <h3><span aria-hidden="true">03</span>Find the right file</h3>
+        <p>In Output library, filter by Frame. Open the new copy to check the caption and camera details before sharing.</p>
+        <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/guide.en.md#troubleshooting">Troubleshoot a save</a>
+      </div>
+    </div>
+    <a class="link" href="https://github.com/moye12325/Vestige/wiki">Browse the Wiki <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>
   </section>
   <section class="band" id="showcase">
     <div class="wrap block">

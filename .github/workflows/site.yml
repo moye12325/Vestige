@@ -1,10 +1,10 @@
 name: Product site
 on:
   pull_request:
-    paths: ['site/**', '.github/workflows/site.yml', 'docs/releases/current.txt']
+    paths: ['site/**', '.github/workflows/site.yml', 'docs/releases/current.txt', 'docs/设计草图/guide-*-en.webp']
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml', 'docs/releases/current.txt']
+    paths: ['site/**', '.github/workflows/site.yml', 'docs/releases/current.txt', 'docs/设计草图/guide-*-en.webp']
   workflow_dispatch:
 
 permissions:

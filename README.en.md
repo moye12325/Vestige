@@ -6,21 +6,25 @@
 
 Vestige is an open-source photo workspace for Windows. Copy a shoot, compare focus at 100%, then develop and frame your pick without overwriting the original. Work offline, without an account.
 
-**[Download for Windows x64](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip)**　·　[Website](https://moye12325.github.io/Vestige/en.html)　·　[Tour (15&nbsp;s)](site/demo.gif)　·　[English quick start](docs/quick-start.en.md)
+**[Download for Windows x64](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip)**　·　[Website](https://moye12325.github.io/Vestige/en.html)　·　[60-second walkthrough](https://moye12325.github.io/Vestige/en.html#film)　·　[Illustrated guide](docs/quick-start.en.md)　·　[Wiki](https://github.com/moye12325/Vestige/wiki)
 
-[![Vestige’s review grid showing six landscapes with the first photo in focus](site/assets/review.webp)](site/assets/review.webp)
+[![Vestige’s review grid showing six landscapes with two checked for comparison](docs/设计草图/guide-grid-en.webp)](docs/设计草图/guide-grid-en.webp)
+
+*English screenshots show the development build with public samples. The download may use different labels.*
 
 ## Try it with two JPEGs
 
 Preview.11 includes **English and Simplified Chinese** menus plus [offline help](docs/guide.en.md). On first launch it follows your Windows display language (Simplified Chinese on Chinese Windows, English otherwise), or choose **File → Language / 语言 → English** and restart. The [illustrated guide](docs/quick-start.en.md) walks through the first shoot step by step.
 
-1. **Open a shoot.** Extract the entire ZIP on Windows 10 or 11 x64. Launch `Vestige.exe` and press `Ctrl + O` to open a folder. For a memory card, choose 文件 → 读卡器导入… (File → Import from card). Verify the copy before ejecting.
+1. **Open a shoot.** Extract the entire ZIP on Windows 10 or 11 x64. Launch `Vestige.exe` and press `Ctrl + O` to open a folder. For a memory card, choose **File → Import from card…**. Verify the copy before ejecting.
 2. **Compare focus.** Click two photos to check them. Press `C` for a side-by-side view, `1` for actual pixels and `S` to toggle linked zoom. Press `Esc` to return. Clear the checkmarks, then use the arrow keys and `P` to keep, `X` to reject or `U` to clear a flag.
-3. **Export a copy.** Check one photo and click 调色 (Develop). Try `Ctrl + U` for automatic adjustments, `Y` for before and after, and `Ctrl + S` to export. Open the resulting PNG in 装裱 (Frame) to add a border. 成片库 (Output library) links exports back to the originals.
+3. **Export a copy.** Check one photo and click **Develop**. Try `Ctrl + U` for automatic adjustments, `Y` for before and after, and `Ctrl + S` to export. After saving a PNG, choose **Frame now**, add a border, select JPEG and save again. In **Output library**, filter by Frame and check the final copy before sharing.
 
-[<img src="site/assets/compare.webp" alt="Inspect two shots side by side" width="49%">](site/assets/compare.webp) [<img src="site/assets/finish.webp" alt="Frame and sign an exported copy" width="49%">](site/assets/finish.webp)
+[<img src="docs/设计草图/guide-compare-en.webp" alt="Inspect two shots side by side" width="49%">](docs/设计草图/guide-compare-en.webp) [<img src="docs/设计草图/guide-frame-en.webp" alt="Frame and sign an exported copy" width="49%">](docs/设计草图/guide-frame-en.webp)
 
-**Rejecting is not deleting.** Grid flags apply to all checked items, even on other pages. 复查淘汰项 (Review rejects) checks the whole folder and can include matching RAW files. Inspect every group before confirming. Vestige only uses the Windows Recycle Bin; it never falls back to permanent deletion. `Ctrl + Z` undoes a flag, not a file operation.
+**Rejecting is not deleting.** Grid flags apply to all checked items, even on other pages. **Review rejects** checks the whole folder and can include matching RAW files. Inspect every group before confirming. Vestige only uses the Windows Recycle Bin; it never falls back to permanent deletion. `Ctrl + Z` undoes a flag, not a file operation.
+
+**Next steps:** [Find a matching RAW](docs/guide.en.md#raw-originals) · [Sign a print](docs/quick-start.en.md#optional-sign-a-print-or-add-a-logo) · [Choose PNG or JPEG](docs/guide.en.md#save-and-share) · [Move to a new PC](docs/guide.en.md#backup) · [15-second GIF](site/demo.gif)
 
 ## Before you download
 

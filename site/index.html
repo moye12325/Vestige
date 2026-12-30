@@ -78,7 +78,7 @@
         <button id="zoom" aria-label="放大截图">
           <img id="workspace" width="1440" height="900" loading="lazy" src="assets/review.webp" alt="整卡导入，先看 JPEG"><svg aria-hidden="true"><use href="assets/icons.svg#zoom"/></svg>
         </button>
-        <figcaption>Preview.9 运行截图 · 调色、RAW 显影、装裱和签名仍为实验功能。</figcaption>
+        <figcaption>Preview.9 运行截图 · 调色、RAW 显影、装裱和签名仍为实验功能。 <a class="link" href="#film">看 60 秒实操视频</a></figcaption>
       </figure>
       <div class="steps">
         <details name="steps" data-image="review" open>
@@ -109,6 +109,7 @@
       <h2>十张风光，一张成片</h2>
       <p>看这张山脊如何从导入、并排选片，到调色、装裱，最后另存为可分享的 JPEG。</p>
       <small>60 秒 · Preview.9 真实运行截图剪辑，非连续录屏。静音，可切换中英字幕。</small>
+      <a class="link follow" href="#guide">用自己的照片跟着做</a>
       <a class="link" href="assets/walk.mp4" download>下载视频 · MP4</a>
     </div>
   </section>
@@ -165,6 +166,28 @@ Get-Content .\Vestige-v0.1.0-preview.11-win-x64.zip.sha256</pre><button id="copy
       <li>把整个 ZIP 解压到新目录，运行 Vestige.exe。升级前请备份 %LOCALAPPDATA%\Vestige。</li>
       <li>打开照片文件夹，选中两张按 C 比较。按 F1 查看离线手册，或阅读在线 <a href="https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md">使用手册 <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>。</li>
     </ol>
+  </section>
+  <section class="wrap" id="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">从两张 JPEG 到一张成片</h2>
+    <p>先用副本试一遍。断网后，在软件里按 F1 也能查看步骤。</p>
+    <div class="guide-steps">
+      <div>
+        <h3><span aria-hidden="true">01</span>挑出对焦最准的一张</h3>
+        <p>勾选两张照片，按 <kbd>C</kbd> 并排比较。按 <kbd>1</kbd> 看原大，切到想留下的那张按 <kbd>P</kbd>。</p>
+        <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md#审片与比较">审片与比较</a>
+      </div>
+      <div>
+        <h3><span aria-hidden="true">02</span>给选中的照片加框</h3>
+        <p>只勾选一张，进入调色。按 <kbd>Ctrl+U</kbd> 试试自动调色。保存 PNG 后点「直接去装裱」，再勾选 JPEG 保存副本。</p>
+        <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md#保存与画质">选择保存格式</a>
+      </div>
+      <div>
+        <h3><span aria-hidden="true">03</span>找到要分享的成片</h3>
+        <p>在成片库按「装裱」筛选。打开刚保存的照片，检查标题、落款和拍摄信息，别误发调色中间稿。</p>
+        <a class="link" href="https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md#常见问题">找不到成片？</a>
+      </div>
+    </div>
+    <a class="link" href="https://github.com/moye12325/Vestige/wiki">浏览项目 Wiki <svg aria-hidden="true"><use href="assets/icons.svg#open"/></svg></a>
   </section>
   <section class="band" id="showcase">
     <div class="wrap block">

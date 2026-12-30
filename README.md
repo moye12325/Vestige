@@ -6,7 +6,7 @@
 
 Vestige 是 Windows 上的开源摄影工作台。把照片复制到电脑，用键盘选片、放大比焦，再把选中的一张调色、装裱，另存为新文件。全程可以离线，不需要账号。
 
-**[下载 Windows x64 便携版](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip)**　·　[产品官网](https://moye12325.github.io/Vestige/)　·　[15 秒演示](site/demo.gif)　·　[使用手册](docs/使用手册.md)
+**[下载 Windows x64 便携版](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip)**　·　[产品官网](https://moye12325.github.io/Vestige/)　·　[60 秒实操](https://moye12325.github.io/Vestige/#film)　·　[使用手册](docs/使用手册.md)　·　[Wiki](https://github.com/moye12325/Vestige/wiki)
 
 [![Vestige 审片网格，六张风光样片，左上第一张为当前焦点](site/assets/review.webp)](site/assets/review.webp)
 
@@ -16,11 +16,13 @@ Vestige 是 Windows 上的开源摄影工作台。把照片复制到电脑，用
 
 1. **打开。** Windows 10 / 11 x64 上完整解压 ZIP，运行 `Vestige.exe`。按 `Ctrl + O` 打开照片文件夹。照片还在卡上？用「文件 → 读卡器导入…」复制，核对结果后再退卡。
 2. **比焦。** 单击勾选两张，按 `C` 并排看，`1` 看原大，`S` 切换同步缩放。按 `Esc` 回到网格。取消勾选后，用方向键移动，按 `P` 保留、`X` 标记淘汰、`U` 恢复待定。
-3. **出片。** 只勾选一张，点「调色」。`Ctrl + U` 试自动调色，`Y` 对照原图，`Ctrl + S` 保存副本。要加边框，从「处理 → 装裱…」用「另选照片…」打开刚保存的 PNG。去「成片库」找回输出和对应原片。
+3. **出片。** 只勾选一张，点「调色」。`Ctrl + U` 试自动调色，`Y` 对照原图，`Ctrl + S` 保存副本。保存 PNG 后点「直接去装裱」，加上边框，勾选 JPEG 再保存一份。去「成片库」按装裱筛选，打开最终副本核对标题和拍摄信息。
 
 [<img src="site/assets/compare.webp" alt="两张照片并排比较" width="49%">](site/assets/compare.webp) [<img src="site/assets/finish.webp" alt="为调色后的副本添加边框与署名" width="49%">](site/assets/finish.webp)
 
 **标记不等于删除。** 网格有勾选时，标记会作用于所有勾选项，包括其他页。「复查淘汰项」检查整个目录，还可能列出同名 RAW。确认前逐组核对；只走 Windows 回收站，不会回退到永久删除。`Ctrl + Z` 只能撤销标记，不能恢复文件。
+
+**接下来想做什么？** [找同名 RAW](docs/使用手册.md#raw-原片调色) · [加签名](docs/使用手册.md#装裱与署名) · [分清 PNG 和 JPEG](docs/使用手册.md#保存与画质) · [换电脑前备份](docs/使用手册.md#数据备份与迁移) · [15 秒动图](site/demo.gif)
 
 ## 下载前须知
 

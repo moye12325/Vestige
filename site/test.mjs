@@ -8,12 +8,20 @@ const folder = fileURLToPath(new URL('../dist/screens-lab/', import.meta.url));
 await mkdir(folder, {recursive:true});
 const version = (await readFile(new URL('../docs/releases/current.txt', import.meta.url),'utf8')).trim();
 const download = `https://github.com/moye12325/Vestige/releases/download/${version}/Vestige-${version}-win-x64.zip`;
-const browser = await chromium.launch({channel:'chrome'});
+const browser = await chromium.launch({channel:'chrome', headless:true, args:['--mute-audio']});
 const errors = [];
 try {
   for (const [width,height] of [[1440,900],[390,844],[768,1024],[320,640],[1024,768]]) {
     for (const lang of ['zh-CN','en']) {
-      const page = await browser.newPage({viewport:{width,height}, reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']});
+      const page = await browser.newPage({viewport:{width,height}, reducedMotion:'reduce'});
+      // Keep copy tests inside the page, even when testing a deployed build.
+      await page.addInitScript(() => {
+        let copied;
+        Object.defineProperty(navigator, 'clipboard', {value:{
+          async writeText(value) { copied = value; },
+          async readText() { return copied; }
+        }});
+      });
       page.setDefaultTimeout(8000);
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
@@ -25,6 +33,22 @@ try {
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       };
       assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      const en = lang==='en';
+      const docs = 'https://github.com/moye12325/Vestige/blob/main/docs/';
+      assert.deepEqual(await page.locator('#guide a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))), [
+        docs+(en?'quick-start.en.md#3-compare-then-flag':'使用手册.md#审片与比较'),
+        docs+(en?'guide.en.md#save-and-share':'使用手册.md#保存与画质'),
+        docs+(en?'guide.en.md#troubleshooting':'使用手册.md#常见问题'),
+        'https://github.com/moye12325/Vestige/wiki'
+      ]);
+      await page.click('#workflow a[href="#film"]');
+      await page.click('#film a[href="#guide"]');
+      assert.equal(new URL(page.url()).hash, '#guide');
+      assert.equal(await page.locator('#guide a').count(),4);
+      if (width===390 || width===1440) {
+        await page.locator('#guide').screenshot({path:folder+lang+'-'+width+'-guide.png'});
+      }
+      await page.evaluate(()=>window.scrollTo(0,0));
       assert.equal(await page.locator('.download').first().getAttribute('href'),download);
       assert.equal(await page.locator('.hash').getAttribute('href'),download+'.sha256');
       assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'),url.replace(base,'https://moye12325.github.io/Vestige/'));
@@ -94,9 +118,16 @@ try {
       if (await page.locator('#menu').isVisible()) await page.click('#menu');
       await page.click('nav a[href="#workflow"]');
       assert.equal(new URL(page.url()).hash,'#workflow');
-      await page.locator('#workflow summary').last().click();
-      await page.waitForFunction(()=>document.querySelector('#workspace').src.endsWith('frame.webp'));
+      const workspaces = en ? ['guide-grid-en','guide-compare-en','guide-edit-en','guide-frame-en']
+        : ['review','compare','edit','frame'];
+      for (const [index,file] of workspaces.entries()) {
+        if (index) await page.locator('#workflow summary').nth(index).click();
+        await page.waitForFunction(file=>document.querySelector('#workspace').src.endsWith('/'+file+'.webp'),file);
+        await page.locator('#workspace').evaluate(img=>img.decode());
+        assert.equal(await page.locator('#workspace').getAttribute('alt'),await page.locator('#workflow summary').nth(index).textContent());
+      }
       await page.click('#zoom');
+      assert.equal(await page.locator('dialog img').getAttribute('src'), await page.locator('#workspace').evaluate(img=>img.src));
       await page.click('#close');
       await page.click('#copy');
       assert.equal((await page.evaluate(()=>navigator.clipboard.readText())).replaceAll('\r',''), await page.locator('pre').textContent());

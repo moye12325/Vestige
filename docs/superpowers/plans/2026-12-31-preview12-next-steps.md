@@ -98,7 +98,8 @@ Assert.AreEqual((byte)Math.Round(lookup), DevelopRenderer.Channel(linear));
 ### 4. T12：分开解决保存体积和铭牌问题
 
 - [ ] **先问清 110 MB 指什么。** 只需匿名格式、像素尺寸、每通道位深、字节数、是否装裱及同目录中间件数量，不索取私人原片。已有[横竖两张对照](../../验收/快速出片工作流.md)中 PNG 约 157 MB、最终 JPEG 约 7.01 / 5.79 MB，画布不同，不能据此解释反馈件。
-- [ ] **比较同一成片。** [QuickPrintWorkflowTests.cs](../../../tests/Vestige.Tests/QuickPrintWorkflowTests.cs) 复核模拟卡到重开索引；[FinalOnlyExportTests.cs](../../../tests/Vestige.Tests/FinalOnlyExportTests.cs) 和 [FinalOnlyRecoveryTests.cs](../../../tests/Vestige.Tests/FinalOnlyRecoveryTests.cs) 分别验证同画布输出与归属。固定 RAW、配方、边框和尺寸，比较无损 PNG、最终一次 JPEG 95、两步保存；分别记成片、留存总量、临时峰值、编码次数、耗时。留存看位深和像素；分享不缩图，另查肤色、细节与渐变，不能称 JPEG 无损。
+- [x] [固定合成同画布](../../验收/快速出片工作流.md#同画布与暂存占用)实测四条路径、暂存刷新后的字节与无拦截耗时，复测模拟卡、归属反例及横竖铭牌文字回退。
+- [ ] **继续核实真实同画布质量。** [QuickPrintWorkflowTests.cs](../../../tests/Vestige.Tests/QuickPrintWorkflowTests.cs) 复核模拟卡到重开索引；[FinalOnlyExportTests.cs](../../../tests/Vestige.Tests/FinalOnlyExportTests.cs) 和 [FinalOnlyRecoveryTests.cs](../../../tests/Vestige.Tests/FinalOnlyRecoveryTests.cs) 分别验证同画布输出与归属。固定 RAW、配方、边框和尺寸，比较无损 PNG、最终一次 JPEG 95、两步保存；分别记成片、留存总量、临时峰值、编码次数、耗时。留存看位深和像素；分享不缩图，另查肤色、细节与渐变，不能称 JPEG 无损。
 - [ ] **先给选择，不换默认。** 只有取消、重开、同名冲突和原片保护通过，且能确定本次成片和配方归属，才评估“日常分享 / 无损留存”入口。直连验证未通过时保留现有两步，不在失败现场自动二次写出；不删历史文件、不静默迁移预设。
 - [ ] **[#107](https://github.com/moye12325/Vestige/issues/107) 单独评审。** 用 [FrameMetadata.Resolve](../../../src/Vestige/Imaging/FrameMetadata.cs)、[FrameSlots](../../../src/Vestige/Imaging/FrameSlots.cs) 和 [CameraPlateLayoutTests](../../../tests/Vestige.Tests/CameraPlateLayoutTests.cs) 对照横竖预览与回读。仅当右侧实际显示同一品牌（含缺图后回退的品牌文字），且自动机身行去品牌后仍有型号，才考虑省略一次。手动文字、签名、隐藏徽标、异品牌、仅品牌、未知品牌、无 EXIF 和旧预设不改写；检查型号自带前缀、单张和混合机型。边界确认后才改实现。菜单和排序另按[体验方案](2026-12-27-editing-experience.md)做 WPF 多缩放、焦点和键盘对照。
 

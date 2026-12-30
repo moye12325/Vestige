@@ -104,6 +104,31 @@ public sealed class QuickPrintWorkflowTests
         await CompareBrandAsync(ws, input, preview, result, style, mat);
     }
 
+    [TestMethod]
+    [DataRow(900, 600, "NIKON CORPORATION", "NIKON Z 8")]
+    [DataRow(600, 900, "Canon", "EOS R5")]
+    public async Task CameraExampleKeepsBadgeAndCaptureWhenOnlyModelIsShown(int width, int height,
+        string make, string model)
+    {
+        using var ws = new TestWorkspace();
+        var pixels = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null,
+            new byte[width * height * 3], width * 3);
+        var capture = new CaptureMetadata(make, model, "50mm", Iso: 100);
+        var seed = FinalOnlyExportTests.Photo(ws.CreateFile("seed"));
+        var input = FinalOnlyExportTests.Photo(PhotoExport.Write(seed, pixels,
+            Path.Join(ws.Root, "source.png"), default, capture));
+        var style = FrameExamples.For(FrameTemplate.Camera);
+        var path = await FrameExport.SaveToAsync(input, style, Path.Join(ws.Root, "baseline.jpg"), default);
+        var preview = FramePhoto.Load(input);
+        var result = FramePhoto.Load(FinalOnlyExportTests.Photo(path));
+        Assert.AreEqual(capture, preview.Capture);
+        Assert.AreEqual(capture, result.Capture);
+        var right = new FrameSlots(preview, style, Brushes.Black, false).Bottom.Items[2];
+        Assert.IsTrue(right?.Label != null || right?.Image != null);
+        Console.WriteLine($"PLATE {width}x{height} {make}: badge={(right.Image != null ? "image" : "label")}");
+        await CompareBrandAsync(ws, input, preview, result, style, FrameMat.Measure(style, Math.Min(width, height)));
+    }
+
     // Diagnostic only: the observer must not require the existing duplicate brand to survive a fix.
     private static async Task CompareBrandAsync(TestWorkspace ws, PhotoFile input, FramePhoto preview,
         FramePhoto result, FrameStyle style, FrameMat mat)

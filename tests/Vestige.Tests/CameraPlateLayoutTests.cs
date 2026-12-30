@@ -11,6 +11,44 @@ public sealed class CameraPlateLayoutTests
     private static BitmapSource Solid(int width, int height) =>
         BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray8, null, new byte[width * height], width);
 
+    [TestMethod]
+    public void AutomaticCameraRowRequiresAMatchingVisibleBrandAndARealModel()
+    {
+        var style = FrameExamples.For(FrameTemplate.Camera);
+        var photo = new FramePhoto(Solid(900, 600), 900, 600, "NIKON Z 8", "50mm", "", "", "", "ISO 100", "NIKON CORPORATION");
+
+        // A review aid for #107, not a preset migration or a change to Resolve.
+        static string? ModelCandidate(FramePhoto item, FrameStyle frame)
+        {
+            if (frame.BottomBorder is null || frame.HasCustomBadge || !frame.ShowMake ||
+                frame.Badge != FrameBadge.Brand || frame.Overrides is { Camera: not null } or { Brand: not null }) return null;
+            var known = BrandLogos.Resolve(item.Make, item.Camera);
+            var info = FrameMetadata.Resolve(item, frame);
+            if (known == null || info.Brand != known || item.CameraLabel(false).Length == 0) return null;
+            var cells = new FrameSlots(item, frame, Brushes.Black, false).Bottom.Items;
+            if (cells[0] is not { Content: FrameSlotContent.CameraAndLens, Text: not null } ||
+                cells[2] is not { Content: FrameSlotContent.BadgeAndParameters } badge ||
+                badge.Image == null && badge.Label == null) return null;
+            return info.Model;
+        }
+
+        Assert.AreEqual("Z 8", ModelCandidate(photo, style));
+        Assert.AreEqual("EOS R5", ModelCandidate(photo with { Make = "Canon", Camera = "EOS R5" }, style));
+        Assert.AreEqual("Z 8", ModelCandidate(photo, style)); // One shared style, no cross-photo state.
+        foreach (var variant in new[]
+        {
+            style with { Overrides = new(Camera: "My camera") }, style with { Overrides = new(Brand: "Canon") },
+            style with { BottomRight = FrameSlotContent.Signature }, style with { Mark = Solid(40, 20) },
+            style with { Badge = FrameBadge.None }, style with { BottomBorder = 0 }, style with { ShowMetadata = false },
+            style with { ShowMake = false }, new FrameStyle(FrameTemplate.Camera)
+        }) Assert.IsNull(ModelCandidate(photo, variant));
+        foreach (var item in new[]
+        {
+            photo with { Camera = "Nikon" }, photo with { Camera = "" },
+            photo with { Make = "Unknown", Camera = "X" }, photo with { Make = "", Camera = "" }
+        }) Assert.IsNull(ModelCandidate(item, style));
+    }
+
     // Only the printed ink below the photo. Disregard the faint vertical hairline.
     private static int[] Rows(BitmapSource result, int bottom, int left, int right)
     {

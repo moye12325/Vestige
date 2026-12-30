@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Media;
@@ -119,6 +120,59 @@ public sealed class FinalOnlyExportTests
         Console.WriteLine($"JPEG vs PNG Bgr24: MAE={mae:F4}, max={errors.Max()}");
         Assert.IsTrue(mae > 0 && mae < 5, $"Unexpected error on synthetic ramp: {mae}");
         CollectionAssert.AreEqual(original, File.ReadAllBytes(source.FullPath));
+    }
+
+    [TestMethod]
+    [DataRow("png", false)]
+    [DataRow("jpg", false)]
+    [DataRow("png", true)]
+    [DataRow("jpg", true)]
+    public async Task SameCanvasAccountsForOneStagingFilePerEncode(string format, bool twoSteps)
+    {
+        using var ws = new TestWorkspace();
+        var source = Source(ws);
+        var original = File.ReadAllBytes(source.FullPath);
+        var raw = await RawDevelopDecoder.SelectAsync(source);
+        var preview = await raw.DecodeAsync(32, 16);
+        var staged = new List<long>();
+        async Task<PhotoFile> Export(string folder, bool observe)
+        {
+            async Task<string> Save(string extension, Func<string, Task<string>> write)
+            {
+                string target = Path.Join(folder, $"{Guid.NewGuid():N}.{extension}");
+                if (!observe) return await write(target);
+                // Observe after flush, before the atomic rename. Do not include this wait in timings.
+                string saved = await InterruptPublication(target, () => write(target), () =>
+                {
+                    string temp = Directory.GetFiles(folder, ".vestige-*.tmp").Single();
+                    staged.Add(new FileInfo(temp).Length);
+                });
+                Assert.AreEqual(staged[^1], Photo(saved).Length);
+                Assert.IsEmpty(Directory.GetFiles(folder, ".vestige-*.tmp"));
+                return saved;
+            }
+            if (!twoSteps) return Photo(await Save(format, path => SaveFinalAsync(raw, path)));
+            var developed = Photo(await Save("png", path => DevelopExport.SaveRawAsync(raw, Edit, path,
+                preview.SourceWidth, preview.SourceHeight, default)));
+            return Photo(await Save(format, path => FrameExport.SaveToAsync(developed, Style, path, default)));
+        }
+        string observed = Directory.CreateDirectory(Path.Join(ws.Root, "observed")).FullName;
+        string normal = Directory.CreateDirectory(Path.Join(ws.Root, "normal")).FullName;
+        var print = await Export(observed, true);
+        Assert.HasCount(twoSteps ? 2 : 1, staged);
+        var clock = Stopwatch.StartNew();
+        var control = await Export(normal, false);
+        clock.Stop();
+        foreach (var folder in new[] { observed, normal })
+        {
+            var files = Directory.GetFiles(folder);
+            Assert.HasCount(staged.Count, files);
+            Assert.AreEqual(staged.Sum(), files.Sum(path => new FileInfo(path).Length));
+        }
+        CollectionAssert.AreEqual(Pixels(ReadPrint(control.FullPath, preview.Capture)),
+            Pixels(ReadPrint(print.FullPath, preview.Capture)));
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(source.FullPath));
+        Console.WriteLine(FormattableString.Invariant($"CANVAS format={format} encodes={staged.Count} bytes={print.Length} retained={staged.Sum()} stagingMax={staged.Max()} ms={clock.Elapsed.TotalMilliseconds:F2}"));
     }
 
     private static bool EncodedFileReady(string directory)

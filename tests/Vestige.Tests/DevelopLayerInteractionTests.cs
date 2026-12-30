@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -399,8 +398,7 @@ public sealed class DevelopLayerInteractionTests
     // Feed only this STA's WPF input manager. Never move the system pointer or send global input.
     private sealed class Pointer(DevelopWindow window)
     {
-        private int stamp = Environment.TickCount;
-        private bool active;
+        private readonly WpfTestPointer pointer = new(window);
         public void ThumbAt(Slider slider, double dx, string action)
         {
             window.UpdateLayout();
@@ -417,21 +415,7 @@ public sealed class DevelopLayerInteractionTests
             Send(image.TranslatePoint(new Point(image.ActualWidth * x, image.ActualHeight * y),
                 (UIElement)window.Content), action);
         }
-        private void Send(Point point, string action)
-        {
-            var source = PresentationSource.FromVisual(window)!;
-            var pixel = source.CompositionTarget.TransformToDevice.Transform(point);
-            if (!active) { action += ", Activate"; active = true; }
-            static Type Input(string name) => typeof(Mouse).Assembly.GetType("System.Windows.Input." + name)!;
-            static object Create(string type, params object?[] args) => Activator.CreateInstance(Input(type),
-                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, args, null)!;
-            var report = Create("RawMouseInputReport", Enum.Parse(Input("InputMode"), "Foreground"), stamp += 20,
-                source, Enum.Parse(Input("RawMouseActions"), action), (int)pixel.X, (int)pixel.Y, 0, IntPtr.Zero);
-            var input = (InputEventArgs)Create("InputReportEventArgs", null, report);
-            input.RoutedEvent = (RoutedEvent)typeof(InputManager).GetField("PreviewInputReportEvent",
-                BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
-            InputManager.Current.ProcessInput(input);
-        }
+        private void Send(Point point, string action) => pointer.Send(point, action);
     }
 
     private static void WithWindow(Func<DevelopWindow, Pointer, TestWorkspace, Task> test)

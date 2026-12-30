@@ -442,7 +442,7 @@
                         <TextBlock x:Name="SettingsNote" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" />
                         <Separator Margin="0,24,0,16" Background="{DynamicResource Line}" />
                         <TextBlock Text="{loc:Text '全尺寸副本  ·  默认 PNG'}" FontWeight="SemiBold" />
-                        <TextBlock Text="{loc:Text '画幅只向外扩展。默认使用无损 PNG，勾选 JPEG 后使用有损压缩。不复制原片 EXIF，不覆盖已有文件。'}"
+                        <TextBlock x:Name="ExportNote" Text="{loc:Text '画幅只向外扩展。默认 PNG 无损，JPEG 有损。不覆盖已有文件。副本最多保留 8 项拍摄信息（含拍摄时间），不保留 GPS 位置或序列号。'}"
                                    Margin="0,7,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     </StackPanel>
                 </ScrollViewer>

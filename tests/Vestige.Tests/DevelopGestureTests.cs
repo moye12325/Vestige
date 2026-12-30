@@ -562,8 +562,7 @@ public sealed class DevelopGestureTests
     // Feed only this STA's WPF input manager. Never move the system pointer or send global input.
     private sealed class Pointer(DevelopWindow window)
     {
-        private int stamp = Environment.TickCount;
-        private bool active;
+        private readonly WpfTestPointer pointer = new(window);
         public void Down(double x) { Move(x); Report(x, "Button1Press"); }
         public void Up(double x) => Report(x, "Button1Release");
         public void Move(double x) => Report(x, "AbsoluteMove");
@@ -584,7 +583,7 @@ public sealed class DevelopGestureTests
             Send(image.TranslatePoint(new Point(image.ActualWidth * x, image.ActualHeight * y),
                 (UIElement)window.Content), action);
         }
-        public void Pause() => stamp += 2000;
+        public void Pause() => pointer.Pause();
         public void ShowCurve()
         {
             window.UpdateLayout();
@@ -604,21 +603,7 @@ public sealed class DevelopGestureTests
             Send(histogram.TranslatePoint(new Point(histogram.ActualWidth * x, histogram.ActualHeight * y),
                 (UIElement)window.Content), action);
         }
-        private void Send(Point point, string action)
-        {
-            var source = PresentationSource.FromVisual(window)!;
-            var pixel = source.CompositionTarget.TransformToDevice.Transform(point);
-            if (!active) { action += ", Activate"; active = true; }
-            static Type Input(string name) => typeof(Mouse).Assembly.GetType("System.Windows.Input." + name)!;
-            static object Create(string type, params object?[] args) => Activator.CreateInstance(Input(type),
-                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, args, null)!;
-            var report = Create("RawMouseInputReport", Enum.Parse(Input("InputMode"), "Foreground"), stamp += 20,
-                source, Enum.Parse(Input("RawMouseActions"), action), (int)pixel.X, (int)pixel.Y, 0, IntPtr.Zero);
-            var input = (InputEventArgs)Create("InputReportEventArgs", null, report);
-            input.RoutedEvent = (RoutedEvent)typeof(InputManager).GetField("PreviewInputReportEvent",
-                BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
-            InputManager.Current.ProcessInput(input);
-        }
+        private void Send(Point point, string action) => pointer.Send(point, action);
     }
 
     private static void WithWindow(Action<DevelopWindow, Pointer> test)

@@ -145,3 +145,5 @@ git diff --cached --check
 - [x] 2026-12-31 · T5/T6 阶段 5D [公开回读](../../验收/产品官网.md#推送后的公开站点复核)：线上基线 `4e69f83`，静态 11/11、浏览器 10/10，Preview.11 ZIP 与校验文件及 GitHub 摘要一致。
 
 - [ ] 远端作业仍排队：[Pages](https://github.com/moye12325/Vestige/actions/runs/52839976362) 成功后复测 `#guide` 与英文图；[原标签](https://github.com/moye12325/Vestige/actions/runs/52816156508) 成功后核对 Preview.12 两附件，未验不改下载。
+
+- [x] T6 切版保护。`tools/test-release-docs.py` 对两页各自只替换一个按钮、版本链接或文字、校验文件、命令中的文件名；用现有 `tools/check-release-docs.py` 复现漏报后扩展静态门槛。[实际结果](../../验收/发布与开发版文档核对.md#官网切版保护)：指向 `current.txt` 的页面和模拟同名标签通过，含首段复制目标共 16 例全部拒绝；不改在线入口、历史发布说明或标签。

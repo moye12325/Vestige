@@ -32,6 +32,37 @@ class ReleaseDocumentationTests(unittest.TestCase):
                     with patch.dict(self.check.__globals__, read=lambda name: wrong if name == path else self.read(name)):
                         self.assertTrue(any(error.startswith(path + ":") for error in self.check()))
 
+    def test_site_rejects_a_single_outdated_download_label_or_command(self):
+        filename = f"Vestige-{self.version}-win-x64.zip"
+        archive = f"/download/{self.version}/{filename}"
+        for path in ("site/index.html", "site/en.html"):
+            text = self.read(path)
+            for case, target, occurrence in [
+                ("first download", archive + '"', 0),
+                ("second download", archive + '"', 1),
+                ("release link", f"/tag/{self.version}", 0),
+                ("version label", f">{self.version} ", 0),
+                ("checksum", archive + '.sha256"', 0),
+                ("hash command", f"Get-FileHash .\\{filename}", 0),
+                ("read command", f"Get-Content .\\{filename}.sha256", 0),
+            ]:
+                with self.subTest(path=path, case=case):
+                    hits = list(re.finditer(re.escape(target), text))
+                    self.assertGreater(len(hits), occurrence)
+                    hit = hits[occurrence]
+                    wrong = text[:hit.start()] + target.replace(self.version, "v0.0.0-stale") + text[hit.end():]
+                    with patch.dict(self.check.__globals__, read=lambda name: wrong if name == path else self.read(name)):
+                        self.assertTrue(any(error.startswith(path + ":") for error in self.check()))
+
+    def test_site_checks_the_first_pre_used_by_the_copy_button(self):
+        for path in ("site/index.html", "site/en.html"):
+            text = self.read(path)
+            wrong = text.replace("<pre>", "<pre>Get-Content stale.zip.sha256</pre><pre>", 1)
+            with self.subTest(path=path), patch.dict(
+                self.check.__globals__, read=lambda name: wrong if name == path else self.read(name)
+            ):
+                self.assertTrue(any(error.startswith(path + ":") for error in self.check()))
+
     def test_dated_headers_reject_drift_even_when_all_other_references_match(self):
         for path in ("README.md", "docs/使用手册.md"):
             text = self.read(path)

@@ -1,5 +1,6 @@
 """Check current release references without rewriting historical release notes."""
 from datetime import date
+from html.parser import HTMLParser
 import os
 import re
 import sys
@@ -10,6 +11,64 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def read(path):
     return (ROOT / path).read_text(encoding="utf-8-sig")
+
+
+class ReleasePage(HTMLParser):
+    """Read the download controls and the first pre copied by site/site.js."""
+
+    def __init__(self):
+        super().__init__()
+        self.links = {"download": [], "hash": [], "version": []}
+        self.label = ""
+        self.commands = None
+        self.in_label = self.in_commands = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            attrs = dict(attrs)
+            classes = (attrs.get("class") or "").split()
+            for role, links in self.links.items():
+                if role in classes:
+                    links.append(attrs.get("href"))
+            self.in_label = "version" in classes
+        elif tag == "pre" and self.commands is None:
+            self.commands = ""
+            self.in_commands = True
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.in_label = False
+        elif tag == "pre":
+            self.in_commands = False
+
+    def handle_data(self, data):
+        if self.in_label:
+            self.label += data
+        if self.in_commands:
+            self.commands += data
+
+
+def check_site(version, releases, archive):
+    filename = archive.rsplit("/", 1)[1]
+    commands = [
+        f"Get-FileHash .\\{filename} -Algorithm SHA256 | Select-Object -ExpandProperty Hash",
+        f"Get-Content .\\{filename}.sha256",
+    ]
+    for path in ("site/index.html", "site/en.html"):
+        page = ReleasePage()
+        page.feed(read(path))
+        page.close()
+        for role, targets in (
+            ("download", [archive, archive]),
+            ("hash", [archive + ".sha256"]),
+            ("version", [f"{releases}/tag/{version}"]),
+        ):
+            if page.links[role] != targets:
+                yield f"{path}: expected {len(targets)} {role} link(s) to {targets[0]}"
+        if page.label.split()[:1] != [version]:
+            yield f"{path}: expected a release label matching {version}"
+        if (page.commands or "").strip().splitlines() != commands:
+            yield f"{path}: expected the copy button to select SHA256 commands for {filename}"
 
 
 def check():
@@ -44,6 +103,7 @@ def check():
     # All entry points must link to the actual portable build, checksum and release notes.
     releases = "https://github.com/moye12325/Vestige/releases"
     archive = f"{releases}/download/{version}/Vestige-{version}-win-x64.zip"
+    yield from check_site(version, releases, archive)
     for path in ("README.md", "README.en.md", "docs/quick-start.en.md"):
         text = read(path)
         local_notes = notes.removeprefix("docs/") if path.startswith("docs/") else notes

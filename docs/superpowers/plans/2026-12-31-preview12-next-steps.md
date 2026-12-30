@@ -10,7 +10,7 @@
 
 | 用户动作 | 已有基础与代码入口 | 下一处值得解决的问题 |
 | --- | --- | --- |
-| 导入与筛选 | [导卡清单](../../../src/Vestige/Library/CardImportPlan.cs)、[审片决定](../../../src/Vestige/Library/ReviewStore.cs)、[排序](../../../src/Vestige/Library/ReviewSort.cs)；配对、保留、撤销与并排对比 | 辅助功能改变 RAW 复选框后，列表或交接计划可能还是旧状态。千张实拍连续性未验。 |
+| 导入与筛选 | [导卡清单](../../../src/Vestige/Library/CardImportPlan.cs)、[审片决定](../../../src/Vestige/Library/ReviewStore.cs)、[排序](../../../src/Vestige/Library/ReviewSort.cs)；配对、保留、撤销与并排对比 | [开发版修正](../../验收/拍摄后操作走查.md#raw-开关与辅助输入)已覆盖两处 RAW 开关；外部读屏待验。千张实拍连续性未验。 |
 | 显影与调色 | [RAW 解码](../../../src/Vestige/Imaging/RawDevelopDecoder.cs)、[自动调整](../../../src/Vestige/Imaging/DevelopAuto.cs)、[渲染](../../../src/Vestige/Imaging/DevelopRenderer.cs)；可撤销、可手动精修 | 提亮可能压平高光。A8 失败，后续诊断没产生可换用的默认算法。 |
 | 保存与装裱 | #49/#70 已按实际落盘路径打开成片；[装裱导出](../../../src/Vestige/Imaging/FrameExport.cs)、[相机铭牌](../../../src/Vestige/Imaging/CameraPlate.cs)、[成片索引](../../../src/Vestige/Library/ProcessedLibrary.cs) | 照片最终有多大、过程中占多少磁盘、是否重复编码，要分别回答。铭牌重复不能靠全局删品牌解决。 |
 | 批量与中断续做 | [任务快照与恢复](../../../src/Vestige/Library/PhotoTaskStore.cs)、[批量调色](../../../src/Vestige/Imaging/DevelopBatch.cs)；计划逐项冻结，预留路径不等于文件归属 | 千项实测约 2.34 GB 是累计写量，约 215 MB 是 `Capture` 累计托管分配，均不是单张成片或峰值内存。 |
@@ -91,9 +91,9 @@ Assert.AreEqual((byte)Math.Round(lookup), DevelopRenderer.Channel(linear));
 
 ### 3. #67 / #71：把 RAW 开关和实际操作绑在一起
 
-- [ ] 先在 [KeptRawWindowTests.cs](../../../tests/Vestige.Tests/KeptRawWindowTests.cs) 与 [ReviewScopeTests.cs](../../../tests/Vestige.Tests/ReviewScopeTests.cs) 重放[走查反例](../../验收/拍摄后操作走查.md)：通过控件自动化切换，不能再额外发送一次 `Click` 帮它刷新。用同组空格操作作正对照。记录修复前失败。
-- [ ] 对照 `src/Vestige/` 下的 `MainWindow.xaml` / `MainWindow.xaml.cs` 和 `KeptRawWindow.xaml` / `KeptRawWindow.xaml.cs`。两处分别从状态变化触发刷新，不重复订阅点击；保留初始化、扫描、回收和程序回填保护。重算期间禁用复制，过期结果不能覆盖新选择，确认前核对当前选项和清单一致。
-- [ ] 同组应从 16 项变为 23 项（含 7 RAW）；平铺 1 待复制、2 冲突，改保留目录后 3 待复制、0 冲突。逐路径比对 3 份 DNG，再次检查应为 3 冲突且不可复制。补反向切换、快速连切、取消和隐藏 RAW 撤销。保留选择与原片摘要；没有前台许可只做隔离测试，不勾真实输入。
+- [x] 先在 [KeptRawWindowTests.cs](../../../tests/Vestige.Tests/KeptRawWindowTests.cs) 与 [ReviewUiTests.cs](../../../tests/Vestige.Tests/ReviewUiTests.cs) 的异步扫描宿主重放[走查反例](../../验收/拍摄后操作走查.md)：通过控件自动化切换，不能再额外发送一次 `Click` 帮它刷新。用同组空格操作作正对照。记录修复前失败。
+- [x] 对照 `src/Vestige/` 下的 `MainWindow.xaml` / `MainWindow.xaml.cs` 和 `KeptRawWindow.xaml` / `KeptRawWindow.xaml.cs`。两处分别从状态变化触发刷新，不重复订阅点击；保留初始化、扫描、回收和程序回填保护。重算期间禁用复制，过期结果不能覆盖新选择，确认前核对当前选项和清单一致。
+- [x] 同组应从 16 项变为 23 项（含 7 RAW）；平铺 1 待复制、2 冲突，改保留目录后 3 待复制、0 冲突。逐路径比对 3 份 DNG，再次检查应为 3 冲突且不可复制。补反向切换、快速连切、取消和隐藏 RAW 撤销。保留选择与原片摘要；没有前台许可只做隔离测试，不勾真实输入。
 
 ### 4. T12：分开解决保存体积和铭牌问题
 

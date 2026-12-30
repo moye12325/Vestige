@@ -41,7 +41,7 @@
                 <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right">
                 <StackPanel x:Name="HeaderActions" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox x:Name="RawModeCheckBox" Content="{loc:Text '审查 RAW'}" Foreground="{StaticResource Muted}" Visibility="{Binding Visibility, ElementName=FolderHeader}" IsChecked="False"
-                              Margin="0,0,18,0" VerticalAlignment="Center" Click="OnRawReviewChanged"
+                              Margin="0,0,18,0" VerticalAlignment="Center" Checked="OnRawReviewChanged" Unchecked="OnRawReviewChanged"
                               ToolTip="{loc:Text '默认关闭。开启后 RAW 与 JPG 分别显示、分别标记；按页解码，加载可能较慢。'}" />
                     <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="14">
                         <MenuItem Foreground="{StaticResource Ink}" Header="{loc:Text '文件(_F)'}" Padding="9,6" AutomationProperties.Name="{loc:Text '文件'}">

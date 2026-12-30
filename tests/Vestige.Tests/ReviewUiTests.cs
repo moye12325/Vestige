@@ -45,13 +45,46 @@ public sealed class ReviewUiTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RawToggleRescansAndRetainsTheSelectedJpeg(bool space) => WithReview(async (window, workspace) =>
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            ReviewSortTests.Jpeg(workspace, $"IMG_{i:00}.jpg", null);
+            if (i < 7) SyntheticDng.Write(Path.Combine(workspace.Root, $"IMG_{i:00}.dng"));
+        }
+        await Open(window, workspace.Root);
+        Invoke(window, "SelectPhotoInGrid", 4, false);
+        var box = window.RawModeCheckBox;
+        void CheckScan(int count)
+        {
+            Assert.HasCount(count, Field<PhotoFile[]>(window, "allPhotos"));
+            StringAssert.Contains(window.FolderDetails.Text, $"{count} 张 · RAW 7 个");
+            StringAssert.Contains(window.FocusLabel.Text, "IMG_04.jpg");
+            Assert.AreEqual(count == 23, box.IsChecked);
+        }
+        CheckScan(16);
+        foreach (int count in new[] { 23, 16, 23 })
+        {
+            RawToggleInput.Toggle(box, space);
+            if (!box.IsEnabled)
+            {
+                box.IsChecked = !box.IsChecked;
+                Assert.AreEqual(count == 23, box.IsChecked);
+            }
+            await Until(() => box.IsEnabled);
+            CheckScan(count);
+        }
+    });
+
+    [TestMethod]
     public void KeptRawMenuAcceptsStandaloneSelectionOnlyInRawMode() => WithReview(async (window, workspace) =>
     {
         SyntheticDng.Write(Path.Combine(workspace.Root, "only.dng"));
         await Open(window, workspace.Root);
         Assert.IsFalse(window.KeptRawButton.IsEnabled);
         window.RawModeCheckBox.IsChecked = true;
-        window.RawModeCheckBox.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Until(() => Field<object?>(window, "scanRequest") is null);
         Invoke(window, "Mark", Decision.Kept, null);
         Assert.IsTrue(window.KeptRawButton.IsEnabled);
@@ -68,7 +101,6 @@ public sealed class ReviewUiTests
         async Task Switch(bool on)
         {
             window.RawModeCheckBox.IsChecked = on;
-            window.RawModeCheckBox.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Until(() => Field<object?>(window, "scanRequest") is null);
         }
         Invoke(window, "Mark", Decision.Kept, null);
@@ -546,9 +578,8 @@ public sealed class ReviewUiTests
                     Assert.IsFalse(pageWasCancelled, "Cancelling confirmation must leave the pending page load running.");
                     Assert.IsTrue(File.Exists(jpg) && File.Exists(raw));
 
-                    var checkBox = (CheckBox)window.FindName("RawModeCheckBox");
+                    var checkBox = window.RawModeCheckBox;
                     checkBox.IsChecked = true;
-                    checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     await Until(() => Field<object?>(window, "scanRequest") is null);
                     Assert.HasCount(2, Field<PhotoFile[]>(window, "allPhotos"));
                     var visible = Field<Array>(window, "tiles");
@@ -628,12 +659,10 @@ public sealed class ReviewUiTests
                     Assert.AreEqual(jpg, mixedInputs.Files.Single().FullPath);
                     Assert.AreEqual(1, mixedInputs.Skipped);
                     checkBox.IsChecked = false;
-                    checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     await Until(() => Field<object?>(window, "scanRequest") is null);
                     Assert.AreEqual("photo.jpg", Field<HashSet<PhotoIdentity>>(window, "checkedPhotos").Single().Path);
                     StringAssert.Contains(window.ReviewMessage.Text, "取消勾选 1 张");
                     checkBox.IsChecked = true;
-                    checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     await Until(() => Field<object?>(window, "scanRequest") is null);
                     Assert.HasCount(1, Field<HashSet<PhotoIdentity>>(window, "checkedPhotos"));
 
@@ -650,7 +679,6 @@ public sealed class ReviewUiTests
                     Assert.AreEqual(Visibility.Collapsed, ((Button)window.FindName("ShowAllButton")).Visibility);
                     Assert.IsTrue(checkBox.IsEnabled);
                     checkBox.IsChecked = true;
-                    checkBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                     await Until(() => Field<object?>(window, "scanRequest") is null);
                     Assert.HasCount(1, Field<PhotoFile[]>(window, "allPhotos"));
                     Assert.AreEqual(Visibility.Visible, ((FrameworkElement)window.FindName("PageControls")).Visibility);

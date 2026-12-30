@@ -17,6 +17,7 @@ public partial class KeptRawWindow : Window
     private readonly Func<ReviewSnapshot> loadReview;
     private CancellationTokenSource? work;
     private KeptRawPlan? plan;
+    private bool reviewedWithSubfolders;
     private string? destination;
     private int remaining;
 
@@ -39,6 +40,12 @@ public partial class KeptRawWindow : Window
 
     private async void OnRefresh(object sender, RoutedEventArgs e)
     {
+        if (work != null)
+        {
+            // Do not let a late automation update relabel a review or transfer in progress.
+            if (PreserveFolders.IsChecked != reviewedWithSubfolders) PreserveFolders.IsChecked = reviewedWithSubfolders;
+            return;
+        }
         if (destination != null) await ReviewAsync(destination);
     }
 
@@ -46,6 +53,7 @@ public partial class KeptRawWindow : Window
     {
         if (work != null) return;
         bool preserveFolders = PreserveFolders.IsChecked == true;
+        reviewedWithSubfolders = preserveFolders;
         destination = folder;
         Destination.Text = folder;
         plan = null;
@@ -76,6 +84,11 @@ public partial class KeptRawWindow : Window
     internal async Task CopyAsync()
     {
         if (work != null || remaining == 0 || plan is not { } confirmed) return;
+        if (PreserveFolders.IsChecked != reviewedWithSubfolders)
+        {
+            await ReviewAsync(confirmed.Destination);
+            return;
+        }
         await RunAsync(async token =>
         {
             var timer = Stopwatch.StartNew();

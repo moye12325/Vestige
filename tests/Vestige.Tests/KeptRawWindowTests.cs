@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -10,6 +11,66 @@ namespace Vestige.Tests;
 [DoNotParallelize]
 public sealed class KeptRawWindowTests
 {
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RawToggleReplansThreeDistinctDngTargets(bool space)
+    {
+        RunWindow(async (sample, window, gate) =>
+        {
+            using var fixture = new TestWorkspace();
+            string seed = fixture.CreateFile("input.dng");
+            SyntheticDng.Write(seed);
+            var expected = new Dictionary<string, byte[]>();
+            foreach (var stem in new[] { "DCIM/100CAM/0001", "DCIM/101CAM/0001", "DCIM/101CAM/0002" })
+            {
+                bool paired = stem.EndsWith("0001", StringComparison.Ordinal);
+                if (paired) sample.Add(stem + ".jpg");
+                byte[] bytes = File.ReadAllBytes(seed);
+                bytes[^2] = (byte)expected.Count;
+                var raw = sample.Add(stem + ".DNG", paired ? Decision.Pending : Decision.Kept, bytes);
+                expected.Add(raw.RelativePath, SHA256.HashData(bytes));
+            }
+            await window.ReviewAsync(sample.Output);
+            void CheckPlan(int ready, int conflicts)
+            {
+                StringAssert.Contains(window.Summary.Text, $"待复制 {ready}");
+                StringAssert.Contains(window.Summary.Text, $"冲突 {conflicts}");
+                Assert.AreEqual(ready > 0, window.ConfirmButton.IsEnabled);
+            }
+            CheckPlan(1, 2);
+            foreach (bool preserve in new[] { true, false, true })
+            {
+                var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                void Enabled(object sender, DependencyPropertyChangedEventArgs e)
+                {
+                    if (e.NewValue is true) refreshed.TrySetResult();
+                }
+                window.PreserveFolders.IsEnabledChanged += Enabled;
+                gate.Reset();
+                try
+                {
+                    RawToggleInput.Toggle(window.PreserveFolders, space);
+                    Assert.IsFalse(window.ConfirmButton.IsEnabled);
+                    Assert.IsFalse(window.PreserveFolders.IsEnabled);
+                    await window.CopyAsync();
+                }
+                finally { gate.Set(); }
+                await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                window.PreserveFolders.IsEnabledChanged -= Enabled;
+                CheckPlan(preserve ? 3 : 1, preserve ? 0 : 2);
+            }
+            Assert.IsEmpty(Directory.GetFileSystemEntries(sample.Output));
+            await window.CopyAsync();
+            Assert.HasCount(3, Directory.GetFiles(sample.Output, "*", SearchOption.AllDirectories));
+            foreach (var (relative, digest) in expected)
+                foreach (string folder in new[] { sample.Root, sample.Output })
+                    CollectionAssert.AreEqual(digest, SHA256.HashData(File.ReadAllBytes(Path.Join(folder, relative))));
+            await window.ReviewAsync(sample.Output);
+            CheckPlan(0, 3);
+        }, seed: false);
+    }
+
     [TestMethod]
     public void SwitchingFolderLayoutRechecksTargetsBeforeEnablingCopy()
     {
@@ -28,10 +89,11 @@ public sealed class KeptRawWindowTests
             gate.Reset();
             try
             {
-                window.PreserveFolders.IsChecked = true;
-                window.PreserveFolders.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                RawToggleInput.Toggle(window.PreserveFolders, space: false);
                 Assert.IsFalse(window.ConfirmButton.IsEnabled);
                 Assert.IsFalse(window.PreserveFolders.IsEnabled);
+                window.PreserveFolders.IsChecked = false;
+                Assert.IsTrue(window.PreserveFolders.IsChecked);
             }
             finally { gate.Set(); }
             await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -105,6 +167,33 @@ public sealed class KeptRawWindowTests
     }
 
     [TestMethod]
+    public void CancellingLayoutChangeDoesNotRestoreTheFlatCopyPlan()
+    {
+        RunWindow(async (sample, window, gate) =>
+        {
+            await window.ReviewAsync(sample.Output);
+            Assert.IsTrue(window.ConfirmButton.IsEnabled);
+            var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            window.PreserveFolders.IsEnabledChanged += (_, e) =>
+            {
+                if (e.NewValue is true) refreshed.TrySetResult();
+            };
+            gate.Reset();
+            try
+            {
+                RawToggleInput.Toggle(window.PreserveFolders, space: false);
+                window.Close();
+            }
+            finally { gate.Set(); }
+            await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            StringAssert.Contains(window.Summary.Text, "取消");
+            Assert.IsFalse(window.ConfirmButton.IsEnabled);
+            await window.CopyAsync();
+            Assert.IsEmpty(Directory.GetFileSystemEntries(sample.Output));
+        });
+    }
+
+    [TestMethod]
     public void ClosingDuringReviewCancelsAndNeverEnablesCopy()
     {
         RunWindow(async (sample, window, gate) =>
@@ -137,7 +226,7 @@ public sealed class KeptRawWindowTests
         });
     }
 
-    private static void RunWindow(Func<KeptRawSample, KeptRawWindow, ManualResetEventSlim, Task> exercise)
+    private static void RunWindow(Func<KeptRawSample, KeptRawWindow, ManualResetEventSlim, Task> exercise, bool seed = true)
     {
         Exception? failure = null;
         var worker = new Thread(() =>
@@ -148,8 +237,11 @@ public sealed class KeptRawWindowTests
                 try
                 {
                     using var sample = new KeptRawSample();
-                    sample.Pair("a");
-                    sample.Add("missing.jpg");
+                    if (seed)
+                    {
+                        sample.Pair("a");
+                        sample.Add("missing.jpg");
+                    }
                     using var gate = new ManualResetEventSlim(true);
                     window = new KeptRawWindow(sample.Root, sample.Photos, () =>
                     {

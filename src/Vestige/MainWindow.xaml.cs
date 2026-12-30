@@ -165,11 +165,15 @@ public partial class MainWindow : Window
 
     private async void OnRawReviewChanged(object sender, RoutedEventArgs e)
     {
-        if (settingReviewControls || recycling || scanRequest is not null)
+        bool requestedMode = ((CheckBox)sender).IsChecked == true;
+        if (settingReviewControls || requestedMode == includeRaw)
             return;
-        bool requestedMode = RawModeCheckBox.IsChecked == true;
-        if (requestedMode == includeRaw)
+        if (recycling || scanRequest is not null)
+        {
+            // A programmatic change can still arrive while the control is disabled.
+            RawModeCheckBox.IsChecked = includeRaw;
             return;
+        }
         if (folder is { } path)
             await OpenFolderAsync(path, rawMode: requestedMode, preserveSelection: true);
         else

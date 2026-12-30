@@ -4,13 +4,13 @@
 
 ## 当前进度与下一步
 
-**2026-12-31 · T6 [Preview.12 候选](docs/releases/v0.1.0-preview.12.md)（非 RC）：** 四条线已整合，已清理四个独立工作区。本地全量复测 1280 通过、0 失败、1 跳过；本地 ZIP 自检通过。远端标签 `v0.1.0-preview.12` 指向 `6c181ce`。已获授权，[标签构建](https://github.com/moye12325/Vestige/actions/runs/52816156508)尚在等待 Windows 运行器。代码与下载入口分开交付：公开入口继续使用 [Preview.11](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11)，[核验公开附件](docs/验收/发布与开发版文档核对.md#preview12-公开发布核验)后再切换，不能用本地包代替。
+**2026-12-31 · T6 [Preview.12 候选](docs/releases/v0.1.0-preview.12.md)（非 RC）：** 四条线与后续方案已推送到 `main`，已清理四个独立工作区。本地全量复测 1280 通过、0 失败、1 跳过；本地 ZIP 自检通过。远端标签 `v0.1.0-preview.12` 指向 `6c181ce`。已获授权，03:46（北京时间）[标签构建](https://github.com/moye12325/Vestige/actions/runs/52816156508)已排队超过一小时，尚未开始测试。代码与下载入口分开交付：公开入口继续使用 [Preview.11](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11)，[核验公开附件](docs/验收/发布与开发版文档核对.md#preview12-公开发布核验)后再切换，不能用本地包代替。
 
 **[Preview.12 后续执行方案](docs/superpowers/plans/2026-12-31-preview12-next-steps.md)**：先一次性核对 #32 灰阶损失，再验证 #105 隔离账本写满回滚。首个产品修复优先处理 #67/#71 辅助功能切换后清单过期；随后比较同画布保存占用与 #107 自动机身行。#29/#30 按现场资源推进，不等算法实验。
 
 ### 各并行线状态与网络恢复后续作入口
 
-| 路线 | 已合入本地 `main` | 续作入口与未完成项 |
+| 路线 | 已合入 `main` | 续作入口与未完成项 |
 | --- | --- | --- |
 | **T5 / #21 官网与社区** | 双语桌面 #109、14 份 CC0 样片 #111、60 秒演示和作品区；本轮同步双语提示与 F1，修正隔离桌面模拟输入 | [线上播放、字幕与作品区](docs/验收/产品官网.md#preview11-线上浏览器对照)已核对；补六处英文截图、实际输入与多缩放排版。 |
 | **T12 B11 / #105 恢复可靠性** | B9 单索引、B10 增量分配与 [B11 重试事务](docs/验收/批量调色任务开销.md#b11-重试与账本提交)已隔离验证；正式回调仍依赖整批快照 | 先用隔离账本验证数据库写满回滚，另补真实低盘、RAW 准备与界面响应；不切换正式任务库。 |
@@ -34,7 +34,7 @@
 - **恢复可靠性 · T12**：[批量调色恢复](docs/验收/长任务进度与续做.md#第六轮调色恢复)已随 Preview.10/11 发布。新任务逐张记录，旧任务须显式重建；已占用目标不自动认领。[千项实写](docs/验收/批量调色任务开销.md#b8-逐项存储对照)累计约 2.34 GB（不是成片大小）。逐项存储原型缩小累计写量，但重开和个别写入仍慢；[#105](https://github.com/moye12325/Vestige/issues/105) [整批捕获](docs/验收/批量调色任务开销.md#b9-恢复时的整批重建与进度捕获)千项累计托管分配约 215 MB，`tools/BatchCrashProof` 6 处子进程异常退出与二次恢复已通过；[单索引探针](docs/验收/批量调色任务开销.md#b9-单索引隔离对照)降至约 184 MB；接续 B11 核对隔离写满回滚、真实低盘与 RAW 准备；[装裱误认 #100](https://github.com/moye12325/Vestige/issues/100) 已通过取消重开和窗口回归，暂不接直连保存。
 - **可独立推进**：T7 继续 Sony RAW 全尺寸、方向和预览核对；T12 [按用途保存](docs/superpowers/plans/2026-12-27-editing-experience.md)已用横竖两张核对直连和两步的最终文件；[模拟卡到分享](docs/验收/快速出片工作流.md)横竖实拍后端各约 13 秒，改做同画布质量对照；待核实约 110 MB 成片的格式、位深、尺寸与中间文件占用。导入测试已等待首次绑定；[签名像素间歇差异](docs/验收/长任务进度与续做.md#签名方印复核)串行及并发未复现，已补原绘图对照，待真实失败日志；整合后的隔离桌面交互已复测，前台实机另验；另查 #14 [千张实拍初筛](docs/验收/千张连续初筛.md)；具备干净 Windows 和实体卡副本再做 T10。
 - **后续产品候选**：[自然人像](docs/superpowers/plans/2026-12-27-portrait-retouch.md)先验证单人局部效果与撤销，不在本轮接模型；[控件和铭牌](docs/设计草图/审片控件与相机铭牌提案.jpg)[品牌重复 #107](https://github.com/moye12325/Vestige/issues/107) 已用横竖图对照，待确认仅处理自动机身行的边界。其他 T12 候选仍需单独确认。见[修复与发布](docs/验收/拍摄后操作走查.md#preview9-修复与发布)。
-- **[快速出片路线与并行分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#快速出片执行顺序)**：P0 高光保护取舍 → P1 显影、明暗与色彩 → 按用途保存 → 单人自然修图 → P2 一键组合与界面打磨。首轮 [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。第二轮 [PR #85](https://github.com/moye12325/Vestige/pull/85) 已合入 `f22395b`。第三轮 [临时库验证 #86](https://github.com/moye12325/Vestige/pull/86) 与 [调色诊断 #87](https://github.com/moye12325/Vestige/pull/87) 已合入。主控[冲突保护 #88](https://github.com/moye12325/Vestige/pull/88) 已合入 `684a0d0`，未发布。第四轮：[成片归属 #89](https://github.com/moye12325/Vestige/pull/89) 与 [曝光保护 #90](https://github.com/moye12325/Vestige/pull/90) 已合入，[主控 #91](https://github.com/moye12325/Vestige/pull/91) 已合入 `555c316`，未启用实验。第五轮：[逐项快照 #92](https://github.com/moye12325/Vestige/pull/92) 与 [最终增益 #93](https://github.com/moye12325/Vestige/pull/93) 已合入，均未启用。[主控 #94](https://github.com/moye12325/Vestige/pull/94) 已合入 `0b4dd27`。第六轮：[逐张计划 #96](https://github.com/moye12325/Vestige/pull/96) 与[灰阶预算 #97](https://github.com/moye12325/Vestige/pull/97) 已合入。[主控 #98](https://github.com/moye12325/Vestige/pull/98) 已合入 `7e6c4d4`。第七轮：[主控 #101](https://github.com/moye12325/Vestige/pull/101) 已合入 `7ac8f78`，按[夜间分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#第七轮与后续夜间验证)推进，未发布。
+- **[快速出片路线与并行分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#快速出片执行顺序)**：P0 高光保护取舍 → P1 显影、明暗与色彩 → 按用途保存 → 单人自然修图 → P2 一键组合与界面打磨。首轮 [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。第二轮 [PR #85](https://github.com/moye12325/Vestige/pull/85) 已合入 `f22395b`。第三轮 [临时库验证 #86](https://github.com/moye12325/Vestige/pull/86) 与 [调色诊断 #87](https://github.com/moye12325/Vestige/pull/87) 已合入。主控[冲突保护 #88](https://github.com/moye12325/Vestige/pull/88) 已合入 `684a0d0`，当时未发布。第四轮：[成片归属 #89](https://github.com/moye12325/Vestige/pull/89) 与 [曝光保护 #90](https://github.com/moye12325/Vestige/pull/90) 已合入，[主控 #91](https://github.com/moye12325/Vestige/pull/91) 已合入 `555c316`，未启用实验。第五轮：[逐项快照 #92](https://github.com/moye12325/Vestige/pull/92) 与 [最终增益 #93](https://github.com/moye12325/Vestige/pull/93) 已合入，均未启用。[主控 #94](https://github.com/moye12325/Vestige/pull/94) 已合入 `0b4dd27`。第六轮：[逐张计划 #96](https://github.com/moye12325/Vestige/pull/96) 与[灰阶预算 #97](https://github.com/moye12325/Vestige/pull/97) 已合入。[主控 #98](https://github.com/moye12325/Vestige/pull/98) 已合入 `7e6c4d4`。第七轮：[主控 #101](https://github.com/moye12325/Vestige/pull/101) 已合入 `7ac8f78`，按[夜间分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#第七轮与后续夜间验证)推进，当时未发布。
 - **接手规则：** 先读 [AGENTS.md](AGENTS.md)。本页记录当前状态和下一步；[实施路线图](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md)记录方案和分步验收，T 编号对应其中的 Task。每完成一个可验证步骤立即回写，不等整项结束。
 
 ### T9 · #32 高光保护（P0，仅离线，详见[实验方案](docs/superpowers/plans/2026-12-27-auto-tone.md)）
@@ -228,7 +228,8 @@
 - [x] 核对[标签推送](https://github.com/moye12325/Vestige/actions/runs/52816156508)与[手动验证](https://github.com/moye12325/Vestige/actions/runs/52820161789)均指向 `6c181ce`，仅前者包含发布条件。
 - [x] [推送前核对](docs/验收/发布与开发版文档核对.md#preview12-公开发布核验)：代码和测试与标签一致，公开下载仍指向有附件的 Preview.11。
 - [ ] 核对标签构建、GitHub 预发布、公开 ZIP 与校验文件。
-- [ ] 快进远端 `main` 的代码、回归与计划，单独核对 Windows CI。
+- [x] `main` 快进至 `249b881`，远端回读与本地一致，已核对后续方案文件。
+- [ ] 核对[主线 Windows CI](https://github.com/moye12325/Vestige/actions/runs/52825383692)的测试、打包与启动结果。
 - [ ] 公开附件验证后再同步 Preview.12 下载入口，核对 Pages 与双语网站。
 - [x] 对照远端清单和专项记录：26 个开放 Issue、0 个开放 PR；区分已有实现、已知偏差和待现场验收。
 - [x] 对照 #29、#30、#32、#105、#107 原工单补足版本验收范围，不将单项实验当作整项完成。
@@ -601,6 +602,8 @@
 | 2026-12-31 | T6 / #21 · [五项原工单的验收边界](docs/验收/发布与开发版文档核对.md#preview12-公开发布核验)已对照方案，未改变功能或工单状态。 | 只按实际构建及附件更新发布进度，开发仍从 #32 离线归因开始。 |
 | 2026-12-31 | T6 / #21 · [工单分组](docs/superpowers/plans/2026-12-31-preview12-next-steps.md#开放工单如何处理)与远端 26 个开放编号一致，未重复；复核三项 P0 与 #100 的原始验收。 | 回收、翻页、成片目录或成片归属一旦回归，先复现和修复，再交付。 |
 | 2026-12-31 | T6 / T5 · [下载入口保护](docs/验收/发布与开发版文档核对.md#preview12-公开发布核验)：代码与标签一致，保留公开 Preview.11，ZIP HEAD 与校验文件 GET 均 200；文档回归 3/3。 | 先快进主线，待标签构建与附件验证后再切换下载。不移标签、不重复发布。 |
+| 2026-12-31 | T6 · 远端 `main` 快进 `adaf51f` → `249b881`，`git fetch` 后 0/0；[方案](docs/superpowers/plans/2026-12-31-preview12-next-steps.md)文件对象一致。 | 分别看标签、手动及主线构建；仅标签推送工作流能发布，附件核验前仍保留原下载。 |
+| 2026-12-31 | T6 · [03:46 发布核对](docs/验收/发布与开发版文档核对.md#preview12-公开发布核验)：标签、手动与主线仍无运行器，0 个已执行步骤；公开预发布仍为 Preview.11。 | 先看原标签运行 `52816156508`。成功后验证 ZIP、校验文件与 GitHub 摘要，再切换入口；失败时保留首个失败步骤。 |
 
 ## 已交付能力与历史验收
 

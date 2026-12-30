@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Vestige.Imaging;
 using Vestige.Library;
 
@@ -26,8 +27,21 @@ public sealed partial class IncrementalCaptureTests
     [DataRow(RetryCase.BeforeRetry)]
     [DataRow(RetryCase.BeforeResult)]
     [DataRow(RetryCase.BeforeFinish)]
-    public async Task RetryCommitsInOrderAndReopensOnlyDurableResults(RetryCase scenario)
+    public Task RetryCommitsInOrderAndReopensOnlyDurableResults(RetryCase scenario) => ExerciseRetry(scenario);
+
+    [TestMethod]
+    [DataRow(RetryCase.BeforeRetry)]
+    [DataRow(RetryCase.BeforeResult)]
+    [DataRow(RetryCase.BeforeFinish)]
+    public async Task FullDatabasePreservesThePreviousCheckpoint(RetryCase step)
     {
+        await ExerciseRetry(step, limitGrowth: false);
+        await ExerciseRetry(step, limitGrowth: true);
+    }
+
+    private static async Task ExerciseRetry(RetryCase step, bool? limitGrowth = null)
+    {
+        var scenario = limitGrowth == false ? RetryCase.Success : step;
         using var ws = new TestWorkspace();
         var (legacy, targets, archive) = await BatchPlanCostTests.CreateAsync(ws, 2);
         var catalog = new ProcessedLibrary(Path.Join(ws.Root, "processed.db"));
@@ -70,12 +84,52 @@ public sealed partial class IncrementalCaptureTests
             }
 
             var batch = PhotoTaskRecovery.Rebuild(saved, Process);
-            void Save(int index, PhotoTaskItem? item) => ledger.Save(index, item, () =>
+            bool reached = false;
+            void Save(int index, PhotoTaskItem? item)
             {
-                if ((scenario, item?.Status) is (RetryCase.BeforeRetry, "pending") or
-                    (RetryCase.BeforeResult, "succeeded") or (RetryCase.BeforeFinish, null))
-                    throw new IOException("before commit");
-            });
+                bool target = (step, item?.Status) is (RetryCase.BeforeRetry, "pending") or
+                    (RetryCase.BeforeResult, "succeeded") or (RetryCase.BeforeFinish, null);
+                if (!target) { ledger.Save(index, item); return; }
+                reached = true;
+                if (limitGrowth is not bool capped)
+                {
+                    ledger.Save(index, item, () => throw new IOException("before commit"));
+                    return;
+                }
+                long pages = ledger.PreparePagePressure(capped);
+                var snapshot = ledger.Task with { Items = ledger.Task.Items.ToArray() };
+                var counters = (ledger.Writes, ledger.Finished, ledger.BodyBytes);
+                Assert.AreEqual(((long)ledger.Writes - 1, (long)ledger.Writes), ledger.ReadCounts());
+                if (!capped)
+                {
+                    ledger.Save(index, item, largeEntry: true);
+                    Assert.IsGreaterThan(pages, ledger.PageCount, "Control must really allocate new pages.");
+                    Console.WriteLine($"B12 {step} control pages={pages}->{ledger.PageCount}");
+                    return;
+                }
+                try
+                {
+                    ledger.Save(index, item, largeEntry: true);
+                    Assert.Fail("No database error at the selected transaction.");
+                }
+                catch (SqliteException error) when (error.SqliteErrorCode == 13)
+                {
+                    Console.WriteLine($"B12 {step} SQLITE_FULL writes={ledger.Writes}");
+                    Assert.AreEqual(pages, ledger.PageCount);
+                    Unchanged(ledger);
+                    using var reader = BatchLedgerProbe.Open(db, frozen.Id);
+                    Unchanged(reader);
+                    throw;
+                }
+
+                void Unchanged(BatchLedgerProbe actual)
+                {
+                    AssertMatches(snapshot, actual.Task);
+                    Assert.AreEqual(snapshot.UpdatedAt, actual.Task.UpdatedAt);
+                    Assert.AreEqual(counters, (actual.Writes, actual.Finished, actual.BodyBytes));
+                    Assert.AreEqual(((long)counters.Writes - 1, (long)counters.Writes), actual.ReadCounts());
+                }
+            }
             var probe = new IncrementalCaptureProbe(saved, batch, Save);
             void Progress(TaskProgress progress)
             {
@@ -103,12 +157,19 @@ public sealed partial class IncrementalCaptureTests
                 probe.End(stop.IsCancellationRequested);
                 AssertMatches(PhotoTaskRecovery.Capture(saved, batch), ledger.Task);
             }
-            if (scenario is RetryCase.BeforeRetry or RetryCase.BeforeResult or RetryCase.BeforeFinish)
+            if (limitGrowth == true)
+            {
+                // Stop the caller at the failed commit, just as on a real IO error.
+                var error = await Assert.ThrowsExactlyAsync<SqliteException>(Run);
+                Assert.AreEqual(13, error.SqliteErrorCode);
+            }
+            else if (scenario is RetryCase.BeforeRetry or RetryCase.BeforeResult or RetryCase.BeforeFinish)
             {
                 var error = await Assert.ThrowsExactlyAsync<IOException>(Run);
                 Assert.AreEqual("before commit", error.Message);
             }
             else await Run();
+            if (limitGrowth.HasValue) Assert.IsTrue(reached);
             AssertMatches(ledger.Task, probe.Checkpoint());
         }
 
@@ -126,6 +187,15 @@ public sealed partial class IncrementalCaptureTests
         Assert.AreEqual(pending.SourceDigest, await PhotoTaskFingerprint.ComputeAsync(raw.FullPath, default));
         bool published = scenario is RetryCase.Success or RetryCase.BeforeFinish or RetryCase.BeforeResult;
         Assert.AreEqual(published, File.Exists(targets[1]));
+        if (limitGrowth == true && scenario == RetryCase.BeforeRetry)
+        {
+            Assert.IsEmpty(catalog.Search(null, ProcessedKind.Develop));
+            reopened.Save(1, pending, largeEntry: true);
+            using var retried = BatchLedgerProbe.Open(db, frozen.Id);
+            AssertMatches(frozen with { Items = [earlier, pending] }, retried.Task);
+            Assert.AreEqual(6, retried.Writes);
+            Assert.IsFalse(retried.Finished);
+        }
         if (!published) return;
         var output = File.ReadAllBytes(targets[1]);
         var entry = catalog.Search(null, ProcessedKind.Develop).Single();
@@ -152,9 +222,11 @@ public sealed partial class IncrementalCaptureTests
         if (scenario == RetryCase.BeforeFinish)
         {
             Assert.IsFalse(reopened.Task.Pending);
-            reopened.Save(-1, null);
+            reopened.Save(-1, null, largeEntry: limitGrowth == true);
             using var last = BatchLedgerProbe.Open(db, frozen.Id);
             Assert.IsTrue(last.Finished);
+            Assert.AreEqual(8, last.Writes);
+            AssertMatches(frozen with { Items = [earlier, success] }, last.Task);
         }
         Assert.AreEqual(pending.SourceDigest, await PhotoTaskFingerprint.ComputeAsync(raw.FullPath, default));
         CollectionAssert.AreEqual(output, File.ReadAllBytes(targets[1]));

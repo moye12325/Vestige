@@ -28,6 +28,10 @@ public sealed class BatchLedgerTests
             Assert.AreEqual(task.Items[0], other.Task.Items[0]);
             first.Save(0, reserved);
             Assert.ThrowsExactly<InvalidDataException>(() => other.Save(0, reserved));
+            Assert.ThrowsExactly<InvalidDataException>(() => other.Save(0, task.Items[0] with { OutputPath = targets[1] }));
+            Assert.AreEqual((1L, 2L), other.ReadCounts());
+            Assert.AreEqual(1, other.Writes);
+            Assert.AreEqual(task.Items[0], other.Task.Items[0]);
             Assert.ThrowsExactly<OperationCanceledException>(() => first.Save(0, done, Interrupt));
         }
         Directory.CreateDirectory(Path.GetDirectoryName(targets[0])!);
@@ -109,7 +113,8 @@ public sealed class BatchLedgerTests
         using var update = db.CreateCommand();
         update.CommandText = change;
         Assert.AreEqual(1, update.ExecuteNonQuery());
-        Assert.ThrowsExactly<InvalidDataException>(() => BatchLedgerProbe.Open(path, task.Id));
+        var error = Assert.ThrowsExactly<InvalidDataException>(() => BatchLedgerProbe.Open(path, task.Id));
+        StringAssert.Contains(error.Message, "无法核对实验计划和逐项进度");
     }
 
     [TestMethod]
@@ -157,7 +162,9 @@ public sealed class BatchLedgerTests
         var task = await DevelopExportPlan.FreezeAsync(legacy, archive, default);
         double freezeMs = clock.Elapsed.TotalMilliseconds;
         clock.Restart();
+        long start = GC.GetAllocatedBytesForCurrentThread();
         var log = BatchLedgerProbe.Create(path, task);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
         var times = new List<double> { clock.Elapsed.TotalMilliseconds };
         double reopenMs, replayMs = 0;
         long wal;
@@ -166,7 +173,9 @@ public sealed class BatchLedgerTests
             void Save(int index, PhotoTaskItem? item)
             {
                 clock.Restart();
+                long prior = GC.GetAllocatedBytesForCurrentThread();
                 log.Save(index, item);
+                allocated += GC.GetAllocatedBytesForCurrentThread() - prior;
                 times.Add(clock.Elapsed.TotalMilliseconds);
             }
 
@@ -208,6 +217,6 @@ public sealed class BatchLedgerTests
         Assert.IsFalse(Directory.Exists(task.OutputDirectory));
         CollectionAssert.AreEqual(log.Task.Items, last.Task.Items);
         Assert.AreEqual(log.BodyBytes, last.BodyBytes);
-        Console.WriteLine(FormattableString.Invariant($"BATCH_LEDGER n={count} freezeMs={freezeMs:F2} initialMs={times[0]:F2} reserveMs={times[1]:F2} reopenMs={reopenMs:F2} replayMs={replayMs:F2} writes={last.Writes} body={last.BodyBytes} wal={wal} db={database} saveMs={times.Sum():F2} maxMs={times.Max():F2} closeMs={closeMs:F2}"));
+        Console.WriteLine(FormattableString.Invariant($"BATCH_LEDGER n={count} allocated={allocated} freezeMs={freezeMs:F2} initialMs={times[0]:F2} reserveMs={times[1]:F2} reopenMs={reopenMs:F2} replayMs={replayMs:F2} writes={last.Writes} body={last.BodyBytes} wal={wal} db={database} saveMs={times.Sum():F2} maxMs={times.Max():F2} closeMs={closeMs:F2}"));
     }
 }

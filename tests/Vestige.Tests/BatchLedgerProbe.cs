@@ -174,11 +174,19 @@ internal sealed class BatchLedgerProbe : IDisposable
         BodyBytes += length;
     }
 
-    internal void Save(int index, PhotoTaskItem? item, Action? beforeCommit = null)
+    internal void Save(int index, PhotoTaskItem? item, Action? beforeCommit = null, bool largeEntry = false)
     {
         var change = new Change(plan, sequence + 1, index, item, DateTimeOffset.UtcNow);
         Validate(change);
         byte[] body = JsonSerializer.SerializeToUtf8Bytes(change);
+        if (largeEntry)
+        {
+            // Trailing JSON whitespace preserves the event, including a tiny finish marker.
+            // Both arms write the same padded format and hash the actual stored bytes.
+            int offset = body.Length;
+            Array.Resize(ref body, checked(offset + (int)Scalar("PRAGMA page_size") * 2));
+            body.AsSpan(offset).Fill((byte)' ');
+        }
         using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
         command.Transaction = transaction;
@@ -193,6 +201,29 @@ internal sealed class BatchLedgerProbe : IDisposable
         beforeCommit?.Invoke();
         transaction.Commit();
         Apply(change, body.Length);
+    }
+
+    private long Scalar(string sql)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = sql;
+        return (long)command.ExecuteScalar()!;
+    }
+
+    internal long PageCount => Scalar("PRAGMA page_count");
+    internal (long Last, long Count) ReadCounts() =>
+        (Scalar("SELECT last FROM head"), Scalar("SELECT count(*) FROM entries"));
+
+    internal long PreparePagePressure(bool capped)
+    {
+        long pages = PageCount;
+        long free = Scalar("PRAGMA freelist_count");
+        long limit = Scalar(capped ? $"PRAGMA max_page_count={pages}" : "PRAGMA max_page_count");
+        Console.WriteLine($"B12 pages={pages} free={free} limit={limit}");
+        Assert.AreEqual(0L, free);
+        Assert.AreEqual(limit, Scalar("PRAGMA max_page_count"));
+        Assert.IsTrue(capped ? limit == pages : limit > pages);
+        return pages;
     }
 
     public void Dispose() => db.Dispose();

@@ -83,10 +83,11 @@ Assert.AreEqual((byte)Math.Round(lookup), DevelopRenderer.Channel(linear));
 
 [B11](../../验收/批量调色任务开销.md#b11-重试与账本提交)在事务内抛过 `IOException`，没有证明 SQLite 分配新页失败时会发生什么。只修改 [BatchLedgerProbe.cs](../../../tests/Vestige.Tests/BatchLedgerProbe.cs)、[BatchLedgerTests.cs](../../../tests/Vestige.Tests/BatchLedgerTests.cs) 和 [IncrementalCaptureTests.Ledger.cs](../../../tests/Vestige.Tests/IncrementalCaptureTests.Ledger.cs)。
 
-- [ ] 用 `TestWorkspace` 建独立账本，保留一项已成功且带警告和一项失败待重试。先跑不限页同负载对照。记录 `PRAGMA page_count`、`freelist_count`、`max_page_count`；在同一写连接限制页数，读回实际限制。用合法的大记录或预填到下一次插入需要新页，不能假定每次写都增长。
-- [ ] 分别尝试重试清错、单项结果、收尾标记。只在实际捕获 `SqliteException.SqliteErrorCode == 13`（`SQLITE_FULL`）时记为触发。未触发、注入异常、普通写入失败分别记录，不用填满物理盘。
-- [ ] 对每个触发点核对 `head.last`、`entries`、`Task`、`Writes` 和 `Finished`，关闭再 `Open`，与最后一次提交逐项比较。清错失败不得开始处理；已出图但提交失败不得认领或覆盖；收尾失败只补结束标记。解除限额后重试、再重开，核对源摘要、已成功项、警告、索引及文件数量。任何错认、漏项或重复写都阻止接入。
-- [ ] 按 [#105](https://github.com/moye12325/Vestige/issues/105) 补旧 JSON 读取、损坏提示、双写者进度不能回退的对照。正确性成立后，在同机串行跑 100 / 500 / 1,000 项，对照旧路径和原型：保留预留与完成两个检查点，列累计逻辑写量和每项平均写量，看增长是否接近线性；另列托管分配、首次等待、重开时间、单次写入尾部延迟和取消响应。另列实拍 RAW 准备、真实低盘和前台卡顿；未测不迁正式库、不删除旧任务、不改变 #100 的冲突保护。结果写回[批量开销](../../验收/批量调色任务开销.md)。
+- [x] 用 `TestWorkspace` 建独立账本，保留一项已成功且带警告和一项失败待重试。先跑不限页同负载对照。记录 `PRAGMA page_count`、`freelist_count`、`max_page_count`；在同一写连接限制页数，读回实际限制。用合法的大记录或预填到下一次插入需要新页，不能假定每次写都增长。
+- [x] 分别尝试重试清错、单项结果、收尾标记。只在实际捕获 `SqliteException.SqliteErrorCode == 13`（`SQLITE_FULL`）时记为触发。未触发、注入异常、普通写入失败分别记录，不用填满物理盘。
+- [x] 对每个触发点核对 `head.last`、`entries`、`Task`、`Writes` 和 `Finished`，关闭再 `Open`，与最后一次提交逐项比较。清错失败不得开始处理；已出图但提交失败不得认领或覆盖；收尾失败只补结束标记。解除限额后重试、再重开，核对源摘要、已成功项、警告、索引及文件数量。任何错认、漏项或重复写都阻止接入。
+- [x] 按 [#105](https://github.com/moye12325/Vestige/issues/105) 补旧 JSON 读取、损坏提示、双写者进度不能回退的对照。正确性成立后，在同机串行跑 100 / 500 / 1,000 项，对照旧路径和原型：保留预留与完成两个检查点，列累计逻辑写量和每项平均写量，看增长是否接近线性；另列托管分配、首次等待、重开时间、单次写入尾部延迟和取消响应。见 [B12 结果](../../验收/批量调色任务开销.md#b12-解除限额与千项对照)，取消时延仅覆盖旧冻结。
+- [ ] 补写入时取消响应、实拍 RAW 准备、真实低盘和前台卡顿；未测不迁正式库、不删除旧任务、不改变 #100 的冲突保护。结果写回[批量开销](../../验收/批量调色任务开销.md)。
 
 ### 3. #67 / #71：把 RAW 开关和实际操作绑在一起
 

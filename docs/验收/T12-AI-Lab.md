@@ -141,3 +141,7 @@ Get-ChildItem -LiteralPath $out
 ### 5. 失败时停在哪一步
 
 退出码 0 成功，1 时看标准错误的 `error`，不回显异常正文。`review-required` 重新预演、复核而非跳过授权；`key-unavailable`/`config`/`endpoint` 核对变量名、模型 ID 和服务；`http-401/403` 查项目权限，`http-429` 查额度，`network`/`timeout`/`http-5xx` 先查用量与网络。`json`/`response`/`incomplete`/`count`/`selection`/`range` 表示结构、数量或取值不合格，勿直接执行远端文本。`stale` 重新 inspect 并重新拟定计划；`exists` 换新目录；`sibling-required` 输出须与副本目录同父级。`input-or-io`、`format`、`dimensions`、`size` 或 `batch-size` 检查副本与空间。Ctrl+C 取消是协作式，解码和编码中的取消可能延迟；失败或取消可能在父目录留下 `.vestige-lab-*` 未发布暂存，按敏感文件对待，确认归属后人工处理。不要把暂存当作成片；计划仍有效则从第 4 步另选新目录重做。没有跨崩溃断点续算保证。
+
+## S5a · 2026-12-31 交接基线
+
+独立工作区与远端同名分支均为 d5cd483，开工时无改动。只读核对：DevelopRecipe.Decode 接受无构图/图层的 Schema 1；DevelopWindow.OnLoadRecipe → ApplyRecipe → session.Set 是整套替换，不是增量叠加。CLI 现有预览按内容去重，交接时还须拒绝所选内容对应多份副本。计划阶段只查源码、分支和文档，不算产品读回、渲染、交互或实拍通过。恢复：`dotnet build tools/VestigeAiLab/VestigeAiLab.csproj -c Release`，随后在隔离桌面执行新增测试。

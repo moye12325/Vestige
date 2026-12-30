@@ -182,7 +182,7 @@ internal static class Inputs
         return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
     }
 
-    public static IEnumerable<string> CurrentIds(string folder, CancellationToken ct)
+    public static IEnumerable<string> CurrentIds(string folder, CancellationToken ct, string? uniqueId = null)
     {
         HashSet<string> seen = [];
         foreach (var path in Paths(folder))
@@ -190,6 +190,7 @@ internal static class Inputs
             using var stream = Open(path, ct);
             string id = Convert.ToHexString(SHA256.HashData(stream));
             if (seen.Add(id)) yield return id;
+            else if (id == uniqueId) throw new LabError("ambiguous");
         }
     }
 

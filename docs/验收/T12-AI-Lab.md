@@ -145,3 +145,21 @@ Get-ChildItem -LiteralPath $out
 ## S5a · 2026-12-31 交接基线
 
 独立工作区与远端同名分支均为 d5cd483，开工时无改动。只读核对：DevelopRecipe.Decode 接受无构图/图层的 Schema 1；DevelopWindow.OnLoadRecipe → ApplyRecipe → session.Set 是整套替换，不是增量叠加。CLI 现有预览按内容去重，交接时还须拒绝所选内容对应多份副本。计划阶段只查源码、分支和文档，不算产品读回、渲染、交互或实拍通过。恢复：`dotnet build tools/VestigeAiLab/VestigeAiLab.csproj -c Release`，随后在隔离桌面执行新增测试。
+
+## S5b · 2026-12-31 离线验证
+
+测试先行：实现前 Lab 首跑 15 通过、3 因 `command` 失败；拒绝用例随后加了有效预演前置，避免错把未知命令当拒绝成功。外置产品夹具初跑也因 `command` 失败。实现并复验后：
+
+- Lab 18 通过、0 失败、0 跳过。新增 4 项覆盖多选中明确指定第二张、边界数值、无路径泄露、只写标准字段、无写入预演、取消、重放防覆盖、错选/漏选、错授权、变更目标或其他 pick、模型夹带路径、重复字段、过期快照、同内容歧义与原有 preview 去重。
+- 外置 [MSBuild 夹具](../../tools/VestigeAiLab/Tests/Proof/RecipeProof.targets) 1/0/0。用 96×80 合成 JPEG 与手工 Plan 真实启动 CLI，inspect → recipe 预演 → 单独确认新建；`DevelopRecipe.Decode` 与 `Read` 均等于人工 `DevelopSettings(Exposure: 35, Highlights: -47, Saturation: -13)`，即 +0.35 EV、保护 47、饱和度 −13。`DevelopRenderer.Render` 两路 7,680 像素 / 23,040 BGR 字节全等，且不同于中性结果。源 JPEG 摘要未变。`DevelopSession.Set` 替换原对比度和色调，`Undo` 恢复先前整套值。不是 GDI+ 像素对比或 UI 点击测试。
+- 未带夹具的 Release 全量 1280 通过、0 失败、1 跳过（68 秒）；`ReparseFileAndAncestorAreRejectedWithoutNativeCalls` 创建符号链接条件不足。各次在独立非输入桌面上持 `Local\VestigeReleaseTests` 串行、隔离 TEMP/TMP 和测试库，另核对全量 testhost 窗口位于该桌面。未测真实服务、用户图、可见窗口、断电或并发恶意换目录。
+
+维护者复测：**仅在已经核实非输入桌面、已持上述互斥、隔离临时目录并禁用实拍样本的测试环境内**逐条执行；先构建 Release Lab，夹具只由该次命令显式引入，不修改正式工程、不通过反射访问。每条退出码非零先停止排查；夹具还须明确看到 1 项通过。
+
+```powershell
+dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release
+$fixture = (Resolve-Path tools/VestigeAiLab/Tests/Proof/RecipeProof.targets).Path
+$artifacts = Join-Path (Resolve-Path tools/VestigeAiLab/obj).Path 'engine-proof'
+dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release --artifacts-path $artifacts "-p:CustomAfterMicrosoftCommonTargets=$fixture" --filter FullyQualifiedName~LabRecipeProof --logger 'console;verbosity=detailed'
+dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
+```

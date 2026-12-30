@@ -42,6 +42,12 @@ internal sealed class Batch(Photo[] photos)
         return plan;
     }
 
+    public void CheckCurrent(string source, CancellationToken ct, string? uniqueId = null)
+    {
+        if (!Inputs.CurrentIds(source, ct, uniqueId).SequenceEqual(photos.Select(p => p.Id)))
+            throw new LabError("stale");
+    }
+
     public string Write(Plan plan, string path, string? source, Region? area, CancellationToken ct)
     {
         Validate(plan);
@@ -83,8 +89,7 @@ internal sealed class Batch(Photo[] photos)
             peakWorkingSet = Process.GetCurrentProcess().PeakWorkingSet64 });
         File.WriteAllText(Path.Combine(staging, "report.json"), report);
         ct.ThrowIfCancellationRequested();
-        if (source != null && !Inputs.CurrentIds(source, ct).SequenceEqual(photos.Select(p => p.Id)))
-            throw new LabError("stale");
+        if (source != null) CheckCurrent(source, ct);
         ct.ThrowIfCancellationRequested();
         Directory.Move(staging, target); // no replace, even if another process won the race
         return report;
@@ -114,13 +119,13 @@ internal static class Cli
         Func<string,string?> key, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview")) throw new LabError("command");
+        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe")) throw new LabError("command");
         string command = args[0];
         var options = new Dictionary<string,string>();
         for (int i = 1; i < args.Length; i++)
         {
             string name = args[i];
-            bool flag = name is "--demo" or "--json" or "--send-features" or "--confirm-write";
+            bool flag = name is "--demo" or "--json" or "--send-features" or "--confirm-write" or "--confirm-recipe";
             if (!flag && (++i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal))) throw new LabError("arguments");
             if (!options.TryAdd(name, flag ? "yes" : args[i])) throw new LabError("arguments");
         }
@@ -172,6 +177,15 @@ internal static class Cli
         var checkedPlan = batch.Validate(Wire.Read<Plan>(await ReadInput(stdin, ct)));
         if (command == "validate") { Done(); return Wire.Json(new { status = "valid", plan = checkedPlan }); }
         string? path = Take("out");
+        if (command == "recipe")
+        {
+            var id = Take("id") ?? throw new LabError("selection");
+            bool confirm = Take("confirm-recipe") != null;
+            var review = confirm ? Take("review") : null;
+            Done();
+            return RecipeHandoff.Run(batch, checkedPlan, source ?? throw new LabError("source"), id,
+                path ?? throw new LabError("output-required"), confirm, review, ct);
+        }
         var area = ParseArea(Take("region"));
         if (area != null && checkedPlan.Picks.Length != 1) throw new LabError("single-only");
         bool commit = Take("confirm-write") != null;

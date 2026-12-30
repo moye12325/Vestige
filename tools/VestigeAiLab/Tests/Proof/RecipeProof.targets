@@ -1,0 +1,11 @@
+<Project>
+  <!-- Opt in only in an isolated artifacts tree. The normal product/test builds do not import this file. -->
+  <PropertyGroup>
+    <LabCli>$(MSBuildThisFileDirectory)..\..\bin\Release\net10.0-windows\VestigeAiLab</LabCli>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Vestige.Tests'">
+    <Compile Include="$(MSBuildThisFileDirectory)RecipeProof.cs" Link="Proof/RecipeProof.cs" />
+    <Content Include="$(LabCli).dll;$(LabCli).runtimeconfig.json;$(LabCli).deps.json"
+             Link="Lab/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

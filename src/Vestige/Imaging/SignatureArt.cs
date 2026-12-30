@@ -46,9 +46,17 @@ internal static partial class SignatureArt
         return (layout, width, height);
     }
 
-    public static BitmapSource Create(string name, SignatureKind kind, int variant = 0, int weight = 100, int edge = 2048)
+    public static BitmapSource Create(string name, SignatureKind kind, int variant = 0, int weight = 100, int edge = 2048) =>
+        Create(name, kind, variant, weight, edge, out _);
+
+    internal static BitmapSource Create(string name, SignatureKind kind, int variant, int weight, int edge, out DrawingGroup drawing)
     {
-        var (drawing, width, height) = Compose(name, kind, variant, weight, edge);
+        (drawing, int width, int height) = Compose(name, kind, variant, weight, edge);
+        return Render(drawing, width, height);
+    }
+
+    internal static BitmapSource Render(DrawingGroup drawing, int width, int height)
+    {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen()) dc.DrawDrawing(drawing);
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);

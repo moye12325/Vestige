@@ -4,7 +4,7 @@
 
 ## 当前进度与下一步
 
-**2026-12-29 更新 · [Preview.11 预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11)整合完毕（非 RC）。** 已将此前因网络波动停留在各工作区的阶段进展统一合入 `main`（含 `vestige-t12-storage` B9 恢复捕获与 6 点异常退出验证、`molly` 官网 60 秒演示与作品区，以及补齐的双语投稿表单与授权说明），并保持各并行工作区可无损续作。
+**2026-12-31 更新 · [Preview.11 预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11)整合完毕（非 RC）。** 已将此前因网络波动停留在各工作区的阶段进展统一合入 `main`（含 `vestige-t12-storage` B9 恢复捕获与 6 点异常退出验证、`molly` 官网 60 秒演示与作品区，以及补齐的双语投稿表单与授权说明），并保持各并行工作区可无损续作。
 
 ### 各并行线状态与网络恢复后续作入口
 
@@ -19,7 +19,7 @@
 - **官网 · T5 / #21**：[双语官网](https://moye12325.github.io/Vestige/)及[分享图](docs/验收/产品官网.md)已启用。[国际化与摄影社区](docs/superpowers/plans/2026-12-29-international.md)：README 与英文入门 #103、[双语桌面](docs/验收/桌面国际化.md) #109、T7 [真实 RAW 14 份](docs/验收/真实RAW验收矩阵.md)与机型查询 #111、60 秒实操视频、作品演示区、[投稿表单](.github/ISSUE_TEMPLATE/showcase.yml)及[授权说明](docs/showcase.md)已全部合入 `main`。下一步核实线上 Pages 展示并按规范处理社区投稿。
 - **下一步 · T9 / #32 自动调色**：三项 P0 离线诊断已随 [PR #82](https://github.com/moye12325/Vestige/pull/82) 合入，白点与亮部反差损失未修复。D5、A4、[A5](docs/验收/真实RAW验收矩阵.md#a5-独立合成复核)均已停止。A5 保住彩灯却压暗两组中灰。[A8](docs/superpowers/plans/2026-12-27-auto-tone.md) 灯带通过，但饱和度和中高调层次两处失败，停止，保留反例；[A6](docs/自动调色评测.md#a6-灰阶预算和彩灯余量)排除了统一 17 级和同倍率压灯保灰。51 个 JPEG 候选组保留，独立 RAW 配对缺失。暂停人工评审及相关功能，不改默认和保存结果。
 - **恢复可靠性 · T12**：[批量调色恢复](docs/验收/长任务进度与续做.md#第六轮调色恢复)已随 Preview.10/11 发布。新任务逐张记录，旧任务须显式重建；已占用目标不自动认领。[千项实写](docs/验收/批量调色任务开销.md#b8-逐项存储对照)累计约 2.34 GB（不是成片大小）。逐项存储原型缩小累计写量，但重开和个别写入仍慢；[#105](https://github.com/moye12325/Vestige/issues/105) [整批捕获](docs/验收/批量调色任务开销.md#b9-恢复时的整批重建与进度捕获)千项累计托管分配约 215 MB，`tools/BatchCrashProof` 6 处子进程异常退出与二次恢复已通过；继续查优化分配、低盘与真实 RAW 准备；[装裱误认 #100](https://github.com/moye12325/Vestige/issues/100) 已通过取消重开和窗口回归，暂不接直连保存。
-- **可独立推进**：T7 继续 Sony RAW 全尺寸、方向和预览核对；T12 [按用途保存](docs/superpowers/plans/2026-12-27-editing-experience.md)已用横竖两张核对直连和两步的最终文件；[模拟卡到分享](docs/验收/快速出片工作流.md)横竖实拍后端各约 13 秒，改做同画布质量对照；待核实约 110 MB 成片的格式、位深、尺寸与中间文件占用。导入测试已等待首次绑定；开发机另查[签名像素间歇差异](docs/验收/长任务进度与续做.md)和 #14 [千张实拍初筛](docs/验收/千张连续初筛.md)；具备干净 Windows 和实体卡副本再做 T10。
+- **可独立推进**：T7 继续 Sony RAW 全尺寸、方向和预览核对；T12 [按用途保存](docs/superpowers/plans/2026-12-27-editing-experience.md)已用横竖两张核对直连和两步的最终文件；[模拟卡到分享](docs/验收/快速出片工作流.md)横竖实拍后端各约 13 秒，改做同画布质量对照；待核实约 110 MB 成片的格式、位深、尺寸与中间文件占用。导入测试已等待首次绑定；[签名像素间歇差异](docs/验收/长任务进度与续做.md#签名方印复核)串行及并发未复现，已补原绘图对照，待真实失败日志；隔离桌面另有交互失败待独立复核；另查 #14 [千张实拍初筛](docs/验收/千张连续初筛.md)；具备干净 Windows 和实体卡副本再做 T10。
 - **后续产品候选**：[自然人像](docs/superpowers/plans/2026-12-27-portrait-retouch.md)先验证单人局部效果与撤销，不在本轮接模型；[控件和铭牌](docs/设计草图/审片控件与相机铭牌提案.jpg)[品牌重复 #107](https://github.com/moye12325/Vestige/issues/107) 已用横竖图对照，待确认仅处理自动机身行的边界。其他 T12 候选仍需单独确认。见[修复与发布](docs/验收/拍摄后操作走查.md#preview9-修复与发布)。
 - **[快速出片路线与并行分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#快速出片执行顺序)**：P0 高光保护取舍 → P1 显影、明暗与色彩 → 按用途保存 → 单人自然修图 → P2 一键组合与界面打磨。首轮 [PR #84](https://github.com/moye12325/Vestige/pull/84) 已合入 `d962184`。第二轮 [PR #85](https://github.com/moye12325/Vestige/pull/85) 已合入 `f22395b`。第三轮 [临时库验证 #86](https://github.com/moye12325/Vestige/pull/86) 与 [调色诊断 #87](https://github.com/moye12325/Vestige/pull/87) 已合入。主控[冲突保护 #88](https://github.com/moye12325/Vestige/pull/88) 已合入 `684a0d0`，未发布。第四轮：[成片归属 #89](https://github.com/moye12325/Vestige/pull/89) 与 [曝光保护 #90](https://github.com/moye12325/Vestige/pull/90) 已合入，[主控 #91](https://github.com/moye12325/Vestige/pull/91) 已合入 `555c316`，未启用实验。第五轮：[逐项快照 #92](https://github.com/moye12325/Vestige/pull/92) 与 [最终增益 #93](https://github.com/moye12325/Vestige/pull/93) 已合入，均未启用。[主控 #94](https://github.com/moye12325/Vestige/pull/94) 已合入 `0b4dd27`。第六轮：[逐张计划 #96](https://github.com/moye12325/Vestige/pull/96) 与[灰阶预算 #97](https://github.com/moye12325/Vestige/pull/97) 已合入。[主控 #98](https://github.com/moye12325/Vestige/pull/98) 已合入 `7e6c4d4`。第七轮：[主控 #101](https://github.com/moye12325/Vestige/pull/101) 已合入 `7ac8f78`，按[夜间分工](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#第七轮与后续夜间验证)推进，未发布。
 - **接手规则：** 先读 [AGENTS.md](AGENTS.md)。本页记录当前状态和下一步；[实施路线图](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md)记录方案和分步验收，T 编号对应其中的 Task。每完成一个可验证步骤立即回写，不等整项结束。
@@ -58,7 +58,11 @@
 ### P0 · 已核实的发布基线
 
 - [x] #19 主控：[导入提示时序与签名差异诊断](docs/验收/长任务进度与续做.md)。导入测试先等首次绑定，增加源大小及可见断言；签名保留精确比较，增加失败定位。
-- [ ] #19 两个签名样本本机未复现，待 CI 带尺寸和差异数量的失败记录。
+- [x] #19 [短名方印差异记录](docs/验收/长任务进度与续做.md#签名方印复核)：CI 短名两次均为 128×128，50 点不同；本机基线字形专项 25 通过，未复现。
+- [x] #19 [串行与并发探针](docs/验收/长任务进度与续做.md#签名方印复核)：两样本共 8,400 次轻笔，绘图 XAML 与 Alpha 均未检出差异。
+- [x] #19 [原绘图重绘诊断](docs/验收/长任务进度与续做.md#签名方印复核)：故障注入区分像素替换与绘图替换，均按原断言失败；正常字形、方印、签名与矢量专项 72 通过，隔离桌面签名专项 149 通过。
+- [x] #19 诊断改动前后 120 组签名位图对照一致；[隔离桌面全量](docs/验收/长任务进度与续做.md#签名方印复核)有非签名用例失败，不计通过。
+- [ ] #19 签名重复渲染：待真实失败时对照 `drawing XAML`、`replays` 及差异范围。仅在复现并定位后修正，保留逐像素断言。
 
 - [x] T1–T5 · 空卡与导入摘要、恢复共用成片库、UX 核对、MIT 许可和发布文档已合入 [PR #50](https://github.com/moye12325/Vestige/pull/50)。#20、#48 已关闭；#18、#19 仅完成部分行为。
 - [x] T6 · 2026-12-23 21:57（北京时间）[Preview.8 预发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.8)对应 `96bed86`，[标签构建与发布](https://github.com/moye12325/Vestige/actions/runs/51348734234)成功。ZIP 和校验文件已上传，详情见 [T6 发布记录](docs/superpowers/plans/2026-12-22-preview8-to-v02-roadmap.md#task-6执行-preview8-发布门槛)。
@@ -467,6 +471,10 @@
 | 2026-12-29 | T6 · [Preview.10（非 RC）已发布](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.10)（`f8a80e1`），[标签 CI](https://github.com/moye12325/Vestige/actions/runs/52481509729) 与[官网部署](https://github.com/moye12325/Vestige/actions/runs/52481509871)均成功；ZIP (`69,166,552` B) 与 `.sha256` 已上传。本机 Release 1247 通过、0 失败、1 符号链接跳过。 | 整合 `vestige-t12-storage`（B9）与 `molly`（60 秒演示与作品区）半成品到主线，补齐投稿表单与授权说明后发布 Preview.11。 |
 | 2026-12-29 | T6 · Preview.11（非 RC）全工作区整合：在 `codex/t12-capture-r9` (`57a1675`) 与 `codex/vestige-photo-stories` (`5a06180`) 保存阶段提交并合入 `main`（`1d301cf`、`73c1062`），补齐双语[投稿表单](.github/ISSUE_TEMPLATE/showcase.yml)、[授权与撤下说明](docs/showcase.md)及[素材说明](docs/设计草图/素材说明.md)；`tools/BatchCrashProof` 6/6、`check-release-docs.py`、相对链接、`git diff --check`、`node site/build.mjs`（35 文件）及 `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release`（1248 通过、0 失败、1 符号链接跳过）全部通过。 | 推送 `main` 与 `v0.1.0-preview.11` 标签、核验 Windows Release 与 Product site CI，并同步 4 个并行工作区以便网络恢复后继续开发。 |
 | 2026-12-29 | T5 / #21 文档审计与增量更新：对照 `v0.1.0-preview.11`（`4e69f83`）源码完成[使用手册](docs/使用手册.md)、[英文离线手册](docs/guide.en.md)、[英文快速入门](docs/quick-start.en.md)与[素材说明](docs/设计草图/素材说明.md)增量更新（补齐签名工坊、品牌标识、12 版式/9 画幅/14 槽位、调色质感/预设/曲线/快捷键、审片全屏与交互边界，移除过时“开发版，尚未发布”及矛盾恢复句，中英 11 章对等）。`check-release-docs.py`、相对链接、`git diff --check` 及 `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release`（1248 通过、0 失败、1 符号链接跳过）全部通过。 | 审阅改动后提交并按 `quick-start.en.md` 中 `TODO` 标注补齐英文界面与签名/品牌标识截图。 |
+| 2026-12-30 | #19 [签名方印复核](docs/验收/长任务进度与续做.md#签名方印复核) · `adaf51f` 字形专项 Release 25 通过、0 失败、0 跳过；CI `52485540531` 的差异数来自交接日志。 | 对照两组样本在串行和并发时的轮廓与光栅，未修复。 |
+| 2026-12-31 | #19 [两组方印对照](docs/验收/长任务进度与续做.md#签名方印复核) · `60/160/60/60` 共 2,800 轮，串行及三线程均未复现。 | 仅在失败时比较原绘图和重绘结果，不重试放行。 |
+| 2026-12-31 | #19 [原绘图重绘诊断](docs/验收/长任务进度与续做.md#签名方印复核) · 两种故障注入均被精确断言拒绝；移除临时注入后 Release 专项 72 通过、0 失败、0 跳过。 | 隔离桌面签名专项 149 通过、0 失败、0 跳过；未定位原始根因。 |
+| 2026-12-31 | #19 [输出对照与全量](docs/验收/长任务进度与续做.md#签名方印复核) · 120 组输出一致；隔离桌面 Release 1,229 通过、19 失败、1 跳过，无签名失败。 | 同组复跑 `adaf51f` 与本分支均 5 通过、14 失败，失败项及首条错误一致；待可交互环境复核。 |
 
 ## 已交付能力与历史验收
 

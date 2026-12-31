@@ -41,7 +41,7 @@ internal sealed record ShootHistory(ReviewChange[] Changes, int Cursor, string T
             if (i==cursor) result = current with { History = new(events,cursor,template,strength) };
             if (i==events.Length) break;
             var e = events[i] ?? throw new LabError("history");
-            if (e.Action is "swap" or "promote")
+            if (e.Action is "swap" or "promote" or "rescue")
             {
                 current = ChangeSelection(current,e);
                 continue;
@@ -74,7 +74,9 @@ internal sealed record ShootHistory(ReviewChange[] Changes, int Cursor, string T
         }
         else
         {
-            if (incoming.Status is not ("review" or "reserve") || group.Length!=0 || ids.Count>=draft.Limit)
+            bool allowed = change.Action=="rescue" ? incoming is {Status:"skip",Reason:"technical-risk"} :
+                incoming.Status is "review" or "reserve";
+            if (!allowed || group.Length!=0 || ids.Count>=draft.Limit)
                 throw new LabError("selection");
             ids.Add(incoming.Id);
         }

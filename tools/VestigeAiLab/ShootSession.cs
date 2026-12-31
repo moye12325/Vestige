@@ -44,7 +44,8 @@ internal sealed record ShootSession(string Out, string Share, string? Draft)
         string Summary(string status) => Wire.Json(new { status, draft.Source, catalog.DecodeAttempts,catalog.RenderLoads,
             revision=Inventory.Bind(Wire.Json(draft)),picks=draft.Selected.Select(id=>Array.FindIndex(draft.Items,r=>r.Id==id)+1),
             counts=draft.Items.GroupBy(r=>r.Status).ToDictionary(g=>g.Key,g=>g.Count()),
-            next="preview | swap N | promote N | lighter | white | dark | none | original | reset | undo | redo | export | quit" });
+            reasons=draft.Items.GroupBy(r=>r.Reason).ToDictionary(g=>g.Key,g=>g.Count()),
+            next="preview | all | swap N | promote N | rescue N | lighter | white | dark | none | original | reset | undo | redo | export | quit" });
         emit(Summary("ready"));
         int published = 0;
         string? gallery = null, pending = null, review = null;
@@ -56,12 +57,13 @@ internal sealed record ShootSession(string Out, string Share, string? Draft)
             if (line.Length==0) throw new LabError("action");
             ct.ThrowIfCancellationRequested();
             catalog.Inventory?.Recheck(ct);
-            if (line is "preview" or "export")
+            if (line is "preview" or "all" or "export")
             {
-                bool preview = line=="preview";
+                bool preview = line!="export";
+                if (!preview && draft.Selected.Length==0) throw new LabError("empty-selection");
                 var target = preview ? (published==0 ? first : $"{first}-{published+1:00}") : share;
                 if (preview && target.Equals(share,StringComparison.OrdinalIgnoreCase)) throw new LabError("exists");
-                var dry = preview ? ShootPreview.Publish(new(target,false,null),catalog,draft,ct,true) :
+                var dry = preview ? ShootPreview.Publish(new(target,false,null),catalog,draft,ct,true,line=="all") :
                     new ShootDelivery(new(share,false,null),gallery ?? throw new LabError("preview-required"),false).Publish(catalog,draft,ct,null);
                 using var check = JsonDocument.Parse(dry);
                 review = check.RootElement.GetProperty("review").GetString();
@@ -70,12 +72,12 @@ internal sealed record ShootSession(string Out, string Share, string? Draft)
                     confirm=preview ? "write" : "deliver", detail=check.RootElement}));
                 continue;
             }
-            if (line=="write" && pending=="preview")
+            if (line=="write" && pending is "preview" or "all")
             {
                 gallery = published==0 ? first : $"{first}-{published+1:00}";
-                var proof = Wire.Read<ShootProof>(ShootPreview.Publish(new(gallery,true,review),catalog,draft,ct,true));
+                var proof = Wire.Read<ShootProof>(ShootPreview.Publish(new(gallery,true,review),catalog,draft,ct,true,pending=="all"));
                 published++;
-                emit(Wire.Json(new {status="preview",directory=Path.GetFileName(gallery),open="collection.png",
+                emit(Wire.Json(new {status=proof.Status,directory=Path.GetFileName(gallery),open="collection.png",
                     inspect=proof.Results.Where(x=>x.Risk || x.Pick.Confidence<75).Select(x=>x.Number)}));
             }
             else if (line=="deliver" && pending=="export" && gallery!=null)
@@ -110,11 +112,11 @@ internal sealed class ReviewBoard : IDisposable
     private readonly Bitmap canvas;
     private readonly Graphics graphics;
     private readonly Font caption = new("Microsoft YaHei UI",15,FontStyle.Bold,GraphicsUnit.Pixel);
-    public ReviewBoard(ShootDraft draft)
+    public ReviewBoard(ShootDraft draft,bool all)
     {
         this.draft=draft;
         var selectedGroups = draft.Items.Where(x=>x.Status=="pick").Select(x=>x.Group).ToHashSet();
-        candidates=draft.Items.Where(x=>x.Status is "reserve" or "review")
+        candidates=all ? draft.Items.Where(x=>x.Status!="pick").ToArray() : draft.Items.Where(x=>x.Status is "reserve" or "review")
             .OrderBy(x=>x.Status=="reserve" && selectedGroups.Contains(x.Group) ? 0 : x.Status=="review" ? 1 : 2)
             .Take(30).ToArray();
         canvas=new Bitmap(1200,((draft.Selected.Length+candidates.Length+4)/5)*210);
@@ -122,13 +124,17 @@ internal sealed class ReviewBoard : IDisposable
         graphics.Clear(Color.FromArgb(24,24,24));
         graphics.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
     }
-    private void Draw(Bitmap image,int position,ShootItem item,string label)
+    private void Draw(Bitmap? image,int position,ShootItem item,string label)
     {
         int x=position%5*240,y=position/5*210;
-        double scale=Math.Min(224d/image.Width,168d/image.Height);
-        int w=(int)(image.Width*scale),h=(int)(image.Height*scale);
-        graphics.DrawImage(image,x+(240-w)/2,y+(176-h)/2,w,h);
-        var ink = item.Status switch { "pick" => Brushes.White, "review" => Brushes.Gold, _ => Brushes.LightSkyBlue };
+        if (image!=null)
+        {
+            double scale=Math.Min(224d/image.Width,168d/image.Height);
+            int w=(int)(image.Width*scale),h=(int)(image.Height*scale);
+            graphics.DrawImage(image,x+(240-w)/2,y+(176-h)/2,w,h);
+        }
+        var ink = item.Status switch { "pick" => Brushes.White, "review" => Brushes.Gold,
+            "reserve" => Brushes.LightSkyBlue, _ => Brushes.Silver };
         graphics.DrawString($"{label}   #{Array.IndexOf(draft.Items,item)+1}   G{item.Group}",caption,ink,x+15,y+178);
     }
     public void AddSelected(Bitmap frame,int n) => Draw(frame,n-1,draft.Items.Single(x=>x.Id==draft.Selected[n-1]),$"PICK {n:00}");
@@ -137,8 +143,11 @@ internal sealed class ReviewBoard : IDisposable
         for(int i=0;i<candidates.Length;i++)
         {
             var item=candidates[i];
-            using var image=catalog.Load(item.Id,ct).Bitmap();
-            Draw(image,draft.Selected.Length+i,item,item.Status.ToUpperInvariant());
+            ct.ThrowIfCancellationRequested();
+            bool hidden=item.Reason=="rejected" || item.Status=="unprocessed";
+            using var image=hidden ? null : catalog.Load(item.Id,ct).Bitmap();
+            var label=hidden ? item.Reason : item.Status=="skip" ? "risk" : item.Status;
+            Draw(image,draft.Selected.Length+i,item,label.ToUpperInvariant());
         }
         graphics.Flush();
         ShootPreview.WriteNew(Path.Combine(stage,"collection.png"),ShootPreview.Encode(canvas,ImageFormat.Png));

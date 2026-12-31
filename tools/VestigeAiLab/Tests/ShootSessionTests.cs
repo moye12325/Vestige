@@ -88,4 +88,69 @@ public class ShootSessionTests
         Assert.HasCount(9,result.Selected);
         Assert.IsFalse(Path.Exists(share));
     }
+
+    [TestMethod]
+    public async Task EmptySelectionShowsReasonsWithoutRenderingRejectedOrUnavailableFiles()
+    {
+        var folder = root.CreateSubdirectory("input");
+        foreach (string name in new[]{"black","white"})
+        {
+            using var bitmap = new System.Drawing.Bitmap(96,96);
+            using (var g=System.Drawing.Graphics.FromImage(bitmap))
+                g.Clear(name=="black" ? System.Drawing.Color.Black : System.Drawing.Color.White);
+            bitmap.Save(Path.Combine(folder.FullName,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
+        }
+        File.WriteAllText(Path.Combine(folder.FullName,"missing.nef"),"placeholder");
+        var catalog = ShootCatalog.Scan(folder.FullName,20,false,default);
+        var rejected = catalog.Rows.First(x=>x.Stats!=null);
+        var opted = new[]{"--input",folder.FullName,"--snapshot",catalog.Snapshot,"--reject",rejected.Id};
+        var dry=JsonNode.Parse(await Run(opted,"preview\nquit"))!;
+        Assert.AreEqual(1,events.Last()["detail"]!["thumbnails"]!.GetValue<int>());
+        Assert.IsTrue(events.Last()["detail"]!["reviewOnly"]!.GetValue<bool>());
+        Assert.AreEqual(1,dry["reasons"]!["technical-risk"]!.GetValue<int>());
+        Assert.AreEqual(1,dry["reasons"]!["rejected"]!.GetValue<int>());
+        Assert.AreEqual(1,dry["counts"]!["unprocessed"]!.GetValue<int>());
+        Assert.IsFalse(Path.Exists(proofs));
+        var error=await Assert.ThrowsAsync<LabError>(()=>Run(opted,"preview\nwrite\nexport\ndeliver"));
+        Assert.AreEqual("empty-selection",error.Message);
+        Assert.IsFalse(Path.Exists(share));
+        Assert.AreEqual("review-only",events[^1]["status"]!.ToString());
+        using var board = new System.Drawing.Bitmap(Path.Combine(proofs,"collection.png"));
+        var draft = Wire.Read<ShootDraft>(File.ReadAllText(Path.Combine(proofs,"draft.json")));
+        Assert.HasCount(3,draft.Items);
+        for(int i=0;i<draft.Items.Length;i++)
+        {
+            var item = draft.Items[i];
+            if(item.Reason=="technical-risk")
+            {
+                Assert.AreNotEqual(board.GetPixel(0,0),board.GetPixel(120+240*i,80));
+                continue;
+            }
+            Assert.AreEqual(board.GetPixel(0,0),board.GetPixel(120+240*i,80));
+            await Assert.ThrowsAsync<LabError>(()=>Run(opted,$"rescue {i+1}"));
+        }
+        Assert.IsEmpty(Directory.GetFiles(proofs,"*-frame.png"));
+    }
+
+    [TestMethod]
+    public async Task ExplicitRescueIsReversibleAndFullBoardCoversLastCandidate()
+    {
+        var catalog=ShootCatalog.Scan(null,20,false,default);
+        var basis = new ShootDecision([],[],[],Enumerable.Range(1,100).ToArray()).Bind(catalog,new(10,[],[],[]));
+        var path=Path.Combine(root.FullName,"zero.json");
+        File.WriteAllText(path,Wire.Json(basis));
+        var closed=JsonNode.Parse(await Run(["--demo","--draft",path],
+            "preview\nwrite\nrescue 100\nundo\nredo\nall\nwrite\nquit"))!;
+        Assert.AreEqual(200,closed["renderLoads"]!.GetValue<int>());
+        Assert.AreEqual(100,closed["picks"]![0]!.GetValue<int>());
+        CollectionAssert.AreEqual(new[]{1,0,1},events.Where(x=>x["status"]!.ToString()=="revised")
+            .Select(x=>x["picks"]!.AsArray().Count).ToArray());
+        using var board=new System.Drawing.Bitmap(Path.Combine(proofs,"collection.png"));
+        Assert.AreEqual(4200,board.Height);
+        Assert.AreNotEqual(board.GetPixel(0,0),board.GetPixel(1080,4070));
+        var report=Wire.Read<ShootProof>(File.ReadAllText(Path.Combine(proofs+"-02","report.json")));
+        Assert.AreEqual("rules",report.Results.Single().Origin);
+        Assert.AreEqual(catalog.Rows[^1].Id,report.Results.Single().Pick.Id);
+        Assert.IsFalse(Path.Exists(share));
+    }
 }

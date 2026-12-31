@@ -109,22 +109,33 @@ internal static class ShootPreview
         return new("preview",Version,Inventory.Bind(Wire.Json(draft)),results.ToArray());
     }
 
-    public static string Publish(SheetOutput output, ShootCatalog catalog, ShootDraft draft, CancellationToken ct, bool session = false)
+    public static string Publish(SheetOutput output, ShootCatalog catalog, ShootDraft draft, CancellationToken ct, bool session = false, bool all = false)
     {
-        if (draft.Selected.Length==0) throw new LabError("empty-selection");
+        bool empty = draft.Selected.Length==0;
+        if (empty && !session) throw new LabError("empty-selection");
+        all = session && (all || empty);
         var target = Destination(catalog,output.PathName);
         if (Path.Exists(target)) throw new LabError("exists");
-        string review = Inventory.Bind(Wire.Json(new {command="shoot-preview",session,Version,catalog.Inventory?.Folder,target,draft}));
-        if (!output.Confirm) return Wire.Json(new {status="dry-run",count=draft.Selected.Length,review});
+        string review = Inventory.Bind(Wire.Json(new {command="shoot-preview",session,Version,catalog.Inventory?.Folder,target,draft})
+            + (all ? ":all" : ""));
+        if (!output.Confirm)
+        {
+            if (!session) return Wire.Json(new {status="dry-run",count=draft.Selected.Length,review});
+            int otherImages = draft.Items.Count(x=>all ? x.Status is not ("unprocessed" or "pick") && x.Reason!="rejected" :
+                x.Status is "review" or "reserve");
+            int thumbnails = draft.Selected.Length + (all ? otherImages : Math.Min(30,otherImages));
+            return Wire.Json(new {status="dry-run",count=draft.Selected.Length,all,thumbnails,reviewOnly=empty,review});
+        }
         if (review!=output.Review) throw new LabError("review-required");
         var stage = Path.Combine(Path.GetDirectoryName(target)!,".lab-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
-        using var collection = session ? new ReviewBoard(draft) : null;
-        var proof = Render(catalog,draft,(n,bitmap,frame,pair)=>{
-            collection?.AddSelected(bitmap,n);
-            WriteNew(Path.Combine(stage,$"{n:00}-frame.png"),frame);
-            WriteNew(Path.Combine(stage,$"{n:00}-compare.png"),pair);
-        },ct);
+        using var collection = session ? new ReviewBoard(draft,all) : null;
+        var proof = empty ? new ShootProof("review-only",Version,Inventory.Bind(Wire.Json(draft)),[]) :
+            Render(catalog,draft,(n,bitmap,frame,pair)=>{
+                collection?.AddSelected(bitmap,n);
+                WriteNew(Path.Combine(stage,$"{n:00}-frame.png"),frame);
+                WriteNew(Path.Combine(stage,$"{n:00}-compare.png"),pair);
+            },ct);
         if (collection!=null)
         {
             collection.Publish(catalog,stage,ct);

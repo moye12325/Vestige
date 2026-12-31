@@ -324,3 +324,9 @@ $p | dotnet $dll preview --demo
 写图需另按前文 `preview --out ... --confirm-write`；若用 `-Copies`，两次均加同一绝对副本目录，后续把 `--demo` 换为 `--input` 和同一目录。选择器仅为实验 CLI，不是正式产品界面。底层 `profiles --config-dir`、`plan --provider codex --config-dir ... --profile ... --codex-exe ... --model gpt-6.1-sol --key-env LAB_SOL_KEY --demo`，发送必须额外 `--send-features --review` 加本次摘要。摘要覆盖所选路径与地址、程序散列、模型、变量名、提示与输入快照，不保存密钥。临时独立客户端目录、Responses、90 秒超时。失败不换服务或模型；403 先核实服务授权，勿分享头值和原始日志。
 
 验证：新增选择与授权用例先红（2 失败、18 通过）；实现后实验室 22/22，含变更拒绝、取消、超时和错误脱敏。两份合成配置交互选 2 正确预演，拒绝发送无计划；指定目录仅元数据列出 6 个候选，未确认内容兼容。另设 `LAB_TEST_CODEX_EXE` 为可信 CLI 绝对路径，`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release -p:NativeCodexTest=true --filter FullyQualifiedName~CodexLoopback` 1/1：真实客户端 POST `/v1/responses`、User-Agent 含 Codex、请求模型为 `gpt-6.1-sol`，回环模拟 SSE → 计划校验 → 对比与装裱 PNG；不证明远端推理。非输入桌面及互斥串行，`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 通过、0 失败、1 跳过（`ReparseFileAndAncestorAreRejectedWithoutNativeCalls`）。未改产品或正式测试。
+
+### S7c · Sol 实际请求（2026-12-31）
+
+在 S7b `df947a0` 后，非输入桌面、互斥串行运行原有离线合成烟测及一次本机默认配置的原生 `codex exec --model gpt-6.1-sol`。合成统计量提示通过发送前检查，无原片，不打开用户候选文件，不读取或打印本机密钥。不替换客户端标识，未切到其他模型。CLI 确认选择 Sol，日志中路径以 `/responses` 结尾；20,748 ms 后 HTTP 403、退出 1，未拿到决策。耗时含失败处理，不是推理延迟。未验证远端所见请求头、拒绝原因或实际后端模型。没有用模拟决策冒充该次调用的预览或配方。未重复 S7b 的全量回归。
+
+恢复入口：先用 S7b 的 `& $choose -ConfigDir $dir -Model gpt-6.1-sol` 选择用户确认的地址文件并核对目标，使用相应运行时变量，授权后才 `-SendFeatures`。仅需告知编号、地址行的脱敏格式、变量名，不要提供凭据文件、密钥或完整日志。仍返回 403 时向服务方核实是否支持该模型及客户端访问。原有本机配置的失败不能外推到目录下任一服务。

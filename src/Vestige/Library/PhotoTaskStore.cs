@@ -102,6 +102,20 @@ internal sealed class PhotoTaskStore(string directory)
     }
 }
 
+internal static class FrameTaskPayload
+{
+    internal const string OriginalRaw = "camera-white-balance-v1";
+
+    internal static string Create(FrameStyle style, string folder, bool jpeg) => JsonSerializer.Serialize(new
+    {
+        Jpeg = jpeg,
+        Style = style,
+        MarkPng = style.Mark == null ? null : Convert.ToBase64String(FrameMark.Encode(style.Mark)),
+        Folder = folder,
+        RawInput = OriginalRaw
+    });
+}
+
 internal static class PhotoTaskFingerprint
 {
     internal static async Task<string> ComputeAsync(string path, CancellationToken token)
@@ -175,7 +189,7 @@ internal static class PhotoTaskRecovery
         using var payload = plan == null ? JsonDocument.Parse(task.Payload) : null;
         var root = payload?.RootElement ?? default;
         TaskProgress? current = null;
-        Func<PhotoFile, int, CancellationToken, string?, Task<BatchOutput>> process;
+        Func<PhotoFile, int, CancellationToken, string?, string, Task<BatchOutput>> process;
         if (task.Operation is "批量调色同步" or "批量调色导出")
         {
             var batch = new DevelopBatch(archive ?? DevelopArchive.Local);
@@ -185,13 +199,13 @@ internal static class PhotoTaskRecovery
                 SyncGroup groups = (SyncGroup)root.GetProperty("Groups").GetInt32();
                 using var recipe = new MemoryStream(Convert.FromBase64String(root.GetProperty("Settings").GetString()!));
                 DevelopSettings settings = DevelopRecipe.Decode(recipe);
-                process = async (file, _, cancellation, _) =>
+                process = async (file, _, cancellation, _, _) =>
                 {
                     await batch.SyncAsync(file, settings, groups, cancellation);
                     return new BatchOutput();
                 };
             }
-            else process = async (file, _, cancellation, preferredOutputPath) =>
+            else process = async (file, _, cancellation, preferredOutputPath, _) =>
             {
                 var itemProgress = current;
                 string? warning = null;
@@ -222,12 +236,18 @@ internal static class PhotoTaskRecovery
             string directory = root.GetProperty("Folder").GetString() ?? task.OutputDirectory
                 ?? throw new InvalidDataException(Ui.Text("装裱任务缺少输出目录。"));
             var save = new ManagedPhotoSave(library);
-            process = async (file, number, cancellation, preferredOutputPath) =>
+            process = async (file, number, cancellation, preferredOutputPath, digest) =>
             {
                 string name = Path.GetFileName(preferredOutputPath ?? FrameExport.ManagedDestination(file, directory, jpeg, library));
                 var result = await save.SaveAsync(directory, file.FullPath, ProcessedKind.Frame, name,
-                    (target, saveToken) => FrameExport.SaveToAsync(file, style with { Number = number },
-                        target, saveToken), cancellation, preferredOutputPath);
+                    (target, saveToken) =>
+                    {
+                        // Never infer a RAW rendering intent from a legacy task or mutable edit history.
+                        if (RawFormats.Supports(Path.GetExtension(file.FullPath)) &&
+                            (!root.TryGetProperty("RawInput", out var mode) || !mode.ValueEquals(FrameTaskPayload.OriginalRaw)))
+                            throw new InvalidDataException(Ui.Text("未指定原片显影方式的任务：装裱仅支持 JPG / JPEG / PNG 成片。"));
+                        return FrameExport.SaveToAsync(file, style with { Number = number }, target, saveToken, digest);
+                    }, cancellation, preferredOutputPath);
                 return new BatchOutput(result.Path, result.Warning);
             };
         }
@@ -266,7 +286,7 @@ internal static class PhotoTaskRecovery
                 durableTask = durableTask with { UpdatedAt = DateTimeOffset.UtcNow, Items = items };
                 store.Save(durableTask);
             }
-            return await process(file, number, cancellation, target);
+            return await process(file, number, cancellation, target, digest);
         }
 
         PhotoBatch recovered = Rebuild(durableTask, ResumeItemAsync);

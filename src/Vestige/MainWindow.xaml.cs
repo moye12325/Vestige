@@ -90,7 +90,7 @@ public partial class MainWindow : Window
         }
         if (File.Exists(path))
         {
-            if (!ImageFormats.Supports(Path.GetExtension(path)))
+            if (!new ReviewMode(IncludeRaw: true).Supports(Path.GetExtension(path)))
             {
                 ShowEmpty(Ui.Format($"不支持打开此图片格式：{Path.GetExtension(path)}"));
                 return;
@@ -116,7 +116,7 @@ public partial class MainWindow : Window
         if (recycling || previewTile != null || (e.AllowedEffects & DragDropEffects.Copy) == 0 ||
             e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } paths) return null;
         string path = paths[0];
-        return Directory.Exists(path) || ImageFormats.Supports(Path.GetExtension(path)) && File.Exists(path) ? path : null;
+        return Directory.Exists(path) || new ReviewMode(IncludeRaw: true).Supports(Path.GetExtension(path)) && File.Exists(path) ? path : null;
     }
 
     private void OnPhotoDragOver(object sender, DragEventArgs e)
@@ -249,7 +249,8 @@ public partial class MainWindow : Window
                 }
             }
             request.Token.ThrowIfCancellationRequested();
-            includeRaw = rawMode ?? snapshot?.Position?.IncludeRaw ?? false;
+            includeRaw = selectedImage != null && RawFormats.Supports(Path.GetExtension(selectedImage)) ||
+                (rawMode ?? snapshot?.Position?.IncludeRaw ?? false);
             settingReviewControls = true;
             RawModeCheckBox.IsChecked = includeRaw;
             settingReviewControls = false;

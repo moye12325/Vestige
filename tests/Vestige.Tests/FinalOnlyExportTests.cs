@@ -79,6 +79,31 @@ public sealed class FinalOnlyExportTests
     }
 
     [TestMethod]
+    [DataRow("png")]
+    [DataRow("jpg")]
+    public async Task FrameOriginalRawMatchesNeutralFullSizeWithoutIntermediate(string extension)
+    {
+        using var ws = new TestWorkspace();
+        var source = Source(ws);
+        var before = File.ReadAllBytes(source.FullPath);
+        var raw = await RawDevelopDecoder.SelectAsync(source);
+        string target = Path.Combine(ws.Root, "framed." + extension);
+        await Assert.ThrowsAsync<IOException>(() => FrameExport.SaveToAsync(source, Style, target, default, "stale"));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => FrameExport.SaveToAsync(source, Style, target, new(true)));
+        Only(ws, source.FullPath);
+        await FrameExport.SaveToAsync(source, Style, target, default, raw.SourceDigest);
+        await Assert.ThrowsAsync<IOException>(() => FrameExport.SaveToAsync(source, Style, target, default));
+        Only(ws, source.FullPath, target);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(source.FullPath));
+
+        var frame = await raw.DecodeAsync(32, 16);
+        string neutral = await DevelopExport.SaveRawAsync(raw, new(), Path.Combine(ws.Root, "neutral.png"),
+            frame.SourceWidth, frame.SourceHeight, default);
+        string control = await FrameExport.SaveToAsync(Photo(neutral), Style, Path.Combine(ws.Root, "control." + extension), default);
+        CollectionAssert.AreEqual(Pixels(ReadPrint(control, frame.Capture)), Pixels(ReadPrint(target, frame.Capture)));
+    }
+
+    [TestMethod]
     public async Task SingleEncodeMatchesTwoStepFullCanvasAndCaptureWithoutRetainingDevelopment()
     {
         using var ws = new TestWorkspace();

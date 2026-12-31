@@ -373,6 +373,34 @@ public sealed class PhotoTaskStoreTests
     }
 
     [TestMethod]
+    public async Task MixedFrameRecoveryKeepsSameStemRawAndJpegSeparate()
+    {
+        using var ws = new TestWorkspace();
+        var raw = FinalOnlyExportTests.Source(ws);
+        var jpeg = FramingTests.Sample(ws, "source.jpg");
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        var folder = Path.Combine(ws.Root, "Finished");
+        var store = new PhotoTaskStore(Path.Combine(ws.Root, "tasks"));
+        var items = new List<PhotoTaskItem>();
+        foreach (var file in new[] { raw, jpeg })
+            items.Add(new(file.RelativePath, file.FullPath, file.Length, file.ModifiedTicks, "pending",
+                SourceDigest: await PhotoTaskFingerprint.ComputeAsync(file.FullPath, default)));
+        var now = DateTimeOffset.UtcNow;
+        var task = new PhotoTaskRecord("paired", "批量装裱导出", folder,
+            FrameTaskPayload.Create(FinalOnlyExportTests.Style, folder, jpeg: false),
+            now, now, items.ToArray());
+        store.Save(task);
+        var resumed = await PhotoTaskRecovery.ResumeAsync(task, store, _ => { }, default, library);
+        Assert.AreEqual(2, resumed.Succeeded);
+        var prints = library.Search(null, ProcessedKind.Frame).ToDictionary(x => x.SourcePath, x => x.OutputPath);
+        Assert.AreEqual("source-DNG-装裱.png", Path.GetFileName(prints[raw.FullPath]));
+        Assert.AreEqual("source-装裱.png", Path.GetFileName(prints[jpeg.FullPath]));
+        Assert.IsTrue(prints.Values.All(File.Exists));
+        Assert.IsEmpty(library.Search(null, ProcessedKind.Develop));
+        Assert.IsEmpty(store.LoadPending());
+    }
+
+    [TestMethod]
     public async Task RecoveryRecreatesReservedMissingFramingOutputAndRegistersIt()
     {
         using var ws = new TestWorkspace();

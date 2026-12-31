@@ -33,6 +33,19 @@ internal sealed record FramePhoto(BitmapSource Image, int Width, int Height, str
 
     internal static bool Supports(string path) => RawFileAssociations.IsJpeg(Path.GetExtension(path)) || PhotoExport.IsPng(path);
 
+    internal static async Task<FramePhoto> PreviewAsync(PhotoFile file, int edge, CancellationToken token)
+    {
+        if (!RawFormats.Supports(Path.GetExtension(file.FullPath)))
+            return await Task.Run(() => Load(file, edge), token).ConfigureAwait(false);
+        var raw = await RawDevelopDecoder.SelectAsync(file, token).ConfigureAwait(false);
+        var frame = await raw.DecodeAsync(edge, 8, token).ConfigureAwait(false);
+        return FromRaw(frame) with { SourceDigest = raw.SourceDigest };
+    }
+
+    // The decoder already supplies upright sRGB with camera white balance. No saved edits or Auto.
+    internal static FramePhoto FromRaw(RawDevelopFrame frame) => frame.Capture.Apply(
+        new(frame.Image, frame.SourceWidth, frame.SourceHeight, "", "", "", "", "", ""));
+
     public static FramePhoto Load(PhotoFile file, int previewEdge = 0)
     {
         if (!Supports(file.FullPath))

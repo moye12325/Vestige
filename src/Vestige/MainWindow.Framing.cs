@@ -10,26 +10,31 @@ public partial class MainWindow
 {
     internal (PhotoFile[] Files, int Skipped) FramingInputs()
     {
+        if (!CanOpenEditor || HiddenGridChecks) return ([], 0);
+        // A preview (including either side of compare) always acts on the visible photo.
+        if (previewTile != null || checkedPhotos.Count == 0)
+            return EditorTarget is { } target && PhotoExport.IsPhoto(target.FullPath) ? ([target], 0) : ([], 0);
         var selected = allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))).ToArray();
-        if (selected.Length == 0 && CurrentTile is { } current) selected = [current.File];
-        var files = selected.Where(file => FramePhoto.Supports(file.FullPath)).ToArray();
+        var files = selected.Where(file => PhotoExport.IsPhoto(file.FullPath)).ToArray();
         // If none can be framed the user chooses a fresh set, with no prior skips.
         return (files, files.Length == 0 ? 0 : selected.Length - files.Length);
     }
 
     private void OnFrame(object sender, RoutedEventArgs e)
     {
-        if (recycling || scanRequest is not null || HiddenGridChecks) return;
+        if (!CanOpenEditor || HiddenGridChecks) return;
         var (files, skipped) = FramingInputs();
-        if (files.Length == 0) files = ChooseFrameFiles(this, folder);
+        if (files.Length == 0 && sender == FrameButton && previewTile == null) files = ChooseFrameFiles(this, folder);
         if (files.Length > 0) new FrameWindow(files, skipped) { Owner = this }.ShowDialog();
     }
 
     internal static PhotoFile[] ChooseFrameFiles(Window owner, string? directory)
     {
+        string patterns = "*.jpg;*.jpeg;*.png;" + RawFormats.FileFilter;
         var picker = new OpenFileDialog
         {
-            Title = Ui.Text("选择要装裱的 JPG / JPEG / PNG 成片"), Filter = Ui.Text("照片|*.jpg;*.jpeg;*.png"),
+            Title = Ui.Text("选择要装裱的 JPEG、PNG 或 RAW"),
+            Filter = Ui.Format($"支持的图片|{patterns}"),
             InitialDirectory = directory ?? "", Multiselect = true, AddToRecent = false
         };
         if (picker.ShowDialog(owner) != true) return [];

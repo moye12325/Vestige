@@ -205,9 +205,8 @@ public partial class MainWindow
     {
         Decision.Pending => Ui.Text("P 保留 · X 标记淘汰 · U 待定"),
         Decision.Rejected => Ui.Text("U 恢复待定 · 复查淘汰项针对整个目录"),
-        _ when PhotoSelection.CanDevelop(target) && FramePhoto.Supports(target.FullPath) =>
+        _ when PhotoSelection.CanDevelop(target) =>
             Ui.Text("处理 → 调色或装裱 · 在编辑窗口按 Ctrl+S 保存副本"),
-        _ when PhotoSelection.CanDevelop(target) => Ui.Text("处理 → 调色 · 按 Ctrl+S 保存副本后可装裱"),
         _ when FramePhoto.Supports(target.FullPath) => Ui.Text("处理 → 装裱 · 在装裱窗口按 Ctrl+S 保存副本"),
         _ => Ui.Text("已保留 · 继续审片或切换到「待定」")
     };

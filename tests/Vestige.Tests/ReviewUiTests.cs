@@ -275,6 +275,39 @@ public sealed class ReviewUiTests
     }
 
     [TestMethod]
+    public void OpeningRawExplicitlyTargetsItAndPreviewIgnoresGridChecks() => WithReview(async (window, ws) =>
+    {
+        var jpeg = FramingTests.Sample(ws, "a.jpg");
+        var raw = FinalOnlyExportTests.Source(ws);
+        await (Task)Invoke(window, "OpenFolderAsync", ws.Root, raw.FullPath, null, false)!;
+        Assert.IsTrue(window.RawModeCheckBox.IsChecked);
+        Assert.AreEqual(raw.FullPath, window.FramingInputs().Files.Single().FullPath);
+        var tiles = Field<Array>(window, "tiles");
+        Invoke(window, "SetTileChecked", tiles.GetValue(0)!, true);
+        Assert.AreEqual(jpeg.FullPath, window.FramingInputs().Files.Single().FullPath);
+        Invoke(window, "OpenPreview", tiles.GetValue(1)!, null);
+        Assert.IsTrue(((Button)window.FindName("PreviewFrameButton")).IsEnabled);
+        var (inputs, skipped) = window.FramingInputs();
+        Assert.AreEqual(raw.FullPath, inputs.Single().FullPath);
+        Assert.AreEqual(0, skipped);
+        var frame = new FrameWindow(inputs, presetPath: Path.Combine(ws.Root, "presets.json"),
+            taskStore: new PhotoTaskStore(Path.Combine(ws.Root, "tasks")))
+            { ShowActivated = false, WindowState = WindowState.Minimized };
+        frame.Show();
+        try
+        {
+            await Until(() => frame.SaveOne.IsEnabled);
+            Assert.IsNotNull(frame.PhotoPreview.Source);
+            Assert.AreEqual(raw.FullPath, frame.FileLabel.ToolTip);
+            var input = Field<FramePhoto>(frame, "photo");
+            Assert.AreEqual("Vestige", input.Capture.Make);
+            Assert.AreEqual((128, 96), (input.Width, input.Height));
+            Assert.AreEqual(await PhotoTaskFingerprint.ComputeAsync(raw.FullPath, default), input.SourceDigest);
+        }
+        finally { frame.Close(); }
+    });
+
+    [TestMethod]
     public void StartupPathOpensPhotoParentAndReportsUnsupportedOrMissingPaths()
     {
         Exception? failure = null;
@@ -299,6 +332,17 @@ public sealed class ReviewUiTests
                         Field<PhotoFile[]>(window, "allPhotos").Length == 1);
                     Assert.AreEqual(workspace.Root, Field<string?>(window, "folder"));
                     StringAssert.Contains(((TextBlock)window.FindName("FocusLabel")).Text, "launch-photo.jpg");
+                    window.Close();
+
+                    var raw = FinalOnlyExportTests.Source(workspace);
+                    StringAssert.Contains(ImageFormats.FileDialogFilter, "*.dng");
+                    window = new MainWindow(raw.FullPath, new ReviewStore(workspace.DatabasePath), _ => [])
+                    { ShowActivated = false, WindowState = WindowState.Minimized };
+                    window.Show();
+                    await Until(() => Field<object?>(window, "scanRequest") is null &&
+                        Field<PhotoFile[]>(window, "allPhotos").Length == 2);
+                    Assert.AreEqual(raw.FullPath, window.FramingInputs().Files.Single().FullPath);
+                    Assert.IsTrue(window.FrameToolbarButton.IsEnabled);
                     window.Close();
 
                     string unsupportedPath = workspace.CreateFile("notes.txt");
@@ -599,6 +643,8 @@ public sealed class ReviewUiTests
                     {
                         var active = jpegActive ? jpg : raw;
                         Assert.AreEqual(active, develop.ToolTip);
+                        Assert.AreEqual(active, window.FramingInputs().Files.Single().FullPath);
+                        Assert.IsTrue(((Button)window.FindName("PreviewFrameButton")).IsEnabled);
                         StringAssert.Contains(window.PreviewRawDevelopButton.ToolTip.ToString()!, active);
                         StringAssert.Contains(window.PreviewRawDevelopButton.ToolTip.ToString()!, jpegActive ? "配对 RAW：photo.dng" : "RAW 原片");
                         if (jpegActive)
@@ -654,10 +700,10 @@ public sealed class ReviewUiTests
                     foreach (object tile in Field<Array>(window, "tiles"))
                         Invoke(window, "SetTileChecked", tile, true);
                     Invoke(window, "UpdateReviewControls");
-                    StringAssert.Contains(window.FrameButton.Header.ToString()!, "可装裱 1 / 2 张");
+                    StringAssert.Contains(window.FrameButton.Header.ToString()!, "可装裱 2 / 2 张");
                     var mixedInputs = window.FramingInputs();
-                    Assert.AreEqual(jpg, mixedInputs.Files.Single().FullPath);
-                    Assert.AreEqual(1, mixedInputs.Skipped);
+                    CollectionAssert.AreEquivalent(new[] { jpg, raw }, mixedInputs.Files.Select(f => f.FullPath).ToArray());
+                    Assert.AreEqual(0, mixedInputs.Skipped);
                     checkBox.IsChecked = false;
                     await Until(() => Field<object?>(window, "scanRequest") is null);
                     Assert.AreEqual("photo.jpg", Field<HashSet<PhotoIdentity>>(window, "checkedPhotos").Single().Path);
@@ -685,11 +731,11 @@ public sealed class ReviewUiTests
 
                     Invoke(window, "Mark", Decision.Kept, null);
                     StringAssert.Contains(window.WorkflowHint.Text, "步骤 2");
-                    StringAssert.Contains(window.NextAction.Text, "保存副本后可装裱");
+                    StringAssert.Contains(window.NextAction.Text, "调色或装裱");
                     Assert.IsTrue(window.DevelopButton.IsEnabled);
-                    StringAssert.Contains(window.FrameButton.Header.ToString()!, "另选");
+                    StringAssert.Contains(window.FrameButton.Header.ToString()!, "alone.dng");
                     var rawInputs = window.FramingInputs();
-                    Assert.IsEmpty(rawInputs.Files);
+                    Assert.AreEqual("alone.dng", rawInputs.Files.Single().Name);
                     Assert.AreEqual(0, rawInputs.Skipped);
                     Invoke(window, "Mark", Decision.Rejected, null);
                     Assert.IsTrue(window.RecycleRejectedButton.IsEnabled);

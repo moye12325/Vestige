@@ -64,8 +64,23 @@ internal static class FrameExport
         SaveToAsync(file, style, Destination(file, directory, jpeg), token, expectedDigest);
 
     public static Task<string> SaveToAsync(PhotoFile file, FrameStyle style, string path, CancellationToken token,
-        string? expectedDigest = null) =>
-        PhotoExport.SaveAsync(file, path, photo => FrameRenderer.RenderPrint(photo, style, out _, preserveDepth: PhotoExport.IsPng(path), token: token), token, expectedDigest);
+        string? expectedDigest = null)
+    {
+        BitmapSource Print(FramePhoto photo) => FrameRenderer.RenderPrint(photo, style, out _,
+            preserveDepth: PhotoExport.IsPng(path), token: token);
+        if (!RawFormats.Supports(Path.GetExtension(file.FullPath)))
+            return PhotoExport.SaveAsync(file, path, Print, token, expectedDigest);
+
+        return Task.Run(async () =>
+        {
+            PhotoExport.ValidateTarget(path);
+            var raw = await RawDevelopDecoder.SelectAsync(file, token);
+            if (expectedDigest != null && raw.SourceDigest != expectedDigest)
+                throw new IOException(Ui.Text("源照片内容与预览不一致，请重新选择照片。"));
+            return await raw.WithFullFrameAsync((input, frame) =>
+                PhotoExport.Write(input, Print(FramePhoto.FromRaw(frame)), path, token, frame.Capture), token);
+        }, token);
+    }
 }
 
 internal static class DevelopExport

@@ -66,6 +66,7 @@ public sealed class ReviewScopeTests
             Assert.IsFalse(window.RawDevelopToolbarButton.IsEnabled);
             Assert.IsFalse(window.PhotoshopButton.IsEnabled);
             Assert.IsFalse(window.FrameButton.IsEnabled);
+            Assert.IsFalse(((Button)window.FindName("FrameToolbarButton")).IsEnabled);
             StringAssert.Contains(window.NextAction.Text, "筛选外");
             Click(window.ShowAllButton);
             Assert.IsTrue(window.DevelopToolbarButton.IsEnabled);
@@ -272,11 +273,13 @@ public sealed class ReviewScopeTests
             StringAssert.Contains(window.NextAction.Text, "装裱");
             Assert.DoesNotContain("调色", window.NextAction.Text);
             StringAssert.Contains(window.FrameButton.Header.ToString()!, "a.png");
+            Assert.IsTrue(((Button)window.FindName("FrameToolbarButton")).IsEnabled);
             window.PhotoGrid.SelectedIndex = 1;
             Assert.IsFalse(window.DevelopButton.IsEnabled);
             Assert.DoesNotContain("装裱", window.NextAction.Text);
             Assert.DoesNotContain("调色", window.NextAction.Text);
             StringAssert.Contains(window.FrameButton.Header.ToString()!, "另选");
+            Assert.IsFalse(((Button)window.FindName("FrameToolbarButton")).IsEnabled);
             var process = ItemsControl.ItemsControlFromItemContainer(window.FrameButton) as MenuItem;
             Assert.IsNotNull(process);
             StringAssert.Contains(process.Header.ToString()!, "处理");

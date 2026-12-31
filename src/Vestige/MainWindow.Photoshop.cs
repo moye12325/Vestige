@@ -39,9 +39,14 @@ public partial class MainWindow
         PreviewPhotoshopButton.ToolTip = canSend
             ? Ui.Format($"{sourceHint}\n在确认窗口选择实际交接文件。") : Ui.Text("请只选择一张 JPEG");
         PhotoshopButton.Header = Ui.Format($"用 Photoshop 打开 · {input}");
-        int frameCount = checkedPhotos.Count(photo => FramePhoto.Supports(photo.Path));
+        int frameCount = previewTile == null ? checkedPhotos.Count(photo => PhotoExport.IsPhoto(photo.Path)) : 0;
+        bool canFrame = target != null && PhotoExport.IsPhoto(target.FullPath);
         FrameButton.Header = frameCount > 0 ? Ui.Format($"装裱 · 可装裱 {frameCount:N0} / {checkedPhotos.Count:N0} 张") :
-            checkedPhotos.Count == 0 && target != null && FramePhoto.Supports(target.FullPath) ? Ui.Format($"装裱 · {input}") : Ui.Text("另选照片装裱…");
+            canFrame ? Ui.Format($"装裱 · {input}") : Ui.Text("另选照片装裱…");
+        PreviewFrameButton.IsEnabled = canFrame;
+        FrameToolbarButton.IsEnabled = CanOpenEditor && !HiddenGridChecks && (canFrame || frameCount > 0);
+        PreviewFrameButton.ToolTip = FrameToolbarButton.ToolTip = HiddenGridChecks ? NextAction.Text :
+            canFrame ? target!.FullPath : frameCount > 0 ? FrameButton.Header : Ui.Text("请选择 JPEG、PNG 或可解码的 RAW");
         SelectRawButton.IsEnabled = OpenRawDevelopButton.IsEnabled = CanOpenEditor;
     }
 

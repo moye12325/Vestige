@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.IO;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -19,6 +18,7 @@ public partial class FrameWindow : Window
     private int index;
     private int skipped;
     private int revision;
+    private CancellationTokenSource? loading;
     private bool switchingTemplate;
     private FrameOverrides edits = new();
     private readonly Dictionary<FrameTemplate, Surface> surfaces = [];
@@ -111,12 +111,15 @@ public partial class FrameWindow : Window
     private async void LoadPhoto()
     {
         int current = ++revision;
+        loading?.Cancel();
+        using var request = new CancellationTokenSource();
+        loading = request;
         var file = files[index];
         photo = null;
         foreach (Button card in Examples.Children) CardImage(card).Source = null;
         PhotoPreview.Source = null;
         PreviewMessage.Text = Ui.Text("正在读取照片…");
-        FileLabel.Text = (skipped > 0 ? Ui.Format($"已跳过 {skipped} 张非 JPEG / PNG 图片    ·    ") : "") + file.RelativePath;
+        FileLabel.Text = (skipped > 0 ? Ui.Format($"已跳过 {skipped} 张不支持的图片    ·    ") : "") + file.RelativePath;
         FileLabel.ToolTip = file.FullPath;
         PositionLabel.Text = $"{index + 1} / {files.Length}";
         PreviousPhoto.IsEnabled = index > 0;
@@ -129,7 +132,7 @@ public partial class FrameWindow : Window
         UpdateFields();
         try
         {
-            var loaded = await Task.Run(() => FramePhoto.Load(file, 1800));
+            var loaded = await FramePhoto.PreviewAsync(file, 1800, request.Token);
             if (current != revision) return;
             previewDigests[file] = loaded.SourceDigest!;
             photo = loaded;
@@ -141,6 +144,7 @@ public partial class FrameWindow : Window
         {
             if (current == revision) PreviewMessage.Text = UserError.Format(ex);
         }
+        finally { if (loading == request) loading = null; }
     }
 
     private async Task LoadSamplesAsync(FramePhoto input, int number)
@@ -448,6 +452,8 @@ public partial class FrameWindow : Window
         }
         frameBatch = null;
         contentDigests.Clear();
+        foreach (var input in batch)
+            if (previewDigests.TryGetValue(input, out var previewDigest)) contentDigests[input.FullPath] = previewDigest;
         plannedOutputs.Clear();
         Editor.Visibility = Visibility.Collapsed;
         ExportPanel.Visibility = Visibility.Visible;
@@ -468,13 +474,7 @@ public partial class FrameWindow : Window
             foreach (var pair in paths) if (!conflicts.Contains(pair.Value)) plannedOutputs[pair.Key.FullPath] = pair.Value;
             var batchStyle = StyleOptions();
             taskId = Guid.NewGuid().ToString("N");
-            taskPayload = JsonSerializer.Serialize(new
-            {
-                Jpeg = jpeg,
-                Style = batchStyle,
-                MarkPng = batchStyle.Mark == null ? null : Convert.ToBase64String(FrameMark.Encode(batchStyle.Mark)),
-                Folder = folder
-            });
+            taskPayload = FrameTaskPayload.Create(batchStyle, folder, jpeg);
             var save = new ManagedPhotoSave(ProcessedLibrary.Local);
             frameBatch = new PhotoBatch(batch, async (file, number, token) =>
             {
@@ -487,7 +487,7 @@ public partial class FrameWindow : Window
                 string targetPath = plannedOutputs.GetValueOrDefault(file.FullPath) ?? paths[file];
                 var result = await save.SaveAsync(folder, file.FullPath, ProcessedKind.Frame,
                     Path.GetFileName(targetPath), (target, cancellation) => FrameExport.SaveToAsync(file,
-                        batchStyle with { Number = number }, target, cancellation, previewDigests.GetValueOrDefault(file)), token,
+                        batchStyle with { Number = number }, target, cancellation, digest), token,
                     targetPath);
                 return new BatchOutput(result.Path, result.Warning);
             }, file => conflicts.Contains(paths[file]));
@@ -568,6 +568,10 @@ public partial class FrameWindow : Window
             CancelExport();
             e.Cancel = true;
         }
-        else ++revision;
+        else
+        {
+            ++revision;
+            loading?.Cancel();
+        }
     }
 }

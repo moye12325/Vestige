@@ -60,9 +60,11 @@ Here is the result after Auto and the first **Save copy** in step 5. Look for **
 
 ## 5. Save, frame and share
 
+**Development build, not Preview.12:** For a border without developing first, click **Frame** in the grid or **Frame…** on the active photo in large view or compare. JPEG, PNG and decodable local RAW work directly. To include your edits, follow the steps below.
+
 1. Press `Ctrl + S` (**Save copy** / `保存副本`) and wait for completion. Editing history alone is not an image file. PNG is the default; leave extra space for 16-bit RAW exports.
 2. Right after a single export finishes in Develop, click **Frame now** (`直接去装裱`) in the bottom bar to open that exact saved PNG or JPEG directly in Frame—or open **Output library** (`成片库`) in the main window to locate it. The default root is `Pictures → Vestige`, changeable via **File → Set output root…** (`文件 → 设置成片根目录…`).
-3. You can also open **Process → Frame…** (`处理 → 装裱…`) from the main window and use **Choose another photo…** (`另选照片…`) to pick an exported PNG (not the original RAW). Pick one of the 6 Frame samples or 12 layouts, optionally open **Create signature…** (`生成签名…`) or **Manage brand logos…** (`管理品牌标识…`), then press `Ctrl + S` (**Save copy**) to save another copy. Choose JPEG (quality 95) for a smaller, lossy file.
+3. You can also open **Process → Frame…** (`处理 → 装裱…`) from the main window and use **Choose another photo…** (`另选照片…`) to pick an exported PNG (Preview.12 cannot frame the original RAW directly). Pick one of the 6 Frame samples or 12 layouts, optionally open **Create signature…** (`生成签名…`) or **Manage brand logos…** (`管理品牌标识…`), then press `Ctrl + S` (**Save copy**) to save another copy. Choose JPEG (quality 95) for a smaller, lossy file.
 4. Open the final copy from the output library. Check the image, caption and visible camera details before sharing the file yourself. Vestige does not upload photos. Opening the manufacturer’s terms or downloading a logo is optional and requires a connection.
 
 ![Frame with a Gallery layout, custom title and signature, and Save copy at the bottom](设计草图/guide-frame-en.webp)

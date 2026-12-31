@@ -4,6 +4,8 @@ Vestige 是面向 Windows 的摄影审片、调色与装裱工具。本 Wiki 按
 
 [English](English) · [下载与校验](https://moye12325.github.io/Vestige/#start) · [60 秒视频](https://moye12325.github.io/Vestige/#film) · [中文完整手册](https://github.com/moye12325/Vestige/blob/main/docs/使用手册.md)
 
+**[Preview.12](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.12) 升级提示**：先退出旧版并[备份本机记录](备份与迁移)，核对 ZIP 的 SHA-256，再完整解压到新目录，不要覆盖旧版。
+
 这里按开发分支编写。已下载软件？在对应窗口按 `F1` 查看随包手册；在「文件 → Language / 语言」切换语言后重启。
 
 ## 今天想做什么？

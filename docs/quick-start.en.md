@@ -2,21 +2,21 @@
 
 [English overview](../README.en.md) · [简体中文手册](使用手册.md) · [Watch the 60-second walkthrough with English captions](https://moye12325.github.io/Vestige/en.html#film)
 
-This walkthrough covers the Windows x64 preview [v0.1.0-preview.11](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11). Start with copies of a few JPEGs. You can finish this exercise without a card reader, a RAW file or an internet connection after download.
+This walkthrough covers the Windows x64 preview [v0.1.0-preview.12](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.12). Start with copies of a few JPEGs. You can finish this exercise without a card reader, a RAW file or an internet connection after download.
 
-**English interface included:** Preview.11 includes English menus and [offline help](guide.en.md). On first launch it follows your Windows display language (Simplified Chinese on Chinese Windows, English otherwise), or switch under **File → Language / 语言 → English** and restart. Switching language does not rename existing folders or files; output subfolder names (`调色` / `装裱`) and file suffixes (`-调色` / `-装裱`) stay fixed in Chinese across both languages.
+**Language:** Preview.12 includes English menus and [offline help](guide.en.md). On first launch it follows your Windows display language (Simplified Chinese on Chinese Windows, English otherwise), or switch under **File → Language / 语言 → English** and restart. Switching language does not rename existing folders or files; output subfolder names (`调色` / `装裱`) and file suffixes (`-调色` / `-装裱`) stay fixed in Chinese across both languages.
 
 ![File menu and Language submenu with System default, 简体中文 and English](设计草图/guide-language-en.webp)
 
-The illustrations use the English **development build** with [public sample photos](设计草图/素材说明.md). Menu wording may differ in Preview.11. The two menu panels are shown together; the folder path is hidden.
+The illustrations use the English **development build** with [public sample photos](设计草图/素材说明.md). Press `F1` for the instructions that match your installed build. The two menu panels are shown together; the folder path is hidden.
 
 ## 1. Get the portable build
 
-Download the [Windows ZIP](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip) and [SHA-256 file](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.11/Vestige-v0.1.0-preview.11-win-x64.zip.sha256) to the same folder. Skip the “Source code” archives. Open PowerShell in that folder:
+Download the [Windows ZIP](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.12/Vestige-v0.1.0-preview.12-win-x64.zip) and [SHA-256 file](https://github.com/moye12325/Vestige/releases/download/v0.1.0-preview.12/Vestige-v0.1.0-preview.12-win-x64.zip.sha256) to the same folder. Skip the “Source code” archives. Open PowerShell in that folder:
 
 ```powershell
-Get-FileHash .\Vestige-v0.1.0-preview.11-win-x64.zip -Algorithm SHA256
-Get-Content .\Vestige-v0.1.0-preview.11-win-x64.zip.sha256
+Get-FileHash .\Vestige-v0.1.0-preview.12-win-x64.zip -Algorithm SHA256
+Get-Content .\Vestige-v0.1.0-preview.12-win-x64.zip.sha256
 ```
 
 Compare the two 64-character hashes, ignoring case. If they differ, stop and download again. On Windows 10 or 11 x64, choose **Extract All**, then launch `Vestige.exe` from the extracted folder. Keep the bundled runtime and DLLs alongside the app.
@@ -88,4 +88,4 @@ Prefer a camera badge? **Manage brand logos…** shows what is installed. If you
 - **No RAW thumbnails?** Check **Review RAW** (`审查 RAW`). A listed extension does not guarantee decoding. Try the matching JPEG and see the [camera test log](验收/真实RAW验收矩阵.md).
 - **Save button disabled?** Wait for the preview or active export to finish, and turn off **Original** (`\`), mask drawing, or mask overlay (or **Show original** in Frame).
 - **Need to move to another PC?** Use **File → Export full backup…** (`文件 → 导出完整备份…`) to export a `.vbackup` of local records. Copy your photos and exports separately. **File → Restore full backup…** (`文件 → 恢复完整备份…`) automatically writes a safety backup before restoring; review merge versus overwrite before confirming.
-- **Need help?** `F1` opens the offline manual in your active UI language and shows your build in the title bar. Include the build, Windows version and reproduction steps in an [issue](https://github.com/moye12325/Vestige/issues), without private images, paths or serial numbers. See also the [release notes](releases/v0.1.0-preview.11.md) and [sample credits](设计草图/素材说明.md).
+- **Need help?** `F1` opens the offline manual in your active UI language and shows your build in the title bar. Include the build, Windows version and reproduction steps in an [issue](https://github.com/moye12325/Vestige/issues), without private images, paths or serial numbers. See also the [release notes](releases/v0.1.0-preview.12.md) and [sample credits](设计草图/素材说明.md).

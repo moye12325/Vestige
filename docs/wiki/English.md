@@ -4,6 +4,8 @@
 
 Start with copies of two JPEGs. No card reader or account is required. Switch under **File → Language / 语言 → English** and restart. Press `F1` in the app to see the instructions for your installed version. The [full English guide](https://github.com/moye12325/Vestige/blob/main/docs/guide.en.md) follows development and may use newer labels.
 
+**Upgrading to [Preview.12](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.12)?** Close Vestige and [back up your records](https://github.com/moye12325/Vestige/blob/main/docs/guide.en.md#backup). Verify the ZIP checksum, then extract the entire archive into a new folder rather than over the old version.
+
 ## From two photos to one framed copy
 
 1. **Compare.** Press `Ctrl+O` to open the folder. Check two shots, press `C`, then `1` for actual pixels. Mark the active side with `P` to keep it. Press `Esc` to return. Grid flags apply to all checked photos, even on other pages.

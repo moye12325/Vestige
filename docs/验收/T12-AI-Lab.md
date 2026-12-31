@@ -284,3 +284,9 @@ pwsh -NoProfile -File tools/VestigeAiLab/Tests/UxSmoke.ps1 -StrictUX
 两次均未拿到 choices；未运行**真实决策**的绑定、渲染与配方导出。失败耗时不代表推理速度；不能据此断言模型权限、凭据或服务端策略的具体原因，也不能判定后端实际加载过哪个模型。本轮重跑 S6b 离线脚本的核心断言通过，不改变 #112–#114 的结论；仅追加记录，未重复跑全量。没有直连厂商 API 或改用其他服务。
 
 恢复入口：由用户在平时可用的终端同一配置下先做无图最小请求 `codex exec --model gpt-6.3-astra --ephemeral --sandbox read-only --no-subagents --no-read-memories --web-search disabled "Reply only OK. Do not use tools."`。若仍为 403，先向服务方核实该配置的 Responses 访问；若成功，再对照 CLI 执行环境、重测合成决策，勿提供密钥或原始日志。
+
+### S6e · 原生客户端请求头复核（2026-12-31）
+
+S6d 的调用方是本机 `codex exec`，不是 `VestigeAiLab.Service`。本次只测同一 CLI 0.180.0 的默认发包行为：独立非输入桌面和测试互斥、临时空配置目录、隔离进程环境、无凭据、无自定义 HTTP 请求头，目标限定在本机回环测试端点。使用无图最小提示，不保留头值。分别指定 `gpt-6.1-sol`、`gpt-6.3-astra`，均观察到 POST `/v1/responses`，两次 `User-Agent` 均含 Codex 标识。测试端只接收并拒绝请求，不返回模型结果；两个 CLI 进程退出 1，出站标识检查 2/2 通过，**不是推理成功**。
+
+未改本机真实配置和产品请求头，未重试远程请求。本次不证明 S6d 上游最终收到的头值，也不能解释 403。下一步用常用终端运行 S6d 无图请求；如仍失败，向服务方核对拒绝原因与受支持的接入方式。不共享凭据、完整请求头或原始日志。本轮仅追加证据，未重复全量回归。

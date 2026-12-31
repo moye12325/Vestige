@@ -2,12 +2,14 @@ using System.Drawing.Imaging;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
 
 namespace VestigeAiLab;
 
 internal sealed record ProofRow(int Number, Pick Pick, string Origin, string Retouch, Metrics Before, Metrics After,
     double NewHigh, double NewLow, double RedBlueShift, double EdgeChange, bool Risk, int Width, int Height,
-    string FrameDigest, string CompareDigest);
+    string FrameDigest, string CompareDigest,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? RedBlueDriftWarning = null);
 internal sealed record ShootProof(string Status, string Version, string DraftDigest, ProofRow[] Results);
 
 internal static class ShootPreview
@@ -58,18 +60,21 @@ internal static class ShootPreview
         stream.Flush(true);
     }
 
-    private static (double High,double Low) NewClipping(Raster before, Raster after)
+    private static (double High,double Low,double Drift) ComparePixels(Raster before, Raster after)
     {
         static bool High(byte[] b,int p) => Math.Max(b[p],Math.Max(b[p+1],b[p+2]))>=254;
         static bool Low(byte[] b,int p) => ((19*b[p]+183*b[p+1]+54*b[p+2])>>8)<12;
         int high=0,low=0;
+        long absoluteShift=0;
         for (int i=0; i<before.Bgr.Length; i+=3)
         {
+            // Cold and warm patches can cancel in the signed frame average.
+            absoluteShift += Math.Abs((after.Bgr[i+2]-after.Bgr[i])-(before.Bgr[i+2]-before.Bgr[i]));
             if (!High(before.Bgr,i) && High(after.Bgr,i)) high++;
             if (!Low(before.Bgr,i) && Low(after.Bgr,i)) low++;
         }
         double area = before.Width*before.Height;
-        return (high/area,low/area);
+        return (high/area,low/area,absoluteShift/area);
     }
 
     internal static ShootProof Render(ShootCatalog catalog, ShootDraft draft,
@@ -98,11 +103,12 @@ internal static class ShootPreview
             }
             var framed = Encode(frame,ImageFormat.Png);
             var compared = Encode(pair,ImageFormat.Png);
-            var (high,low) = NewClipping(input,toned);
+            var (high,low,drift) = ComparePixels(input,toned);
             double cast = after.RedBlue-before.RedBlue, edge = after.Edge-before.Edge;
-            bool risk = high>.005 || low>.01 || Math.Abs(cast)>5 || after.Noise>before.Noise+1 || after.Edge<.8*before.Edge;
+            bool risk = high>.005 || low>.01 || Math.Abs(cast)>5 || drift>5 ||
+                after.Noise>before.Noise+1 || after.Edge<.8*before.Edge;
             results.Add(new(n,pick,origin,"no-region",before,after,high,low,cast,edge,risk,
-                frame.Width,frame.Height,Digest(framed),Digest(compared)));
+                frame.Width,frame.Height,Digest(framed),Digest(compared),drift>5 ? drift : null));
             ct.ThrowIfCancellationRequested();
             visit(n,frame,framed,compared);
         }

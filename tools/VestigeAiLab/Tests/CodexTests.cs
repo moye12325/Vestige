@@ -107,4 +107,71 @@ public class CodexTests
         Assert.AreEqual("codex",Wire.Read<Plan>(plan).Source);
         StringAssert.Contains(await Cli.Run(["preview","--demo"],new StringReader(plan),null,_=>null,default),"dry-run");
     }
+
+    private string[] TwoLine => [..args[..^2], "--two-line"];
+
+    private async Task<string[]> ConfirmFile()
+    {
+        using var dry = JsonDocument.Parse(await Run(TwoLine));
+        return [..TwoLine,"--send-features","--review",dry.RootElement.GetProperty("review").GetString()!];
+    }
+
+    [TestMethod]
+    public async Task TwoLineDryRunDoesNotReadLockedSecondLineOrUseEnvironment()
+    {
+        const string address = "https://one.example/v1\r\n";
+        using var file = File.Open(First,FileMode.Open,FileAccess.Read,FileShare.Read);
+        file.Lock(address.Length,file.Length-address.Length);
+        try
+        {
+            string dry = await Run(TwoLine);
+            using var doc = JsonDocument.Parse(dry);
+            Assert.AreEqual("two-line",doc.RootElement.GetProperty("keySource").GetString());
+            Assert.DoesNotContain("sentinel",dry);
+            Assert.AreEqual("review-required",(await Assert.ThrowsAsync<LabError>(()=>Run([..TwoLine,"--send-features"]))).Message);
+        }
+        finally { file.Unlock(address.Length,file.Length-address.Length); }
+    }
+
+    [TestMethod]
+    public async Task TwoLineRequiresExclusiveSourceAndUnchangedReview()
+    {
+        Assert.AreEqual("config",(await Assert.ThrowsAsync<LabError>(()=>Run([..args,"--two-line"]))).Message);
+        var env = await Approved();
+        Assert.AreEqual("review-required",(await Assert.ThrowsAsync<LabError>(()=>Run([..TwoLine,..env[^3..]]))).Message);
+        var send = await ConfirmFile();
+        File.WriteAllText(First,"https://one.example/v1\r\nreplacement-sentinel");
+        Assert.AreEqual("review-required",(await Assert.ThrowsAsync<LabError>(()=>Run(send))).Message);
+        foreach (string value in new[]{"", "\n", "with space", "line\nthird", "test\r\n\r\n", new string('x',4097)})
+        {
+            File.WriteAllText(First,"https://one.example\n"+value);
+            var bad = await ConfirmFile();
+            Assert.AreEqual("key-unavailable",(await Assert.ThrowsAsync<LabError>(()=>Run(bad))).Message);
+        }
+    }
+
+    [TestMethod]
+    public async Task OnlySelectedSecondLineReachesChildAndNeverPlanOrConfig()
+    {
+        const string sentinel = "fixture-second-only";
+        using var locked = File.Open(First,FileMode.Open,FileAccess.Read,FileShare.None);
+        args[Array.IndexOf(args,"--profile")+1] = "2";
+        foreach (string eol in new[]{"\n","\r\n"})
+        {
+            File.WriteAllText(Path.Combine(root.FullName,"private-b.txt"),"https://two.example/v1/responses"+eol+sentinel+eol);
+            bool verified = false;
+            string plan = await Cli.Run(await ConfirmFile(),TextReader.Null,null,_=>throw new InvalidOperationException(),default,
+                (start,prompt,ct) =>
+                {
+                    string config = File.ReadAllText(Path.Combine(start.Environment["CODEX_HOME"]!,"config.toml"));
+                    verified = start.Environment["LAB_CODEX_RUNTIME"] == sentinel && !config.Contains(sentinel) &&
+                        config.Contains("https://two.example/v1\"") && config.Contains("wire_api = \"responses\"") &&
+                        !prompt.Contains(sentinel) && !start.ArgumentList.Any(x=>x.Contains(sentinel));
+                    return Task.FromResult(Wire.Json(new Response(new[]{1,3,4}.Select(i=>new Choice(i,0,30,3,0,"white",80,"detail")).ToArray())));
+                });
+            Assert.IsTrue(verified);
+            Assert.DoesNotContain(sentinel,plan);
+            Assert.AreEqual("codex",Wire.Read<Plan>(plan).Source);
+        }
+    }
 }

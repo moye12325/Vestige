@@ -126,7 +126,7 @@ internal static class Cli
         for (int i = 1; i < args.Length; i++)
         {
             string name = args[i];
-            bool flag = name is "--demo" or "--json" or "--send-features" or "--confirm-write" or "--confirm-recipe";
+            bool flag = name is "--demo" or "--json" or "--two-line" or "--send-features" or "--confirm-write" or "--confirm-recipe";
             if (!flag && (++i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal))) throw new LabError("arguments");
             if (!options.TryAdd(name, flag ? "yes" : args[i])) throw new LabError("arguments");
         }
@@ -168,6 +168,7 @@ internal static class Cli
                 {
                     Done();
                     return Wire.Json(new { status = "dry-run", provider = vendor, profile.Index, profile.Model,
+                        keySource = profile.Variable == null ? "two-line" : "environment",
                         profile.Variable, endpoint = profile.BaseUrl + "/responses", prompt, review });
                 }
                 if (Take("review") != review) throw new LabError("review-required");

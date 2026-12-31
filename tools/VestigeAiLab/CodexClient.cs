@@ -5,10 +5,14 @@ using System.Text.RegularExpressions;
 
 namespace VestigeAiLab;
 
-// An operator selects one local address. Never load a directory as CODEX_HOME, import
-// its credentials, or treat the text as executable Codex configuration.
+// Only metadata goes into the review. Never use a service file as executable configuration.
+internal sealed record ProfileStamp(long Bytes, long LastWriteTicks)
+{
+    public static ProfileStamp Read(FileStream file) => new(file.Length, File.GetLastWriteTimeUtc(file.SafeFileHandle).Ticks);
+}
+
 internal sealed record CodexProfile(int Index, string FilePath, string BaseUrl, string Executable,
-    string ExeDigest, string Model, string Variable)
+    string ExeDigest, string Model, string? Variable, ProfileStamp? Stamp = null)
 {
     private static FileInfo[] Candidates(string? folder)
     {
@@ -30,24 +34,34 @@ internal sealed record CodexProfile(int Index, string FilePath, string BaseUrl, 
         if (!int.TryParse(take("profile"), out int index) || index < 1 || index > files.Length)
             throw new LabError("profile");
         var file = files[index-1];
-        string url = Address(file);
+        bool twoLine = take("two-line") != null;
+        string? variable = take("key-env");
+        if (twoLine == (variable != null)) throw new LabError("config");
+        using var input = OpenProfile(file.FullName);
+        string url = Address(input, twoLine);
         string path = take("codex-exe") ?? throw new LabError("codex-exe");
         if (!Path.IsPathFullyQualified(path)) throw new LabError("codex-exe");
         var exe = new FileInfo(Inputs.Local(path, true));
         if (!exe.Exists || exe.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
             !exe.Name.Equals("codex.exe",StringComparison.OrdinalIgnoreCase)) throw new LabError("codex-exe");
-        string model = take("model") ?? "gpt-6.1-sol", variable = take("key-env") ?? "";
-        Service.CheckNames(model, variable);
+        string model = take("model") ?? "gpt-6.1-sol";
+        Service.CheckNames(model, variable ?? "LAB_CODEX_RUNTIME");
         if (model.StartsWith('-')) throw new LabError("config");
         using var binary = exe.OpenRead();
         string digest = Convert.ToHexString(SHA256.HashData(binary));
-        return new(index, file.FullName, url, exe.FullName, digest, model, variable);
+        return new(index, file.FullName, url, exe.FullName, digest, model, variable, twoLine ? ProfileStamp.Read(input) : null);
     }
 
-    private static string Address(FileInfo file)
+    private static FileStream OpenProfile(string path)
     {
-        // Deliberately stop at the first line, even when the file contains additional fields.
-        using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+        Inputs.Local(path, true);
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new LabError("profile");
+        // No read-ahead: preflight must stop before the second line.
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+    }
+
+    private static string Address(Stream stream, bool twoLine)
+    {
         Span<byte> line = stackalloc byte[512];
         int n = 0;
         int b;
@@ -56,6 +70,7 @@ internal sealed record CodexProfile(int Index, string FilePath, string BaseUrl, 
             if (n == line.Length) throw new LabError("profile-format");
             line[n++] = (byte)b;
         }
+        if (twoLine && b == 13 && stream.ReadByte() != 10) throw new LabError("profile-format");
         string text = Encoding.UTF8.GetString(line[..n]).TrimStart('\uFEFF').Trim();
         var field = Regex.Match(text, "^base_url\\s*=\\s*\"([^\"]+)\"$");
         if (field.Success) text = field.Groups[1].Value;
@@ -64,6 +79,33 @@ internal sealed record CodexProfile(int Index, string FilePath, string BaseUrl, 
             !uri.Host.Contains('.') || uri.Host.EndsWith('.') || uri.IsLoopback || uri.Port == 0)
             throw new LabError("profile-format");
         return uri.GetLeftPart(UriPartial.Authority) + "/v1";
+    }
+
+    // Called only after explicit send and review verification. Recheck the destination
+    // on the same read-locked handle as the second line. Never store it in the record.
+    public string? RuntimeKey(Func<string,string?> readKey)
+    {
+        if (Variable != null) return readKey(Variable);
+        using var input = OpenProfile(FilePath);
+        if (Stamp != ProfileStamp.Read(input) || Address(input, true) != BaseUrl)
+            throw new LabError("review-required");
+        long remaining = input.Length - input.Position;
+        if (remaining is < 1 or > 4098) throw new LabError("key-unavailable");
+        Span<byte> data = stackalloc byte[(int)remaining];
+        try
+        {
+            input.ReadExactly(data);
+            int n = data.Length;
+            if (data[n-1] == 10)
+            {
+                n--;
+                if (n > 0 && data[n-1] == 13) n--;
+            }
+            if (n is < 1 or > 4096 || data[..n].ContainsAnyExceptInRange((byte)33,(byte)126))
+                throw new LabError("key-unavailable");
+            return Encoding.ASCII.GetString(data[..n]);
+        }
+        finally { CryptographicOperations.ZeroMemory(data); }
     }
 
     public string Review(string snapshot, string prompt) => Convert.ToHexString(SHA256.HashData(
@@ -81,7 +123,8 @@ internal sealed class CodexClient(CodexProfile profile, Func<string,string?> rea
         using var binary = File.OpenRead(profile.Executable);
         if (Convert.ToHexString(await SHA256.HashDataAsync(binary, ct)) != profile.ExeDigest)
             throw new LabError("review-required");
-        var key = readKey(profile.Variable);
+        ct.ThrowIfCancellationRequested();
+        var key = profile.RuntimeKey(readKey);
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c < 33 || c > 126)) throw new LabError("key-unavailable");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(90));

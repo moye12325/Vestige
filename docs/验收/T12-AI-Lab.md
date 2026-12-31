@@ -334,3 +334,32 @@ $p | dotnet $dll preview --demo
 ### S8a · 两行配置的验收边界（2026-12-31）
 
 基线 `047967f` 已核对：S7 地址解析止于首行，授权后只取指定环境变量，不能直接消费两行文件。新增模式待测。仅通过合成文件和本机回环验收，不读用户真实密钥，不以回环结果推断服务的授权状态。
+
+### S8b · 已有两行 TXT 直接使用（2026-12-31，实验 CLI）
+
+S7b 的环境变量方式仍适用；**已有两行文件改用 `-TwoLine`，不需要另设变量**。只用于本人有权使用、第一行地址与第二行密钥确实配对的可信本地文件。明文文件本身没有存储保护，应限制读取权限，不要提交或分享文件。仅支持 S7b 的 HTTPS 地址格式，下一行是纯值（1–4096 个可见 ASCII 字符，不带空格、引号包装或前缀，LF/CRLF，可有一个末尾换行）。不支持额外行。不要把密钥传给命令行。
+
+```powershell
+dotnet build tools/VestigeAiLab/VestigeAiLab.csproj -c Release
+$choose = '.\tools\VestigeAiLab\Choose-Codex.ps1'
+$dir = Read-Host '可信两行配置目录的绝对路径'
+$r = & $choose -ConfigDir $dir -TwoLine -Model gpt-6.1-sol | ConvertFrom-Json
+if (!$r) { throw '已取消' }
+$r | Select-Object status,index,keySource,model,endpoint
+```
+
+选编号预演，列表仅元数据。确认程序与服务可信后，下面的命令再次显示模型、目标与合成图提示，**输入 SEND 才读所选第二行并发送**，可能计费。也可直接运行带 `-SendFeatures` 的命令并省略 `-Profile` 交互选择。`-TwoLine` 与 `-KeyEnv` 互斥。所有由此入口选择的配置都使用原生 Codex Responses，不切换协议、服务或模型，不伪装客户端。非正式产品 UI。
+
+```powershell
+$p = & $choose -ConfigDir $dir -Profile $r.index -TwoLine -Model gpt-6.1-sol -SendFeatures
+if (!$p) { throw '无计划，已停止' }
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$p | dotnet $dll validate --demo
+$p | dotnet $dll preview --demo
+```
+
+底层 `--two-line` 替代 `--key-env 名称`。默认预演，不读第二行。授权复核覆盖地址、来源、文件路径、大小及修改时间和 S7b 其他项；不哈希密钥，文件元数据不能防御恶意同尺寸同时间替换。确认后在同一只读句柄复核首行再读第二行，仅将值传入隔离子进程环境，不写入请求正文、计划、生成的 TOML 或命令参数。`review-required` 请重新预演，`key-unavailable` 检查第二行格式，403 请核实所选服务的使用权限，不自动轮询。原有明文文件不会被改写。
+
+**验证**：3 项新增用例先失败（其余 22 通过），实现后实验室 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 25/25。锁定第二行仍可预演；覆盖来源混用、授权变更、非法行、未选中文件独占锁、脱敏和绑定。合成 TXT 交互选择 2、取消发送、旧环境变量预演均符合预期。用户目录中 5 个小 TXT 的首行分别预演 5/5：Sol、两行模式、目标 `/v1/responses`，未读取真实第二行，未打开另一个大文件；不代表密钥有效或服务可用。
+
+原生回环按 S7b 命令 2/2：两种模拟密钥来源、真实 CLI、POST `/v1/responses`、Codex 标识、模拟授权字段与 Sol 模型均匹配；模拟 SSE 后生成对比及装裱图。与真实服务无关。非输入桌面、命名互斥串行，`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 通过、0 失败、1 跳过（`ReparseFileAndAncestorAreRejectedWithoutNativeCalls`）。本阶段未发起真实推理；S7c 的 403 来自另一配置，不能代替本阶段实测。

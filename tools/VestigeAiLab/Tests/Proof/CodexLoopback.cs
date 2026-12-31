@@ -10,7 +10,9 @@ public class CodexLoopback
 {
     // Opt-in: invoke a trusted, installed CLI, never a user provider or an account.
     [TestMethod]
-    public async Task NativeSolResponsesToPreview()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task NativeSolResponsesToPreview(bool twoLine)
     {
         var exe = Environment.GetEnvironmentVariable("LAB_TEST_CODEX_EXE");
         Assert.IsTrue(Path.IsPathFullyQualified(exe!) && File.Exists(exe) && Path.GetFileName(exe)=="codex.exe");
@@ -26,8 +28,20 @@ public class CodexLoopback
         var batch = new Batch(Inputs.Scan(null,ct));
         var request = batch.Request(1,"sunset");
         var server = Serve(listener,ct);
-        var client = new CodexClient(profile,_=>"fixture-only");
-        var response = await client.Decide(request,ct);
+        // Bridge only the synthetic credential into the loopback-only fixture.
+        var fixture = Directory.CreateTempSubdirectory();
+        Response response;
+        try
+        {
+            string path = Path.Combine(fixture.FullName,"service.txt");
+            await File.WriteAllTextAsync(path,"https://test.example/v1\nfixture-only",ct);
+            var options = new Dictionary<string,string> { ["config-dir"]=fixture.FullName,
+                ["profile"]="1", ["codex-exe"]=exe!, ["two-line"]="yes" };
+            var selected = CodexProfile.Select(name => options.GetValueOrDefault(name));
+            var client = new CodexClient(profile,_=>twoLine ? selected.RuntimeKey(_=>null) : "fixture-only");
+            response = await client.Decide(request,ct);
+        }
+        finally { fixture.Delete(true); }
         await server;
         var plan = batch.Bind(request,response,"codex");
         Assert.AreEqual(12,plan.Picks.Single().Exposure);
@@ -47,11 +61,12 @@ public class CodexLoopback
         await using var stream = peer.GetStream();
         using var input = new StreamReader(stream,Encoding.Latin1);
         string? request = await input.ReadLineAsync(ct);
-        bool marker = false;
+        bool marker = false, authorized = false;
         int bytes = 0;
         while (await input.ReadLineAsync(ct) is {Length:>0} line)
         {
             if (line.StartsWith("content-length:",StringComparison.OrdinalIgnoreCase)) bytes = int.Parse(line.Split(':')[1]);
+            if (line.Equals("Authorization: Bearer fixture-only",StringComparison.OrdinalIgnoreCase)) authorized = true;
             if (line.StartsWith("user-agent:",StringComparison.OrdinalIgnoreCase)) marker = line.Contains("codex",StringComparison.OrdinalIgnoreCase);
         }
         if (bytes is <1 or >2_000_000) throw new InvalidDataException();
@@ -70,6 +85,7 @@ public class CodexLoopback
         await stream.WriteAsync(Encoding.UTF8.GetBytes(headers+events),ct);
         Assert.AreEqual("POST /v1/responses HTTP/1.1",request);
         Assert.IsTrue(marker);
+        Assert.IsTrue(authorized);
         using var doc = JsonDocument.Parse(body);
         Assert.AreEqual("gpt-6.1-sol",doc.RootElement.GetProperty("model").GetString());
         Assert.IsTrue(body.Contains("Curate photographs") && !body.Contains("fixture-only"));

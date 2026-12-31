@@ -4,7 +4,7 @@
 
 ## 当前进度与下一步
 
-**2026-12-31 · T12 AI Lab（独立实验，未发布）**：[S8a](docs/superpowers/plans/2026-12-31-t12-ai-lab.md) 确认地址与 Key 分两行，登记显式单选、原生 Responses 和发送复核。下一步：用隔离两行样本先跑红测，再实现与回归。
+**2026-12-31 · T12 AI Lab（独立实验，未发布）**：[S8b](docs/superpowers/plans/2026-12-31-t12-ai-lab.md) 两行 TXT 可选，5/5 地址预演 Sol Responses，实验 25/25、原生回环 2/2，全量 1280 过 1 跳。下一步：用户在本机选择可信配置并确认发送，验证实际 Sol 决策；回环不代表远端。
 
 **2026-12-31 · T6 [Preview.12 候选](docs/releases/v0.1.0-preview.12.md)（非 RC）：** 四条线与后续方案已推送到 `main`，已清理四个独立工作区。本地全量复测 1280 通过、0 失败、1 跳过；本地 ZIP 自检通过。远端标签 `v0.1.0-preview.12` 指向 `6c181ce`。已获授权，03:46（北京时间）[标签构建](https://github.com/moye12325/Vestige/actions/runs/52816156508)已排队超过一小时，尚未开始测试。代码与下载入口分开交付：公开入口继续使用 [Preview.11](https://github.com/moye12325/Vestige/releases/tag/v0.1.0-preview.11)，[核验公开附件](docs/验收/发布与开发版文档核对.md#preview12-公开发布核验)后再切换，不能用本地包代替。
 
@@ -627,6 +627,7 @@
 | 2026-12-31 | T12 AI Lab · [S7b](docs/验收/T12-AI-Lab.md) 新增本地地址选择、发送复核与原生 Codex Responses；实验 22/22、原生回环 1/1、全量 1280 过 1 跳，模拟不算推理。 | 仅以已授权的本机 Codex 配置实测 Sol，不轮询候选。 |
 | 2026-12-31 | T12 AI Lab · [S7c](docs/验收/T12-AI-Lab.md) 可选择地址配置，原生回环通过；本机默认配置 Sol Responses 实测 HTTP 403，无真实决策。 | 由用户选择可信地址文件、核对运行时变量并确认发送，复测 Sol。 |
 | 2026-12-31 | T12 AI Lab · [S8a](docs/验收/T12-AI-Lab.md) 确认地址与 Key 分两行，登记显式单选、原生 Responses 和发送复核。 | 用隔离两行样本先跑红测，再实现与回归。 |
+| 2026-12-31 | T12 AI Lab · [S8b](docs/验收/T12-AI-Lab.md) 两行 TXT 可选，5/5 地址预演 Sol Responses，实验 25/25、原生回环 2/2，全量 1280 过 1 跳。 | 用户在本机选择可信配置并确认发送，验证实际 Sol 决策；回环不代表远端。 |
 
 ## 已交付能力与历史验收
 
@@ -706,7 +707,7 @@ preview.3 发布时没有真实相机 JPG/RAW 样本。此后的开发版抽样�
 - [x] [调色预览](docs/调色与局部编辑实验.md)支持 JPEG、显式选择 RAW、点曲线、颜色分级、构图、局部蒙版、本机历史、配方、批量同步和 PNG / JPEG 导出。
 - [ ] 评估镜头配置、专业色彩管理和 16 位 TIFF 输出；不以自建 Photoshop 式编辑器为目标。
 - [ ] T12 · [AI 快速出片：自然人像](docs/superpowers/plans/2026-12-27-portrait-retouch.md)：人工选区验证效果 → 自动选区验证保护范围、许可和耗时 → 单张撤销、重开与全尺寸导出 → 同组逐张处理。未实现、未选模型、未排期；不依赖外部精修。
-  - AI Lab · [S8a](docs/验收/T12-AI-Lab.md) 确认地址与 Key 分两行，登记显式单选、原生 Responses 和发送复核；用隔离两行样本先跑红测，再实现与回归。
+  - AI Lab · [S8b](docs/验收/T12-AI-Lab.md) 两行 TXT 可选，5/5 地址预演 Sol Responses，实验 25/25、原生回环 2/2，全量 1280 过 1 跳；用户在本机选择可信配置并确认发送，验证实际 Sol 决策；回环不代表远端。
 - [x] Vestige 自身代码采用 MIT，根目录 `LICENSE` 随 Windows publish 包分发；第三方组件仍按各自许可分发，LibRaw 采用 CDDL 1.0 路径。
 
 ## 装裱与边框水印（preview.5）

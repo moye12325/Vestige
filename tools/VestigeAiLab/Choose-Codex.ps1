@@ -1,11 +1,12 @@
 #Requires -Version 7.4
-# Choose a local service without printing filenames or reading credentials. Plan only.
-[CmdletBinding()]
+# Choose a local service without printing filenames or credentials. Plan only.
+[CmdletBinding(DefaultParameterSetName='Environment')]
 param(
     [Parameter(Mandatory)][string]$ConfigDir,
     [string]$CodexExe,
     [ValidateRange(1,100)][int]$Profile,
-    [string]$KeyEnv = 'LAB_SOL_KEY',
+    [Parameter(ParameterSetName='Environment')][string]$KeyEnv = 'LAB_SOL_KEY',
+    [Parameter(ParameterSetName='File',Mandatory)][switch]$TwoLine,
     [string]$Model = 'gpt-6.1-sol',
     [string]$Copies,
     [ValidateRange(1,10)][int]$Count = 3,
@@ -40,13 +41,16 @@ if (!$CodexExe) {
 if (!$CodexExe -or !(Test-Path -LiteralPath $CodexExe -PathType Leaf)) { throw '请用 -CodexExe 指定可信的 codex.exe 绝对路径。' }
 $source = if ($Copies) { @('--input',$Copies) } else { @('--demo') }
 $opts = @('plan','--provider','codex','--config-dir',$ConfigDir,'--profile',"$Profile",'--codex-exe',$CodexExe,
-    '--model',$Model,'--key-env',$KeyEnv,'--count',"$Count",'--style',$Style) + $source
+    '--model',$Model,'--count',"$Count",'--style',$Style) + $source
+if ($TwoLine) { $opts += '--two-line' } else { $opts += @('--key-env',$KeyEnv) }
 $dry = Invoke-Lab $opts
 if (!$SendFeatures) { return $dry }
 $check = $dry | ConvertFrom-Json
 if ($check.status -ne 'dry-run' -or !$check.review) { throw '预演异常。' }
 Write-Host "原生客户端：$CodexExe"
-Write-Host "配置序号：$Profile  目标：$($check.endpoint)  模型：$($check.model)  环境变量名：$($check.variable)"
+Write-Host "配置序号：$Profile  Responses：$($check.endpoint)  模型：$($check.model)"
+if ($TwoLine) { Write-Host '密钥来源：仅本次选中的 TXT 第二行，确认后才读取。' }
+else { Write-Host "环境变量名：$($check.variable)" }
 Write-Host '请确认客户端和服务可信。将向该服务发送下列特征及 Codex 客户端上下文，可能计费。不会发送照片。'
 Write-Host $check.prompt
 if ((Read-Host '仅输入 SEND 才发送本次请求，其他输入取消') -cne 'SEND') { return }

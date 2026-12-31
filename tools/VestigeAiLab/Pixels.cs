@@ -174,11 +174,11 @@ internal static class Inputs
         return paths;
     }
 
-    internal static FileStream Open(string path, CancellationToken ct)
+    internal static FileStream Open(string path, CancellationToken ct, int maxMiB = 32)
     {
         ct.ThrowIfCancellationRequested();
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new LabError("link");
-        if (new FileInfo(path).Length > 32 * 1024 * 1024) throw new LabError("size");
+        if (new FileInfo(path).Length > maxMiB * 1024 * 1024) throw new LabError("size");
         return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
     }
 

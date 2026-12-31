@@ -3,13 +3,13 @@ using System.Text;
 
 namespace VestigeAiLab;
 
-internal sealed record ShootItem(string Id, int Copies, int Group, bool Edited, string Status, string Reason);
+internal sealed record ShootItem(string Id, int Copies, int Group, string Media, bool Edited, string Status, string Reason);
 internal sealed record ShootDraft(int Version, string Source, string Snapshot, int Files, int Limit,
     string[] Selected, ShootItem[] Items);
 
 // Local only. Never serialize paths, block signatures or content IDs into provider prompts.
 internal sealed record Observation(string Id, string? Path, int Copies, int Aspect, Metrics? Stats,
-    double[] Blocks, int Group = 0)
+    double[] Blocks, int Group = 0, string Media = "image", string? Issue = null)
 {
     public static Observation Analyze(string id, string? path, Raster pixels)
     {
@@ -27,11 +27,12 @@ internal sealed record Observation(string Id, string? Path, int Copies, int Aspe
     }
 }
 
-internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Rows)
+internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Rows, Inventory? Inventory)
 {
     // Bound the working set: decode one preview at a time; chunk boundaries never reset grouping.
-    public static ShootCatalog Scan(string? folder, int chunk, CancellationToken ct)
+    public static ShootCatalog Scan(string? folder, int chunk, bool pair, CancellationToken ct)
     {
+        Inventory? inventory = null;
         Dictionary<string, Observation> byId = new(StringComparer.Ordinal);
         if (folder == null)
         {
@@ -44,25 +45,24 @@ internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Ro
         }
         else
         {
-            var files = Directory.EnumerateFiles(folder)
-                .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png")
-                .Take(201).Order(StringComparer.Ordinal).ToArray();
-            if (files.Length is 0 or > 200) throw new LabError("shoot-size");
-            foreach (var part in files.Chunk(chunk))
-            foreach (var path in part)
+            inventory = Inventory.Read(folder, pair, ct);
+            foreach (var part in inventory.Entries.Chunk(chunk))
+            foreach (var entry in part)
             {
-                using var stream = Inputs.Open(path, ct);
-                var id = Convert.ToHexString(SHA256.HashData(stream));
-                if (byId.TryGetValue(id, out var same))
+                ct.ThrowIfCancellationRequested();
+                if (byId.TryGetValue(entry.Id, out var same))
                 {
-                    byId[id] = same with { Copies = same.Copies + 1 };
+                    byId[entry.Id] = same with { Copies = same.Copies + 1 };
                     continue;
                 }
-                try { byId.Add(id, Observation.Analyze(id, path, Inputs.Decode(stream))); }
-                catch (Exception error) when (error is LabError or ArgumentException or EndOfStreamException)
+                var observation = new Observation(entry.Id, entry.Path, 1, 0, null, [], Media: entry.Media, Issue: entry.Issue);
+                if (entry.Issue == null)
                 {
-                    byId.Add(id, new(id, path, 1, 0, null, []));
+                    try { observation = Observation.Analyze(entry.Id, entry.Path, entry.Load(ct)) with { Media = entry.Media }; }
+                    catch (LabError e) when (e.Message is "format" or "dimensions") { observation = observation with { Issue = "decode" }; }
+                    catch (Exception e) when (e is ArgumentException or EndOfStreamException) { observation = observation with { Issue = "decode" }; }
                 }
+                byId.Add(entry.Id, observation);
             }
         }
         var rows = byId.Values.OrderBy(r => r.Id, StringComparer.Ordinal).ToArray();
@@ -77,9 +77,16 @@ internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Ro
             if (group < 0) { group = representatives.Count; representatives.Add(row); }
             rows[i] = row with { Group = group + 1 };
         }
-        var manifest = rows.Select(r => new { r.Id, r.Copies, r.Group, r.Stats });
+        var manifest = rows.Select(r => new { r.Id, r.Copies, r.Group, r.Stats, r.Media, r.Issue });
         var snapshot = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Wire.Json(manifest))));
-        return new(snapshot, rows.Sum(x => x.Copies), rows);
+        return new(snapshot, inventory?.Files ?? rows.Length, rows, inventory);
+    }
+
+    public Raster Load(string id, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (Inventory != null) return Inventory.Entries.First(x => x.Id == id).Load(ct);
+        return Samples().First(r => Convert.ToHexString(SHA256.HashData(r.Bgr)) == id);
     }
 
     // Fixed technical test patterns, not a benchmark of photographic taste.
@@ -133,12 +140,15 @@ internal static class Shoot
         if (!int.TryParse(take("count") ?? "10", out int limit) || limit is < 1 or > 10 ||
             !int.TryParse(take("chunk") ?? "20", out int chunk) || chunk is < 1 or > 24) throw new LabError("intent");
         var snapshot = take("snapshot"); var keep = take("keep"); var reject = take("reject"); var edited = take("edited");
+        bool pair = take("pair-by-stem") != null;
+        if (pair && folder == null) throw new LabError("source");
+        var output = command == "shoot-sheet" ? SheetOutput.Parse(take) : null;
         done();
-        var catalog = ShootCatalog.Scan(folder, chunk, ct);
+        var catalog = ShootCatalog.Scan(folder, chunk, pair, ct);
         var policy = ShootPolicy.Read(catalog, limit, snapshot, keep, reject, edited);
         var draft = Curate(catalog, policy);
         var json = Wire.Json(draft);
-        if (command == "shoot-check")
+        if (command != "shoot")
         {
             var replay = Wire.Read<ShootDraft>(await Cli.ReadInput(input, ct, 262144));
             if (replay.Snapshot != catalog.Snapshot) throw new LabError("stale");
@@ -146,7 +156,7 @@ internal static class Shoot
             if (Wire.Json(replay) != json) throw new LabError("draft");
         }
         ct.ThrowIfCancellationRequested();
-        return json;
+        return output?.Publish(catalog, draft, ct) ?? json;
     }
 
     internal static ShootDraft Curate(ShootCatalog catalog, ShootPolicy policy)
@@ -164,8 +174,8 @@ internal static class Shoot
         }
         ShootItem Item(Observation r)
         {
-            ShootItem Row(string status, string reason) => new(r.Id, r.Copies, r.Group, policy.Edited.Contains(r.Id), status, reason);
-            if (r.Stats == null) return Row("unprocessed", "decode");
+            ShootItem Row(string status, string reason) => new(r.Id, r.Copies, r.Group, r.Media, policy.Edited.Contains(r.Id), status, reason);
+            if (r.Stats == null) return Row("unprocessed", r.Issue ?? "decode");
             if (policy.Reject.Contains(r.Id)) return Row("skip", "rejected");
             if (selected.Contains(r.Id)) return Row("pick", policy.Keep.Contains(r.Id) ? "locked" : "technical");
             if (r.Stats.Edge < .1 || r.Stats.Clipped + r.Stats.Dark > .98) return Row("skip", "technical-risk");

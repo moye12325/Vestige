@@ -120,13 +120,13 @@ internal static class Cli
         Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex = null)
     {
         ct.ThrowIfCancellationRequested();
-        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles" or "shoot" or "shoot-check")) throw new LabError("command");
+        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles" or "shoot" or "shoot-check" or "shoot-sheet")) throw new LabError("command");
         string command = args[0];
         var options = new Dictionary<string,string>();
         for (int i = 1; i < args.Length; i++)
         {
             string name = args[i];
-            bool flag = name is "--demo" or "--json" or "--two-line" or "--send-features" or "--confirm-write" or "--confirm-recipe";
+            bool flag = name is "--demo" or "--json" or "--two-line" or "--send-features" or "--confirm-write" or "--confirm-recipe" or "--pair-by-stem";
             if (!flag && (++i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal))) throw new LabError("arguments");
             if (!options.TryAdd(name, flag ? "yes" : args[i])) throw new LabError("arguments");
         }
@@ -143,7 +143,7 @@ internal static class Cli
         string? input = Take("input");
         if (demo == (input != null) || input is "") throw new LabError("source");
         string? source = input == null ? null : Inputs.Local(input);
-        if (command is "shoot" or "shoot-check")
+        if (command is "shoot" or "shoot-check" or "shoot-sheet")
             return await Shoot.Run(command, source, Take, Done, stdin, ct);
         var batch = new Batch(Inputs.Scan(source, ct));
         if (command == "inspect") { Done(); return Wire.Json(batch.Inspect()); }

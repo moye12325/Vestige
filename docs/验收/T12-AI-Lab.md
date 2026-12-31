@@ -495,3 +495,21 @@ $draft | dotnet $dll shoot-check --demo
 JPEG/PNG 仅当前层 1–200 文件，单文件沿用 32 MiB、5000 万像素和 1024 预览限制。一次仅解码一张，重复字节保留份数，按内容标识定序；按方向比例、红蓝差和 8×8 亮度差匹配固定代表，技术候选按边缘/噪声/曝光排序。`rules` 仅技术初筛，非视觉理解。块大小不参与名额。四种去向 pick/review/reserve/skip，解码异常另列 unprocessed；安全限制导致的拒绝不静默跳过。
 
 非输入桌面 + `Local\VestigeReleaseTests`。先红 3 项 `command`（旧 25 通过），实现后 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 28 过、0 败、0 跳；`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 过、0 败、1 跳 `ReparseFileAndAncestorAreRejectedWithoutNativeCalls`。100 合成图 98 组、10 入选、90 备选，单次含启动 100 ms，独立进程回放一致；100 个 PNG 的变体覆盖零合格、末张唯一、跨 20/21 和 24/25 的相似图、字节副本及反序重命名后仍取 6。未测实拍新流程、RAW、模型或主观质量。下步按 A 增加混合清点与组图预演。
+
+### S13b · 混合清点与一页精选（2026-12-31）
+
+`shoot` / `shoot-check` 可同传 `--pair-by-stem`，仅用于已经人工核对同目录同名配对的测试副本。复用只读 [RawFormats](../../src/Vestige/Library/RawFormats.cs) 扩展名表；默认不猜配对。当前层最多 200 个受支持文件，RAW 单件 ≤256 MiB，仅读内容摘要；配对绑定两者字节，明确 `jpeg-with-raw` 只分析 JPEG，不冒充 RAW 显影。单独 RAW 计 `unprocessed/raw-only`。启用配对后同名多 RAW 或多 JPEG 列 `ambiguous-pair`；坏图另列 `decode`。本版快照包含媒体、配对与异常状态，请重新生成早期实验草稿。
+
+```powershell
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$draft = dotnet $dll shoot --demo --json
+$out = Join-Path $env:TEMP ("shortlist-" + [guid]::NewGuid().ToString('N') + ".png")
+$sheet = @('shoot-sheet','--demo','--out',$out)
+$dry = $draft | dotnet $dll @sheet | ConvertFrom-Json
+# 复核目标和数量，再单独执行下一行。实际输入要求与副本目录同父级，文件名限英文、数字、连字符和下划线。
+$draft | dotnet $dll @sheet --confirm-write --review $dry.review
+```
+
+`shoot-sheet` 输出未调色精选联系表，顺序同 `selected`。只接受回放一致的草稿，授权绑定路径与内容；写入前复核文件，禁止覆盖。此阶段未验相机 RAW、真实外部服务、调色装裱和正式界面。
+
+先红 2 项（旧 28 通过），再按 S13a 两条 Release 测试命令非输入桌面互斥串行：实验 30/30、全量 1280 过 0 败 1 跳（同 S13a）。90 个合成 JPEG 和 70 个 RAW 占位文件，显式 60 对后 160→100，其中 10 单 RAW 未处理；改配对内容后拒绝旧快照，歧义 3 件与坏图另列。以上脚本独立进程实跑，生成 1200×400、10 格 PNG；自动测试回读每格、变更路径及重写被拒。

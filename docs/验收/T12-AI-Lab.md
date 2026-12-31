@@ -621,3 +621,24 @@ $state.status  # complete 就停；只有 dry-run 并人工核对缺项后才执
 
 单次开发机测试内计时，扫描 50 ms，原生客户端到替身往返 619 ms，开始至首组 8 张可看 1,332 ms、到交付 1,940 ms、重开复核共 2,047 ms；测试宿主峰值 142,815,232 B，不是全机或子进程独立峰值。计时不含样本生成及构建，非冷启动 SLA。初扫 90 次，之后 13 次 CLI 应用层调用按当前路径各重扫 90 个文件，另有入选片渲染，明显不是用户期望的交互次数；下一步先在离线会话中复用受校验的整组扫描，保持操作前复核和单独写入确认。未做自动联网或本地模型推断。
 - 本机原生回环 4 过；实验 Release 49 过，全量 Release 1280 过、0 败、1 跳（同 S14a）。
+
+### S16c · 一次分析完成审阅、看样、交付（2026-12-31）
+
+在独立分支仓库根目录、Windows .NET 10 PowerShell 执行。以下全程离线、合成测试图、默认技术规则，不是模型看图。无须先跑 S13–16b 的分步命令。
+
+```powershell
+dotnet build tools/VestigeAiLab/VestigeAiLab.csproj -c Release
+$dll='tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$tag=[guid]::NewGuid().ToString('N')
+$gallery=Join-Path $env:TEMP "proof-$tag"
+$share=Join-Path $env:TEMP "share-$tag"
+$gallery; $share
+dotnet $dll shoot-session --demo --out $gallery --share $share
+```
+
+- 等 `ready`，在同一个终端逐行输入。`preview` 只预检，核对目录、数量；同意才输入 `write`，手动查看 `$gallery` 的 `collection.png`。白字 PICK 为成片顺序，金字 REVIEW 待定、蓝字 RESERVE 备选（两类合计至多 30，优先同组替代），`#` 后是固定片号，`G` 后是组号。用 `inspect` 返回的成片序号对照 `NN-compare.png`、`NN-frame.png` 和 `report.json` 查看风险。没有自动打开窗口。
+- 可选：`swap N` 换入同组备选，`promote N` 在未满时加入其他组待定或备选（N 换为片号，不带 #）。`lighter` 减半、`white`/`dark`/`none` 改框、`original` 去调色和框、`undo`/`redo`、`reset`。改动即作废旧确认，需再 `preview` → `write`，第二版在 `$gallery-02`，不覆盖。错误会退出；`quit` 或输入结束不会替人确认，最多 128 步，仅已写入版本持久化。
+- 确认喜欢当前预览后，`export` 只检查；同意交付才输入 `deliver`，再 `quit`。检查 `$share` 的 JPEG 与登记；这是实验分享尺寸（加框前长边至多 1024），非全尺寸、非正式库。中断时按 S16a 使用最新已写入预览目录及原交付目录：`Get-Content -Raw "$gallery/draft.json" | dotnet $dll shoot-export --demo --preview $gallery --out $share --resume`，如有修订先改 `$gallery`。不要跳过缺项核对。
+- 用户自己测试副本时将 `--demo` 换成 `--input $dir`，`$dir` 为单层 JPEG/PNG 隔离副本绝对目录，两个新目录都改在 `Split-Path $dir -Parent` 下，名限 1–64 位英数、下划线和短横线，预留修订后缀。仅配对可信时加 `--pair-by-stem`，单 RAW 不显影。重开另选两个新目录，加 `--draft` 和已写入 `draft.json` 或 S14b 决策草稿的绝对路径，沿用原清点、上限、快照及所有锁参数。这里不能调用服务，草稿会逐项重建核对，输入变化则停止。
+
+先测缺接口编译失败，接入后验证：100 张合成 PNG 落盘，两次看样、减半、撤销重做、预检交付和实写 10 张，分析解码保持 100 次；另有 100 次渲染取图（两版各 10+30，导出两次各 10）。每步仍复查源摘要，未做跨进程缓存，不能推导百张实拍耗时。测试另覆盖旧授权、错误片号、输入改变、禁止发送、重开换片。实际 DLL 合成冒烟 `ready → dry-run → preview → dry-run → delivered → closed`，单版 60 次渲染取图；检查了合成联系表与编号文字。非输入桌面、命名互斥：实验 53/53、原生客户端对本机替身 4/4、独立引擎夹具 2/2；正式 Release 1280 过、0 败、1 跳（同 S14a）。S16b 的 D、H 和正式产品阻塞不变。

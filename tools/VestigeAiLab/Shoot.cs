@@ -88,9 +88,11 @@ internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Ro
         return new(snapshot, inventory?.Files ?? rows.Length, rows, inventory, attempts);
     }
 
+    public int RenderLoads { get; private set; }
     public Raster Load(string id, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        RenderLoads++;
         if (Inventory != null) return Inventory.Entries.First(x => x.Id == id).Load(ct);
         return Samples().First(r => Convert.ToHexString(SHA256.HashData(r.Bgr)) == id);
     }
@@ -142,7 +144,7 @@ internal static class Shoot
 {
     public static async Task<string> Run(string command, string? folder, Func<string,string?> take,
         Action done, TextReader input, Func<string,string?> key,
-        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex, CancellationToken ct, Action<int>? afterJpeg)
+        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex, CancellationToken ct, Action<int>? afterJpeg, Action<string> emit)
     {
         if (!int.TryParse(take("count") ?? "10", out int limit) || limit is < 1 or > 10 ||
             !int.TryParse(take("chunk") ?? "20", out int chunk) || chunk is < 1 or > 24) throw new LabError("intent");
@@ -150,6 +152,7 @@ internal static class Shoot
         bool pair = take("pair-by-stem") != null;
         if (pair && folder == null) throw new LabError("source");
         var output = command is "shoot-sheet" or "shoot-preview" ? SheetOutput.Parse(take) : null;
+        var session = command=="shoot-session" ? ShootSession.Parse(take) : null;
         var delivery = command=="shoot-export" ? ShootDelivery.Parse(take) : null;
         var change = command == "shoot-review" ? ReviewChange.Read(take) : null;
         var external = command == "shoot" ? ShootDispatch.Parse(take) : null;
@@ -160,6 +163,7 @@ internal static class Shoot
         if (external != null)
             return await external.Dispatch(catalog, policy, clock.ElapsedMilliseconds, new(external.Profile,key,runCodex), ct);
         ShootDraft draft;
+        if (session!=null) return await session.Run(catalog,policy,input,emit,ct);
         if (command != "shoot")
         {
             var replay = Wire.Read<ShootDraft>(await Cli.ReadInput(input, ct, 262144));

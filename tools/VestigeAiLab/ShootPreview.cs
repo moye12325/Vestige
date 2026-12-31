@@ -109,20 +109,27 @@ internal static class ShootPreview
         return new("preview",Version,Inventory.Bind(Wire.Json(draft)),results.ToArray());
     }
 
-    public static string Publish(SheetOutput output, ShootCatalog catalog, ShootDraft draft, CancellationToken ct)
+    public static string Publish(SheetOutput output, ShootCatalog catalog, ShootDraft draft, CancellationToken ct, bool session = false)
     {
         if (draft.Selected.Length==0) throw new LabError("empty-selection");
         var target = Destination(catalog,output.PathName);
         if (Path.Exists(target)) throw new LabError("exists");
-        string review = Inventory.Bind(Wire.Json(new {command="shoot-preview",Version,catalog.Inventory?.Folder,target,draft}));
+        string review = Inventory.Bind(Wire.Json(new {command="shoot-preview",session,Version,catalog.Inventory?.Folder,target,draft}));
         if (!output.Confirm) return Wire.Json(new {status="dry-run",count=draft.Selected.Length,review});
         if (review!=output.Review) throw new LabError("review-required");
         var stage = Path.Combine(Path.GetDirectoryName(target)!,".lab-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
-        var proof = Render(catalog,draft,(n,_,frame,pair)=>{
+        using var collection = session ? new ReviewBoard(draft) : null;
+        var proof = Render(catalog,draft,(n,bitmap,frame,pair)=>{
+            collection?.AddSelected(bitmap,n);
             WriteNew(Path.Combine(stage,$"{n:00}-frame.png"),frame);
             WriteNew(Path.Combine(stage,$"{n:00}-compare.png"),pair);
         },ct);
+        if (collection!=null)
+        {
+            collection.Publish(catalog,stage,ct);
+            WriteNew(Path.Combine(stage,"draft.json"),Encoding.UTF8.GetBytes(Wire.Json(draft)));
+        }
         var report = Wire.Json(proof);
         WriteNew(Path.Combine(stage,"report.json"),Encoding.UTF8.GetBytes(report));
         catalog.Inventory?.Recheck(ct);

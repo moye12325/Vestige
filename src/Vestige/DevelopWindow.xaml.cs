@@ -25,6 +25,7 @@ public partial class DevelopWindow : Window
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
     private Proof? original, edited;
     private string? sourceDigest;
+    private CaptureMetadata capture = new();
     private RawDevelopDecoder? raw;
     private BitmapSource? rawInput;
     private int sourceWidth, sourceHeight;
@@ -96,6 +97,7 @@ public partial class DevelopWindow : Window
                 if (closed) return;
                 CameraInfo.Text = Ui.Text("RAW    ·    16 位 sRGB    ·    相机白平衡");
                 rawInput = frame.Image;
+                capture = frame.Capture;
                 original = edited = proof;
             }
             else
@@ -110,6 +112,7 @@ public partial class DevelopWindow : Window
                 if (currentPhoto.Digest != null && currentPhoto.Digest != photo.SourceDigest)
                     throw new IOException(Ui.Text("源照片内容已改变，无法继续套用上次的调整。"));
                 sourceDigest = currentPhoto.Digest = photo.SourceDigest;
+                capture = photo.Capture;
                 (sourceWidth, sourceHeight) = (photo.Width, photo.Height);
                 original = edited = proof;
             }
@@ -153,11 +156,11 @@ public partial class DevelopWindow : Window
         bool stale = SavedPath != null && session.Current != currentPhoto.ExportedSettings;
         FrameSaved.Content = currentPhoto.FromBatch
             ? (stale ? Ui.Text("装裱上次批量副本") : Ui.Text("装裱批量副本"))
-            : (stale ? Ui.Text("装裱上次副本") : Ui.Text("直接去装裱"));
+            : (stale ? Ui.Text("装裱上次副本") : Ui.Text("装裱已存副本"));
         if (SavedPath != null)
             SaveStatus.Text = (stale ? Ui.Text("当前修改尚未导出 · 上次副本：") : "") + single.SavedMessage;
         ChooseFolder.IsEnabled = JpegOutput.IsEnabled = !single.Running;
-        ExportButton.IsEnabled = !single.Running && CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
+        FrameCurrent.IsEnabled = ExportButton.IsEnabled = !single.Running && CropTools.IsEnabled && cropStart == null && drawing == DrawingTool.None && ShowMask.IsChecked != true;
     }
 
     private void RefreshLabels()
@@ -719,6 +722,16 @@ public partial class DevelopWindow : Window
     private async void OnExport(object sender, RoutedEventArgs e) => await ExportAsync();
 
     internal string? SavedPath => currentPhoto.ExportedSettings != null ? single.SavedFile?.FullName : null;
+
+    private void OnFrameCurrent(object sender, RoutedEventArgs e)
+    {
+        FinishGesture();
+        if (!FrameCurrent.IsEnabled || edited == null) return;
+        var input = new DevelopedFrame(file, session.Current, sourceWidth, sourceHeight, raw, raw?.SourceDigest ?? sourceDigest!);
+        var bounds = input.Settings.Crop.PixelBounds(sourceWidth, sourceHeight);
+        var preview = capture.Apply(new FramePhoto(edited.Image, bounds.Width, bounds.Height, "", "", "", "", "", ""));
+        new FrameWindow(input, preview) { Owner = this }.ShowDialog();
+    }
 
     private void OnFrameSaved(object sender, RoutedEventArgs e)
     {

@@ -143,16 +143,30 @@ internal sealed class ProcessedLibrary
     internal void Register(string sourcePath, string outputPath, ProcessedKind kind, DateTimeOffset? createdAt = null) =>
         Register(sourcePath, outputPath, outputPath, kind, createdAt);
 
-    internal void Register(string sourcePath, string inputPath, string outputPath, ProcessedKind kind, DateTimeOffset? createdAt = null)
+    internal void EnsureUnregistered(string outputPath)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT 1 FROM processed_outputs WHERE output_path=$path COLLATE NOCASE LIMIT 1";
+        command.Parameters.AddWithValue("$path", Path.GetFullPath(outputPath));
+        if (command.ExecuteScalar() != null)
+            throw new IOException(Ui.Text("此路径已有成片记录，请核对成片库或更换目录。"));
+    }
+
+    internal void Register(string sourcePath, string inputPath, string outputPath, ProcessedKind kind,
+        DateTimeOffset? createdAt = null, bool requireNew = false)
     {
         using var dataLock = VestigeDataLock.Acquire(Path.GetDirectoryName(databasePath)!);
+        if (requireNew) EnsureUnregistered(outputPath);
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = """
             INSERT INTO processed_outputs(source_path, input_path, output_path, kind, created_at)
             VALUES ($source, $input, $output, $kind, $created)
-            ON CONFLICT(output_path) DO UPDATE SET source_path=excluded.source_path, input_path=excluded.input_path, kind=excluded.kind, created_at=excluded.created_at;
             """;
+        if (!requireNew)
+            command.CommandText += " ON CONFLICT(output_path) DO UPDATE SET source_path=excluded.source_path," +
+                " input_path=excluded.input_path, kind=excluded.kind, created_at=excluded.created_at;";
         command.Parameters.AddWithValue("$source", ResolveSource(sourcePath));
         command.Parameters.AddWithValue("$input", Path.GetFullPath(inputPath));
         command.Parameters.AddWithValue("$output", Path.GetFullPath(outputPath));

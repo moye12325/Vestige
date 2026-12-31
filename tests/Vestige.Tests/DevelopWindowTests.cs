@@ -48,7 +48,7 @@ public sealed class DevelopWindowTests
             Assert.AreEqual(latest, result.InputPath);
         });
         await editor.ExportAsync();
-        Assert.AreEqual("直接去装裱", editor.FrameSaved.Content);
+        Assert.AreEqual("装裱已存副本", editor.FrameSaved.Content);
         Assert.AreNotEqual(latest, editor.FrameSaved.ToolTip);
     });
 
@@ -268,14 +268,14 @@ public sealed class DevelopWindowTests
         });
         window.Exposure.Value = 0;
         await Ready(window);
-        Assert.AreEqual("直接去装裱", window.FrameSaved.Content);
+        Assert.AreEqual("装裱已存副本", window.FrameSaved.Content);
         Assert.DoesNotContain("尚未导出", window.SaveStatus.Text);
         window.Exposure.Value = 100;
         await Ready(window);
         StringAssert.Contains(window.SaveStatus.Text, "当前修改尚未导出");
         await window.ExportAsync();
         Assert.AreNotEqual(path, window.SavedPath);
-        Assert.AreEqual("直接去装裱", window.FrameSaved.Content);
+        Assert.AreEqual("装裱已存副本", window.FrameSaved.Content);
         Assert.DoesNotContain("尚未导出", window.SaveStatus.Text);
     });
 
@@ -425,7 +425,143 @@ public sealed class DevelopWindowTests
         CollectionAssert.AreEqual(hash, SHA256.HashData(File.ReadAllBytes(source.FullPath)));
     }, raw: true);
 
-    private static async Task WithFrame(DevelopWindow window, Func<FrameWindow, Task> check)
+    [STATestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void FrameCurrentOpensEditedPreviewBeforeAnyExportAndCanReturn(bool raw) => WithEditor(async (window, source, _) =>
+    {
+        var button = window.FrameCurrent;
+        Assert.IsTrue(button.IsVisible && button.IsEnabled);
+        Assert.IsFalse(window.FrameSaved.IsVisible);
+        window.Compare.IsChecked = true;
+        Assert.IsFalse(button.IsEnabled);
+        window.Compare.IsChecked = false;
+        window.ApplyRecipe(new(Exposure: 85) { Crop = new(1, .1, .2, .9, .8) });
+        Assert.IsFalse(button.IsEnabled, "Do not pass an in-flight preview to Frame.");
+        await Ready(window);
+        var adjusted = window.Preview.Source;
+        Assert.IsNotNull(adjusted);
+        await WithFrame(window, frame =>
+        {
+            Assert.AreEqual(source.FullPath, frame.FileLabel.ToolTip);
+            StringAssert.Contains(frame.DevelopOrigin.Text, "当前调整");
+            Assert.IsTrue(frame.DevelopOrigin.IsVisible);
+            frame.OriginalToggle.IsChecked = true;
+            Assert.AreSame(adjusted, frame.PhotoPreview.Source);
+            Assert.IsFalse(frame.SaveOne.IsEnabled);
+            return Task.CompletedTask;
+        }, button);
+        Assert.IsNull(window.SavedPath);
+        Assert.AreSame(adjusted, window.Preview.Source);
+        Assert.IsFalse(Directory.Exists(ProcessedLibrarySettings.Local.Root));
+        Assert.AreEqual(0, ProcessedLibrary.Local.CountAll());
+    }, raw: raw);
+
+    [STATestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void FrameCurrentSavesJustOneFullSizePrintMatchingLosslessTwoStep(bool raw, bool jpeg) =>
+        WithEditor(async (window, source, ws) =>
+        {
+            var original = File.ReadAllBytes(source.FullPath);
+            var edit = new DevelopSettings(Exposure: 45, Shadows: 21) { Crop = new(1, .1, .2, .9, .8) };
+            window.ApplyRecipe(edit);
+            await Ready(window);
+            window.JpegOutput.IsChecked = !jpeg;
+            FrameStyle? style = null;
+            await WithFrame(window, async frame =>
+            {
+                Assert.IsFalse(frame.ChoosePhoto.IsVisible || frame.SaveAll.IsVisible);
+                frame.JpegOutput.IsChecked = jpeg;
+                style = frame.StyleOptions();
+                frame.SaveOne.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.IsFalse(frame.SaveActions.IsEnabled);
+                frame.BorderSlider.Value += 2;
+                for (int i = 0; !frame.SaveActions.IsEnabled && i < 1000; i++) await Task.Delay(10);
+                Assert.IsTrue(frame.RevealFolder.IsVisible, frame.SaveStatus.Text);
+            }, window.FrameCurrent);
+            Assert.IsNull(window.SavedPath);
+            Assert.IsFalse(window.FrameSaved.IsVisible);
+            var row = ProcessedLibrary.Local.Search(null, null).Single();
+            Assert.AreEqual(ProcessedKind.Frame, row.Kind);
+            Assert.AreEqual(source.FullPath, row.SourcePath);
+            Assert.AreEqual(source.FullPath, row.InputPath);
+            string extension = jpeg ? ".jpg" : ".png";
+            StringAssert.EndsWith(row.OutputPath, extension);
+            var saved = Directory.GetFiles(ProcessedLibrarySettings.Local.Root, "*", SearchOption.AllDirectories);
+            CollectionAssert.AreEqual(new[] { row.OutputPath }, saved);
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(source.FullPath));
+
+            string intermediate = Path.Combine(ws.Root, "two-step.png");
+            if (raw) await DevelopExport.SaveRawAsync(await RawDevelopDecoder.SelectAsync(source), edit, intermediate, 128, 96, default);
+            else await DevelopExport.SaveAsync(source, edit, intermediate, default);
+            var control = await FrameExport.SaveToAsync(FinalOnlyExportTests.Photo(intermediate), style!,
+                Path.Combine(ws.Root, "control" + extension), default);
+            var expected = FramePhoto.Load(FinalOnlyExportTests.Photo(control));
+            var actual = FramePhoto.Load(FinalOnlyExportTests.Photo(row.OutputPath));
+            Assert.AreEqual(expected.Capture, actual.Capture);
+            Assert.AreEqual((expected.Width, expected.Height, expected.Image.Format), (actual.Width, actual.Height, actual.Image.Format));
+            if (raw && !jpeg) Assert.AreEqual(PixelFormats.Rgb48, actual.Image.Format);
+            CollectionAssert.AreEqual(FinalOnlyExportTests.Pixels(expected.Image), FinalOnlyExportTests.Pixels(actual.Image));
+        }, raw: raw, sample: !raw && jpeg ? ws => FlatPreview(ws, "large.jpg", 120, 2400) : null);
+
+    [STATestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void FrameCurrentAndSavedCopyAreDistinctAndReachableAfterSwitchingPhotos(bool english)
+    {
+        bool previousEnglish = Ui.IsEnglish;
+        try
+        {
+            Ui.Initialize(english ? LanguagePreference.English : LanguagePreference.Chinese);
+            WithEditor(async (window, source, _) =>
+            {
+                window.Width = window.MinWidth;
+                window.Height = window.MinHeight;
+                await window.ExportAsync();
+                string? saved = window.SavedPath;
+                Assert.IsNotNull(saved);
+                window.Exposure.Value = 108;
+                await Ready(window);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                window.UpdateLayout();
+                var root = (UIElement)window.Content;
+                foreach (var button in new[] { window.FrameCurrent, window.FrameSaved, window.ExportButton })
+                {
+                    Assert.IsTrue(button.IsVisible && button.IsEnabled, button.Name);
+                    var bounds = button.TransformToAncestor(root).TransformBounds(new Rect(button.RenderSize));
+                    Assert.IsTrue(new Rect(root.RenderSize).Contains(bounds), button.Name);
+                    var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), root);
+                    Assert.IsTrue(root.InputHitTest(center) is DependencyObject hit && (hit == button || button.IsAncestorOf(hit)), button.Name);
+                }
+                Assert.AreEqual(english ? "Frame current edits…" : "装裱当前调整…", window.FrameCurrent.Content);
+                Assert.AreEqual(english ? "Frame last copy" : "装裱上次副本", window.FrameSaved.Content);
+                await Check(source.FullPath, window.FrameCurrent);
+                await Check(saved, window.FrameSaved);
+                window.NextDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Ready(window);
+                Assert.IsFalse(window.FrameSaved.IsVisible);
+                await Check(Path.Combine(Path.GetDirectoryName(source.FullPath)!, "second.jpg"), window.FrameCurrent);
+                Assert.AreEqual(1, ProcessedLibrary.Local.CountAll());
+
+                Task Check(string expected, Button action) => WithFrame(window, frame =>
+                {
+                    Assert.AreEqual(expected, frame.FileLabel.ToolTip);
+                    if (action == window.FrameCurrent)
+                    {
+                        frame.OriginalToggle.IsChecked = true;
+                        Assert.AreSame(window.Preview.Source, frame.PhotoPreview.Source);
+                    }
+                    return Task.CompletedTask;
+                }, action);
+            }, next: ws => FramingTests.Sample(ws, "second.jpg"));
+        }
+        finally { Ui.Initialize(previousEnglish ? LanguagePreference.English : LanguagePreference.Chinese); }
+    }
+
+    private static async Task WithFrame(DevelopWindow window, Func<FrameWindow, Task> check, Button? action = null)
     {
         // The modal dialog pumps the dispatcher's queue until we close it.
         var visit = window.Dispatcher.InvokeAsync(async () =>
@@ -439,7 +575,7 @@ public sealed class DevelopWindowTests
             }
             finally { frame.Close(); }
         }, DispatcherPriority.ApplicationIdle);
-        window.FrameSaved.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        (action ?? window.FrameSaved).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await visit.Task.Unwrap();
     }
 
@@ -491,13 +627,13 @@ public sealed class DevelopWindowTests
 
     private static PhotoFile LargePreview(TestWorkspace ws) => FlatPreview(ws, "preview.jpg", 120);
 
-    private static PhotoFile FlatPreview(TestWorkspace ws, string name, byte value)
+    private static PhotoFile FlatPreview(TestWorkspace ws, string name, byte value, int width = 1600)
     {
         string path = ws.CreateFile(name);
-        var samples = new byte[1600 * 1000 * 3];
+        var samples = new byte[width * 1000 * 3];
         Array.Fill(samples, value);
         var encoder = new JpegBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(1600, 1000, 96, 96, PixelFormats.Bgr24, null, samples, 4800)));
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, 1000, 96, 96, PixelFormats.Bgr24, null, samples, width * 3)));
         using (var stream = File.Create(path)) encoder.Save(stream);
         return FinalOnlyExportTests.Photo(path);
     }

@@ -65,28 +65,44 @@ internal sealed class KeptRawFiles : IDisposable
     public static void Publish(string target, FileStream input, Action<long> progress, Action recheck,
         CancellationToken token)
     {
+        using var output = CreateStaging(target);
+        long length = input.Length;
+        if (!CardImportTransfer.Compare(input, output, true, bytes =>
+            {
+                if (bytes <= length) progress(bytes);
+            }, token))
+            throw new IOException(Ui.Text("临时副本回读核对失败，未发布。"));
+        recheck();
+        token.ThrowIfCancellationRequested();
+        PublishStaging(output, target);
+    }
+
+    // A print can use the same exclusive handle from encoding through catalog registration.
+    internal static FileStream CreateStaging(string target)
+    {
         string staging = Path.Combine(Path.GetDirectoryName(target)!, $".vestige-{Guid.NewGuid():N}.tmp");
         const uint readWriteDelete = 0xC0010000;
-        using var handle = Open(staging, readWriteDelete, FileShare.None, FileMode.CreateNew, OpenReparsePoint);
-        using var output = new FileStream(handle, FileAccess.ReadWrite, bufferSize: 1);
+        var handle = Open(staging, readWriteDelete, FileShare.None, FileMode.CreateNew, OpenReparsePoint);
         try
         {
-            // Keep Windows responsible for cleanup even if the process exits without unwinding.
             DeleteOnClose(handle, staging, true);
-            long length = input.Length;
-            if (!CardImportTransfer.Compare(input, output, true, bytes =>
-                {
-                    if (bytes <= length) progress(bytes);
-                }, token))
-                throw new IOException(Ui.Text("临时副本回读核对失败，未发布。"));
-            recheck();
-            token.ThrowIfCancellationRequested();
-            DeleteOnClose(handle, staging, false);
-            Rename(handle, target);
+            return new FileStream(handle, FileAccess.ReadWrite, bufferSize: 1);
         }
         catch
         {
-            DeleteOnClose(handle, staging, true);
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    internal static void PublishStaging(FileStream output, string target)
+    {
+        var handle = output.SafeFileHandle;
+        DeleteOnClose(handle, target, false);
+        try { Rename(handle, target); }
+        catch
+        {
+            DeleteOnClose(handle, target, true);
             throw;
         }
     }

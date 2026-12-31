@@ -60,7 +60,7 @@ Here is the result after Auto and the first **Save copy** in step 5. Look for **
 
 ## 5. Save, frame and share
 
-**Development build, not Preview.12:** For a border without developing first, click **Frame** in the grid or **Frame…** on the active photo in large view or compare. JPEG, PNG and decodable local RAW work directly. To include your edits, follow the steps below.
+**Development build, not Preview.12:** For a border without developing first, click **Frame** in the grid or **Frame…** on the active photo in large view or compare. JPEG, PNG and decodable local RAW work directly. To include edits and a crop without an intermediate file, click **Frame current edits…** in Develop. Pick the layout and output format in Frame and press `Ctrl + S`. To keep an unframed copy too, use the Preview.12 steps below, replacing **Frame now** with **Frame saved copy**.
 
 1. Press `Ctrl + S` (**Save copy** / `保存副本`) and wait for completion. Editing history alone is not an image file. PNG is the default; leave extra space for 16-bit RAW exports.
 2. Right after a single export finishes in Develop, click **Frame now** (`直接去装裱`) in the bottom bar to open that exact saved PNG or JPEG directly in Frame—or open **Output library** (`成片库`) in the main window to locate it. The default root is `Pictures → Vestige`, changeable via **File → Set output root…** (`文件 → 设置成片根目录…`).

@@ -142,7 +142,7 @@ internal static class PhotoExport
             throw new IOException(Ui.Text("目标目录已有同名 PNG、JPEG 或 RAW，请更换名称或目录。"));
     }
 
-    private static void Publish(string staging, string path, CancellationToken token)
+    private static void Publish(string path, CancellationToken token, Action move)
     {
         // Coordinate Vestige instances in this Windows session. Lock the stem only, so
         // alternate spellings of the same directory cannot bypass the final check.
@@ -158,17 +158,17 @@ internal static class PhotoExport
         {
             CheckTarget(path);
             token.ThrowIfCancellationRequested();
-            File.Move(staging, path, overwrite: false);
+            move();
         }
         finally { mutex.ReleaseMutex(); }
     }
 
     internal static Task<string> SaveAsync(PhotoFile file, string path, Func<FramePhoto, BitmapSource> render, CancellationToken token,
-        string? expectedDigest = null) =>
-        Task.Run(() => Save(file, path, render, token, expectedDigest), token);
+        string? expectedDigest = null, Action<string>? onPublished = null) =>
+        Task.Run(() => Save(file, path, render, token, expectedDigest, onPublished), token);
 
     private static string Save(PhotoFile file, string path, Func<FramePhoto, BitmapSource> render, CancellationToken token,
-        string? expectedDigest)
+        string? expectedDigest, Action<string>? onPublished)
     {
         ValidateTarget(path);
         if (!FramePhoto.Supports(file.FullPath))
@@ -177,7 +177,7 @@ internal static class PhotoExport
         using var source = File.Open(file.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         var photo = FramePhoto.Load(file, source, expectedDigest: expectedDigest);
         token.ThrowIfCancellationRequested();
-        return Write(file, render(photo), path, token, photo.Capture);
+        return Write(file, render(photo), path, token, photo.Capture, onPublished);
     }
 
     internal static void ValidateTarget(string path)
@@ -187,13 +187,30 @@ internal static class PhotoExport
         CheckTarget(path);
     }
 
-    internal static string Write(PhotoFile file, BitmapSource image, string path, CancellationToken token, CaptureMetadata? capture = null)
+    internal static string Write(PhotoFile file, BitmapSource image, string path, CancellationToken token,
+        CaptureMetadata? capture = null, Action<string>? onPublished = null)
     {
         token.ThrowIfCancellationRequested();
         string directory = Path.GetDirectoryName(path)!;
         BitmapEncoder encoder = IsPng(path) ? new PngBitmapEncoder() : new JpegBitmapEncoder { QualityLevel = 95 };
         var profiles = new ReadOnlyCollection<ColorContext>([new ColorContext(PixelFormats.Bgra32)]);
         encoder.Frames.Add(BitmapFrame.Create(image, null, IsPng(path) ? null : capture?.ToJpeg(), profiles));
+        void Encode(FileStream output)
+        {
+            encoder.Save(output);
+            if (IsPng(path)) capture?.WritePng(output);
+            output.Flush(true);
+        }
+        if (onPublished != null)
+        {
+            using var output = KeptRawFiles.CreateStaging(path);
+            Encode(output);
+            FramePhoto.Verify(file);
+            Publish(path, token, () => KeptRawFiles.PublishStaging(output, path));
+            onPublished(path);
+            return path;
+        }
+
         string staging = Path.Combine(directory, $".vestige-{Guid.NewGuid():N}.tmp");
         bool pending = false;
         try
@@ -201,12 +218,10 @@ internal static class PhotoExport
             using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
                 pending = true;
-                encoder.Save(output);
-                if (IsPng(path)) capture?.WritePng(output);
-                output.Flush(true);
+                Encode(output);
             }
             FramePhoto.Verify(file);
-            Publish(staging, path, token);
+            Publish(path, token, () => File.Move(staging, path, overwrite: false));
             pending = false;
             return path;
         }

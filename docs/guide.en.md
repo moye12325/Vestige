@@ -7,7 +7,7 @@ Extract the entire portable package, keep its libraries together, then run Vesti
 1. If your photos are on a memory card, use File → Import from card… first. If they are already on your computer, press Ctrl+O and choose a folder.
 2. Double-click a photo to inspect it, or check two photos and press C to compare. Press P to keep, X to reject or U to clear a flag. These keys do not move files.
 3. Select one JPEG and click Develop (or Process → Develop matching RAW… for its paired RAW). Press Ctrl+U for Auto, then Z to inspect detail.
-4. Just want a border? In development builds, click Frame directly in review. For an edited photo, press Ctrl+S to save a copy into the output library. Click Frame now right after a single export, or open Output library / Choose another photo… in Frame to add a border and save another copy.
+4. Just want a border? In development builds, click Frame directly in review. For an edited photo, click Frame current edits… in Develop, then press Ctrl+S in Frame. Only the framed photo is saved. In Preview.12, save a copy in Develop first, then click Frame now.
 
 Press F1 in review, Develop or Frame for help (or File → User guide in the main window). The title bar shows your build. Press Esc to close this guide.
 
@@ -59,11 +59,13 @@ Drag the five histogram zones vertically to adjust blacks, shadows, exposure, hi
 
 Press R to drag a crop (free or 7 aspect ratios, Center crop, Rotate 90°, Clear crop while keeping rotation). Press K for brush, M for linear gradient, Shift+M for radial gradient, and O to show the mask overlay. Up to 16 local layers and 16,384 brush points are supported, with strength, feather, invert, visible, remove, brush radius, Paint and Esc to finish. Global-only controls are disabled while a local layer is selected. Exit Original (\), mask drawing and mask overlay before saving.
 
-History and snapshots (up to 20 per photo) save locally. Save a .vestige-edit recipe (up to 2 MiB; never overwrites an existing file) to reuse settings elsewhere. Local history is not an exported image; when edits differ from the last export, Changes not exported is shown. After saving, Frame now opens the new copy directly, while Frame last copy / Frame batch / Frame last batch open the exact last exported file on disk without reverting to an older single export. Hover to check the full path.
+History and snapshots (up to 20 per photo) save locally. Save a .vestige-edit recipe (up to 2 MiB; never overwrites an existing file) to reuse settings elsewhere. Local history is not an exported image; when edits differ from the last export, Changes not exported is shown. After saving, Frame saved copy (Frame now in Preview.12) opens the new copy directly, while Frame last copy / Frame batch / Frame last batch open the exact last exported file on disk without reverting to an older single export. Hover to check the full path.
 
 ## Frame and sign
 
 Development build (not Preview.12): Click Frame in the grid to use the checked photos or, if none are checked, the focused photo. In large view or compare, Frame… uses just the active photo, ignoring grid checks. In a narrow window, look for Frame… and the other actions below the title. Select a JPEG, PNG or decodable local RAW. RAW uses camera white balance without saved adjustments or an intermediate file. Selecting a JPEG never substitutes its paired RAW.
+
+Development build: To include your adjustments and crop, wait for the Develop preview to settle, turn off original or mask view, then click Frame current edits…. This opens just the current photo. Use Show without frame to compare, then uncheck it before saving. Choose the output format in Frame (PNG by default). Vestige renders from the original at full size and saves only the framed result. Close without saving to keep editing. If the file was saved but the library entry failed, check Open folder before trying again. A single save has no resume task.
 
 In Preview.12, choose one or more JPG, JPEG or PNG files (up to 72 MP, not RAW) and open Process → Frame…, or click Frame now right after saving a PNG/JPEG in Develop (labeled Developed copy until Choose another photo… is used). With multiple files, use Previous / Next to step through and Show original to compare (saving is disabled while Show original is checked).
 
@@ -75,7 +77,7 @@ Signature Studio (Create signature… in Frame): enter 1–24 characters to expl
 
 ## Save and share
 
-Choose the file you mean to send. For a border with your edits, save a PNG in Develop, click Frame now, then select JPEG in Frame and save once. In Output library, filter by Frame and open the new copy. The developed PNG under 调色 and the framed file under 装裱 are separate; the folder size is not the attachment size. A border adds pixels. Keep the PNG for further edits instead of repeatedly saving a JPEG.
+Choose the file you mean to send. In development builds, click Frame current edits…, select JPEG in Frame and save. To keep an unframed version too, save a PNG in Develop first and click Frame saved copy (Frame now in Preview.12). In Output library, filter by Frame and open the new copy. The developed PNG under 调色 and the framed file under 装裱 are separate; the folder size is not the attachment size. A border adds pixels. Keep the PNG for further edits instead of repeatedly saving a JPEG.
 
 Before sharing, check the title, signature and camera line at full size. A warning about sample values means the example text can appear on the print. Replace it under Shooting details or hide the field. Hiding it does not strip metadata.
 

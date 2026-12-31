@@ -91,8 +91,17 @@ internal sealed class SinglePhotoSave
         return true;
     }
 
-    internal async Task RunAsync(string folder, string name, Func<string, CancellationToken, Task<string>> write,
-        string? dimensions = null, string? exactPath = null, string? sourcePath = null, ProcessedKind? kind = null)
+    internal Task RunAsync(string folder, string name, Func<string, CancellationToken, Task<string>> write,
+        string? dimensions = null, string? exactPath = null, string? sourcePath = null, ProcessedKind? kind = null) =>
+        RunManagedAsync(name, async token =>
+        {
+            if (exactPath == null && sourcePath != null && kind.HasValue)
+                return await new ManagedPhotoSave(ProcessedLibrary.Local).SaveAsync(folder, sourcePath, kind.Value, name, write, token);
+            var path = exactPath ?? await Task.Run(() => PhotoExport.AvailablePath(folder, name), token);
+            return new ManagedSaveResult(await write(path, token), null);
+        }, dimensions);
+
+    internal async Task RunManagedAsync(string name, Func<CancellationToken, Task<ManagedSaveResult>> save, string? dimensions = null)
     {
         if (Running) return;
         using var operation = new CancellationTokenSource();
@@ -104,24 +113,7 @@ internal sealed class SinglePhotoSave
         Notify(Ui.Format($"正在保存 {name}…"));
         try
         {
-            var token = operation.Token;
-            string path;
-            string? warning = null;
-            if (exactPath != null)
-            {
-                path = await write(exactPath, token);
-            }
-            else if (sourcePath != null && kind.HasValue)
-            {
-                var result = await new ManagedPhotoSave(ProcessedLibrary.Local).SaveAsync(folder, sourcePath, kind.Value, name, write, token);
-                path = result.Path;
-                warning = result.Warning;
-            }
-            else
-            {
-                path = await Task.Run(() => PhotoExport.AvailablePath(folder, name), token);
-                path = await write(path, token);
-            }
+            var (path, warning) = await save(operation.Token);
             // Snapshot metadata at publication, not when the user later requests framing.
             var saved = new FileInfo(path);
             saved.Refresh();

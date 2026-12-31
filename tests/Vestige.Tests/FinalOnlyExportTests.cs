@@ -70,7 +70,7 @@ public sealed class FinalOnlyExportTests
         return frame;
     }
 
-    private static byte[] Pixels(BitmapSource image)
+    internal static byte[] Pixels(BitmapSource image)
     {
         int stride = image.PixelWidth * image.Format.BitsPerPixel / 8;
         var pixels = new byte[stride * image.PixelHeight];
@@ -213,7 +213,101 @@ public sealed class FinalOnlyExportTests
         catch (IOException) { return false; }
     }
 
-    internal static Task<T> InterruptPublication<T>(string target, Func<Task<T>> write, Action interrupt)
+    [TestMethod]
+    [DataRow("cancel")]
+    [DataRow("occupant")]
+    [DataRow("index")]
+    public async Task FrameCurrentProtectsOriginalAndOtherWritersDuringPublication(string scenario)
+    {
+        using var ws = new TestWorkspace();
+        var source = Source(ws);
+        var before = File.ReadAllBytes(source.FullPath);
+        var raw = await RawDevelopDecoder.SelectAsync(source);
+        var input = new DevelopedFrame(source, Edit, 128, 96, raw, raw.SourceDigest);
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        string name = $"{Guid.NewGuid():N}-装裱.png";
+        string path = ManagedPhotoSave.PlanTarget(ws.Root, source.FullPath, ProcessedKind.Frame, name, library);
+        string other = Path.ChangeExtension(path, ".jpg");
+        string unrelated = Path.Combine(ws.Root, "elsewhere.jpg");
+        using var cts = new CancellationTokenSource();
+        var save = InterruptPublication(path, () => input.SaveAsync(ws.Root, name, Style, library, cts.Token), () =>
+        {
+            Assert.Throws<IOException>(() => File.OpenWrite(source.FullPath).Dispose());
+            if (scenario == "cancel") cts.Cancel();
+            else if (scenario == "occupant") File.WriteAllBytes(other, [1, 2, 3]);
+            else library.Register(unrelated, path, ProcessedKind.Develop);
+        }, exclusive: true);
+        if (scenario == "index")
+        {
+            var result = await save;
+            Assert.IsNotNull(result.Warning);
+            Assert.AreEqual(path, result.Path);
+            Assert.IsTrue(File.Exists(path));
+            var row = library.Search(null, null).Single();
+            Assert.AreEqual((unrelated, ProcessedKind.Develop), (row.SourcePath, row.Kind));
+        }
+        else
+        {
+            if (scenario == "cancel") await Assert.ThrowsAsync<OperationCanceledException>(() => save);
+            else await Assert.ThrowsAsync<IOException>(() => save);
+            Assert.IsFalse(File.Exists(path));
+            Assert.AreEqual(0, library.CountAll());
+            var retry = await input.SaveAsync(ws.Root, name, Style, library, default);
+            Assert.IsNull(retry.Warning);
+            Assert.AreEqual(retry.Path, library.Search(null, null).Single().OutputPath);
+            if (scenario == "occupant")
+            {
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(other));
+                Assert.AreNotEqual(path, retry.Path);
+            }
+        }
+        Assert.IsEmpty(Directory.GetFiles(ws.Root, "*.tmp", SearchOption.AllDirectories));
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(source.FullPath));
+    }
+
+    [TestMethod]
+    public async Task FrameCurrentDoesNotAdoptMissingIndexedPrintOrChangedInput()
+    {
+        using var ws = new TestWorkspace();
+        var library = new ProcessedLibrary(ws.DatabasePath);
+        var source = FramingTests.Sample(ws);
+        var preview = FramePhoto.Load(source, 32);
+        var input = new DevelopedFrame(source, Edit, preview.Width, preview.Height, null, preview.SourceDigest!);
+        const string name = "one-装裱.png";
+        string target = ManagedPhotoSave.PlanTarget(ws.Root, source.FullPath, ProcessedKind.Frame, name, library);
+        library.Register(source.FullPath, target, ProcessedKind.Frame);
+        var row = library.Search(null, null).Single();
+        await Assert.ThrowsAsync<IOException>(() => input.SaveAsync(ws.Root, name, Style, library, default));
+        Assert.IsFalse(File.Exists(target));
+        Assert.AreEqual(row, library.Search(null, null).Single());
+        var bytes = File.ReadAllBytes(source.FullPath);
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(source.FullPath, bytes);
+        File.SetLastWriteTimeUtc(source.FullPath, new DateTime(source.ModifiedTicks, DateTimeKind.Utc));
+        await Assert.ThrowsAsync<IOException>(() => input.SaveAsync(ws.Root, "other.png", Style, library, default));
+        Assert.IsEmpty(Directory.GetFiles(Path.GetDirectoryName(target)!));
+        Assert.AreEqual(row, library.Search(null, null).Single());
+    }
+
+    [TestMethod]
+    public async Task FrameCurrentPublicationHoldsExactPrintThroughRegistration()
+    {
+        using var ws = new TestWorkspace();
+        var source = FramingTests.Sample(ws);
+        string path = Path.Combine(ws.Root, "print.png");
+        string? observed = null;
+        await PhotoExport.SaveAsync(source, path, photo => photo.Image, default, onPublished: published =>
+        {
+            observed = published;
+            Assert.IsTrue(File.Exists(published));
+            Assert.Throws<IOException>(() => File.OpenWrite(published).Dispose());
+            Assert.Throws<IOException>(() => File.Delete(published));
+        });
+        Assert.AreEqual(path, observed);
+        Assert.IsNotEmpty(File.ReadAllBytes(path));
+    }
+
+    internal static Task<T> InterruptPublication<T>(string target, Func<Task<T>> write, Action interrupt, bool exclusive = false)
     {
         string directory = Path.GetDirectoryName(target)!;
         string stem = Path.GetFileNameWithoutExtension(target);
@@ -224,7 +318,9 @@ public sealed class FinalOnlyExportTests
         var save = Task.Run(write);
         try
         {
-            Assert.IsTrue(SpinWait.SpinUntil(() => save.IsCompleted || EncodedFileReady(directory), TimeSpan.FromSeconds(15)));
+            // Direct framing keeps its staging file exclusive; a reader cannot probe its length.
+            bool StagingExists() => exclusive ? Directory.EnumerateFiles(directory, ".vestige-*.tmp").Any() : EncodedFileReady(directory);
+            Assert.IsTrue(SpinWait.SpinUntil(() => save.IsCompleted || StagingExists(), TimeSpan.FromSeconds(15)));
             Assert.IsFalse(save.IsCompleted, "Expected the encoded print to wait at publication.");
             Assert.IsFalse(File.Exists(target));
             interrupt();

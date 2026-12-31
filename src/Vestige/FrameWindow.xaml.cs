@@ -32,6 +32,8 @@ public partial class FrameWindow : Window
     private (BitmapSource? Mark, double Scale, int Ink) inactiveMark = (null, 100, 0);
     private bool applyingPreset;
     private FramePhoto? photo;
+    private readonly DevelopedFrame? currentEdit;
+    private readonly FramePhoto? editedPreview;
     private readonly Dictionary<PhotoFile, string> previewDigests = [];
     private CancellationTokenSource? export;
     private readonly SinglePhotoSave single;
@@ -41,6 +43,16 @@ public partial class FrameWindow : Window
     private readonly Dictionary<string, string> plannedOutputs = new(StringComparer.OrdinalIgnoreCase);
     private string? taskId;
     private string? taskPayload;
+
+    internal FrameWindow(DevelopedFrame input, FramePhoto preview) : this([input.File])
+    {
+        currentEdit = input;
+        editedPreview = preview;
+        ChoosePhoto.Visibility = Visibility.Collapsed;
+        DevelopOrigin.Text = Ui.Text("当前调整 · 只存装裱成片");
+        DevelopOrigin.Visibility = Visibility.Visible;
+        OriginalToggle.Content = Ui.Text("对照调色效果");
+    }
 
     internal FrameWindow(PhotoFile developed) : this([developed])
     {
@@ -93,6 +105,7 @@ public partial class FrameWindow : Window
 
     private void OnChoose(object sender, RoutedEventArgs e)
     {
+        if (currentEdit != null) return;
         var chosen = MainWindow.ChooseFrameFiles(this, Path.GetDirectoryName(files[index].FullPath));
         if (chosen.Length == 0) return;
         previewDigests.Clear();
@@ -132,9 +145,9 @@ public partial class FrameWindow : Window
         UpdateFields();
         try
         {
-            var loaded = await FramePhoto.PreviewAsync(file, 1800, request.Token);
+            var loaded = editedPreview ?? await FramePhoto.PreviewAsync(file, 1800, request.Token);
             if (current != revision) return;
-            previewDigests[file] = loaded.SourceDigest!;
+            previewDigests[file] = currentEdit?.SourceDigest ?? loaded.SourceDigest!;
             photo = loaded;
             UpdateFields();
             RefreshPreview();
@@ -165,7 +178,7 @@ public partial class FrameWindow : Window
     }
 
     private FrameTemplate TemplateChoice => (FrameTemplate)TemplatePicker.SelectedIndex;
-    private FrameStyle StyleOptions() => new(TemplateChoice, (int)BorderSlider.Value,
+    internal FrameStyle StyleOptions() => new(TemplateChoice, (int)BorderSlider.Value,
         (FramePaper)PaperPicker.SelectedIndex,
         Title: TitleInput.Text, Signature: SignatureInput.Text,
         ShowFocalLength: FocalCheck.IsChecked == true, ShowAperture: ApertureCheck.IsChecked == true,
@@ -414,9 +427,11 @@ public partial class FrameWindow : Window
     {
         if (sender == SaveOne)
         {
+            if (!SaveOne.IsEnabled) return;
             await PrepareAsync([files[index]], single.Folder);
             return;
         }
+        if (currentEdit != null) return;
         var picker = new OpenFolderDialog { Title = Ui.Text("选择成片根目录"), AddToRecent = false, InitialDirectory = single.Folder };
         if (picker.ShowDialog(this) == true)
         {
@@ -447,7 +462,13 @@ public partial class FrameWindow : Window
             var style = StyleOptions();
             var digest = previewDigests.GetValueOrDefault(file);
             string name = Path.GetFileName(FrameExport.ManagedDestination(file, folder, jpeg));
-            await single.RunAsync(folder, name, (target, token) => FrameExport.SaveToAsync(file, style, target, token, digest), sourcePath: file.FullPath, kind: ProcessedKind.Frame);
+            if (currentEdit != null)
+            {
+                var library = ProcessedLibrary.Local;
+                await single.RunManagedAsync(name, token => currentEdit.SaveAsync(folder, name, style, library, token));
+            }
+            else
+                await single.RunAsync(folder, name, (target, token) => FrameExport.SaveToAsync(file, style, target, token, digest), sourcePath: file.FullPath, kind: ProcessedKind.Frame);
             return;
         }
         frameBatch = null;

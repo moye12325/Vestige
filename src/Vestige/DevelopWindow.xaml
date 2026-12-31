@@ -201,17 +201,19 @@
             <TextBlock x:Name="ArchiveStatus" DockPanel.Dock="Right" Foreground="#ADB7C5" FontSize="12" VerticalAlignment="Center" Margin="4,0,10,0" />
             <TextBlock x:Name="PhotoLabel" Foreground="#CCCCCC" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         </DockPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="16,9">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <DockPanel DockPanel.Dock="Bottom" Margin="16,7">
+            <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,4,0,0">
                 <Button x:Name="CancelButton" Margin="0,0,8,0" Content="{loc:Text '取消保存'}" Visibility="Collapsed" />
-                <Button x:Name="FrameSaved" Margin="0,0,8,0" Content="{loc:Text '直接去装裱'}" Visibility="Collapsed" Click="OnFrameSaved" />
+                <Button x:Name="FrameCurrent" Margin="0,0,8,0" Content="{loc:Text '装裱当前调整…'}" Click="OnFrameCurrent" IsEnabled="False"
+                        ToolTip="{loc:Text '带上当前调整和裁切，只保存装裱成片。格式在装裱窗口选择。'}" />
+                <Button x:Name="FrameSaved" Margin="0,0,8,0" Content="{loc:Text '装裱已存副本'}" Visibility="Collapsed" Click="OnFrameSaved" />
                 <Button x:Name="RevealFolder" Margin="0,0,8,0" Content="{loc:Text '打开目录'}" Visibility="Collapsed" />
                 <CheckBox x:Name="JpegOutput" Content="{loc:Text 'JPEG（有损）'}" Foreground="#E8EAEE" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{loc:Text '默认 PNG 无损编码。勾选后使用 8 位 JPEG，质量 95。'}" />
                 <Button x:Name="ChooseFolder" Margin="4,0,8,0" Content="{loc:Text '目录…'}" />
                 <Button x:Name="ExportButton" Content="{loc:Text '保存副本'}" ToolTip="{loc:Text '全尺寸保存到所选目录 (Ctrl+S)，默认 PNG'}" Foreground="#F5F8FF" Background="#315FA1" FontWeight="SemiBold"
                         Click="OnExport" IsEnabled="False" />
-            </StackPanel>
-            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+            </WrapPanel>
+            <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="Status" Text="{loc:Text '正在准备预览…'}" Foreground="#D2D2D2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock x:Name="SaveStatus" Visibility="Collapsed" Foreground="#B4D2FF" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>

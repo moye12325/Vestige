@@ -122,16 +122,16 @@ internal static class Cli
 
     public static async Task<string> Run(string[] args, TextReader stdin, HttpMessageHandler? transport,
         Func<string,string?> key, CancellationToken ct,
-        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex = null)
+        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex = null, Action<int>? afterJpeg = null)
     {
         ct.ThrowIfCancellationRequested();
-        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles" or "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview")) throw new LabError("command");
+        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles" or "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview" or "shoot-export")) throw new LabError("command");
         string command = args[0];
         var options = new Dictionary<string,string>();
         for (int i = 1; i < args.Length; i++)
         {
             string name = args[i];
-            bool flag = name is "--demo" or "--json" or "--two-line" or "--send-features" or "--confirm-write" or "--confirm-recipe" or "--pair-by-stem";
+            bool flag = name is "--demo" or "--json" or "--two-line" or "--send-features" or "--confirm-write" or "--confirm-recipe" or "--pair-by-stem" or "--resume";
             if (!flag && (++i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal))) throw new LabError("arguments");
             if (!options.TryAdd(name, flag ? "yes" : args[i])) throw new LabError("arguments");
         }
@@ -148,8 +148,8 @@ internal static class Cli
         string? input = Take("input");
         if (demo == (input != null) || input is "") throw new LabError("source");
         string? source = input == null ? null : Inputs.Local(input);
-        if (command is "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview")
-            return await Shoot.Run(command, source, Take, Done, stdin, key, runCodex, ct);
+        if (command is "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview" or "shoot-export")
+            return await Shoot.Run(command, source, Take, Done, stdin, key, runCodex, ct, afterJpeg);
         var batch = new Batch(Inputs.Scan(source, ct));
         if (command == "inspect") { Done(); return Wire.Json(batch.Inspect()); }
         if (command is "plan" or "demo")

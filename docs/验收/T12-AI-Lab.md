@@ -575,3 +575,31 @@ $proof.results | Format-Table number,origin,risk,newHigh,newLow,redBlueShift,wid
 - 另用隔离 MSBuild 夹具在非输入桌面串行跑 `LabRecipeProof`。一条 S5 JPEG 的 Schema 1 实际解码与手工显影 23,040 字节一致；另一条合成 PNG 从真实 CLI 报告取得 6/-25/4，映射到真实 `DevelopRenderer` 与 `FrameRenderer` 的 Gallery 白纸、禁元数据及编号模式，344×281 与手工设定渲染逐字节一致，和中性结果不同。夹具只验证映射与引擎，不等于产品接入，也不保证 GDI+ 与正式像素一致。
 - 恢复入口：非输入桌面持有 `Local\VestigeReleaseTests`，`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release --filter FullyQualifiedName~ShootPreviewTests`。预览写入中断可能留未发布 `.lab-*` 暂存目录，核对后处理，不把它当作成片。未测实拍色彩空间、全景极限、实际调色偏好与真人评审。
 - 实验 Release 44 过，隔离引擎 2 过，全量 Release 1280 过、0 败、1 跳（同 S14a）。
+
+### S16a · 冻结交付与中断恢复（2026-12-31）
+
+沿用 S15b 的 `$dll`、`$sourceArgs`、`$draft`、`$gallery`。**先逐片查看对照、外框和风险项**；换入/提升的参数可能来自规则。新目录和预览目录必须同级；已有目录绝不自动续写。目录中 `job.json` 是任务归属标记，`NN.jpg` 是降采样分享图，`NN.entry.json` 是本地逐片登记，均不得作为正式成片库或正式导出的证明。仅向他人分享 JPEG，不分享含本地摘要的登记或草稿。
+
+```powershell
+$share = Join-Path (Split-Path $gallery) ('share-'+[guid]::NewGuid().ToString('N'))
+$sendToDisk = @('shoot-export') + $sourceArgs + @('--preview',$gallery,'--out',$share)
+$check = $draft | dotnet $dll @sendToDisk | ConvertFrom-Json
+$check | Format-List *   # 应为 dry-run；inspect 列表须人工复核，此时没有成片
+# 仅在人工同意交付当前版本后单独执行：
+$draft | dotnet $dll @sendToDisk --confirm-write --review $check.review
+```
+
+中断后先保留草稿和原目标，不重新生成 `$share`；恢复同一变量和工作目录，**先只读**：
+
+```powershell
+$resume = $sendToDisk + @('--resume')
+$state = $draft | dotnet $dll @resume | ConvertFrom-Json
+$state.rows | Format-Table number,status
+$state.status  # complete 就停；只有 dry-run 并人工核对缺项后才执行下一条
+# $draft | dotnet $dll @resume --confirm-write --review $state.review
+```
+
+- 重算当前计划、PNG、报告和目标 JPEG；任务绑定源、版本、路径与每图内容。要求同环境渲染字节匹配，否则停止。登记前重查源，不覆写、不为未核验文件补登记；未登记图和缺失图分列。已有登记却丢图、夹杂未知文件、标记或图像不匹配须人工排查。每图校验会重复读源，属于保守实验取舍，尚无批量实拍性能结论。异常可留独立 `.lab-*` 临时文件，非自动清理；只在受信隔离目录内使用，不能防御同机恶意竞争写入。
+- 先缺故障注入入口，增加测试后又抓到写完图至登记前源变化未拒绝，已加登记前复核。注入第 4 张写后 I/O 异常，磁盘 4 图 3 登记 → 复核未登记 1、缺图 5 → 9 图 9 登记；旧文件摘要与修改时间不变，重复恢复显示 complete。9 张逐个解码 144×142，按顺序核对来源 ID，抽检相机、镜头相关私密标识（厂商、型号、GPS、原始日期、机身序号）无值；重置草稿不删成片。写后取消、替换预览、模板失效、目录与登记冲突均不盲续。只模拟 I/O 故障，未制造真实磁盘耗尽或断电。
+- 恢复测试：非输入桌面、`Local\VestigeReleaseTests` 下执行 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release --filter FullyQualifiedName~ShootDeliveryTests`。
+- 实验 Release 49 过，全量 Release 1280 过、0 败、1 跳（同 S14a）。

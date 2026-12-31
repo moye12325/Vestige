@@ -142,7 +142,7 @@ internal static class Shoot
 {
     public static async Task<string> Run(string command, string? folder, Func<string,string?> take,
         Action done, TextReader input, Func<string,string?> key,
-        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex, CancellationToken ct)
+        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex, CancellationToken ct, Action<int>? afterJpeg)
     {
         if (!int.TryParse(take("count") ?? "10", out int limit) || limit is < 1 or > 10 ||
             !int.TryParse(take("chunk") ?? "20", out int chunk) || chunk is < 1 or > 24) throw new LabError("intent");
@@ -150,6 +150,7 @@ internal static class Shoot
         bool pair = take("pair-by-stem") != null;
         if (pair && folder == null) throw new LabError("source");
         var output = command is "shoot-sheet" or "shoot-preview" ? SheetOutput.Parse(take) : null;
+        var delivery = command=="shoot-export" ? ShootDelivery.Parse(take) : null;
         var change = command == "shoot-review" ? ReviewChange.Read(take) : null;
         var external = command == "shoot" ? ShootDispatch.Parse(take) : null;
         done();
@@ -171,6 +172,7 @@ internal static class Shoot
         }
         else draft = Curate(catalog,policy);
         ct.ThrowIfCancellationRequested();
+        if (delivery!=null) return delivery.Publish(catalog,draft,ct,afterJpeg);
         if (command=="shoot-preview") return ShootPreview.Publish(output!,catalog,draft,ct);
         return output?.Publish(catalog, draft, ct) ?? Wire.Json(draft);
     }

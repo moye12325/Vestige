@@ -59,9 +59,12 @@ public partial class MainWindow : Window
 
     private readonly Func<IReadOnlyList<string>, IReadOnlyList<RecycleFileResult>> recycleFiles;
 
+    private readonly DevelopArchive developArchive;
+
     internal MainWindow(string? startupPath, ReviewStore store,
-        Func<IReadOnlyList<string>, IReadOnlyList<RecycleFileResult>>? recycleFiles = null)
+        Func<IReadOnlyList<string>, IReadOnlyList<RecycleFileResult>>? recycleFiles = null, DevelopArchive? developArchive = null)
     {
+        this.developArchive = developArchive ?? DevelopArchive.Local;
         this.recycleFiles = recycleFiles ?? WindowsRecycleBin.MoveToRecycleBin;
         reviewStore = store;
         this.startupPath = startupPath;

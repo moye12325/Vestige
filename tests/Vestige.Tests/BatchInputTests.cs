@@ -13,6 +13,46 @@ namespace Vestige.Tests;
 public sealed class BatchInputTests
 {
     [STATestMethod]
+    public void GridDevelopBatchCanNarrowChecksAndExportInGridOrderWithoutAddingPairs() => RunIsolated(async ws =>
+    {
+        var first = FramingTests.Sample(ws, "same.jpg");
+        var source = FramingTests.Sample(ws, "same.jpeg", ramp: true);
+        var raw = FinalOnlyExportTests.Source(ws);
+        var unselected = FramingTests.Sample(ws, "source.jpg");
+        var archive = new DevelopArchive(ws.DatabasePath);
+        var original = new[] { first, source, raw, unselected }.ToDictionary(x => x, x => File.ReadAllBytes(x.FullPath));
+        var batch = new DevelopBatchWindow(archive, source, new DevelopSettings { Exposure = 15 },
+            [first, source, raw], _ => null, fromGridChecks: true);
+        try
+        {
+            StringAssert.Contains(batch.Export.Content.ToString()!, "导出 3 张");
+            batch.Jpegs.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.IsTrue(batch.IncludeSource.IsChecked);
+            StringAssert.Contains(batch.Export.Content.ToString()!, "导出 2 张");
+            await batch.RunAsync(null);
+            CollectionAssert.AreEqual(new[] { first }, batch.Synced.ToArray());
+            foreach (var (file, bytes) in original)
+            {
+                var key = DevelopArchive.Key(file.FullPath, Convert.ToHexString(SHA256.HashData(bytes)));
+                if (file == first) Assert.AreEqual(15, archive.Load(key)!.State.Current.Exposure);
+                else Assert.IsNull(archive.Load(key), file.Name);
+            }
+            Assert.IsFalse(batch.SourceRequested);
+            var output = Path.Combine(ws.Root, "output");
+            await batch.RunAsync(output);
+            var rows = ProcessedLibrary.Local.Search(null, ProcessedKind.Develop);
+            Assert.HasCount(2, rows);
+            Assert.AreEqual("same-调色.png", Path.GetFileName(rows.Single(row => row.InputPath == first.FullPath).OutputPath));
+            Assert.AreEqual("same-调色 (2).png", Path.GetFileName(rows.Single(row => row.InputPath == source.FullPath).OutputPath));
+            Assert.IsTrue(batch.SourceRequested);
+            Assert.AreEqual("same-调色 (2).png", batch.SourceOutput?.File.Name);
+            CollectionAssert.AreEquivalent(rows.Select(row => row.OutputPath).ToArray(), Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+            foreach (var (file, bytes) in original) CollectionAssert.AreEqual(bytes, File.ReadAllBytes(file.FullPath));
+        }
+        finally { batch.Close(); }
+    });
+
+    [STATestMethod]
     public void JpegTargetsAndOptionalRawSourceStaySeparateFromScannedPairs() => RunIsolated(async ws =>
     {
         var jpg = FramingTests.Sample(ws, @"A\IMG_01.JPG");

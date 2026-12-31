@@ -28,6 +28,7 @@ public partial class DevelopWindow
     private readonly Dictionary<PhotoFile, PhotoEdits> visited = [];
     private readonly ImageThumbnails filmDecoder = new();
     private PhotoEdits currentPhoto = new();
+    private readonly bool fromGridChecks;
     private PhotoFile[] film = [];
     private int filmIndex, filmCapacity;
     private DevelopSettings? copiedSettings;
@@ -156,7 +157,7 @@ public partial class DevelopWindow
         ClearTools();
         if (!FlushArchive()) { Status.Text = ArchiveStatus.ToolTip.ToString(); return; }
         var dialog = new DevelopBatchWindow(archive, file, session.Current, film,
-            photo => visited.GetValueOrDefault(photo)?.ArchiveKey) { Owner = this };
+            photo => visited.GetValueOrDefault(photo)?.ArchiveKey, fromGridChecks) { Owner = this };
         dialog.ShowDialog();
         if (dialog.SourceRequested)
         {

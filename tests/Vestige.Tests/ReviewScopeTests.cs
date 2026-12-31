@@ -207,8 +207,14 @@ public sealed class ReviewScopeTests
             Check(window, 0);
             StringAssert.Contains(window.NextAction.Text, "C 对比");
             Assert.IsFalse(window.DevelopToolbarButton.IsEnabled);
+            Assert.IsFalse(window.DevelopButton.IsEnabled);
+            StringAssert.Contains(window.DevelopToolbarButton.ToolTip.ToString()!, "筛选外");
             Check(window, 1);
             StringAssert.Contains(window.NextAction.Text, "批量标记");
+            Assert.IsFalse(window.DevelopButton.IsEnabled);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.All;
+            Assert.IsTrue(window.DevelopToolbarButton.IsEnabled);
+            window.FilterPicker.SelectedIndex = (int)ReviewFilter.Pending;
             Click(window.ClearChecksButton);
             StringAssert.Contains(window.NextAction.Text, "P 保留");
             Click(window.RejectButton);

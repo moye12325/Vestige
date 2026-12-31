@@ -13,7 +13,7 @@ namespace Vestige.Tests;
 [TestClass, DoNotParallelize]
 public sealed class ReviewUiTests
 {
-    private static void WithReview(Func<MainWindow, TestWorkspace, Task> exercise, bool atMinimumSize = false)
+    internal static void WithReview(Func<MainWindow, TestWorkspace, Task> exercise, bool atMinimumSize = false)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -24,7 +24,8 @@ public sealed class ReviewUiTests
                 MainWindow? window = null;
                 try
                 {
-                    window = new MainWindow(null, new ReviewStore(workspace.DatabasePath), _ => [])
+                    window = new MainWindow(null, new ReviewStore(workspace.DatabasePath), _ => [],
+                        new DevelopArchive(Path.Combine(workspace.Root, "develop.db")))
                         { ShowActivated = false, ShowInTaskbar = false };
                     if (atMinimumSize)
                     {
@@ -335,6 +336,112 @@ public sealed class ReviewUiTests
                 Invoke(window, "SetActivePreview", window.RightPreview);
                 await Check(raw);
             }, atMinimumSize: true);
+        }
+        finally { Ui.Initialize(previousEnglish ? LanguagePreference.English : LanguagePreference.Chinese); }
+    }
+
+    private static void CheckGridPhoto(MainWindow window, int index) =>
+        Invoke(window, "OnReviewCheckChanged", new CheckBox { DataContext = window.PhotoGrid.Items[index], IsChecked = true },
+            new RoutedEventArgs());
+
+    [TestMethod]
+    [DataRow(2, false)]
+    [DataRow(1, false)]
+    [DataRow(7, true)]
+    public void GridDevelopKeepsOnlyCheckedPhotosInReviewOrder(int focus, bool useRaw) => WithReview(async (window, ws) =>
+    {
+        for (int i = 0; i < 6; i++)
+            ReviewSortTests.Jpeg(ws, $"b{i}.jpg", $"2026:12:01 10:00:0{6 - i}");
+        ReviewSortTests.Jpeg(ws, "source.jpg", "2026:12:01 11:00:00");
+        var raw = FinalOnlyExportTests.Source(ws);
+        await (Task)Invoke(window, "OpenFolderAsync", ws.Root, raw.FullPath, null, false)!;
+        window.SortPicker.SelectedIndex = (int)ReviewOrder.Earliest;
+        await Until(() => window.CancelSort.Visibility == Visibility.Collapsed);
+        var sorted = Field<PhotoFile[]>(window, "photos");
+        var expected = new[] { sorted[0], sorted[2], sorted[useRaw ? 7 : 6] };
+        CollectionAssert.AreEqual(new[] { "b5.jpg", "b3.jpg", useRaw ? "source.dng" : "source.jpg" },
+            expected.Select(x => x.Name).ToArray());
+        foreach (int index in new[] { useRaw ? 7 : 6, 2, 0 })
+        {
+            Invoke(window, "SelectPhotoInGrid", index, false);
+            CheckGridPhoto(window, window.PhotoGrid.SelectedIndex);
+        }
+        Invoke(window, "SelectPhotoInGrid", focus, false);
+        var start = focus == 1 ? sorted[0] : sorted[focus];
+        Assert.IsTrue(window.DevelopToolbarButton.IsEnabled);
+        Assert.IsTrue(window.DevelopButton.IsEnabled);
+        StringAssert.Contains(window.DevelopButton.Header.ToString()!, "3");
+        StringAssert.Contains(window.NextAction.Text, "调色");
+        Assert.IsFalse(window.RawDevelopToolbarButton.IsEnabled);
+        Assert.IsFalse(window.PhotoshopButton.IsEnabled);
+
+        var visit = window.Dispatcher.InvokeAsync(async () =>
+        {
+            var editor = window.OwnedWindows.OfType<DevelopWindow>().Single();
+            try
+            {
+                await Until(() => editor.BatchDevelop.IsEnabled);
+                CollectionAssert.AreEqual(expected, Field<PhotoFile[]>(editor, "film"));
+                Assert.AreEqual(start, Field<PhotoFile>(editor, "file"));
+                var checkBatch = window.Dispatcher.InvokeAsync(() =>
+                {
+                    var batch = editor.OwnedWindows.OfType<DevelopBatchWindow>().Single();
+                    try
+                    {
+                        var others = expected.Where(x => x != start).ToArray();
+                        CollectionAssert.AreEqual(others, batch.Targets.Items.Cast<PhotoFile>().ToArray());
+                        CollectionAssert.AreEquivalent(others, batch.Targets.SelectedItems.Cast<PhotoFile>().ToArray());
+                        Assert.IsTrue(batch.IncludeSource.IsChecked);
+                        Invoke(batch, "OnClear", batch, new RoutedEventArgs());
+                        Assert.IsFalse(batch.Export.IsEnabled);
+                        Assert.IsFalse(batch.Sync.IsEnabled);
+                        batch.Jpegs.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.AreEqual(!useRaw, batch.IncludeSource.IsChecked);
+                        Assert.IsFalse(batch.SourceRequested);
+                        Assert.IsNull(Field<string?>(batch, "taskId"));
+                    }
+                    finally { batch.Close(); }
+                }, DispatcherPriority.ApplicationIdle);
+                editor.BatchDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await checkBatch;
+            }
+            finally { editor.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        if (useRaw) window.DevelopButton.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        else window.DevelopToolbarButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await visit.Task.Unwrap();
+        CollectionAssert.AreEquivalent(expected.Select(PhotoIdentity.From).ToArray(),
+            Field<HashSet<PhotoIdentity>>(window, "checkedPhotos").ToArray());
+    }, atMinimumSize: true);
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void GridDevelopExplainsUnsupportedChecksInsteadOfDroppingThem(bool english)
+    {
+        bool previousEnglish = Ui.IsEnglish;
+        try
+        {
+            Ui.Initialize(english ? LanguagePreference.English : LanguagePreference.Chinese);
+            WithReview(async (window, ws) =>
+            {
+                FramingTests.Sample(ws, "a.jpg");
+                FramingTests.Sample(ws, "b.jpg");
+                ws.CreateFile("c.png");
+                await Open(window, ws.Root);
+                CheckGridPhoto(window, 0);
+                Assert.IsTrue(window.DevelopToolbarButton.IsEnabled);
+                CheckGridPhoto(window, 1);
+                Assert.IsTrue(window.DevelopToolbarButton.IsEnabled);
+                StringAssert.Contains(window.DevelopButton.Header.ToString()!, english ? "2 checked" : "已勾选 2 张");
+                StringAssert.Contains(window.NextAction.Text, english ? "C Compare" : "C 对比");
+                CheckGridPhoto(window, 2);
+                Assert.IsFalse(window.DevelopToolbarButton.IsEnabled);
+                Assert.IsFalse(window.DevelopButton.IsEnabled);
+                StringAssert.Contains(window.DevelopToolbarButton.ToolTip.ToString()!, english ? "can't be developed" : "不支持");
+                StringAssert.Contains(window.NextAction.Text, "JPEG");
+                Assert.IsTrue(window.FrameToolbarButton.IsEnabled);
+            });
         }
         finally { Ui.Initialize(previousEnglish ? LanguagePreference.English : LanguagePreference.Chinese); }
     }
@@ -694,8 +801,11 @@ public sealed class ReviewUiTests
                     var visible = Field<Array>(window, "tiles");
                     foreach (object tile in visible)
                         Invoke(window, "SetTileChecked", tile, true);
-                    Assert.IsFalse(window.DevelopButton.IsEnabled);
-                    Assert.IsFalse(((Button)window.FindName("DevelopToolbarButton")).IsEnabled);
+                    Invoke(window, "UpdateReviewControls");
+                    Assert.IsTrue(window.DevelopButton.IsEnabled);
+                    Assert.IsTrue(toolbarDevelop.IsEnabled);
+                    Assert.IsFalse(window.RawDevelopToolbarButton.IsEnabled);
+                    Assert.IsFalse(window.PhotoshopButton.IsEnabled);
                     Invoke(window, "OpenComparison");
                     var left = (PreviewPane)window.FindName("LeftPreview");
                     var right = (PreviewPane)window.FindName("RightPreview");
@@ -891,7 +1001,7 @@ public sealed class ReviewUiTests
                         new RoutedEventArgs());
                     Assert.IsTrue(((Button)window.FindName("CompareButton")).IsEnabled,
                         "A selection made before scrolling can be compared with the seventh frame.");
-                    Assert.IsFalse(toolbarDevelop.IsEnabled, "With two checked images, the grid must not guess which one to edit.");
+                    Assert.IsTrue(toolbarDevelop.IsEnabled, "Develop should open the two checked photos together.");
                     Invoke(window, "OpenComparison");
                     Assert.AreEqual("scene-01.jpg", ((PhotoFile)Field<object>(window, "previewTile")
                         .GetType().GetProperty("File")!.GetValue(Field<object>(window, "previewTile"))!).Name);
@@ -1287,7 +1397,7 @@ public sealed class ReviewUiTests
         finally { frame.Close(); }
     }
 
-    private static async Task Until(Func<bool> condition)
+    internal static async Task Until(Func<bool> condition)
     {
         var timeout = DateTime.UtcNow.AddSeconds(10);
         while (!condition())

@@ -11,7 +11,8 @@ public partial class MainWindow
     private bool showingPhotoshop;
 
     private bool CanOpenEditor => !showingPhotoshop && !recycling && scanRequest == null;
-    private PhotoFile? EditorTarget => !CanOpenEditor ? null :
+    private bool MultipleGridChecks => previewTile == null && checkedPhotos.Count > 1;
+    private PhotoFile? EditorTarget => !CanOpenEditor || MultipleGridChecks ? null :
         PhotoSelection.Single(CurrentTile?.File, checkedPhotos.Count == 0 ? [] : allPhotos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))),
             previewTile?.File, rightPreviewTile?.File,
             activePreview == null ? null : ReferenceEquals(activePreview, RightPreview));
@@ -19,18 +20,24 @@ public partial class MainWindow
     private void UpdatePhotoshopControls()
     {
         var target = EditorTarget;
-        UpdateWorkflowHint(target);
+        bool multi = MultipleGridChecks;
+        bool hidden = HiddenGridChecks;
+        bool supported = multi && checkedPhotos.All(id => PhotoSelection.CanDevelopPath(id.Path));
+        UpdateWorkflowHint(target, supported);
         // Workspace is disabled underneath the preview; use the active target, not inherited IsEnabled.
-        bool canDevelop = !HiddenGridChecks && PhotoSelection.CanDevelop(target);
-        bool canSend = !HiddenGridChecks && PhotoshopHandoff.JpegTarget(target) != null;
+        bool canDevelop = !hidden && PhotoSelection.CanDevelop(target);
+        bool canSend = !hidden && PhotoshopHandoff.JpegTarget(target) != null;
         PhotoshopButton.IsEnabled = PreviewPhotoshopButton.IsEnabled = canSend;
-        DevelopToolbarButton.IsEnabled = DevelopButton.IsEnabled = PreviewDevelopButton.IsEnabled = canDevelop;
+        DevelopToolbarButton.IsEnabled = DevelopButton.IsEnabled = canDevelop || (CanOpenEditor && !hidden && supported);
+        PreviewDevelopButton.IsEnabled = canDevelop;
         PreviewRawDevelopButton.IsEnabled = RawDevelopToolbarButton.IsEnabled = canDevelop;
         string input = target?.RelativePath.Replace("_", "__") ?? Ui.Text("请选择一张照片");
-        DevelopButton.Header = Ui.Format($"调色 · {input}");
+        DevelopButton.Header = multi ? Ui.Format($"调色 · 已勾选 {checkedPhotos.Count:N0} 张") : Ui.Format($"调色 · {input}");
         string pairing = target is null ? "" : rawPairs.Describe(target);
-        DevelopToolbarButton.ToolTip = PreviewDevelopButton.ToolTip = canDevelop
-            ? target!.FullPath : Ui.Text("请只选择一张 JPEG 或 RAW");
+        PreviewDevelopButton.ToolTip = canDevelop ? target!.FullPath : Ui.Text("请只选择一张 JPEG 或 RAW");
+        DevelopToolbarButton.ToolTip = hidden ? NextAction.Text : !multi ? PreviewDevelopButton.ToolTip :
+            supported ? Ui.Format($"按网格顺序，只打开勾选的 {checkedPhotos.Count:N0} 张") :
+            Ui.Text("部分勾选不支持调色，请只勾选 JPEG 或 RAW。");
         RawDevelopToolbarButton.Header = target == null ? Ui.Text("调色 RAW 原片") :
             Ui.Format($"调色 RAW 原片 · {input} · {pairing.Replace("_", "__")}");
         string sourceHint = Ui.Format($"{target?.FullPath}\n扫描提示：{pairing}");
@@ -44,20 +51,30 @@ public partial class MainWindow
         FrameButton.Header = frameCount > 0 ? Ui.Format($"装裱 · 可装裱 {frameCount:N0} / {checkedPhotos.Count:N0} 张") :
             canFrame ? Ui.Format($"装裱 · {input}") : Ui.Text("另选照片装裱…");
         PreviewFrameButton.IsEnabled = canFrame;
-        FrameToolbarButton.IsEnabled = CanOpenEditor && !HiddenGridChecks && (canFrame || frameCount > 0);
-        PreviewFrameButton.ToolTip = FrameToolbarButton.ToolTip = HiddenGridChecks ? NextAction.Text :
+        FrameToolbarButton.IsEnabled = CanOpenEditor && !hidden && (canFrame || frameCount > 0);
+        PreviewFrameButton.ToolTip = FrameToolbarButton.ToolTip = hidden ? NextAction.Text :
             canFrame ? target!.FullPath : frameCount > 0 ? FrameButton.Header : Ui.Text("请选择 JPEG、PNG 或可解码的 RAW");
         SelectRawButton.IsEnabled = OpenRawDevelopButton.IsEnabled = CanOpenEditor;
     }
 
     private void OnDevelop(object sender, RoutedEventArgs e)
     {
-        if (!HiddenGridChecks && EditorTarget is { } photo && PhotoSelection.CanDevelop(photo)) new DevelopWindow(photo, photos, DevelopArchive.Local) { Owner = this }.ShowDialog();
+        if (!CanOpenEditor || HiddenGridChecks) return;
+        if (MultipleGridChecks)
+        {
+            // Snapshot the sorted, filtered grid across pages, not the scan order or the visible tiles.
+            var selected = photos.Where(file => checkedPhotos.Contains(PhotoIdentity.From(file))).ToArray();
+            if (selected.Length != checkedPhotos.Count || !selected.All(PhotoSelection.CanDevelop)) return;
+            var start = CurrentTile?.File is { } focus && selected.Contains(focus) ? focus : selected[0];
+            new DevelopWindow(start, selected, developArchive, fromGridChecks: true) { Owner = this }.ShowDialog();
+        }
+        else if (EditorTarget is { } photo && PhotoSelection.CanDevelop(photo))
+            new DevelopWindow(photo, photos, developArchive) { Owner = this }.ShowDialog();
     }
 
     private async void OnDevelopRaw(object sender, RoutedEventArgs e)
     {
-        if (!CanOpenEditor || HiddenGridChecks) return;
+        if (!CanOpenEditor || HiddenGridChecks || MultipleGridChecks) return;
         if (EditorTarget is not { } target) { OnOpenRawDevelop(sender, e); return; }
         if (!PhotoSelection.CanDevelop(target)) return;
         RawDevelopToolbarButton.IsEnabled = PreviewRawDevelopButton.IsEnabled = false;
@@ -65,7 +82,7 @@ public partial class MainWindow
         {
             var photo = await Task.Run(() => PhotoSelection.RawForDevelop(target));
             if (!IsVisible || HiddenGridChecks || target != EditorTarget) return;
-            new DevelopWindow(photo, archive: DevelopArchive.Local) { Owner = this }.ShowDialog();
+            new DevelopWindow(photo, archive: developArchive) { Owner = this }.ShowDialog();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
@@ -85,7 +102,7 @@ public partial class MainWindow
             var info = new FileInfo(dialog.FileName);
             if (!RawFormats.Supports(info.Extension)) throw new InvalidDataException(Ui.Text("请选择一张 RAW 文件。"));
             var photo = new PhotoFile(info.Name, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
-            new DevelopWindow(photo, archive: DevelopArchive.Local) { Owner = this }.ShowDialog();
+            new DevelopWindow(photo, archive: developArchive) { Owner = this }.ShowDialog();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

@@ -50,7 +50,7 @@ You do not need **Review rejects** (`复查淘汰项`) for this walkthrough. It 
 
 ## 4. Develop a copy
 
-Check only your favorite JPEG (checking two or more disables **Develop**; opening one photo automatically loads all developable photos in the current filter into the bottom filmstrip). Click **Develop** (`调色`). Press `Ctrl + U` for **Auto**, adjust **Exposure** (`曝光`), and press `Y` (Side by side), `Alt + Y` (Stacked), `Shift + Y` (Split), or `\` (Original) to compare. `Z` inspects detail, `Tab` toggles sidebars, and `Ctrl + Z` undoes the last adjustment here.
+For this walkthrough, check just your favorite JPEG. In Preview.12, checking more than one disables **Develop**. In the development build, checking multiple JPEG or RAW photos limits the filmstrip to those photos in grid order. Click **Develop** (`调色`). Press `Ctrl + U` for **Auto**, adjust **Exposure** (`曝光`), and press `Y` (Side by side), `Alt + Y` (Stacked), `Shift + Y` (Split), or `\` (Original) to compare. `Z` inspects detail, `Tab` toggles sidebars, and `Ctrl + Z` undoes the last adjustment here.
 
 Here is the result after Auto and the first **Save copy** in step 5. Look for **Frame now** beside **Open folder** at the bottom.
 

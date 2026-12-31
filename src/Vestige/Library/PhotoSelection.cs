@@ -27,6 +27,11 @@ internal static class PhotoSelection
         return new(relative, info.FullName, info.Length, info.LastWriteTimeUtc.Ticks);
     }
 
-    public static bool CanDevelop(PhotoFile? photo) => photo != null &&
-        (RawFileAssociations.IsJpeg(Path.GetExtension(photo.FullPath)) || RawFormats.Supports(Path.GetExtension(photo.FullPath)));
+    public static bool CanDevelop(PhotoFile? photo) => photo != null && CanDevelopPath(photo.FullPath);
+
+    public static bool CanDevelopPath(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return RawFileAssociations.IsJpeg(extension) || RawFormats.Supports(extension);
+    }
 }

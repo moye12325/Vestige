@@ -15,6 +15,7 @@ public partial class DevelopBatchWindow : Window
     private readonly DevelopBatch batch;
     private readonly DevelopArchive archive;
     private readonly PhotoFile source;
+    private readonly IReadOnlyList<PhotoFile>? checkedOrder;
     private readonly DevelopSettings settings;
     private readonly Func<PhotoFile, string?> expectedKey;
     private CancellationTokenSource? running;
@@ -32,7 +33,7 @@ public partial class DevelopBatchWindow : Window
     internal HashSet<PhotoFile> Synced { get; } = [];
 
     internal DevelopBatchWindow(DevelopArchive archive, PhotoFile source, DevelopSettings settings,
-        IEnumerable<PhotoFile> film, Func<PhotoFile, string?> expectedKey)
+        IReadOnlyList<PhotoFile> film, Func<PhotoFile, string?> expectedKey, bool fromGridChecks = false)
     {
         this.source = source;
         this.settings = settings;
@@ -43,6 +44,13 @@ public partial class DevelopBatchWindow : Window
         SourceLabel.Text = Ui.Format($"当前照片    {source.RelativePath}");
         SourceLabel.ToolTip = IncludeSource.ToolTip = source.FullPath;
         Targets.ItemsSource = film.Where(x => !string.Equals(x.FullPath, source.FullPath, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (fromGridChecks)
+        {
+            checkedOrder = film;
+            Targets.SelectAll();
+            IncludeSource.IsChecked = true;
+            Jpegs.Content = Ui.Text("仅选 JPG");
+        }
         foreach (CheckBox box in Groups.Children) { box.Checked += OnSelection; box.Unchecked += OnSelection; }
         UpdateCounts();
     }
@@ -63,10 +71,16 @@ public partial class DevelopBatchWindow : Window
         Export.Content = includeCurrent ? Ui.Format($"导出 {count} 张（含当前照片）…") : Ui.Format($"导出 {count} 张到文件夹…");
     }
 
-    private void OnClear(object sender, RoutedEventArgs e) => Targets.UnselectAll();
+    private void OnClear(object sender, RoutedEventArgs e)
+    {
+        Targets.UnselectAll();
+        if (checkedOrder != null) IncludeSource.IsChecked = false;
+    }
+
     private void OnJpegs(object sender, RoutedEventArgs e)
     {
         Targets.UnselectAll();
+        if (checkedOrder != null) IncludeSource.IsChecked = RawFileAssociations.IsJpeg(Path.GetExtension(source.FullPath));
         foreach (PhotoFile photo in Targets.Items)
             if (RawFileAssociations.IsJpeg(Path.GetExtension(photo.FullPath))) Targets.SelectedItems.Add(photo);
     }
@@ -115,6 +129,12 @@ public partial class DevelopBatchWindow : Window
                 SourceOutput = null;
             }
             if (selected.Count == 0) return;
+            if (checkedOrder != null)
+            {
+                // WPF selection order follows clicks; the source can also sit anywhere in the grid.
+                var picked = selected.ToHashSet();
+                selected = checkedOrder.Where(picked.Contains).ToList();
+            }
             activeDirectory = directory;
             taskId = Guid.NewGuid().ToString("N");
             taskPayload = JsonSerializer.Serialize(new { Sync = activeSync, Groups = (int)groups, Jpeg = jpeg,

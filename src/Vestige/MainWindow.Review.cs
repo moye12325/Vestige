@@ -172,7 +172,7 @@ public partial class MainWindow
             (pair.Length > 0 ? " · " + pair : "");
     }
 
-    private void UpdateWorkflowHint(PhotoFile? target)
+    private void UpdateWorkflowHint(PhotoFile? target, bool canDevelopChecks)
     {
         if (recycling || scanRequest is not null || previewTile is not null || ReviewBar.Visibility != Visibility.Visible)
             return;
@@ -195,8 +195,8 @@ public partial class MainWindow
         }
         NextAction.Text = photos.Length == 0 ? Ui.Text("点「查看全部照片」恢复网格") :
             activeReviewFolder == null ? Ui.Text("重新打开文件夹以恢复标记") :
-            checkedPhotos.Count == 2 ? Ui.Text("按 C 对比两张照片 · P / X / U 批量标记") :
-            checkedPhotos.Count > 2 ? Ui.Text("P / X / U 批量标记 · 只勾选一张可单独处理") :
+            checkedPhotos.Count > 1 ? (canDevelopChecks ? Ui.Text("调色已勾选照片") : Ui.Text("调色只支持 JPEG 和 RAW")) + " · " +
+                (checkedPhotos.Count == 2 ? Ui.Text("按 C 对比两张照片 · P / X / U 批量标记") : Ui.Text("P / X / U 批量标记")) :
             target is null ? "" :
             (checkedPhotos.Count == 1 ? Ui.Format($"已勾选：{target.RelativePath} · ") : "") + SinglePhotoHint(target);
     }

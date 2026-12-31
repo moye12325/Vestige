@@ -38,9 +38,11 @@ public partial class DevelopWindow : Window
     private double histogramPressY;
     private int histogramPressValue;
 
-    internal DevelopWindow(PhotoFile file, IEnumerable<PhotoFile>? candidates = null, DevelopArchive? archive = null)
+    internal DevelopWindow(PhotoFile file, IEnumerable<PhotoFile>? candidates = null, DevelopArchive? archive = null,
+        bool fromGridChecks = false)
     {
         this.file = file;
+        this.fromGridChecks = fromGridChecks;
         this.archive = archive;
         archiveDelay.Tick += SaveAfterIdle;
         InitializeComponent();

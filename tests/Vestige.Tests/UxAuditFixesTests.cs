@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Vestige.Imaging;
 using Vestige.Library;
 
@@ -38,21 +39,12 @@ public sealed class UxAuditFixesTests
         return null;
     }
 
-    [STATestMethod]
-    public void GridSingleMarkAutoAdvancesAcrossPagesFiltersAndUndo()
-    {
-        using var workspace = new TestWorkspace();
-        var photos = Enumerable.Range(0, 8).Select(i => FramingTests.Sample(workspace, $"DSC_{i:00}.jpg")).ToArray();
-        var store = new ReviewStore(workspace.DatabasePath);
-        var window = new MainWindow(null, store)
+    [TestMethod]
+    public void GridSingleMarkAutoAdvancesAcrossPagesFiltersAndUndo() =>
+        ReviewUiTests.WithReview(async (window, workspace) =>
         {
-            ShowActivated = false,
-            ShowInTaskbar = false,
-            Opacity = 0
-        };
-        try
-        {
-            window.Show();
+            var photos = Enumerable.Range(0, 8).Select(i => FramingTests.Sample(workspace, $"DSC_{i:00}.jpg")).ToArray();
+            Assert.IsInstanceOfType<DispatcherSynchronizationContext>(SynchronizationContext.Current);
             Invoke(window, "StartReview", workspace.Root, photos, new ReviewSnapshot(null, new()), null, Stopwatch.StartNew());
             Assert.AreEqual("DSC_00.jpg", SelectedFile(window)?.Name);
 
@@ -112,12 +104,13 @@ public sealed class UxAuditFixesTests
             string beforeFail = SelectedFile(window)!.Name;
             Invoke(window, "Mark", Decision.Rejected, null);
             Assert.AreEqual(beforeFail, SelectedFile(window)?.Name);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
+
+            var request = typeof(MainWindow).GetField("pageRequest", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            await ReviewUiTests.Until(() => request.GetValue(window) == null);
+            Assert.DoesNotContain("预览", window.PageStatus.Text);
+            foreach (var tile in window.PhotoGrid.Items)
+                Assert.IsNotNull(tile.GetType().GetProperty("Image")!.GetValue(tile));
+        }, atMinimumSize: true);
 
     [STATestMethod]
     public void PreviewPaneHighlightsActiveDecisionAndCompareBadge()

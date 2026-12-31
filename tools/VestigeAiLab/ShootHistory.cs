@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace VestigeAiLab;
 
 internal sealed record ReviewChange(string Action, string? Id)
@@ -6,10 +8,15 @@ internal sealed record ReviewChange(string Action, string? Id)
         new(take("action") ?? throw new LabError("action"),take("id"));
 }
 
+internal sealed record ReviewPin(string Id, string Template, int Strength);
+
 // Derived fields are always reconstructed, including the undone tail. The selected IDs
 // are never accepted as an editable instruction and no operation invokes the provider.
-internal sealed record ShootHistory(ReviewChange[] Changes, int Cursor, string Template, int Strength)
+internal sealed record ShootHistory(ReviewChange[] Changes, int Cursor, string Template, int Strength,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReviewPin[]? Pins = null)
 {
+    internal ReviewPin? PinFor(string id) => Pins?.SingleOrDefault(pin=>pin.Id==id);
+
     private const int Limit = 128;
     internal static ShootDraft Apply(ShootDraft basis, ShootHistory? history, ReviewChange? change = null)
     {
@@ -35,21 +42,46 @@ internal sealed record ShootHistory(ReviewChange[] Changes, int Cursor, string T
         var current = basis;
         string template = "auto";
         int strength = 100;
+        // Rebuild pinned settings from the action stream, never from the supplied derived pins.
+        var pins = new Dictionary<string,ReviewPin>();
         ShootDraft? result = null;
         for (int i=0; i<=events.Length; i++)
         {
-            if (i==cursor) result = current with { History = new(events,cursor,template,strength) };
+            if (i==cursor) result = current with { History = new(events,cursor,template,strength,
+                pins.Count==0 ? null : pins.Values.OrderBy(pin=>pin.Id,StringComparer.Ordinal).ToArray()) };
             if (i==events.Length) break;
             var e = events[i] ?? throw new LabError("history");
+            if (e.Action is "pin" or "unpin" or "drop")
+            {
+                if (e.Id==null || !current.Selected.Contains(e.Id)) throw new LabError("selection");
+                if (e.Action=="pin")
+                {
+                    if (!pins.TryAdd(e.Id,new(e.Id,template,strength))) throw new LabError("selection");
+                }
+                else if (e.Action=="unpin")
+                {
+                    if (!pins.Remove(e.Id)) throw new LabError("selection");
+                }
+                else
+                {
+                    var outgoing = current.Items.Single(x=>x.Id==e.Id);
+                    EnsureRemovable(outgoing,pins);
+                    current = current with {
+                        Selected=current.Selected.Where(id=>id!=e.Id).ToArray(),
+                        Items=current.Items.Select(x=>x==outgoing ? x with {Status="reserve",Reason="removed"} : x).ToArray()
+                    };
+                }
+                continue;
+            }
             if (e.Action is "swap" or "promote" or "rescue")
             {
-                current = ChangeSelection(current,e);
+                current = ChangeSelection(current,e,pins);
                 continue;
             }
             if (e.Id!=null) throw new LabError("action");
             switch(e.Action)
             {
-                case "reset": current=basis; template="auto"; strength=100; break;
+                case "reset": pins.Clear(); current=basis; template="auto"; strength=100; break;
                 case "white": case "dark": case "none": template=e.Action; break;
                 case "lighter": strength=50; break;
                 case "original": strength=0; template="none"; break;
@@ -59,7 +91,12 @@ internal sealed record ShootHistory(ReviewChange[] Changes, int Cursor, string T
         return result!;
     }
 
-    private static ShootDraft ChangeSelection(ShootDraft draft, ReviewChange change)
+    private static void EnsureRemovable(ShootItem item, Dictionary<string,ReviewPin> pins)
+    {
+        if (item.Reason=="locked" || item.Edited || pins.ContainsKey(item.Id)) throw new LabError("selection");
+    }
+
+    private static ShootDraft ChangeSelection(ShootDraft draft, ReviewChange change, Dictionary<string,ReviewPin> pins)
     {
         var incoming = draft.Items.SingleOrDefault(x=>x.Id==change.Id) ?? throw new LabError("selection");
         var group = draft.Items.Where(x=>x.Group==incoming.Group && x.Status=="pick").ToArray();
@@ -67,9 +104,10 @@ internal sealed record ShootHistory(ReviewChange[] Changes, int Cursor, string T
         ShootItem? outgoing = null;
         if (change.Action=="swap")
         {
-            if (incoming.Status!="reserve" || group.Length!=1 || group[0].Reason=="locked" || group[0].Edited)
+            if (incoming.Status!="reserve" || group.Length!=1)
                 throw new LabError("selection");
             outgoing = group[0];
+            EnsureRemovable(outgoing,pins);
             ids[ids.IndexOf(outgoing.Id)] = incoming.Id;
         }
         else

@@ -38,10 +38,11 @@ internal static class ShootPreview
         var suggested = choice ?? new Choice(index,(int)Math.Clamp((120-observation.Stats!.Mean)*.45,-30,40),
             25,4,0,"white",55,"balance");
         var origin = choice!=null ? "decision" : "rules";
-        int strength = draft.History?.Strength ?? 100;
+        var pin = draft.History?.PinFor(id);
+        int strength = pin?.Strength ?? draft.History?.Strength ?? 100;
         if (eligible[index-1].Edited) { strength=0; origin="protected-input"; }
         int Scale(int value) => (int)Math.Round(value*strength/100d,MidpointRounding.AwayFromZero);
-        var template = draft.History?.Template ?? "auto";
+        var template = pin?.Template ?? draft.History?.Template ?? "auto";
         return (new(id,Scale(suggested.Exposure),Scale(suggested.Protect),Scale(suggested.Saturation),0,
             template=="auto" ? suggested.Frame : template,suggested.Confidence,suggested.Reason),origin);
     }

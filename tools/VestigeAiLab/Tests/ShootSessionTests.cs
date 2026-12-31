@@ -153,4 +153,78 @@ public class ShootSessionTests
         Assert.AreEqual(catalog.Rows[^1].Id,report.Results.Single().Pick.Id);
         Assert.IsFalse(Path.Exists(share));
     }
+
+    [TestMethod]
+    public async Task SinglePickRetainsItsLookAcrossReloadGroupChangeAndJpegDelivery()
+    {
+        var (draft,opts,_,_) = ShootReviewTests.Golden();
+        int n=Array.FindIndex(draft.Items,x=>x.Id==draft.Selected[0])+1;
+        string saved = Path.Combine(root.FullName,"approved.json");
+        File.WriteAllText(saved,Wire.Json(draft));
+        await Run([..opts,"--draft",saved],$"lighter\ndark\npin {n}\npreview\nwrite\nexport\ndeliver\nquit");
+        var snapshot=Path.Combine(proofs,"draft.json");
+        var original=Wire.Read<ShootProof>(File.ReadAllText(Path.Combine(proofs,"report.json")));
+        Assert.AreEqual(5,original.Results[0].Pick.Exposure);
+        Assert.AreEqual("dark",original.Results[0].Pick.Frame);
+        var next=Path.Combine(root.FullName,"new");
+        var finalShare=Path.Combine(root.FullName,"final");
+        args=["shoot-session","--out",next,"--share",finalShare];
+        string result=await Run([..opts,"--draft",snapshot],$"original\nunpin {n}\nundo\npreview\nwrite\nexport\ndeliver\nquit");
+        Assert.AreEqual(n,JsonNode.Parse(result)!["pinned"]![0]!.GetValue<int>());
+        var after=Wire.Read<ShootProof>(File.ReadAllText(Path.Combine(next,"report.json")));
+        Assert.AreEqual(original.Results[0],after.Results[0]);
+        Assert.IsTrue(after.Results.Skip(1).All(x=>x.Pick.Frame=="none" && x.Pick.Exposure==0));
+        Assert.AreNotEqual(original.Results[2].FrameDigest,after.Results[2].FrameDigest);
+        // Compare the actual deliveries: converting the preview PNG back to JPEG can add metadata.
+        CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(share,"01.jpg")),File.ReadAllBytes(Path.Combine(finalShare,"01.jpg")));
+        CollectionAssert.AreNotEqual(File.ReadAllBytes(Path.Combine(share,"03.jpg")),File.ReadAllBytes(Path.Combine(finalShare,"03.jpg")));
+        var written=File.ReadAllText(Path.Combine(next,"draft.json"));
+        var redo=await ShootReviewTests.Run(written,["shoot-review",..opts,"--action","redo"]);
+        var unlocked=ShootPreview.Render(ShootCatalog.Scan(null,20,false,default),Wire.Read<ShootDraft>(redo),(_,_,_,_)=>{},default);
+        Assert.AreEqual("none",unlocked.Results[0].Pick.Frame);
+        Assert.AreEqual(0,unlocked.Results[0].Pick.Exposure);
+        var altered=JsonNode.Parse(written)!;
+        altered["history"]!["pins"]![0]!["strength"]=100;
+        await Assert.ThrowsAsync<LabError>(()=>ShootReviewTests.Run(altered.ToJsonString(),["shoot-check",..opts]));
+    }
+
+    [TestMethod]
+    public async Task CannotSwapOrDropPinnedPickOrRemoveUserProtectionByUnpinning()
+    {
+        var (draft,opts,other,promote)=ShootReviewTests.Golden();
+        string id=draft.Selected[0], locked=draft.Items.Single(x=>x.Edited).Id;
+        Task<string> Edit(string doc,string action,string target)=>ShootReviewTests.Run(doc,
+            ["shoot-review",..opts,"--action",action,"--id",target]);
+        string json=Wire.Json(draft);
+        var pinned=await Edit(json,"pin",id);
+        foreach(var (action,target) in new[]{("pin",id),("pin",promote),("drop",id),("swap",other),("unpin",locked)})
+            await Assert.ThrowsAsync<LabError>(()=>Edit(pinned,action,target));
+        var released=await Edit(await Edit(pinned,"pin",locked),"unpin",locked);
+        await Assert.ThrowsAsync<LabError>(()=>Edit(released,"drop",locked));
+        var replaced=await Edit(await Edit(released,"unpin",id),"swap",other);
+        Assert.AreEqual(other,Wire.Read<ShootDraft>(replaced).Selected[0]);
+        var reset=await ShootReviewTests.Run(pinned,["shoot-review",..opts,"--action","reset"]);
+        Assert.DoesNotContain("\"pins\"",reset);
+        Assert.AreEqual(id,Wire.Read<ShootDraft>(reset).Selected[0]);
+    }
+
+    [TestMethod]
+    public async Task FullBoardCanReturnOneToReserveAndChooseAnotherGroupWithoutChangingOthers()
+    {
+        var draft=Wire.Read<ShootDraft>(await ShootReviewTests.Run("","shoot","--demo"));
+        Assert.HasCount(10,draft.Selected);
+        int Index(string id)=>Array.FindIndex(draft.Items,x=>x.Id==id)+1;
+        var groups=draft.Items.Where(x=>x.Status=="pick").Select(x=>x.Group).ToHashSet();
+        var extra=draft.Items.First(x=>x.Status=="reserve" && !groups.Contains(x.Group));
+        string remove=$"drop {Index(draft.Selected[3])}",add=$"promote {Index(extra.Id)}";
+        await Assert.ThrowsAsync<LabError>(()=>Run(["--demo"],$"{add}\nquit"));
+        await Assert.ThrowsAsync<LabError>(()=>Run(["--demo"],$"preview\n{remove}\nwrite"));
+        Assert.IsFalse(Directory.Exists(proofs));
+        await Run(["--demo"],$"{remove}\n{add}\nundo\nredo\npreview\nwrite\nquit");
+        var after=Wire.Read<ShootDraft>(File.ReadAllText(Path.Combine(proofs,"draft.json")));
+        CollectionAssert.AreEqual(draft.Selected.Where((_,i)=>i!=3).Append(extra.Id).ToArray(),after.Selected);
+        Assert.AreEqual("reserve",after.Items.Single(x=>x.Id==draft.Selected[3]).Status);
+        Assert.HasCount(100,after.Items);
+        Assert.IsFalse(Path.Exists(share));
+    }
 }

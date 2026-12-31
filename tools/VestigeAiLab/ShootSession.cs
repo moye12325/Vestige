@@ -43,9 +43,10 @@ internal sealed record ShootSession(string Out, string Share, string? Draft)
         if (saved!=null && Wire.Json(saved)!=Wire.Json(draft)) throw new LabError("draft");
         string Summary(string status) => Wire.Json(new { status, draft.Source, catalog.DecodeAttempts,catalog.RenderLoads,
             revision=Inventory.Bind(Wire.Json(draft)),picks=draft.Selected.Select(id=>Array.FindIndex(draft.Items,r=>r.Id==id)+1),
+            pinned=draft.Items.Select((item,i)=>draft.History?.PinFor(item.Id)!=null ? i+1 : 0).Where(n=>n!=0),
             counts=draft.Items.GroupBy(r=>r.Status).ToDictionary(g=>g.Key,g=>g.Count()),
             reasons=draft.Items.GroupBy(r=>r.Reason).ToDictionary(g=>g.Key,g=>g.Count()),
-            next="preview | all | swap N | promote N | rescue N | lighter | white | dark | none | original | reset | undo | redo | export | quit" });
+            next="preview | all | pin N | unpin N | drop N | swap N | promote N | rescue N | lighter | white | dark | none | original | reset | undo | redo | export | quit" });
         emit(Summary("ready"));
         int published = 0;
         string? gallery = null, pending = null, review = null;
@@ -137,7 +138,12 @@ internal sealed class ReviewBoard : IDisposable
             "reserve" => Brushes.LightSkyBlue, _ => Brushes.Silver };
         graphics.DrawString($"{label}   #{Array.IndexOf(draft.Items,item)+1}   G{item.Group}",caption,ink,x+15,y+178);
     }
-    public void AddSelected(Bitmap frame,int n) => Draw(frame,n-1,draft.Items.Single(x=>x.Id==draft.Selected[n-1]),$"PICK {n:00}");
+    public void AddSelected(Bitmap frame,int n)
+    {
+        var item = draft.Items.Single(x=>x.Id==draft.Selected[n-1]);
+        string label = draft.History?.PinFor(item.Id)!=null ? "PIN" : "PICK";
+        Draw(frame,n-1,item,$"{label} {n:00}");
+    }
     public void Publish(ShootCatalog catalog,string stage,CancellationToken ct)
     {
         for(int i=0;i<candidates.Length;i++)

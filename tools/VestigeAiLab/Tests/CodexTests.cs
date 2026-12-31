@@ -1,0 +1,110 @@
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using VestigeAiLab;
+
+[TestClass]
+public class CodexTests
+{
+    private DirectoryInfo root = null!;
+    private string[] args = [];
+    private string First => Path.Combine(root.FullName, "private-a.txt");
+    private static Task<string> Run(string[] args) => Cli.Run(args, TextReader.Null, null,
+        _ => throw new AssertFailedException("unexpected key access"), default);
+
+    [TestInitialize]
+    public void Init()
+    {
+        root = Directory.CreateTempSubdirectory();
+        File.WriteAllText(First, "https://one.example/v1\r\nignored-sentinel");
+        File.WriteAllText(Path.Combine(root.FullName,"private-b.txt"), "base_url = \"https://two.example\"\n");
+        File.WriteAllText(Path.Combine(root.FullName,"ignored.json"), "{}");
+        var exe = Path.Combine(root.FullName,"codex.exe");
+        File.WriteAllText(exe,"not executable");
+        args = ["plan","--demo","--provider","codex","--config-dir",root.FullName,
+            "--profile","1","--codex-exe",exe,"--model","gpt-6.1-sol","--key-env","LAB_TEST"];
+    }
+
+    [TestCleanup]
+    public void Clean() => root.Delete(true);
+
+    [TestMethod]
+    public async Task ListIsMetadataOnlyAndExplicitChoiceIsDry()
+    {
+        string list;
+        using (File.Open(First,FileMode.Open,FileAccess.Read,FileShare.None))
+            list = await Run(["profiles","--config-dir",root.FullName]);
+        using var doc = JsonDocument.Parse(list);
+        Assert.AreEqual(2, doc.RootElement.GetProperty("profiles").GetArrayLength());
+        var dry = await Run(args);
+        foreach (string text in new[]{list,dry})
+            Assert.IsFalse(text.Contains("private-") || text.Contains("sentinel") || text.Contains(root.Name));
+        StringAssert.Contains(dry, "dry-run");
+        StringAssert.Contains(dry, "https://one.example/v1/responses");
+        StringAssert.Contains(dry, "gpt-6.1-sol");
+        StringAssert.Contains(await Run(args.Select(a => a=="1" ? "2" : a).ToArray()),"https://two.example/v1/responses");
+    }
+
+    [TestMethod]
+    public async Task RecheckProfileAndModelBeforeKeyOrProcess()
+    {
+        using var dry = JsonDocument.Parse(await Run(args));
+        string[] send = [..args,"--send-features","--review",dry.RootElement.GetProperty("review").GetString()!];
+        foreach (var change in new[]{("1","2"),("gpt-6.1-sol","gpt-6.3-astra"),("LAB_TEST","LAB_OTHER")})
+        {
+            var err = await Assert.ThrowsAsync<LabError>(() => Run(send.Select(x => x==change.Item1 ? change.Item2 : x).ToArray()));
+            Assert.AreEqual("review-required",err.Message);
+        }
+        File.WriteAllText(Path.Combine(root.FullName,"codex.exe"),"changed binary");
+        Assert.AreEqual("review-required",(await Assert.ThrowsAsync<LabError>(() => Run(send))).Message);
+        File.WriteAllText(Path.Combine(root.FullName,"codex.exe"),"not executable");
+        File.WriteAllText(First,"https://changed.example");
+        Assert.AreEqual("review-required",(await Assert.ThrowsAsync<LabError>(() => Run(send))).Message);
+        foreach (string bad in new[]{"http://test.example","https://user@test.example", "https://a.example/?key=test",
+            "https://localhost", "https://127.0.0.1", "https://a.example/key", "secret-only", "https://a.example\" # note"})
+        {
+            File.WriteAllText(First,bad);
+            Assert.AreEqual("profile-format",(await Assert.ThrowsAsync<LabError>(() => Run(args))).Message);
+        }
+    }
+
+    private async Task<string[]> Approved()
+    {
+        using var doc = JsonDocument.Parse(await Run(args));
+        return [..args,"--send-features","--review",doc.RootElement.GetProperty("review").GetString()!];
+    }
+
+    [TestMethod]
+    public async Task NoFallbackNoRawErrorsAndCancellation()
+    {
+        string[] send = await Approved();
+        var err = await Assert.ThrowsAsync<LabError>(()=>Cli.Run(send,TextReader.Null,null,_=>null,default));
+        Assert.AreEqual("key-unavailable",err.Message);
+        int calls = 0;
+        err = await Assert.ThrowsAsync<LabError>(()=>Cli.Run(send,TextReader.Null,null,_=>"synthetic",default,
+            (_,_,_) => { calls++; throw new IOException("private-data"); }));
+        Assert.AreEqual("codex-failed",err.Message);
+        Assert.AreEqual(1,calls);
+        err = await Assert.ThrowsAsync<LabError>(()=>Cli.Run(send,TextReader.Null,null,_=>"synthetic",default,
+            (_,_,_) => throw new OperationCanceledException()));
+        Assert.AreEqual("timeout",err.Message);
+        using var cancel = new CancellationTokenSource();
+        await Assert.ThrowsAsync<OperationCanceledException>(()=>Cli.Run(send,TextReader.Null,null,_=>"synthetic",cancel.Token,
+            (_,_,ct) => { cancel.Cancel(); ct.ThrowIfCancellationRequested(); return Task.FromResult(""); }));
+    }
+
+    [TestMethod]
+    public async Task ReviewedSelectionBindsToBatch()
+    {
+        using var doc = JsonDocument.Parse(await Run(args));
+        var plan = await Cli.Run(await Approved(),TextReader.Null,null,name => name == "LAB_TEST" ? "synthetic" : null,
+            default, (start, prompt, ct) =>
+            {
+                if (start.UseShellExecute || !start.CreateNoWindow || prompt.Contains("private-") ||
+                    prompt != doc.RootElement.GetProperty("prompt").GetString()) throw new InvalidOperationException();
+                var choices = new[]{1,3,4}.Select(i => new Choice(i,10,30,3,0,"white",80,"detail")).ToArray();
+                return Task.FromResult(Wire.Json(new Response(choices)));
+            });
+        Assert.AreEqual("codex",Wire.Read<Plan>(plan).Source);
+        StringAssert.Contains(await Cli.Run(["preview","--demo"],new StringReader(plan),null,_=>null,default),"dry-run");
+    }
+}

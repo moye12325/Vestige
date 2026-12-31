@@ -62,6 +62,11 @@ internal sealed class Service(string vendor, string model, string variable, Func
     {
         var expected = Endpoint(vendor);
         if (endpoint != null && endpoint != expected) throw new LabError("endpoint");
+        CheckNames(model, variable);
+    }
+
+    public static void CheckNames(string model, string variable)
+    {
         if (!Regex.IsMatch(model, @"\A[a-zA-Z0-9._-]{1,96}\z") ||
             !Regex.IsMatch(variable, @"\A(?:VESTIGE_)?LAB_[A-Z0-9_]{1,64}\z")) throw new LabError("config");
     }

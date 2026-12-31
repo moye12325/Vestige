@@ -294,3 +294,33 @@ S6d 的调用方是本机 `codex exec`，不是 `VestigeAiLab.Service`。本次�
 ### S7a · 接入前核对（2026-12-31）
 
 独立体验分支基线 `d7feec4`。用户指定目录下有 6 个普通 TXT 候选，其中 5 个小于 1 KiB。只核对文件系统元数据，不等于已验证 5 个服务或用户已授权读取明文密钥。原生 CLI 可执行文件可定位。配置选择、Sol 决策与回归待测。
+
+### S7b · 多配置选择 → 原生 Codex Responses（2026-12-31，独立实验）
+
+PowerShell 7.4+、.NET 10、Windows、已安装且可信的 `codex.exe`。从仓库根执行，默认合成图。只在本地固定磁盘、可信目录下放 1–100 个普通 TXT；建议一份只有地址的文件对应一个服务。仅支持首行 UTF-8（≤512 字节）形如 `https://service.example/v1` 或 `base_url = "https://service.example/v1"`，也接受域名根或 `/v1/responses`，可带端口。不支持查询、凭据、其他路径、IP、任意 TOML 或密钥文件。仅解析选中项首行，不导入其他行。不要把密钥写进文件。只选自己确认有权使用、可信且支持原生 Codex 的服务。
+
+```powershell
+dotnet build tools/VestigeAiLab/VestigeAiLab.csproj -c Release
+$choose = '.\tools\VestigeAiLab\Choose-Codex.ps1'
+$dir = Read-Host '可信地址配置目录的绝对路径'
+$review = & $choose -ConfigDir $dir -Model gpt-6.1-sol
+if (!$review) { throw '已取消' }
+$r = $review | ConvertFrom-Json
+$r | Select-Object status,index,endpoint,model,variable
+```
+
+按文件名 ordinal 排序，只显示编号、大小。选编号预演或回车取消；列表不读文件内容。也可直接加 `-Profile 2`。预演不取密钥、不开客户端。找不到程序时加 `-CodexExe` 指向可信原生 EXE 的绝对路径。目录内容变化后重新核对，编号不是永久标识。`profile-format` 时请新建仅含服务地址的专用 TXT，切勿分享原文件。
+
+仅在用户已为该服务在当前进程安全注入 `LAB_SOL_KEY` 后继续，或两次均用 `-KeyEnv` 指定其他 `LAB_` / `VESTIGE_LAB_` 前缀大写环境变量名，不能传密钥值。第二次会重新预演；核对屏幕上的程序、服务、模型、变量名和所有特征。输入 **SEND** 才能启动原生客户端，可能计费；其他输入取消。除提示外，客户端可另附工具描述、运行环境等上下文，不要当成只有统计量的直接 HTTP 请求。实验程序不附照片、原始 EXIF、文件名。不要向不可信服务发送。
+
+```powershell
+$p = & $choose -ConfigDir $dir -Profile $r.index -Model gpt-6.1-sol -SendFeatures
+if (!$p) { throw '未得到计划' }
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$p | dotnet $dll validate --demo
+$p | dotnet $dll preview --demo
+```
+
+写图需另按前文 `preview --out ... --confirm-write`；若用 `-Copies`，两次均加同一绝对副本目录，后续把 `--demo` 换为 `--input` 和同一目录。选择器仅为实验 CLI，不是正式产品界面。底层 `profiles --config-dir`、`plan --provider codex --config-dir ... --profile ... --codex-exe ... --model gpt-6.1-sol --key-env LAB_SOL_KEY --demo`，发送必须额外 `--send-features --review` 加本次摘要。摘要覆盖所选路径与地址、程序散列、模型、变量名、提示与输入快照，不保存密钥。临时独立客户端目录、Responses、90 秒超时。失败不换服务或模型；403 先核实服务授权，勿分享头值和原始日志。
+
+验证：新增选择与授权用例先红（2 失败、18 通过）；实现后实验室 22/22，含变更拒绝、取消、超时和错误脱敏。两份合成配置交互选 2 正确预演，拒绝发送无计划；指定目录仅元数据列出 6 个候选，未确认内容兼容。另设 `LAB_TEST_CODEX_EXE` 为可信 CLI 绝对路径，`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release -p:NativeCodexTest=true --filter FullyQualifiedName~CodexLoopback` 1/1：真实客户端 POST `/v1/responses`、User-Agent 含 Codex、请求模型为 `gpt-6.1-sol`，回环模拟 SSE → 计划校验 → 对比与装裱 PNG；不证明远端推理。非输入桌面及互斥串行，`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 通过、0 失败、1 跳过（`ReparseFileAndAncestorAreRejectedWithoutNativeCalls`）。未改产品或正式测试。

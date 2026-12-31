@@ -27,7 +27,7 @@ internal sealed class Batch(Photo[] photos)
 
     public Plan Validate(Plan plan)
     {
-        if (plan.Version != 1 || plan.Source is not ("rules" or "openai" or "anthropic" or "agent" or "manual") ||
+        if (plan.Version != 1 || plan.Source is not ("rules" or "openai" or "anthropic" or "codex" or "agent" or "manual") ||
             plan.Style is not ("natural" or "sunset") || plan.Picks.Length is < 1 or > 10) throw new LabError("plan");
         if (plan.Snapshot != Snapshot) throw new LabError("stale");
         HashSet<int> used = [];
@@ -116,10 +116,11 @@ internal static class Cli
     }
 
     public static async Task<string> Run(string[] args, TextReader stdin, HttpMessageHandler? transport,
-        Func<string,string?> key, CancellationToken ct)
+        Func<string,string?> key, CancellationToken ct,
+        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex = null)
     {
         ct.ThrowIfCancellationRequested();
-        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe")) throw new LabError("command");
+        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles")) throw new LabError("command");
         string command = args[0];
         var options = new Dictionary<string,string>();
         for (int i = 1; i < args.Length; i++)
@@ -132,6 +133,12 @@ internal static class Cli
         string? Take(string name) => options.Remove("--"+name, out var value) ? value : null;
         void Done() { if (options.Count != 0) throw new LabError("arguments"); }
         Take("json");
+        if (command == "profiles")
+        {
+            string? folder = Take("config-dir");
+            Done();
+            return CodexProfile.List(folder);
+        }
         bool demo = command == "demo" || Take("demo") != null;
         string? input = Take("input");
         if (demo == (input != null) || input is "") throw new LabError("source");
@@ -152,7 +159,21 @@ internal static class Cli
                 return Wire.Json(batch.Bind(request, new Response(decision.Choices), vendor));
             }
             IProvider provider = new Rules();
-            if (vendor != "rules")
+            if (vendor == "codex")
+            {
+                var profile = CodexProfile.Select(Take);
+                var prompt = CodexClient.Prompt(request);
+                var review = profile.Review(batch.Snapshot, prompt);
+                if (Take("send-features") == null)
+                {
+                    Done();
+                    return Wire.Json(new { status = "dry-run", provider = vendor, profile.Index, profile.Model,
+                        profile.Variable, endpoint = profile.BaseUrl + "/responses", prompt, review });
+                }
+                if (Take("review") != review) throw new LabError("review-required");
+                provider = new CodexClient(profile, key, runCodex);
+            }
+            else if (vendor != "rules")
             {
                 var model = Take("model") ?? "";
                 var variable = Take("key-env") ?? "";

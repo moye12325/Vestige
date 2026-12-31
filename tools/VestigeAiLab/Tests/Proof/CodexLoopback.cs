@@ -1,0 +1,77 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using VestigeAiLab;
+
+[TestClass]
+public class CodexLoopback
+{
+    // Opt-in: invoke a trusted, installed CLI, never a user provider or an account.
+    [TestMethod]
+    public async Task NativeSolResponsesToPreview()
+    {
+        var exe = Environment.GetEnvironmentVariable("LAB_TEST_CODEX_EXE");
+        Assert.IsTrue(Path.IsPathFullyQualified(exe!) && File.Exists(exe) && Path.GetFileName(exe)=="codex.exe");
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = limit.Token;
+        using var listener = new TcpListener(IPAddress.Loopback,0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var binary = File.OpenRead(exe!);
+        // Only the fixture constructs an HTTP profile. Public profiles require HTTPS.
+        var profile = new CodexProfile(1,"fixture",$"http://127.0.0.1:{port}/v1",exe!,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binary)),"gpt-6.1-sol","LAB_MOCK");
+        var batch = new Batch(Inputs.Scan(null,ct));
+        var request = batch.Request(1,"sunset");
+        var server = Serve(listener,ct);
+        var client = new CodexClient(profile,_=>"fixture-only");
+        var response = await client.Decide(request,ct);
+        await server;
+        var plan = batch.Bind(request,response,"codex");
+        Assert.AreEqual(12,plan.Picks.Single().Exposure);
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = Path.Combine(root.FullName,"fresh");
+            await Cli.Run(["preview","--demo","--out",target,"--confirm-write"], new StringReader(Wire.Json(plan)),null,_=>null,ct);
+            Assert.IsTrue(File.Exists(Path.Combine(target,"01-frame.png")) && File.Exists(Path.Combine(target,"01-compare.png")));
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static async Task Serve(TcpListener listener, CancellationToken ct)
+    {
+        using var peer = await listener.AcceptTcpClientAsync(ct);
+        await using var stream = peer.GetStream();
+        using var input = new StreamReader(stream,Encoding.Latin1);
+        string? request = await input.ReadLineAsync(ct);
+        bool marker = false;
+        int bytes = 0;
+        while (await input.ReadLineAsync(ct) is {Length:>0} line)
+        {
+            if (line.StartsWith("content-length:",StringComparison.OrdinalIgnoreCase)) bytes = int.Parse(line.Split(':')[1]);
+            if (line.StartsWith("user-agent:",StringComparison.OrdinalIgnoreCase)) marker = line.Contains("codex",StringComparison.OrdinalIgnoreCase);
+        }
+        if (bytes is <1 or >2_000_000) throw new InvalidDataException();
+        char[] buf = new char[bytes];
+        Assert.AreEqual(bytes,await input.ReadBlockAsync(buf,ct));
+        string body = new(buf);
+        var text = Wire.Json(new Response([new Choice(1,12,35,4,0,"white",71,"detail")]));
+        var item = new { type="message",id="msg_lab",role="assistant",status="completed",
+            content=new[]{new {type="output_text",text}} };
+        string Event(object data) => "data: "+Wire.Json(data)+"\n\n";
+        string events = Event(new {type="response.created",response=new {id="resp_lab",status="in_progress"}})
+            + Event(new {type="response.output_item.done",output_index=0,item})
+            + Event(new {type="response.completed",response=new {id="resp_lab",status="completed",output=new[]{item}}});
+        string headers = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: "
+            + Encoding.UTF8.GetByteCount(events) + "\r\n\r\n";
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(headers+events),ct);
+        Assert.AreEqual("POST /v1/responses HTTP/1.1",request);
+        Assert.IsTrue(marker);
+        using var doc = JsonDocument.Parse(body);
+        Assert.AreEqual("gpt-6.1-sol",doc.RootElement.GetProperty("model").GetString());
+        Assert.IsTrue(body.Contains("Curate photographs") && !body.Contains("fixture-only"));
+    }
+}

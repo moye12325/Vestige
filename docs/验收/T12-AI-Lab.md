@@ -421,7 +421,7 @@ S11b 后另行手动复测一次，非客户端自动重试。仍是配置 5 的
 
 非输入桌面、`Local\VestigeReleaseTests` 串行，沿用 Release CLI。以下请求和本地批次严格分离。
 
-- **服务**：配置 1，按本次拼写 `gpt-6.1-solo`，不是 S9 的 `gpt-6.1-sol`。原生 Responses；仅 S10 的两个样本，快照、特征白名单、源与副本摘要核对通过。一次调用 92.500 s 后 `input-or-io`，仍残留三个空文件（一只读）。无 HTTP 状态或模型决策，后端模型、费用、首因未知。无重发或替换；没有继续调色和装裱。本次换配置没有绕开 #115 的症状。
+- **服务**：配置 1，误用 `gpt-6.1-solo`（不计为 Sol），不是 S9 的 `gpt-6.1-sol`。原生 Responses；仅 S10 的两个样本，快照、特征白名单、源与副本摘要核对通过。一次调用 92.500 s 后 `input-or-io`，仍残留三个空文件（一只读）。无 HTTP 状态或模型决策，后端模型、费用、首因未知。无重发或替换；没有继续调色和装裱。本次换配置没有绕开 #115 的症状。
 - **离线百张**：既有 102 组按文件名排序取前 100 组，仅使用 JPEG 临时副本，不读 RAW 内容、不碰留出集。100 个不同摘要，单目录 `inspect` 125 ms 拒绝 `batch-size`；这是对实验 CLI 限制的验证，不能推断正式导入功能受限。用同一顺序划成 5×20，批内匿名临时名称随机，逐批运行 `inspect` 与 `plan --provider rules --style natural --count 10`。检查每批 ID 集合、快照、来源及数量。没有外发这些批次。
 
 |批|输入|局部分组|规则选中|inspect ms|plan ms|
@@ -467,3 +467,7 @@ S11b 后另行手动复测一次，非客户端自动重试。仍是配置 5 的
 - **性能与证据**：同机器串行，记录硬件、文件规模、缓存冷热、版本、模式、首屏/首张可审/整组完成/导出墙钟、峰值工作集、解码次数（#116）、网络等待、调用数和服务实际报告用量。与 S12b 同输入时单列本机开销，不拿 81.421 s 当端到端 SLA。测试报告仅留匿名统计与失败阶段；图片、模型原文和含个人信息的路径不入库。
 
 **恢复入口**：先在独立实验测试工程添加 B/C 失败用例和固定百张清单；#115 按 S11 的离线复现并行排查，不重发照片。后续代码验证用非输入桌面及 `Local\VestigeReleaseTests` 互斥串行，先 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release`，再 `dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release`。对照现有 [QuickPrintWorkflowTests](../../tests/Vestige.Tests/QuickPrintWorkflowTests.cs)、[FinalOnlyExportTests](../../tests/Vestige.Tests/FinalOnlyExportTests.cs) 和 [FinalOnlyRecoveryTests](../../tests/Vestige.Tests/FinalOnlyRecoveryTests.cs)，它们本身不覆盖新 AI 旅程。本阶段仅文档设计，不改正式工程，未重跑上述代码测试。
+
+### S12d · 模型更正（2026-12-31）
+
+目标是配置 1 的 `gpt-6.1-sol`。S9b 的 403 是合成特征，S12b 的 92.500 s 是另一个拼写；两者都不是本次结果。按 S10 双片同快照预演，核对精确模型名和原生 Responses，只发两组匿名数值一次，不传照片、不切换、不重试；仅有效计划进入本地验证。

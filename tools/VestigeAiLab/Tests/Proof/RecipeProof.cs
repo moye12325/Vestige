@@ -101,4 +101,62 @@ public sealed class LabRecipeProof
         }
         finally { root.Delete(true); }
     }
+
+    [STATestMethod]
+    public void ShootReportMapsToRealDevelopAndGalleryWithoutMetadata()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const int w=320,h=240;
+            var copies = root.CreateSubdirectory("input");
+            string png = Path.Combine(copies.FullName,"private.png");
+            byte[] bytes = new byte[w*h*3];
+            for (int y=0; y<h; y++) for(int x=0; x<w; x++)
+            {
+                int p=3*(y*w+x);
+                bytes[p]=(byte)(60+x%92);
+                bytes[p+1]=(byte)(44+y%125);
+                bytes[p+2]=(byte)(75+((x/12+y/12)%2)*75);
+            }
+            var input = BitmapSource.Create(w,h,96,96,PixelFormats.Bgr24,null,bytes,3*w);
+            input.Freeze();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(input));
+            using(var file=File.Create(png)) encoder.Save(file);
+            string id = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(png)));
+            string[] options = ["--input",copies.FullName];
+            var initial = Cli("",["shoot",..options]);
+            options = [..options,"--snapshot",initial.GetProperty("snapshot").GetString()!,"--keep",id];
+            var draft = Cli("",["shoot",..options]);
+            string[] preview = ["shoot-preview",..options,"--out",Path.Combine(root.FullName,"gallery")];
+            var dry = Cli(draft.GetRawText(),preview);
+            var result = Cli(draft.GetRawText(),[..preview,"--confirm-write","--review",dry.GetProperty("review").GetString()!]);
+            var pick = result.GetProperty("results")[0].GetProperty("pick");
+            Assert.AreEqual(id,pick.GetProperty("id").GetString());
+            Assert.AreEqual("white",pick.GetProperty("frame").GetString());
+            var edit = new DevelopSettings(Exposure:pick.GetProperty("exposure").GetInt32(),
+                Highlights:-pick.GetProperty("protect").GetInt32(),Saturation:pick.GetProperty("saturation").GetInt32());
+            Assert.AreEqual(6,edit.Exposure);
+            Assert.AreEqual(-25,edit.Highlights);
+            Assert.AreEqual(4,edit.Saturation);
+            var developed = DevelopRenderer.Render(input,edit);
+            var style = new FrameStyle(Border:5,BottomBorder:12,ShowMetadata:false,BottomCenter:FrameSlotContent.Number);
+            Assert.IsFalse(style.UsesMetadata);
+            BitmapSource Paper(BitmapSource src) => FrameRenderer.Render(new FramePhoto(src,w,h,"private","private","","","",""),style);
+            var paper = Paper(developed);
+            Assert.IsTrue(paper.PixelWidth>w && paper.PixelHeight>h);
+            byte[] Pixels(BitmapSource image)
+            {
+                var raw = new byte[image.PixelWidth*image.PixelHeight*3];
+                new FormatConvertedBitmap(image,PixelFormats.Bgr24,null,0).CopyPixels(raw,image.PixelWidth*3,0);
+                return raw;
+            }
+            var manual = DevelopRenderer.Render(input,new DevelopSettings(Exposure:6,Highlights:-25,Saturation:4));
+            CollectionAssert.AreEqual(Pixels(Paper(manual)),Pixels(paper));
+            CollectionAssert.AreNotEqual(Pixels(Paper(input)),Pixels(paper));
+            Console.WriteLine($"Report to real Develop + Gallery: {edit.Exposure}/-25/4, {paper.PixelWidth}x{paper.PixelHeight}; manual matches, neutral differs.");
+        }
+        finally {root.Delete(true);}
+    }
 }

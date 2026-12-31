@@ -554,3 +554,24 @@ $undo | dotnet $dll shoot-check --demo | dotnet $dll shoot-review --demo --actio
 - 固定手写回包（100 张均可解码的标板，不是实拍/真实接口）：8/3/24/65 → 换同组代表保持 8 → 提升后 9/2/24/65，逐 ID 核对排序；撤销重读再重做 JSON 完全一致，篡改撤销尾段、脱离锁、跨组换入均拦截。先红 2 项，实验 42 过。混合组中的单独 RAW 仍应另列未处理，不能记成技术淘汰。
 - 恢复入口：在非输入桌面和互斥下执行 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release --filter FullyQualifiedName~ShootReviewTests`。以影像副本或 `--demo` 重放时始终附原锁选项。组内 `--action swap --id <备选ID>`，提升 `--action promote --id <待定ID>`。历史是本地数据，不是防篡改签名；不要信任来源不明的审阅文件。
 - 全量 Release 1280 过、0 败、1 跳（同 S14a）。
+
+### S15b · 逐片前后对照与整组装裱（2026-12-31）
+
+```powershell
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$sourceArgs = @('--demo')  # 真实副本改 --input，和初选保持相同锁与配对选项
+$draft = dotnet $dll shoot @sourceArgs
+$gallery = Join-Path $env:TEMP ('proof-'+[guid]::NewGuid().ToString('N'))
+$previewArgs = @('shoot-preview') + $sourceArgs + @('--out',$gallery)
+$dry = $draft | dotnet $dll @previewArgs | ConvertFrom-Json
+$dry  # 核对数量和目标；以下是单独同意写隔离预览，不是导出也不外发
+$proof = $draft | dotnet $dll @previewArgs --confirm-write --review $dry.review | ConvertFrom-Json
+$proof.results | Format-Table number,origin,risk,newHigh,newLow,redBlueShift,width,height
+```
+
+真实副本需选择其同级、全新的本地目录名（1–64 个 ASCII 字母、数字、下划线或连字符）。模型决策草稿用已验证的日志替代 `$draft`；草稿和记录只在本地保留。每张提供 `NN-compare.png`（左原右调）、`NN-frame.png` 及共享 `report.json`。降采样最长边 1024，不冒充原尺寸显影；JPEG+RAW 只对 JPEG 处理。红蓝均差不是色差 ΔE。对每个像素统计新触及上端（任一通道 ≥254）与下端（亮度 <12）的比例。实验性复核线：新增高端 >0.5%、低端 >1%、红蓝均差变化绝对值 >5、平区残差增长 >1 或边缘能量下降 >20% 任一即 `risk:true`。人工核对，不自动判废；不是经实拍校准的场景阈值。组内可统一框和调色强度，不推断光源或人脸。没有选区不修饰。手调保护只保持输入副本像素，不加载正式手调；换入/提升没有模型参数时单列 `rules`，不套原片参数。
+
+- 两项先红；固定 8 张 × 128×96，逐像素比对画内遮挡 0/98,304，手调保护片原色变化 0/12,288，其余 7 张均有变化。强调色触发复核，原色无框指标一致，换框旧授权失效，拒绝覆盖。
+- 另用隔离 MSBuild 夹具在非输入桌面串行跑 `LabRecipeProof`。一条 S5 JPEG 的 Schema 1 实际解码与手工显影 23,040 字节一致；另一条合成 PNG 从真实 CLI 报告取得 6/-25/4，映射到真实 `DevelopRenderer` 与 `FrameRenderer` 的 Gallery 白纸、禁元数据及编号模式，344×281 与手工设定渲染逐字节一致，和中性结果不同。夹具只验证映射与引擎，不等于产品接入，也不保证 GDI+ 与正式像素一致。
+- 恢复入口：非输入桌面持有 `Local\VestigeReleaseTests`，`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release --filter FullyQualifiedName~ShootPreviewTests`。预览写入中断可能留未发布 `.lab-*` 暂存目录，核对后处理，不把它当作成片。未测实拍色彩空间、全景极限、实际调色偏好与真人评审。
+- 实验 Release 44 过，隔离引擎 2 过，全量 Release 1280 过、0 败、1 跳（同 S14a）。

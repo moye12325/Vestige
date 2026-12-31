@@ -149,7 +149,7 @@ internal static class Shoot
         var snapshot = take("snapshot"); var keep = take("keep"); var reject = take("reject"); var edited = take("edited");
         bool pair = take("pair-by-stem") != null;
         if (pair && folder == null) throw new LabError("source");
-        var output = command == "shoot-sheet" ? SheetOutput.Parse(take) : null;
+        var output = command is "shoot-sheet" or "shoot-preview" ? SheetOutput.Parse(take) : null;
         var change = command == "shoot-review" ? ReviewChange.Read(take) : null;
         var external = command == "shoot" ? ShootDispatch.Parse(take) : null;
         done();
@@ -171,6 +171,7 @@ internal static class Shoot
         }
         else draft = Curate(catalog,policy);
         ct.ThrowIfCancellationRequested();
+        if (command=="shoot-preview") return ShootPreview.Publish(output!,catalog,draft,ct);
         return output?.Publish(catalog, draft, ct) ?? Wire.Json(draft);
     }
 

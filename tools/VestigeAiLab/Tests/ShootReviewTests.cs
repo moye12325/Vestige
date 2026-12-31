@@ -38,7 +38,7 @@ public class ShootReviewTests
             Assert.AreEqual(11-n,d.Items.Count(x=>x.Status=="review"));
             Assert.AreEqual(24,d.Items.Count(x=>x.Status=="reserve"));
             Assert.AreEqual(65,d.Items.Count(x=>x.Status=="skip"));
-            Assert.IsTrue(d.Items.Single(x=>x.Edited).Reason=="locked");
+            Assert.AreEqual("locked",d.Items.Single(x=>x.Edited).Reason);
         }
         Verify(draft,8);
         Task<string> Edit(string json,string action,params string[] rest) => Run(json,["shoot-review",..opts,"--action",action,..rest]);

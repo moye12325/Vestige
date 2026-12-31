@@ -11,7 +11,7 @@
 | 用户动作 | 已有基础与代码入口 | 下一处值得解决的问题 |
 | --- | --- | --- |
 | 导入与筛选 | [导卡清单](../../../src/Vestige/Library/CardImportPlan.cs)、[审片决定](../../../src/Vestige/Library/ReviewStore.cs)、[排序](../../../src/Vestige/Library/ReviewSort.cs)；配对、保留、撤销与并排对比 | [开发版修正](../../验收/拍摄后操作走查.md#raw-开关与辅助输入)已覆盖两处 RAW 开关；外部读屏待验。千张实拍连续性未验。 |
-| 显影与调色 | [RAW 解码](../../../src/Vestige/Imaging/RawDevelopDecoder.cs)、[自动调整](../../../src/Vestige/Imaging/DevelopAuto.cs)、[渲染](../../../src/Vestige/Imaging/DevelopRenderer.cs)；可撤销、可手动精修 | 提亮可能压平高光。A8 失败，后续诊断没产生可换用的默认算法。 |
+| 显影与调色 | [RAW 解码](../../../src/Vestige/Imaging/RawDevelopDecoder.cs)、[自动调整](../../../src/Vestige/Imaging/DevelopAuto.cs)、[渲染](../../../src/Vestige/Imaging/DevelopRenderer.cs)；可撤销、可手动精修 | 提亮可能压平高光。A8 失败，A13 因蓝色过渡不连续已拒绝；不换默认。 |
 | 保存与装裱 | #49/#70 已按实际落盘路径打开成片；[装裱导出](../../../src/Vestige/Imaging/FrameExport.cs)、[相机铭牌](../../../src/Vestige/Imaging/CameraPlate.cs)、[成片索引](../../../src/Vestige/Library/ProcessedLibrary.cs) | 照片最终有多大、过程中占多少磁盘、是否重复编码，要分别回答。铭牌重复不能靠全局删品牌解决。 |
 | 批量与中断续做 | [任务快照与恢复](../../../src/Vestige/Library/PhotoTaskStore.cs)、[批量调色](../../../src/Vestige/Imaging/DevelopBatch.cs)；计划逐项冻结，预留路径不等于文件归属 | 千项实测约 2.34 GB 是累计写量，约 215 MB 是 `Capture` 累计托管分配，均不是单张成片或峰值内存。 |
 | 获得帮助与升级 | 双语桌面、离线 F1、[英文入门](../../quick-start.en.md)、[官网下载与样片检索](../../验收/产品官网.md) | 已有功能不等于各种设备都测过。把公开包、真实输入、屏幕缩放与读卡器证据分开。 |
@@ -79,7 +79,7 @@ Assert.AreEqual((byte)Math.Round(lookup), DevelopRenderer.Channel(linear));
 - [x] 分开统计 160…224 和 224…255 的实际级数、缺码与相邻输入合并位置，224 是共享端点。复现第 8 组原版 242…255 有 11 级、A8 238…247 只有 10 级、亮段 9 级，并保留第 2 组绿色和第 8 组暗点反例。结果写回[评测](../../自动调色评测.md)。复现拒绝也算诊断完成，不是算法通过。
 [A12 结果](../../自动调色评测.md#a12-灰阶量化归因)：第 8 组已定位，停止。若仍有未解释的偏差，保存首个分歧和两条计算路径。无论结果如何，本轮不调曲线或阈值，不碰默认、预览、保存、51 个 JPEG 候选组和独立 RAW。另有预登记的新假设后才考虑下一候选。
 
-2026-12-31 · 用户优先继续 #32。A12 已结束；只按新登记的 [A13](2026-12-27-auto-tone.md#a13-亮度上限和原色比例) 做下一次合成检验，不在 A8 上调参。
+2026-12-31 · 用户优先继续 #32。A12 已结束；只按新登记的 [A13](2026-12-27-auto-tone.md#a13-亮度上限和原色比例) 做一次合成检验，不在 A8 上调参。[首测](../../自动调色评测.md#a13-亮度上限和原色比例)蓝色粗密两项未达，停止 A13，不进入独立色带或实拍。[反例回归](../../../tests/Vestige.Tests/ToneContinuityTests.SourceRatio.cs)确认蓝色粗密各 10 对均在上限启用边界跳变；专项 156/0/0、全量 1,312/0/1。后续应先独立检查亮度上限在旁路边界的左右极限与实际字节，不能从色彩比例平滑推断亮度连续。
 
 **这一步不能关闭 [#32](https://github.com/moye12325/Vestige/issues/32)。** 未来通过离线门槛且另获实拍授权后，JPEG 与 RAW 分开报告参数、剪裁、直方图、用时和峰值内存。覆盖常规、逆光、夜景、肤色、雾景、高饱和和低对比；核对撤销、重复执行和同组相邻帧稳定性，观感盲评与客观指标都要有独立证据。
 

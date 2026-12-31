@@ -8,7 +8,8 @@ namespace VestigeAiLab;
 internal sealed record ShootItem(string Id, int Copies, int Group, string Media, bool Edited, string Status, string Reason);
 internal sealed record ShootDraft(int Version, string Source, string Snapshot, int Files, int Limit,
     string[] Selected, ShootItem[] Items,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShootDecision? Decision = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShootDecision? Decision = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShootHistory? History = null);
 
 // Local only. Never serialize paths, block signatures or content IDs into provider prompts.
 internal sealed record Observation(string Id, string? Path, int Copies, int Aspect, Metrics? Stats,
@@ -149,6 +150,7 @@ internal static class Shoot
         bool pair = take("pair-by-stem") != null;
         if (pair && folder == null) throw new LabError("source");
         var output = command == "shoot-sheet" ? SheetOutput.Parse(take) : null;
+        var change = command == "shoot-review" ? ReviewChange.Read(take) : null;
         var external = command == "shoot" ? ShootDispatch.Parse(take) : null;
         done();
         var clock = Stopwatch.StartNew();
@@ -162,8 +164,10 @@ internal static class Shoot
             var replay = Wire.Read<ShootDraft>(await Cli.ReadInput(input, ct, 262144));
             if (replay.Snapshot != catalog.Snapshot) throw new LabError("stale");
             // Replay all local decisions. A supplied document cannot promote itself to a user lock.
-            draft = replay.Decision?.Bind(catalog,policy) ?? Curate(catalog,policy);
+            var basis = replay.Decision?.Bind(catalog,policy) ?? Curate(catalog,policy);
+            draft = ShootHistory.Apply(basis,replay.History);
             if (Wire.Json(replay) != Wire.Json(draft)) throw new LabError("draft");
+            if (change!=null) draft = ShootHistory.Apply(basis,replay.History,change);
         }
         else draft = Curate(catalog,policy);
         ct.ThrowIfCancellationRequested();

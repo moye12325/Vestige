@@ -538,3 +538,19 @@ $dry | Format-List *  # 人工核对 endpoint、模型、输入、prompt、权�
 - S13 本地分块提取和跨块分组后，单次整组决策替代逐块配额 + 第二次投票。上限 200 文件、最多十张、允许零张；只发临时编号、组号、技术数值及必留/手调布尔，不发拒绝项或 RAW-only。未经挑选的每张也必须归类。模型不能提供命令、路径或选区。已有手调禁止任何调色变更。用户授权绑定本次日志、源、锁、提示、端点、档位和客户端。调用前独占创建记录，重复执行拒绝；成功前再核对源。一次授权限制为一次客户端启动，不代表服务端费用或 token 硬上限；原生客户端仍有协议元数据，不能等同于仅发送 prompt 字节。
 - 先红 3 项（尚无入口），增加用户锁、组冲突、零片及调用中源变化后实验 40/40。真实原生客户端 → 本机模拟 HTTP 3/3，含单次百张完整提示、固定选择第 100 张，未透传路径或凭据到提示。原生客户端不是模型替身的真实推理证明。模型结果不合法、超时、不确定送达或工作区清理异常均不降级伪造选择。`scanMs`、`decodeAttempts` 只度量本次扫描（合成内存输入没有文件解码）；#116 跨次缓存、实拍端到端延迟仍未验。外部 403、真实模型可用性、视觉能力及费用未重新测试。
 - 全量 Release 1280 过、0 败、1 跳（同 S14a）。
+
+### S15a · 可重开的审阅历史（2026-12-31）
+
+`shoot-review` 只读旧 JSON，输出新 JSON，不写源、不重发、不打开 UI。每次用当前源、现有锁及最初计划重算，从头检查至多 128 步（包括撤销尾段）。换片仅限同组唯一代表和备选，不能换掉必留或手调；提升待定/备选不可越限或重复组。`undo`、`redo` 移动游标，撤销后新增动作舍弃旧分叉；`reset` 回初选，`original` 保留当前入选且设为原色无框，`lighter` 设为 50%，`white|dark|none` 指定整组框。此阶段核对计划和顺序，不代表已经渲染。
+
+```powershell
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$base = dotnet $dll shoot --demo --json
+$less = $base | dotnet $dll shoot-review --demo --action lighter
+$undo = $less | dotnet $dll shoot-review --demo --action undo
+$undo | dotnet $dll shoot-check --demo | dotnet $dll shoot-review --demo --action redo
+```
+
+- 固定手写回包（100 张均可解码的标板，不是实拍/真实接口）：8/3/24/65 → 换同组代表保持 8 → 提升后 9/2/24/65，逐 ID 核对排序；撤销重读再重做 JSON 完全一致，篡改撤销尾段、脱离锁、跨组换入均拦截。先红 2 项，实验 42 过。混合组中的单独 RAW 仍应另列未处理，不能记成技术淘汰。
+- 恢复入口：在非输入桌面和互斥下执行 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release --filter FullyQualifiedName~ShootReviewTests`。以影像副本或 `--demo` 重放时始终附原锁选项。组内 `--action swap --id <备选ID>`，提升 `--action promote --id <待定ID>`。历史是本地数据，不是防篡改签名；不要信任来源不明的审阅文件。
+- 全量 Release 1280 过、0 败、1 跳（同 S14a）。

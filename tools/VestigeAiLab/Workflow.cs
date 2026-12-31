@@ -109,10 +109,15 @@ internal static class Cli
         }
         catch (Exception e)
         {
-            var error = e switch { LabError lab => lab.Message, OperationCanceledException => "cancelled", _ => "input-or-io" };
-            Console.Error.WriteLine(Wire.Json(new { error }));
+            Console.Error.WriteLine(Failure(e));
             return 1;
         }
+    }
+
+    internal static string Failure(Exception e)
+    {
+        var error = e switch { LabError lab => lab.Message, OperationCanceledException => "cancelled", _ => "input-or-io" };
+        return e.Data["cleanup"] is "failed" ? Wire.Json(new { error, cleanup = "failed" }) : Wire.Json(new { error });
     }
 
     public static async Task<string> Run(string[] args, TextReader stdin, HttpMessageHandler? transport,

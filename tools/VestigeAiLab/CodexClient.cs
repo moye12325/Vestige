@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -113,7 +115,7 @@ internal sealed record CodexProfile(int Index, string FilePath, string BaseUrl, 
 }
 
 internal sealed class CodexClient(CodexProfile profile, Func<string,string?> readKey,
-    Func<ProcessStartInfo,string,CancellationToken,Task<string>>? run = null) : IProvider
+    Func<ProcessStartInfo,string,CancellationToken,Task<string>>? run = null, Action<string>? trace = null) : IProvider
 {
     public static string Prompt(Request request) => "Return only the requested JSON. Do not use tools or access files.\n" + Service.Prompt(request);
 
@@ -128,6 +130,7 @@ internal sealed class CodexClient(CodexProfile profile, Func<string,string?> rea
         if (string.IsNullOrWhiteSpace(key) || key.Any(c => c < 33 || c > 126)) throw new LabError("key-unavailable");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        Exception? failure = null;
         var root = Directory.CreateTempSubdirectory("vestige-codex-");
         try
         {
@@ -172,40 +175,98 @@ internal sealed class CodexClient(CodexProfile profile, Func<string,string?> rea
                 "--disable","computer_use","--disable","image_generation","--color","never","-"})
                 start.ArgumentList.Add(arg);
             string output = await (run ?? Execute)(start, Prompt(request), timeout.Token);
+            timeout.Token.ThrowIfCancellationRequested();
             return Wire.Read<Response>(output);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new LabError("timeout"); }
-        catch (OperationCanceledException) { throw; }
-        catch (LabError) { throw; }
-        catch (Exception) { throw new LabError("codex-failed"); }
-        finally { root.Delete(true); }
+        catch (Exception e)
+        {
+            failure = e switch
+            {
+                OperationCanceledException when ct.IsCancellationRequested => new OperationCanceledException(ct),
+                OperationCanceledException => new LabError("timeout"),
+                LabError => e,
+                _ => new LabError("codex-failed")
+            };
+            if (ReferenceEquals(e, failure)) throw;
+            throw failure;
+        }
+        finally
+        {
+            // Do not change attributes of files a child may have linked. Never mask the request error.
+            try { root.Delete(true); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                if (failure == null) throw new LabError("cleanup-failed");
+                failure.Data["cleanup"] = "failed";
+            }
+        }
     }
 
-    private static async Task<string> Execute(ProcessStartInfo start, string prompt, CancellationToken ct)
+    private async Task<string> Execute(ProcessStartInfo start, string prompt, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        using var job = CreateJobObjectW(IntPtr.Zero, null);
+        if (job.IsInvalid) throw new LabError("codex-isolation");
         using var child = Process.Start(start) ?? throw new LabError("codex-failed");
+        bool stopped = false;
         try
         {
+            // Attach before sending the prompt. The private job contains only this invocation.
+            if (!AssignProcessToJobObject(job,child.SafeHandle)) throw new LabError("codex-isolation");
+            trace?.Invoke("started");
             var stdout = Drain(child.StandardOutput, ct);
             var stderr = Drain(child.StandardError, ct);
             await child.StandardInput.WriteAsync(prompt.AsMemory(), ct);
             child.StandardInput.Close();
+            trace?.Invoke("input closed");
             await child.WaitForExitAsync(ct);
-            var output = await stdout;
-            var error = await stderr;
-            if (child.ExitCode != 0)
-            {
-                var status = Regex.Match(error,@"unexpected status (401|403|429|5[0-9]{2})\b");
-                throw new LabError(status.Success ? "http-"+status.Groups[1].Value : "codex-failed");
-            }
-            if (output.Length > 16384) throw new LabError("response");
-            return output;
+            trace?.Invoke($"exited pipes={stdout.Status}/{stderr.Status}");
+            // Background helpers may retain copies of both write handles after exec exits.
+            // Stop just this job; buffered output can now reach EOF without discarding bytes.
+            if (!TerminateJobObject(job,1)) throw new LabError("codex-isolation");
+            stopped = true;
+            return await Collect(stdout, stderr, child.ExitCode, ct);
         }
         finally
         {
-            if (!child.HasExited) { child.Kill(entireProcessTree:true); await child.WaitForExitAsync(); }
+            if (!stopped)
+                TerminateJobObject(job,1);
+            if (!child.HasExited)
+            {
+                try
+                {
+                    child.Kill(entireProcessTree:true);
+                    await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
+                }
+                catch (Exception e) when (ct.IsCancellationRequested &&
+                    e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException)
+                {
+                    // Preserve the cancellation cause even if the child exited during termination.
+                    ct.ThrowIfCancellationRequested();
+                }
+            }
         }
+    }
+
+    [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern SafeFileHandle CreateJobObjectW(IntPtr attributes, string? name);
+    [DllImport("kernel32.dll")]
+    private static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeProcessHandle process);
+    [DllImport("kernel32.dll")]
+    private static extern bool TerminateJobObject(SafeFileHandle job, uint code);
+
+    internal static async Task<string> Collect(Task<string> stdout, Task<string> stderr, int exitCode, CancellationToken ct)
+    {
+        // An inherited pipe can outlive its parent even when the underlying read ignores cancellation.
+        var streams = await Task.WhenAll(stdout,stderr).WaitAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        if (exitCode != 0)
+        {
+            var status = Regex.Match(streams[1], @"unexpected status (401|403|429|5[0-9]{2})\b");
+            throw new LabError(status.Success ? "http-"+status.Groups[1].Value : "codex-failed");
+        }
+        if (streams[0].Length > 16384) throw new LabError("response");
+        return streams[0];
     }
 
     private static async Task<string> Drain(StreamReader reader, CancellationToken ct)

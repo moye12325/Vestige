@@ -38,8 +38,16 @@ public class CodexLoopback
             var options = new Dictionary<string,string> { ["config-dir"]=fixture.FullName,
                 ["profile"]="1", ["codex-exe"]=exe!, ["two-line"]="yes" };
             var selected = CodexProfile.Select(name => options.GetValueOrDefault(name));
-            var client = new CodexClient(profile,_=>twoLine ? selected.RuntimeKey(_=>null) : "fixture-only");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var client = new CodexClient(profile,_=>twoLine ? selected.RuntimeKey(_=>null) : "fixture-only",
+                trace: stage => Console.WriteLine($"{clock.ElapsedMilliseconds} ms: {stage}"));
             response = await client.Decide(request,ct);
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine($"Loopback timeout; server status={server.Status}; pending={listener.Pending()}");
+            if (server.IsFaulted) await server;
+            throw;
         }
         finally { fixture.Delete(true); }
         await server;
@@ -58,6 +66,7 @@ public class CodexLoopback
     private static async Task Serve(TcpListener listener, CancellationToken ct)
     {
         using var peer = await listener.AcceptTcpClientAsync(ct);
+        Console.WriteLine("Loopback accepted");
         await using var stream = peer.GetStream();
         using var input = new StreamReader(stream,Encoding.Latin1);
         string? request = await input.ReadLineAsync(ct);
@@ -83,6 +92,7 @@ public class CodexLoopback
         string headers = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: "
             + Encoding.UTF8.GetByteCount(events) + "\r\n\r\n";
         await stream.WriteAsync(Encoding.UTF8.GetBytes(headers+events),ct);
+        Console.WriteLine("Loopback response sent");
         Assert.AreEqual("POST /v1/responses HTTP/1.1",request);
         Assert.IsTrue(marker);
         Assert.IsTrue(authorized);

@@ -513,3 +513,10 @@ $draft | dotnet $dll @sheet --confirm-write --review $dry.review
 `shoot-sheet` 输出未调色精选联系表，顺序同 `selected`。只接受回放一致的草稿，授权绑定路径与内容；写入前复核文件，禁止覆盖。此阶段未验相机 RAW、真实外部服务、调色装裱和正式界面。
 
 先红 2 项（旧 28 通过），再按 S13a 两条 Release 测试命令非输入桌面互斥串行：实验 30/30、全量 1280 过 0 败 1 跳（同 S13a）。90 个合成 JPEG 和 70 个 RAW 占位文件，显式 60 对后 160→100，其中 10 单 RAW 未处理；改配对内容后拒绝旧快照，歧义 3 件与坏图另列。以上脚本独立进程实跑，生成 1200×400、10 格 PNG；自动测试回读每格、变更路径及重写被拒。
+
+### S14a · #115 调用首错与尾部管道（2026-12-31）
+
+- 先用只读夹具复现：超时、取消和 403 被清理异常覆盖；取消后迟到的结果仍被解析。现在首错单列，伴随的清理失败仅加 `cleanup: failed`，成功后清理失败也不签发计划；不改动遗留文件属性，不回显子进程文本。失败时隔离目录可能残留，须本地核实后再处理。
+- 真实客户端 + 本地合成 Responses：两次各 1/2 超时（两种取值方式交替，服务器已写出回包）。插入固定阶段计时后 2/2 但总耗时 47.31 s；子进程约 1.3、1.5 s 就退出，两管道仍在等。给单次调用分配私有 Windows Job，投递前加入，主进程退出后结束本 Job 中的辅助进程再取完整输出，取消时管道等待有界。Job 不可用则失败，不降级启动第二次。未证明历史真实超时均由该问题引起。
+- 不放宽原 30 s 限制，改后两次各 2/2，总计时分别 4.81、4.29 s。只到 127.0.0.1 的假 SSE，验证原生请求、认证占位符和回包→预览，未验证真实外部推理。实验 35/35。恢复：在非输入桌面持有 `Local\VestigeReleaseTests`，指定测试夹具的 `LAB_TEST_CODEX_EXE` 为可信原生客户端绝对路径，再运行 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release -p:NativeCodexTest=true --filter FullyQualifiedName~CodexLoopback`，无需服务凭证。
+- 同一非输入桌面策略串行全量 Release 1280 过、0 败、1 跳（ReparseFileAndAncestorAreRejectedWithoutNativeCalls）。

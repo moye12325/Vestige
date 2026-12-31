@@ -108,6 +108,74 @@ public class CodexTests
         StringAssert.Contains(await Cli.Run(["preview","--demo"],new StringReader(plan),null,_=>null,default),"dry-run");
     }
 
+    [TestMethod]
+    [DataRow("timeout")]
+    [DataRow("cancelled")]
+    [DataRow("http-403")]
+    public async Task PreservePrimaryFailureWhenClientLeavesReadOnlyFile(string expected)
+    {
+        string[] send = await Approved();
+        using var cancel = new CancellationTokenSource();
+        string? left = null;
+        int calls = 0;
+        try
+        {
+            var ex = await Assert.ThrowsAsync<Exception>(() => Cli.Run(send,TextReader.Null,null,_=>"synthetic",cancel.Token,
+                (start,_,_) =>
+                {
+                    calls++;
+                    left = Path.Combine(start.WorkingDirectory, "fixture.tmp");
+                    File.WriteAllText(left, "");
+                    File.SetAttributes(left, FileAttributes.ReadOnly);
+                    if (expected == "cancelled") cancel.Cancel();
+                    if (expected == "http-403") throw new LabError("http-403");
+                    throw new OperationCanceledException("synthetic-sensitive-text");
+                }));
+            if (expected == "cancelled") Assert.IsInstanceOfType<OperationCanceledException>(ex);
+            else { Assert.IsInstanceOfType<LabError>(ex); Assert.AreEqual(expected, ex.Message); }
+            Assert.AreEqual("failed", ex.Data["cleanup"]);
+            Assert.AreEqual(Wire.Json(new { error = expected, cleanup = "failed" }), Cli.Failure(ex));
+            Assert.AreEqual(1, calls);
+        }
+        finally
+        {
+            if (left != null && File.Exists(left))
+            {
+                File.SetAttributes(left,FileAttributes.Normal);
+                File.Delete(left);
+                var work = Directory.GetParent(left)!;
+                work.Delete();
+                work.Parent!.Delete();
+            }
+        }
+    }
+
+    [TestMethod]
+    public async Task RejectResultThatArrivesAfterCancellation()
+    {
+        var send = await Approved();
+        using var cancel = new CancellationTokenSource();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => Cli.Run(send,TextReader.Null,null,_=>"synthetic",cancel.Token,
+            (_,_,_) =>
+            {
+                cancel.Cancel();
+                return Task.FromResult(Wire.Json(new Response([new(1,0,0,0,0,"none",80,"detail")])));
+            }));
+    }
+
+    [TestMethod]
+    public async Task BlockedPipeDoesNotOutliveCancellationBudget()
+    {
+        var heldOpen = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        try
+        {
+            await Assert.ThrowsAsync<OperationCanceledException>(() => CodexClient.Collect(
+                heldOpen.Task, Task.FromResult(""), 0, limit.Token).WaitAsync(TimeSpan.FromSeconds(3)));
+        }
+        finally { heldOpen.TrySetResult(""); }
+    }
+
     private string[] TwoLine => [..args[..^2], "--two-line"];
 
     private async Task<string[]> ConfirmFile()

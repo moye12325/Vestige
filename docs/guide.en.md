@@ -63,7 +63,7 @@ History and snapshots (up to 20 per photo) save locally. Save a .vestige-edit re
 
 ## Frame and sign
 
-Development build (not Preview.12): Click Frame in the grid to use the checked photos or, if none are checked, the focused photo. In large view or compare, Frame… uses just the active photo, ignoring grid checks. Select a JPEG, PNG or decodable local RAW. RAW uses camera white balance without saved adjustments or an intermediate file. Selecting a JPEG never substitutes its paired RAW.
+Development build (not Preview.12): Click Frame in the grid to use the checked photos or, if none are checked, the focused photo. In large view or compare, Frame… uses just the active photo, ignoring grid checks. In a narrow window, look for Frame… and the other actions below the title. Select a JPEG, PNG or decodable local RAW. RAW uses camera white balance without saved adjustments or an intermediate file. Selecting a JPEG never substitutes its paired RAW.
 
 In Preview.12, choose one or more JPG, JPEG or PNG files (up to 72 MP, not RAW) and open Process → Frame…, or click Frame now right after saving a PNG/JPEG in Develop (labeled Developed copy until Choose another photo… is used). With multiple files, use Previous / Next to step through and Show original to compare (saving is disabled while Show original is checked).
 

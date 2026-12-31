@@ -13,7 +13,7 @@ namespace Vestige.Tests;
 [TestClass, DoNotParallelize]
 public sealed class ReviewUiTests
 {
-    private static void WithReview(Func<MainWindow, TestWorkspace, Task> exercise)
+    private static void WithReview(Func<MainWindow, TestWorkspace, Task> exercise, bool atMinimumSize = false)
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -25,7 +25,15 @@ public sealed class ReviewUiTests
                 try
                 {
                     window = new MainWindow(null, new ReviewStore(workspace.DatabasePath), _ => [])
-                        { ShowActivated = false, WindowState = WindowState.Minimized };
+                        { ShowActivated = false, ShowInTaskbar = false };
+                    if (atMinimumSize)
+                    {
+                        window.WindowStartupLocation = WindowStartupLocation.Manual;
+                        window.Left = window.Top = -12000;
+                        window.Width = window.MinWidth;
+                        window.Height = window.MinHeight;
+                    }
+                    else window.WindowState = WindowState.Minimized;
                     window.Show();
                     await exercise(window, workspace);
                 }
@@ -272,6 +280,63 @@ public sealed class ReviewUiTests
         thread.Start();
         thread.Join();
         if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NarrowLoupeAndCompareKeepTheirTitleHintsAndFrameTargets(bool english)
+    {
+        bool previousEnglish = Ui.IsEnglish;
+        try
+        {
+            Ui.Initialize(english ? LanguagePreference.English : LanguagePreference.Chinese);
+            WithReview(async (window, ws) =>
+            {
+                var jpeg = FramingTests.Sample(ws, "a.jpg");
+                var raw = FinalOnlyExportTests.Source(ws);
+                await (Task)Invoke(window, "OpenFolderAsync", ws.Root, raw.FullPath, null, false)!;
+                var tiles = Field<Array>(window, "tiles");
+                var root = (UIElement)window.Content;
+
+                async Task Check(PhotoFile target)
+                {
+                    await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                    window.UpdateLayout();
+                    foreach (var text in new[] { window.PreviewTitle, window.PreviewShortcutHint })
+                    {
+                        var natural = new TextBlock
+                        {
+                            Text = text.Text, FontFamily = text.FontFamily, FontWeight = text.FontWeight,
+                            FontSize = text.FontSize, UseLayoutRounding = false
+                        };
+                        natural.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        Assert.IsTrue(text.IsVisible && !string.IsNullOrWhiteSpace(text.Text));
+                        Assert.IsGreaterThanOrEqualTo(natural.DesiredSize.Width, text.ActualWidth + 2,
+                            $"{text.Name}: {text.ActualWidth:F1} of {natural.DesiredSize.Width:F1} DIP");
+                        Assert.IsTrue(new Rect(root.RenderSize).Contains(
+                            text.TransformToAncestor(root).TransformBounds(new Rect(text.RenderSize))));
+                    }
+                    var button = window.PreviewFrameButton;
+                    Assert.IsTrue(button.IsVisible && button.IsEnabled);
+                    var bounds = button.TransformToAncestor(root).TransformBounds(new Rect(button.RenderSize));
+                    Assert.IsTrue(new Rect(root.RenderSize).Contains(bounds));
+                    var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), root);
+                    Assert.IsTrue(root.InputHitTest(center) is DependencyObject hit && (hit == button || button.IsAncestorOf(hit)));
+                    Assert.AreEqual(target.FullPath, window.FramingInputs().Files.Single().FullPath);
+                }
+
+                Invoke(window, "SetTileChecked", tiles.GetValue(0)!, true);
+                Invoke(window, "OpenPreview", tiles.GetValue(1)!, null);
+                await Check(raw);
+                Invoke(window, "ClosePreview", true);
+                Invoke(window, "OpenPreview", tiles.GetValue(0)!, tiles.GetValue(1)!);
+                await Check(jpeg);
+                Invoke(window, "SetActivePreview", window.RightPreview);
+                await Check(raw);
+            }, atMinimumSize: true);
+        }
+        finally { Ui.Initialize(previousEnglish ? LanguagePreference.English : LanguagePreference.Chinese); }
     }
 
     [TestMethod]

@@ -411,34 +411,36 @@
     <DockPanel x:Name="PreviewPanel" PreviewMouseMove="OnPreviewMouseMove" Visibility="Collapsed" Background="#101113"
                KeyboardNavigation.TabNavigation="Cycle">
         <Border x:Name="ViewerHeader" DockPanel.Dock="Top" Background="#1A1C20" BorderBrush="#475352" BorderThickness="0,0,0,1">
-            <DockPanel Margin="14,7">
-                <Button x:Name="ClosePreviewButton" DockPanel.Dock="Left" Content="{loc:Text '← 返回网格'}" Click="OnClosePreview"
-                        Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '返回网格 (Esc)'}" />
-                <Viewbox DockPanel.Dock="Right" StretchDirection="DownOnly">
-                <StackPanel Orientation="Horizontal">
-                    <Button x:Name="PreviewRawDevelopButton" Content="{loc:Text '调色 RAW 原片'}" Margin="0,0,8,0" Click="OnDevelopRaw"
-                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '打开当前侧照片对应的 RAW 原片'}" />
-                    <Button x:Name="PreviewDevelopButton" Content="{loc:Text '调色…'}" Margin="0,0,8,0" Click="OnDevelop"
-                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '调色实验 · 调整当前侧的 JPEG 或 RAW'}" />
-                    <Button x:Name="PreviewFrameButton" Content="{loc:Text '装裱…'}" Click="OnFrame" Margin="0,0,8,0"
-                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTipService.ShowOnDisabled="True" />
-                    <Button x:Name="PreviewPhotoshopButton" Content="Photoshop…" Margin="0,0,8,0" Click="OnPhotoshop"
-                            IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '用 Photoshop 打开当前侧的 JPG 或对应 RAW'}" />
-                    <Button x:Name="FitPreviewButton" Content="{loc:Text '适应窗口'}" Margin="0,0,8,0" Click="OnFitPreview"
-                            Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '适应窗口 (F)'}" />
-                    <Button x:Name="ActualPreviewButton" Content="{loc:Text '1:1 原尺寸'}" Click="OnActualPreview"
-                            Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '一个图片像素对应一个屏幕像素；也可双击图片切换 (1)'}" />
-                    <CheckBox x:Name="SyncPreview" Content="{loc:Text '同步缩放与平移'}" Foreground="White" Margin="14,0,0,0"
-                              VerticalAlignment="Center" IsChecked="True" Checked="OnSyncPreview" ToolTip="{loc:Text '切换同步 (S)'}"
-                              Visibility="Collapsed" />
+            <WrapPanel Margin="14,4">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,12,3">
+                    <Button x:Name="ClosePreviewButton" Content="{loc:Text '← 返回网格'}" Click="OnClosePreview"
+                            Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '返回网格 (Esc)'}" />
+                    <TextBlock x:Name="PreviewTitle" Margin="14,0" VerticalAlignment="Center" Foreground="White"
+                               FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="PreviewShortcutHint" Margin="4,0,0,0" VerticalAlignment="Center"
+                               Foreground="{StaticResource Muted}" FontSize="11"
+                               Text="{loc:Text 'P 保留 · X 标记淘汰 · U 待定 · 标记后前进'}" Visibility="Collapsed" />
                 </StackPanel>
+                <Viewbox StretchDirection="DownOnly" VerticalAlignment="Center" Margin="0,3">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="PreviewRawDevelopButton" Content="{loc:Text '调色 RAW 原片'}" Margin="0,0,8,0" Click="OnDevelopRaw"
+                                IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '打开当前侧照片对应的 RAW 原片'}" />
+                        <Button x:Name="PreviewDevelopButton" Content="{loc:Text '调色…'}" Margin="0,0,8,0" Click="OnDevelop"
+                                IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '调色实验 · 调整当前侧的 JPEG 或 RAW'}" />
+                        <Button x:Name="PreviewFrameButton" Content="{loc:Text '装裱…'}" Click="OnFrame" Margin="0,0,8,0"
+                                IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTipService.ShowOnDisabled="True" />
+                        <Button x:Name="PreviewPhotoshopButton" Content="Photoshop…" Margin="0,0,8,0" Click="OnPhotoshop"
+                                IsEnabled="False" Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '用 Photoshop 打开当前侧的 JPG 或对应 RAW'}" />
+                        <Button x:Name="FitPreviewButton" Content="{loc:Text '适应窗口'}" Margin="0,0,8,0" Click="OnFitPreview"
+                                Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '适应窗口 (F)'}" />
+                        <Button x:Name="ActualPreviewButton" Content="{loc:Text '1:1 原尺寸'}" Click="OnActualPreview"
+                                Style="{StaticResource WorkspaceButton}" ToolTip="{loc:Text '一个图片像素对应一个屏幕像素；也可双击图片切换 (1)'}" />
+                        <CheckBox x:Name="SyncPreview" Content="{loc:Text '同步缩放与平移'}" Foreground="White" Margin="14,0,0,0"
+                                  VerticalAlignment="Center" IsChecked="True" Checked="OnSyncPreview" ToolTip="{loc:Text '切换同步 (S)'}"
+                                  Visibility="Collapsed" />
+                    </StackPanel>
                 </Viewbox>
-                <TextBlock x:Name="PreviewTitle" Margin="14,0" VerticalAlignment="Center" Foreground="White"
-                           FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="PreviewShortcutHint" Margin="4,0,0,0" VerticalAlignment="Center"
-                           Foreground="{StaticResource Muted}" FontSize="11"
-                           Text="{loc:Text 'P 保留 · X 标记淘汰 · U 待定 · 标记后前进'}" Visibility="Collapsed" />
-            </DockPanel>
+            </WrapPanel>
         </Border>
         <DockPanel x:Name="ViewerFooter" DockPanel.Dock="Bottom" Margin="14,7">
             <Button x:Name="PreviewUndoButton" DockPanel.Dock="Right" Content="{loc:Text '撤销'}" Click="OnUndoClick"

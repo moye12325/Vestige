@@ -32,8 +32,22 @@ internal sealed record ShootDelivery(SheetOutput Output, string Preview, bool Re
         internal string Status => HasEntry ? "registered" : HasImage ? "unregistered" : "missing";
     }
 
-    public string Publish(ShootCatalog catalog, ShootDraft draft, CancellationToken ct, Action<int>? afterJpeg)
+    // Recompute the exact same job and verify every byte and receipt. No repair or creation.
+    internal static (string Job,ShootProof Proof) VerifyComplete(string share,string gallery,
+        ShootCatalog catalog,ShootDraft draft,CancellationToken ct)
     {
+        var readOnly = new ShootDelivery(new(share,false,null),gallery,true);
+        readOnly.Execute(catalog,draft,ct,null,out var complete);
+        return complete ?? throw new LabError("delivery-incomplete");
+    }
+
+    public string Publish(ShootCatalog catalog, ShootDraft draft, CancellationToken ct, Action<int>? afterJpeg) =>
+        Execute(catalog,draft,ct,afterJpeg,out _);
+
+    private string Execute(ShootCatalog catalog, ShootDraft draft, CancellationToken ct, Action<int>? afterJpeg,
+        out (string Job,ShootProof Proof)? complete)
+    {
+        complete=null;
         var target = Destination(catalog,Output.PathName);
         var gallery = Inputs.Local(Destination(catalog,Preview));
         if (target.Equals(gallery,StringComparison.OrdinalIgnoreCase) ||
@@ -79,7 +93,11 @@ internal sealed record ShootDelivery(SheetOutput Output, string Preview, bool Re
         var review = Inventory.Bind(Wire.Json(new {job,Resume,rows}));
         catalog.Inventory?.Recheck(ct);
         ct.ThrowIfCancellationRequested();
-        if (files.All(f=>f.HasEntry)) return Wire.Json(new {status="complete",job,rows});
+        if (files.All(f=>f.HasEntry))
+        {
+            complete=(job,proof);
+            return Wire.Json(new {status="complete",job,rows});
+        }
         if (!Output.Confirm) return Wire.Json(new {status="dry-run",review,rows,missing=files.Count(f=>!f.HasImage),
             unregistered=files.Count(f=>f.HasImage && !f.HasEntry),
             inspect=proof.Results.Where(r=>r.Risk || r.Pick.Confidence<75).Select(r=>r.Number)});

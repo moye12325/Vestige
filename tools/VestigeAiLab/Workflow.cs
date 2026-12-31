@@ -125,7 +125,7 @@ internal static class Cli
         Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex = null, Action<int>? afterJpeg = null, Action<string>? emit = null)
     {
         ct.ThrowIfCancellationRequested();
-        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles" or "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview" or "shoot-export" or "shoot-session")) throw new LabError("command");
+        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles" or "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview" or "shoot-export" or "shoot-session" or "shoot-recipe")) throw new LabError("command");
         string command = args[0];
         var options = new Dictionary<string,string>();
         for (int i = 1; i < args.Length; i++)
@@ -148,7 +148,7 @@ internal static class Cli
         string? input = Take("input");
         if (demo == (input != null) || input is "") throw new LabError("source");
         string? source = input == null ? null : Inputs.Local(input);
-        if (command is "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview" or "shoot-export" or "shoot-session")
+        if (command is "shoot" or "shoot-check" or "shoot-sheet" or "shoot-review" or "shoot-preview" or "shoot-export" or "shoot-session" or "shoot-recipe")
             return await Shoot.Run(command, source, Take, Done, stdin, key, runCodex, ct, afterJpeg, emit ?? Console.WriteLine);
         var batch = new Batch(Inputs.Scan(source, ct));
         if (command == "inspect") { Done(); return Wire.Json(batch.Inspect()); }

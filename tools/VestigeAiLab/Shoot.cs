@@ -154,6 +154,7 @@ internal static class Shoot
         var output = command is "shoot-sheet" or "shoot-preview" ? SheetOutput.Parse(take) : null;
         var session = command=="shoot-session" ? ShootSession.Parse(take) : null;
         var delivery = command=="shoot-export" ? ShootDelivery.Parse(take) : null;
+        var recipe = command=="shoot-recipe" ? ShootRecipe.Parse(take) : null;
         var change = command == "shoot-review" ? ReviewChange.Read(take) : null;
         var external = command == "shoot" ? ShootDispatch.Parse(take) : null;
         done();
@@ -176,6 +177,7 @@ internal static class Shoot
         }
         else draft = Curate(catalog,policy);
         ct.ThrowIfCancellationRequested();
+        if (recipe!=null) return recipe.Publish(catalog,draft,ct);
         if (delivery!=null) return delivery.Publish(catalog,draft,ct,afterJpeg);
         if (command=="shoot-preview") return ShootPreview.Publish(output!,catalog,draft,ct);
         return output?.Publish(catalog, draft, ct) ?? Wire.Json(draft);

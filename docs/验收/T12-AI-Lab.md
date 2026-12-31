@@ -672,3 +672,33 @@ dotnet $dll shoot-session --demo --out $gallery --share $share
 ### S16f 计划 · G 从隔离交付回到原作（2026-12-31）
 
 核对 `ce18a3c`：`shoot-export` 已登记成片序号、ID 与任务，但 `recipe` 只接旧单批计划。S15b 外置夹具直接构造设置，不能证明百张旅程能交接给使用者。限定一张已交付的成片：先测试拒绝旧草稿或缺登记、重复来源、手调、错误序号和覆写，再复用 G 的只读复算及 S5 的 Schema 1 编码器。默认回显输入内容摘要和三参数，不列本机路径；确认绑定精确交付、序号、快照和全新输出。只针对唯一 JPEG/PNG 显影源；同名配对亦仅交 JPEG。外置夹具必须经真实 Decode 和 Renderer 与人工结果核对。仅计划，尚未运行新增测试。D/H 与正式接入阻塞不变。
+
+### S16f · 已交付组图中选一张继续调色（2026-12-31）
+
+前置：在 S16c 用 `--input $dir` 的隔离副本完成看样和交付。`--demo` 没有源文件，不能交接。沿用同一 `$dll`、`$dir`、已确认的 `$gallery`（有修订时指向实际交付版，如 `-02`）和已完成的 `$share`。下面以交付 `01.jpg` 为例，`--number` 是成片顺序，不是联系表的 # 片号。全程本地，另选新目标，不会重新发请求。
+
+```powershell
+$base=@('--input',$dir) # 原用过 --pair-by-stem、数量、必留、拒绝、手调等参数时，须在此原样追加
+$dest=Join-Path (Split-Path $dir -Parent) ('continue-'+[guid]::NewGuid().ToString('N')+'.vestige-edit')
+$draft=Get-Content -LiteralPath (Join-Path $gallery 'draft.json') -Raw -Encoding utf8
+$handoff=@('shoot-recipe')+$base+@('--preview',$gallery,'--share',$share,'--number','1','--out',$dest)
+$check=$draft | dotnet $dll @handoff | ConvertFrom-Json
+if($LASTEXITCODE -ne 0 -or $check.status -ne 'dry-run'){throw '停止：交付或草稿未通过核对'}
+$match=@(Get-ChildItem -LiteralPath $dir -File | Where-Object {
+  $_.Extension -in '.jpg','.jpeg','.png' -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+} | Where-Object {(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -eq $check.sourceSha256})
+if($match.Count -ne 1){throw '停止：无法唯一定位源副本'}
+$match[0].FullName; $dest; $check | Format-List *
+```
+
+在本机核对原作副本、画面、风险、三值和目标路径，不分享路径或摘要。配对时 `id` 不等于 JPEG 内容摘要。**载入会替换整套设置**。仅在同意创建配方后，单独执行：
+
+```powershell
+$draft | dotnet $dll @handoff --confirm-recipe --review $check.review
+if($LASTEXITCODE -ne 0){throw '停止：不要导入，先核查错误'}
+```
+
+- 只交接曝光、高光（保护值取负）、饱和度。文件为标准 Schema 1；局部柔化和装裱不迁移。按 S5 的手动导入步骤，在 Vestige 仅选上面唯一的 JPEG/PNG 副本，不选配对 RAW、成片或预览。进入「调色」先「另存配方…」备份，再「载入配方…」选择 `$dest`。若设置改变可立即在调色窗口 `Ctrl+Z`；相同则不要盲撤，后续可载入备份。不是自动操作 UI，不保证 GDI+ 与正式显影像素一致。
+- `delivery-incomplete` 回 S16a 先核实缺项，不会自动补登记。`mismatch`/`stale` 停止，复核源、草稿、预览和交付，勿混用修订版；`locked-edit`/`ambiguous` 不交接，不移除保护绕过；`selection` 核对交付顺序；`exists`/`review-required` 选新目标从预检重来。确认前重算整组并检查所有登记，发布前再验源，不覆盖。
+- 测试先红：`ShootRecipeTests` 四项均报 `command`，接入后 4/4。覆盖序号、减半、错误确认、已有文件、缺失/篡改登记、过期、不同 ID 下相同 JPEG 和手调锁。独立正式引擎夹具 3/3：100 张合成 JPEG 实际走到交付 02，`DevelopRecipe.Decode` 读回 9/−13/2，`DevelopRenderer` 与人工设置逐字节相同（23,040 B），与中性结果不同。原生客户端接本机 HTTP 替身 4/4：160 混合文件交付 03 对应第 02 对的 JPEG，配方 12/−30/4，仍只有一次替身请求，源 160/160 未变。以上不是实拍、真实服务或 UI 验收。
+- 非输入桌面、`Local\VestigeReleaseTests` 互斥串行。`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 63 过、0 败、0 跳（含定向 4 项）；`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 过、0 败、1 跳（同 S16e）。恢复从 S16c 或本节预检开始，D、正式接入、H 仍按 S16e 分开解除阻塞。

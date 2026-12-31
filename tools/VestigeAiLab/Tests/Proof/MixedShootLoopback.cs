@@ -132,6 +132,18 @@ public partial class CodexLoopback
                 Assert.AreEqual(142,jpeg.Height);
                 Assert.AreEqual(Id(picks[k]),JsonNode.Parse(File.ReadAllText(name+".entry.json"))!["id"]!.ToString());
             }
+            var recipe=Path.Combine(root.FullName,"delivery-03.vestige-edit");
+            string[] handoff=["--preview",final,"--share",share,"--number","3","--out",recipe];
+            var readOnly=JsonNode.Parse(await Run(nine,"shoot-recipe",handoff))!;
+            Assert.IsFalse(File.Exists(recipe));
+            Assert.AreEqual("decision",readOnly["origin"]!.ToString());
+            Assert.AreEqual(Hash(Name(2)+".jpg"),readOnly["sourceSha256"]!.ToString());
+            await Run(nine,"shoot-recipe",[..handoff,"--confirm-recipe","--review",readOnly["review"]!.ToString()]);
+            var transferred=JsonNode.Parse(File.ReadAllText(recipe))!;
+            Assert.AreEqual(12,transferred["Exposure"]!.GetValue<int>());
+            Assert.AreEqual(-30,transferred["Highlights"]!.GetValue<int>());
+            Assert.AreEqual(4,transferred["Saturation"]!.GetValue<int>());
+            Console.WriteLine("Delivery 03 -> paired JPEG 02 -> 12/-30/4; local only");
             CollectionAssert.AreEqual(original,Snapshot());
             Assert.IsFalse(listener.Pending());
             Console.WriteLine($"Mixed: scan={scanMs} client={clientMs} first8={firstMs} delivery={deliveredMs} roundtrip={watch.ElapsedMilliseconds} ms; replay commands={commands} peakTestHost={Process.GetCurrentProcess().PeakWorkingSet64}");

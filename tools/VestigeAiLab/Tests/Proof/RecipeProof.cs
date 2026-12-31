@@ -159,4 +159,68 @@ public sealed class LabRecipeProof
         }
         finally {root.Delete(true);}
     }
+
+    [STATestMethod]
+    public void CompletedShootReturnsSecondJpegThroughTheStandardRecipeReader()
+    {
+        var root=Directory.CreateTempSubdirectory();
+        try
+        {
+            var source=root.CreateSubdirectory("copies").FullName;
+            var gallery=Path.Combine(root.FullName,"gallery");
+            var share=Path.Combine(root.FullName,"share");
+            var dest=Path.Combine(root.FullName,"from-second.vestige-edit");
+            const int w=96,h=80;
+            var images=new Dictionary<string,(string Path,int Level)>();
+            for(int n=0;n<100;n++)
+            {
+                int level=50+n;
+                var pixels=Enumerable.Repeat((byte)level,w*h*3).ToArray();
+                var image=BitmapSource.Create(w,h,96,96,PixelFormats.Bgr24,null,pixels,w*3);
+                var encoder=new JpegBitmapEncoder {QualityLevel=100};
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                string path=Path.Combine(source,$"{n:000}.jpg");
+                using(var file=File.Create(path)) encoder.Save(file);
+                images.Add(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),(path,level));
+            }
+            string[] ids=images.Where(e=>e.Value.Level is 60 or 80).Select(e=>e.Key).Order(StringComparer.Ordinal).ToArray();
+            var scan=Cli("","shoot","--input",source);
+            Assert.AreEqual(100,scan.GetProperty("items").GetArrayLength());
+            string[] options=["--input",source,"--keep",string.Join(',',ids),"--snapshot",scan.GetProperty("snapshot").GetString()!];
+            var initial=Cli("",["shoot",..options]);
+            string draft=Cli(initial.GetRawText(),["shoot-review",..options,"--action","lighter"]).GetRawText();
+            JsonElement Confirm(string flag,params string[] args)
+            {
+                var dry=Cli(draft,args);
+                Assert.AreEqual("dry-run",dry.GetProperty("status").GetString());
+                Assert.IsFalse(File.Exists(dest));
+                return Cli(draft,[..args,flag,"--review",dry.GetProperty("review").GetString()!]);
+            }
+            Confirm("--confirm-write",["shoot-preview",..options,"--out",gallery]);
+            var delivery=Confirm("--confirm-write",["shoot-export",..options,"--preview",gallery,"--out",share]);
+            Assert.AreEqual(2,delivery.GetProperty("registered").GetInt32());
+            var result=Confirm("--confirm-recipe",["shoot-recipe",..options,"--preview",gallery,"--share",share,"--number","2","--out",dest]);
+            Assert.AreEqual(ids[1],result.GetProperty("sourceSha256").GetString());
+            var (jpeg,levelOfSecond)=images[ids[1]];
+            var manual=new DevelopSettings(Exposure:levelOfSecond==60 ? 14 : 9,Highlights:-13,Saturation:2);
+            using var fileIn=File.OpenRead(dest);
+            var decoded=DevelopRecipe.Decode(fileIn);
+            Assert.AreEqual(manual,decoded);
+            using var original=File.OpenRead(jpeg);
+            var frame=BitmapFrame.Create(original,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            var input=new FormatConvertedBitmap(frame,PixelFormats.Bgr24,null,0);
+            input.Freeze();
+            byte[] Render(DevelopSettings settings)
+            {
+                var output=DevelopRenderer.Render(input,settings);
+                var bytes=new byte[w*h*3];
+                new FormatConvertedBitmap(output,PixelFormats.Bgr24,null,0).CopyPixels(bytes,w*3,0);
+                return bytes;
+            }
+            CollectionAssert.AreEqual(Render(manual),Render(decoded));
+            CollectionAssert.AreNotEqual(Render(new()),Render(decoded));
+            Console.WriteLine($"100 JPEGs -> delivery 02 -> Decode {decoded.Exposure}/-13/2; {w*h*3} bytes matched manual, neutral differed.");
+        }
+        finally {root.Delete(true);}
+    }
 }

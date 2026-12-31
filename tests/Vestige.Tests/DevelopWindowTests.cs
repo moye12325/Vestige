@@ -689,19 +689,29 @@ public sealed class DevelopWindowTests
         long first = -1;
         byte previous = Center(source);
         Send(0, "AbsoluteMove");
-        var timer = Stopwatch.StartNew();
-        Send(0, "Button1Press");
-        for (int i = 1; i <= 36; i++)
+        // A display level can repeat even when WPF gets a new bitmap. Count both independently.
+        var publications = new List<long>();
+        var timer = new Stopwatch();
+        var descriptor = DependencyPropertyDescriptor.FromProperty(Image.SourceProperty, typeof(Image));
+        void Published(object? sender, EventArgs args) => publications.Add(timer.ElapsedMilliseconds);
+        descriptor.AddValueChanged(w.Preview, Published);
+        try
         {
-            Send(i, "AbsoluteMove");
-            if (i == 36) break;
-            await Task.Delay(10);
-            byte current = Center((BitmapSource)w.Preview.Source);
-            if (current == previous) continue;
-            if (changes++ == 0) first = timer.ElapsedMilliseconds;
-            previous = current;
-            if (((BitmapSource)w.Preview.Source).PixelWidth != source.PixelWidth) Assert.IsFalse(w.ExportButton.IsEnabled);
+            timer.Start();
+            Send(0, "Button1Press");
+            for (int i = 1; i <= 36; i++)
+            {
+                Send(i, "AbsoluteMove");
+                if (i == 36) break;
+                await Task.Delay(10);
+                byte current = Center((BitmapSource)w.Preview.Source);
+                if (current == previous) continue;
+                if (changes++ == 0) first = timer.ElapsedMilliseconds;
+                previous = current;
+                if (((BitmapSource)w.Preview.Source).PixelWidth != source.PixelWidth) Assert.IsFalse(w.ExportButton.IsEnabled);
+            }
         }
+        finally { descriptor.RemoveValueChanged(w.Preview, Published); }
         Assert.IsTrue(target.IsMouseCaptureWithin, $"{control}: did not retain capture");
         if (slider) Assert.IsGreaterThan(100, w.CurrentEdit.Exposure);
         else if (control == "parametric") Assert.IsGreaterThan(40, w.CurrentEdit.Curve.Darks);
@@ -709,7 +719,11 @@ public sealed class DevelopWindowTests
         Send(36, "Button1Release");
         long stop = timer.ElapsedMilliseconds;
         await Ready(w);
-        Console.WriteLine($"{control}: changes={changes}, firstObservedMs={first}, inputMs={stop}, settleMs={timer.ElapsedMilliseconds - stop}");
+        long settle = timer.ElapsedMilliseconds - stop;
+        Assert.IsGreaterThanOrEqualTo(2, publications.Count, "No repeated preview updates during the drag.");
+        long maxGap = publications.Append(stop).Zip(publications.Prepend(0L), (b, a) => b - a).Max();
+        Console.WriteLine($"{control}: updates={publications.Count}, firstUpdateMs={publications[0]}, maxGapMs={maxGap}, " +
+            $"changes={changes}, firstObservedMs={first}, inputMs={stop}, settleMs={settle}");
         Assert.IsGreaterThanOrEqualTo(2, changes, "No live feedback while adjusting.");
         var result = (BitmapSource)w.Preview.Source;
         AssertMatchesRenderer(source, w.CurrentEdit, result);

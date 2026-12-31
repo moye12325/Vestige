@@ -63,8 +63,11 @@ internal static partial class DevelopRenderer
     private static readonly float[] Linear = Enumerable.Range(0, 256).Select(i => (float)Decode(i / 255d)).ToArray();
     private static readonly Lazy<float[]> Linear16 = new(() => Enumerable.Range(0, 65536)
         .Select(i => (float)Decode(i / 65535d)).ToArray());
-    private static readonly byte[] Srgb = Enumerable.Range(0, Resolution + 1)
-        .Select(i => (byte)Math.Round(255 * Encode(i / (double)Resolution))).ToArray();
+    // Every tone table starts at the same linear samples. Keep their unrounded encoding
+    // for interactive edits; the 8-bit display table cannot preserve the gain precision.
+    private static readonly double[] Encoded = Enumerable.Range(0, Resolution + 1)
+        .Select(i => Encode(i / (double)Resolution)).ToArray();
+    private static readonly byte[] Srgb = Encoded.Select(x => (byte)Math.Round(255 * x)).ToArray();
 
     private static double Decode(double x) => x <= .04045 ? x / 12.92 : Math.Pow((x + .055) / 1.055, 2.4);
     internal static double Encode(double x) => x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055;
@@ -72,18 +75,18 @@ internal static partial class DevelopRenderer
 
     // Compose the tone controls in display space. A single gain for all channels preserves
     // chromaticity through the tone controls, up to the final clamp at the sRGB gamut boundary.
-    private static float[] ToneGain(DevelopSettings edit)
+    internal static float[] ToneGain(DevelopSettings edit)
     {
         var table = new float[Resolution + 1];
         for (int i = 1; i <= Resolution; i++)
         {
             double linear = i / (double)Resolution;
-            double x = Encode(linear);
+            double x = Encoded[i];
             if (x < .72) x += edit.Shadows * .009 * x * (1 - x / .72);
             if (x > .28) x += edit.Highlights * .009 * (x - .28) * (1 - x) / .72;
             x += edit.Contrast * .009 * x * (1 - x) * (2 * x - 1);
-            x += edit.Blacks * .001 * Math.Pow(1 - x, 5);
-            x += edit.Whites * .001 * Math.Pow(x, 5);
+            if (edit.Blacks != 0) x += edit.Blacks * .001 * Math.Pow(1 - x, 5);
+            if (edit.Whites != 0) x += edit.Whites * .001 * Math.Pow(x, 5);
             x = edit.Curve.Map(x);
             table[i] = (float)(Decode(x) / linear);
         }

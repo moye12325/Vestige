@@ -235,3 +235,29 @@ dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release
 ## S6a · 测试准备（2026-12-31）
 
 原实验远端与本地同为 `3e26afb`，新分支 `codex/t12-ai-lab-ux-qa`。本机 Codex CLI 0.180.0 的本地模型清单识别 `gpt-6.1-sol`，尚未验证服务返回。仓库已启用 Issues。范围、分段与数据边界见[原方案](../superpowers/plans/2026-12-31-t12-ai-lab.md)。
+
+## S6b · Codex 接入与 CLI 体验回归（2026-12-31，Windows）
+
+**真实模型请求受阻，离线流程可重放。** 本机 Codex CLI 沿用用户配置，仅在本次调用中指定 `--model gpt-6.1-sol`。只给合成样本的分组、统计量与决策约束，禁用搜索、记忆和子代理、只读临时会话。两次执行的模型头均为指定 ID，各约 18 秒，重连结束均为 HTTP 403、退出 1，无可供验证的模型 JSON。未换模型，未查看凭据或改配置；不能从该状态码推断具体拒绝原因。为避免重复请求已停止。**不是 Vestige API 适配器返回的 403**。恢复：先由用户确认该本地配置能访问此模型，再单独授权重试同一组合成特征；收到有效 choices 后绑定原 inspect 快照，走 agent → validate → preview → recipe。未测真实厂商 API、模型选片质量、真实照片、可见 UI 与主观人像效果。
+
+### 离线复现（新分支根目录，PowerShell 7.4+，.NET 10）
+
+```powershell
+dotnet build tools/VestigeAiLab/VestigeAiLab.csproj -c Release
+pwsh -NoProfile -File tools/VestigeAiLab/Tests/UxSmoke.ps1 -StrictUX
+```
+
+脚本只向 `tools/VestigeAiLab/obj/ux-<随机值>/` 写合成数据，每次新建。**严格模式目前预期非零**，末尾汇总 7 项不符；省略 `-StrictUX` 用于观察全部诊断，核心断言仍会抛错。`series/` 有三组对比、装裱和报告，`selected.vestige-edit` 对应第 3 个选择（第 4 个输入 JPEG）。不使用 Key、不发送特征，`agent` 的 choices 在脚本中手写，不是模型返回。
+
+| 项目 | 实测与判断 |
+| --- | --- |
+| 扫描、选片 | 取 demo 左半原图生成 3 PNG + 1 JPEG，分组 1/1/2/3；手写索引 1/3/4 成功，重复组和旧快照拒绝。另测 24 张 480×320 单像素差异 PNG 归 1 组，含进程启动 193 ms；第 25 张、伪 JPEG 分别报 batch-size、format。 |
+| 调色、柔化、装裱 | 三张剪切占比 1.081% / 2.331% / 0.658% → 均 0；亮度均值 108.47 → 110.22、107.60 → 107.06、49.49 → 54.67。批量无区域返回 no-region/no-region/off，低置信第 3 张标记复核。横竖单图中心均可应用，越界拒绝。白、深、无框布局与抽样像素通过，另看过合成白框/深框铭牌。三图报告渲染 66 ms、进程峰值 45,690,880 字节（单机单次，不含模型，非原片性能结论）。 |
+| 写入交接 | 预演无落盘、错误 review 拒绝；新配方 Schema 1 读到 35/−47/−13，重放拒绝；四份输入 SHA-256 不变，已存在报告未改。不是 UI 自动化。 |
+| **缺陷 · 区域 2 项** | 480×320 `120,500,150` 与 320×480 `500,120,150`：长轴中心距边 57.6 px，短边换算半径 48 px，完全在内仍报 region。`Workflow.cs` 用相同千分比作两轴约束，`Pixels.cs` 按短边渲染。暂用更靠中心的安全区域，不能确定时跳过。 |
+| **预检缺口 3 项** | preview 指定已存在目录、输入子目录、缺失父级：预演均退出 0，确认才报 exists / sibling-required / directory。未发生覆盖。暂用与输入同父级的新目录。 |
+| **可发现性 2 项** | `--help` / `recipe --help` 退出 1，仅给 command / arguments。首次运行需在本文查找示例；建议提供不扫描、不联网、不写盘的用法入口。 |
+
+### 回归记录
+
+在隔离非输入桌面校验通过后持 `Local\VestigeReleaseTests` 串行执行，使用独立 TEMP/TMP。Release：`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 18/0/0（通过/失败/跳过，含两家模拟 HTTP）；S5 外置夹具 1/0/0，真实 Decode 和 DevelopRenderer 另用夹具合成 JPEG，35/−47/−13 与手调 23,040 字节一致，非中性结果。`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280/0/1，69 秒，跳过 `ReparseFileAndAncestorAreRejectedWithoutNativeCalls`。以上不包含单独执行的严格 UX 探针（退出 1）。

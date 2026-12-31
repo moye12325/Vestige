@@ -46,9 +46,8 @@ public sealed class RawImageDecoderTests
 // Original generated CFA TIFF/DNG data, not a renamed ordinary bitmap or camera compatibility fixture.
 internal static class SyntheticDng
 {
-    public static void Write(string path)
+    public static void Write(string path, uint width = 128, uint height = 96)
     {
-        const int width = 128, height = 96;
         var entries = new List<(ushort Tag, ushort Type, uint Count, byte[] Data)>();
         void Shorts(ushort tag, params ushort[] values) => entries.Add((tag, 3, (uint)values.Length, values.SelectMany(BitConverter.GetBytes).ToArray()));
         void Long(ushort tag, uint value) => entries.Add((tag, 4, 1, BitConverter.GetBytes(value)));

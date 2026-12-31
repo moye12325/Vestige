@@ -1,9 +1,13 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Vestige.Imaging;
 using Vestige.Library;
 
@@ -445,7 +449,8 @@ public sealed class DevelopWindowTests
         Assert.IsTrue(window.ExportButton.IsEnabled, window.Status.Text);
     }
 
-    private static void WithEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check, bool raw = false)
+    private static void WithEditor(Func<DevelopWindow, PhotoFile, TestWorkspace, Task> check, bool raw = false,
+        Func<TestWorkspace, PhotoFile>? sample = null, Func<TestWorkspace, PhotoFile>? next = null)
     {
         using var ws = new TestWorkspace();
         var library = ProcessedLibrary.Local;
@@ -459,13 +464,13 @@ public sealed class DevelopWindowTests
             {
                 ProcessedLibrary.Local = new(ws.DatabasePath);
                 ProcessedLibrarySettings.Local = new(Path.Combine(ws.Root, "settings.json"), Path.Combine(ws.Root, "outputs"));
-                var source = FramingTests.Sample(ws, ramp: true);
+                var source = sample?.Invoke(ws) ?? FramingTests.Sample(ws, ramp: true);
                 if (raw)
                 {
                     SyntheticDng.Write(Path.ChangeExtension(source.FullPath, ".dng"));
                     source = PhotoSelection.RawForDevelop(source);
                 }
-                window = new DevelopWindow(source) { ShowActivated = false, ShowInTaskbar = false,
+                window = new DevelopWindow(source, next == null ? null : [source, next(ws)]) { ShowActivated = false, ShowInTaskbar = false,
                     WindowStartupLocation = WindowStartupLocation.Manual, Left = -12000, Top = -12000 };
                 window.Show();
                 await Ready(window);
@@ -483,6 +488,175 @@ public sealed class DevelopWindowTests
         Dispatcher.PushFrame(frame);
         if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
     }
+
+    private static PhotoFile LargePreview(TestWorkspace ws) => FlatPreview(ws, "preview.jpg", 120);
+
+    private static PhotoFile FlatPreview(TestWorkspace ws, string name, byte value)
+    {
+        string path = ws.CreateFile(name);
+        var samples = new byte[1600 * 1000 * 3];
+        Array.Fill(samples, value);
+        var encoder = new JpegBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(1600, 1000, 96, 96, PixelFormats.Bgr24, null, samples, 4800)));
+        using (var stream = File.Create(path)) encoder.Save(stream);
+        return FinalOnlyExportTests.Photo(path);
+    }
+
+    private static byte Center(BitmapSource image)
+    {
+        var pixel = new byte[4];
+        image.CopyPixels(new Int32Rect(image.PixelWidth / 2, image.PixelHeight / 2, 1, 1), pixel, 4, 0);
+        return pixel[0];
+    }
+
+    private static void AssertMatchesRenderer(BitmapSource source, DevelopSettings edit, BitmapSource result)
+    {
+        var expected = DevelopRenderer.Render(source, edit);
+        Assert.AreEqual((expected.PixelWidth, expected.PixelHeight), (result.PixelWidth, result.PixelHeight));
+        static byte[] Pixels(BitmapSource bitmap)
+        {
+            var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 3];
+            bitmap.CopyPixels(pixels, bitmap.PixelWidth * 3, 0);
+            return pixels;
+        }
+        Assert.IsTrue(Pixels(expected).AsSpan().SequenceEqual(Pixels(result)), "The settled preview differs from the full renderer.");
+    }
+
+    [STATestMethod]
+    [DataRow("exposure")]
+    [DataRow("parametric")]
+    [DataRow("point")]
+    public void ContinuousInputChangesVisiblePixelsBeforeItStopsAndSettlesExactly(string control) => WithEditor(async (w, _, _) =>
+    {
+        var source = (BitmapSource)w.Preview.Source;
+        Assert.AreEqual(1600, source.PixelWidth);
+        // Local WPF input only. Hit-test the real slider and the two curve modes,
+        // then keep capture across dispatcher ticks, like a single drag gesture.
+        var pointer = new WpfTestPointer(w);
+        bool slider = control == "exposure";
+        if (!slider) w.CurveChannels.SelectedIndex = control == "parametric" ? 0 : 1;
+        FrameworkElement target = slider ? w.Exposure : w.CurvePlot;
+        w.UpdateLayout();
+        target.BringIntoView();
+        w.UpdateLayout();
+        void Send(int step, string action)
+        {
+            var p = slider
+                // Start on the track: the native Thumb checks the physical button state,
+                // which a local input report intentionally cannot change.
+                ? new Point(target.ActualWidth * (.35 + .011 * step), target.ActualHeight / 2)
+                : new Point(target.ActualWidth * (control == "parametric" ? .375 : 120d / 255),
+                    target.ActualHeight * (135 - 2 * step) / 255);
+            pointer.Send(target.TranslatePoint(p, (UIElement)w.Content), action);
+        }
+        int changes = 0;
+        long first = -1;
+        byte previous = Center(source);
+        Send(0, "AbsoluteMove");
+        var timer = Stopwatch.StartNew();
+        Send(0, "Button1Press");
+        for (int i = 1; i <= 36; i++)
+        {
+            Send(i, "AbsoluteMove");
+            if (i == 36) break;
+            await Task.Delay(10);
+            byte current = Center((BitmapSource)w.Preview.Source);
+            if (current == previous) continue;
+            if (changes++ == 0) first = timer.ElapsedMilliseconds;
+            previous = current;
+            if (((BitmapSource)w.Preview.Source).PixelWidth != source.PixelWidth) Assert.IsFalse(w.ExportButton.IsEnabled);
+        }
+        Assert.IsTrue(target.IsMouseCaptureWithin, $"{control}: did not retain capture");
+        if (slider) Assert.IsGreaterThan(100, w.CurrentEdit.Exposure);
+        else if (control == "parametric") Assert.IsGreaterThan(40, w.CurrentEdit.Curve.Darks);
+        else Assert.IsGreaterThan((byte)175, w.CurrentEdit.Finish.Points!.Master.Knots[1].Y);
+        Send(36, "Button1Release");
+        long stop = timer.ElapsedMilliseconds;
+        await Ready(w);
+        Console.WriteLine($"{control}: changes={changes}, firstObservedMs={first}, inputMs={stop}, settleMs={timer.ElapsedMilliseconds - stop}");
+        Assert.IsGreaterThanOrEqualTo(2, changes, "No live feedback while adjusting.");
+        var result = (BitmapSource)w.Preview.Source;
+        AssertMatchesRenderer(source, w.CurrentEdit, result);
+        w.Compare.IsChecked = true;
+        Assert.AreSame(source, w.Preview.Source);
+        w.Compare.IsChecked = false;
+        Assert.AreSame(result, w.Preview.Source);
+        w.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Ready(w);
+        Assert.AreEqual(new DevelopSettings(), w.CurrentEdit, "A drag should be a single undo step.");
+    }, sample: LargePreview);
+
+    // Observe the actual first frame without relying on a sleep shorter than the refinement delay.
+    private static async Task<BitmapSource> FirstChange(DevelopWindow w, Action adjust)
+    {
+        var first = new TaskCompletionSource<BitmapSource>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = DependencyPropertyDescriptor.FromProperty(Image.SourceProperty, typeof(Image));
+        void Changed(object? sender, EventArgs args) => first.TrySetResult((BitmapSource)w.Preview.Source);
+        source.AddValueChanged(w.Preview, Changed);
+        try
+        {
+            adjust();
+            Assert.IsFalse(w.ExportButton.IsEnabled);
+            return await first.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally { source.RemoveValueChanged(w.Preview, Changed); }
+    }
+
+    [STATestMethod]
+    public void SingleClickOnRawRefinesFrom16BitAndSavesFullSize() => WithEditor(async (w, raw, ws) =>
+    {
+        var decoder = await RawDevelopDecoder.SelectAsync(raw);
+        var frame = await decoder.DecodeAsync(1600, bitsPerChannel: 16);
+        var watch = Stopwatch.StartNew();
+        var draft = await FirstChange(w, () =>
+        {
+            w.Monochrome.IsChecked = true;
+            w.Monochrome.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        });
+        long first = watch.ElapsedMilliseconds;
+        Assert.IsLessThan(frame.Image.PixelWidth, draft.PixelWidth);
+        await Ready(w);
+        Console.WriteLine($"mono: firstObservedMs={first}, readyMs={watch.ElapsedMilliseconds}");
+        Assert.IsTrue(w.CurrentEdit.Monochrome);
+        AssertMatchesRenderer(frame.Image, w.CurrentEdit, (BitmapSource)w.Preview.Source);
+        var path = Path.Combine(ws.Root, "full.png");
+        await w.ExportAsync(path);
+        using var stream = File.OpenRead(path);
+        var saved = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+        Assert.AreEqual((frame.SourceWidth, frame.SourceHeight, PixelFormats.Rgb48), (saved.PixelWidth, saved.PixelHeight, saved.Format));
+    }, sample: ws =>
+    {
+        string path = ws.CreateFile("sample.dng");
+        SyntheticDng.Write(path, 960, 640);
+        return FinalOnlyExportTests.Photo(path);
+    });
+
+    [STATestMethod]
+    public void SwitchingDuringPreviewDiscardsOldFramesAndResetWins() => WithEditor(async (w, _, _) =>
+    {
+        var first = await FirstChange(w, () => w.Exposure.Value = 75);
+        w.Exposure.Value = 125;
+        w.NextDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Ready(w);
+        var second = (BitmapSource)w.Preview.Source;
+        Assert.AreEqual(new DevelopSettings(), w.CurrentEdit);
+        Assert.IsLessThan((byte)60, Center(second));
+        var draft = await FirstChange(w, () => w.Exposure.Value = 75);
+        Assert.IsLessThan(Center(first), Center(draft), "The second photo reused the first photo's input.");
+        w.Compare.IsChecked = true;
+        Assert.AreSame(second, w.Preview.Source);
+        w.Compare.IsChecked = false;
+        w.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Ready(w);
+        Assert.AreSame(second, w.Preview.Source);
+        Assert.AreEqual(new DevelopSettings(), w.CurrentEdit);
+        w.PreviousDevelop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Ready(w);
+        Assert.AreEqual(125, w.CurrentEdit.Exposure);
+        var result = (BitmapSource)w.Preview.Source;
+        w.Compare.IsChecked = true;
+        AssertMatchesRenderer((BitmapSource)w.Preview.Source, w.CurrentEdit, result);
+    }, sample: LargePreview, next: ws => FlatPreview(ws, "second.jpg", 40));
 
     [TestMethod]
     public void LatestPreviewWinsAndHistoryComparisonAndExportStayInSync()

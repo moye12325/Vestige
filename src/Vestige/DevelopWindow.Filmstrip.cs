@@ -118,7 +118,9 @@ public partial class DevelopWindow
         Compare.IsChecked = false;
         FitDetail();
         render?.Cancel();
-        render = null;
+        render = refinement = null;
+        interactiveInput = null;
+        interactiveProof = null;
         overlayRequest?.Cancel();
         Adjustments.IsEnabled = Compare.IsEnabled = false;
         selectedLayer = -1;

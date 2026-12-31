@@ -47,6 +47,8 @@ Vestige uses camera white balance and 16-bit sRGB for RAW development. Preview a
 
 ## Develop
 
+**Development build (not Preview.12):** When you drag a slider or adjust a tone curve on a large photo, a smaller preview appears first. Fine details and the histogram can change as the preview settles. Wait for the preview to finish updating before checking details or saving a copy. Export always starts from the source photo, never the temporary preview.
+
 Open Develop from a single photo to load all developable photos in the active filter into the bottom filmstrip (when 2 or more exist). Press Tab to toggle both sidebars, Shift+Tab to also toggle the filmstrip, and F6 / F7 / F8 for filmstrip, left panel (Navigator, Presets, Snapshots, History) and right panel.
 
 Press Ctrl+U for Auto: it computes exposure, contrast, highlights, shadows, whites, blacks, vibrance and saturation from the original preview (zeroing vibrance/saturation in B&W mode, and returning to global adjustments if a layer is selected). Repeating Auto recalculates those eight sliders while preserving white balance, curves, crop and masks. Four built-in presets are in the left panel (preserving crop, masks and effects), and Reset restores defaults. Undo with Ctrl+Z (up to 100 steps) and redo with Ctrl+Y.

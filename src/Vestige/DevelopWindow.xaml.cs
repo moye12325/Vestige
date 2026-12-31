@@ -17,7 +17,9 @@ public partial class DevelopWindow : Window
     private PhotoFile file;
     private DevelopSession session => currentPhoto.Edits;
     private readonly CancellationTokenSource lifetime = new();
-    private CancellationTokenSource? render;
+    private CancellationTokenSource? render, refinement;
+    private BitmapSource? interactiveInput;
+    private Proof? interactiveProof;
     private readonly SinglePhotoSave single;
     private bool syncing, closed;
     private sealed record Proof(BitmapSource Image, DevelopHistogram Histogram);
@@ -66,8 +68,8 @@ public partial class DevelopWindow : Window
             lifetime.Cancel();
             lifetime.Dispose();
             BeforeImage.Source = ClipOverlay.Source = MaskOverlay.Source = Preview.Source = null;
-            original = edited = null;
-            rawInput = null;
+            original = edited = interactiveProof = null;
+            rawInput = interactiveInput = null;
         };
     }
 
@@ -474,26 +476,53 @@ public partial class DevelopWindow : Window
         StopPicking();
         ExitCrop();
         InvalidateDetail();
-        render?.Cancel();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        render = request;
-        var token = request.Token;
-        var edit = session.Current;
-        var input = rawInput ?? source.Image;
+        using var request = render == null ? CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token) : null;
+        render ??= request;
         Compare.IsChecked = false;
         RefreshLabels();
         UpdateButtons();
         Status.Text = Ui.Text("正在更新预览…");
+        if (request == null)
+        {
+            // Finish the in-flight small frame. The worker samples the latest settings
+            // after displaying it, rather than queuing or cancelling every pointer move.
+            refinement?.Cancel();
+            return;
+        }
+
+        var token = request.Token;
+        var input = rawInput ?? source.Image;
         try
         {
-            await Task.Delay(45, token);
-            var proof = edit == new DevelopSettings() ? source : await Task.Run(() =>
+            const int edge = 512;
+            if (interactiveInput == null && input.PixelWidth * input.PixelHeight > edge * edge && session.Current != new DevelopSettings())
             {
-                var image = DevelopRenderer.Render(input, edit, token);
-                return new Proof(image, DevelopHistogram.Measure(image, token));
-            }, token);
-            if (token.IsCancellationRequested) return;
-            edited = proof;
+                var small = await Task.Run(() => CreateInteractiveInput(source.Image, edge), token);
+                token.ThrowIfCancellationRequested();
+                interactiveInput = small;
+            }
+            var fast = interactiveInput ?? input;
+            while (true)
+            {
+                var edit = session.Current;
+                if (edit == new DevelopSettings()) { edited = source; break; }
+                var proof = await Task.Run(() => RenderProof(fast, edit, token), token);
+                token.ThrowIfCancellationRequested();
+                if (fast == input && edit == session.Current) { edited = proof; break; }
+                if (edit.Crop == session.Current.Crop && session.Current != new DevelopSettings())
+                {
+                    interactiveProof = proof;
+                    Display();
+                }
+                if (edit != session.Current) continue;
+                var exact = await RefineAsync(input, edit, token);
+                token.ThrowIfCancellationRequested();
+                // Input can change after the worker finishes but before the dispatcher resumes.
+                if (exact == null || edit != session.Current) continue;
+                edited = exact;
+                break;
+            }
+            interactiveProof = null;
             Display();
             PreviewStatus();
             RefreshDetail();
@@ -503,7 +532,7 @@ public partial class DevelopWindow : Window
         {
             if (token.IsCancellationRequested) return;
             FitDetail();
-            edited = null;
+            edited = interactiveProof = null;
             Display();
             Status.Text = UserError.Format(ex);
         }
@@ -512,6 +541,41 @@ public partial class DevelopWindow : Window
             if (render == request && !closed) { render = null; UpdateButtons(); }
         }
     }
+
+    // Own the scaled pixels instead of sharing a writable surface with WPF composition.
+    private static BitmapSource CreateInteractiveInput(BitmapSource image, int edge)
+    {
+        var reduced = FrameEffects.Reduce(image, edge);
+        int width = reduced.PixelWidth, height = reduced.PixelHeight;
+        var pixels = new byte[width * height * 3];
+        new FormatConvertedBitmap(reduced, PixelFormats.Bgr24, null, 0).CopyPixels(pixels, width * 3, 0);
+        var copy = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr24, null, pixels, width * 3);
+        copy.Freeze();
+        return copy;
+    }
+
+    private async Task<Proof?> RefineAsync(BitmapSource input, DevelopSettings edit, CancellationToken token)
+    {
+        // Only the second pass waits for quiet. It always starts from the original
+        // preview input (including 16-bit RAW), never from the displayed draft.
+        using var exact = CancellationTokenSource.CreateLinkedTokenSource(token);
+        refinement = exact;
+        try
+        {
+            await Task.Delay(20, exact.Token);
+            return await Task.Run(() => RenderProof(input, edit, exact.Token), exact.Token);
+        }
+        catch (OperationCanceledException) when (exact.IsCancellationRequested) { return null; }
+        finally { if (refinement == exact) refinement = null; }
+    }
+
+    private static Proof RenderProof(BitmapSource input, DevelopSettings edit, CancellationToken token)
+    {
+        var image = DevelopRenderer.Render(input, edit, token);
+        return new Proof(image, DevelopHistogram.Measure(image, token));
+    }
+
+    private Proof? VisibleProof => Compare.IsChecked == true ? original : interactiveProof ?? edited;
 
     private void OnCompare(object sender, RoutedEventArgs e)
     {
@@ -537,7 +601,7 @@ public partial class DevelopWindow : Window
     {
         bool available = drawing == DrawingTool.None && ShowMask.IsChecked != true && CropMode.IsChecked != true;
         ShowClipping.IsEnabled = available;
-        var proof = Compare.IsChecked == true ? original : edited;
+        var proof = VisibleProof;
         ClipOverlay.Source = available && ShowClipping.IsChecked == true ? proof?.Histogram.Clipping : null;
     }
 
@@ -548,7 +612,7 @@ public partial class DevelopWindow : Window
         BeforeImage.Source = split && original != null ? session.Current.Crop.Apply(original.Image) : null;
         bool comparing = Compare.IsChecked == true;
         OriginalLabel.Visibility = comparing ? Visibility.Visible : Visibility.Collapsed;
-        var proof = comparing ? original : edited;
+        var proof = VisibleProof;
         Preview.Source = proof?.Image;
         UpdateClipping();
         BlackPixels.Text = WhitePixels.Text = string.Empty;

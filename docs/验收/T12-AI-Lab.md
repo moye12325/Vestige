@@ -702,3 +702,7 @@ if($LASTEXITCODE -ne 0){throw '停止：不要导入，先核查错误'}
 - `delivery-incomplete` 回 S16a 先核实缺项，不会自动补登记。`mismatch`/`stale` 停止，复核源、草稿、预览和交付，勿混用修订版；`locked-edit`/`ambiguous` 不交接，不移除保护绕过；`selection` 核对交付顺序；`exists`/`review-required` 选新目标从预检重来。确认前重算整组并检查所有登记，发布前再验源，不覆盖。
 - 测试先红：`ShootRecipeTests` 四项均报 `command`，接入后 4/4。覆盖序号、减半、错误确认、已有文件、缺失/篡改登记、过期、不同 ID 下相同 JPEG 和手调锁。独立正式引擎夹具 3/3：100 张合成 JPEG 实际走到交付 02，`DevelopRecipe.Decode` 读回 9/−13/2，`DevelopRenderer` 与人工设置逐字节相同（23,040 B），与中性结果不同。原生客户端接本机 HTTP 替身 4/4：160 混合文件交付 03 对应第 02 对的 JPEG，配方 12/−30/4，仍只有一次替身请求，源 160/160 未变。以上不是实拍、真实服务或 UI 验收。
 - 非输入桌面、`Local\VestigeReleaseTests` 互斥串行。`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 63 过、0 败、0 跳（含定向 4 项）；`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 过、0 败、1 跳（同 S16e）。恢复从 S16c 或本节预检开始，D、正式接入、H 仍按 S16e 分开解除阻塞。
+
+### S16g 计划 · F 单片锁定与满额取舍（2026-12-31）
+
+`03e4b35` 的必留和已有手调不等于审阅中锁定。`ShootHistory` 仅有整组强度和模板；满额时只允许同组换片，无法撤下一张再加入其他组。先用固定回包和离线会话测试：锁定当前精选的调色与模板，后续整组操作跳过它，禁止换出或撤下；解除后回到当前整组设置，不解除原人工保护。撤下仅退到备选，不删图；撤销、重开重做、满额替换、旧确认失效、真实交付像素和草稿篡改均要复核。锁定不固定交付序号，不修改旧版草稿序列化，不发请求。D、正式接入、H 仍未解除。

@@ -402,3 +402,11 @@ $p | dotnet $dll preview --demo
 已核对 S10 两个源摘要，预演请求照片数据逐项匹配 `inspect` 的七项数值、组号和序号。配置 5、Responses、`gpt-6.1-sol`，单次调用 92.375 s 返回 `input-or-io`，无可校验的计划、HTTP 状态或计费信息，未自动重试或切换，未生成预览及配方。输入临时副本已自动移除，客户端隔离目录遗留三个空文件，其中一个只读。
 
 离线最小对照：在独立临时目录构造只读空文件，在 try 中抛出取消异常，finally 使用与适配器相同的 `DirectoryInfo.Delete(true)`，外层捕获 `UnauthorizedAccessException`，即清理可掩盖先前异常。实际首因未明，不能直接判为服务端超时；[已补充 #115](https://github.com/moye12325/Vestige/issues/115#issuecomment-8245958330)。
+
+### S11c · 同片独立复测与结论（2026-12-31）
+
+S11b 后另行手动复测一次，非客户端自动重试。仍是配置 5 的原生 Codex Responses、`gpt-6.1-sol`、`natural`、两组取两张；本次固定 S10 序号并比对整批快照，预演的特征对象与检查结果一致。未换服务、模型或样片。两轮都在非输入桌面、`Local\VestigeReleaseTests` 互斥下执行。
+
+此次进程 92.656 s 后返回 `input-or-io`，进程返回后原件、临时副本摘要一致。核对两次隔离目录：照片副本均已自动移除，每次客户端残留三个空文件（只读一个、合计零字节）。**两次调用，0 份可用计划**。未取得 HTTP 状态，远端是否处理、使用的模型和费用均未知。未做后续计划校验、调色、柔化、装裱、配方和同片像素对比；S10 文件仍为离线结果。未改程序，未重跑全量。
+
+停止真实请求。首个恢复动作：在本分支 `tools/VestigeAiLab/Tests/CodexTests.cs` 增加离线回调在本次临时目录留只读空文件并抛取消的用例，运行 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release --filter FullyQualifiedName~CodexTests`（隔离桌面及互斥），保留调用与清理两种错误信息，另查 #115 的管道等待。不要通过盲目重复发送来定位原因。

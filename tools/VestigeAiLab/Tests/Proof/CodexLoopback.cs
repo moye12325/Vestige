@@ -89,7 +89,63 @@ public partial class CodexLoopback
         Assert.IsFalse(listener.Pending());
     }
 
-    private static async Task Serve(TcpListener listener, CancellationToken ct, string? answer=null, string? prompt=null)
+    [TestMethod, DoNotParallelize]
+    [DataRow(403,"http-403")]
+    [DataRow(429,"http-429")]
+    [DataRow(200,"codex-failed")] // stream closes after a valid item, without response.completed
+    public async Task NativeFailureNeverReplaysOrCommitsPartialDecision(int status,string expected)
+    {
+        var exe = Environment.GetEnvironmentVariable("LAB_TEST_CODEX_EXE");
+        Assert.IsTrue(Path.IsPathFullyQualified(exe!) && File.Exists(exe) && Path.GetFileName(exe)=="codex.exe");
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = limit.Token;
+        using var listener = new TcpListener(IPAddress.Loopback,0);
+        listener.Start();
+        using var binary = File.OpenRead(exe!);
+        var profile = new CodexProfile(1,"fixture",$"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/v1",exe!,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binary)),"gpt-6.1-sol","LAB_MOCK");
+        var catalog = ShootCatalog.Scan(null,20,false,ct);
+        var policy = new ShootPolicy(10,[],[],[]);
+        var prompt = ShootDecision.Prompt(catalog,policy,out int features);
+        Assert.AreEqual(100,features);
+        string valid=Wire.Json(new ShootDecision([],[],[],Enumerable.Range(1,100).ToArray()));
+        Assert.IsEmpty(Wire.Read<ShootDecision>(valid).Bind(catalog,policy).Selected);
+        var root=Directory.CreateTempSubdirectory();
+        try
+        {
+            string journal=Path.Combine(root.FullName,"attempt.json");
+            var plan=new ShootDispatch(profile,journal,false,null);
+            var client=new CodexClient(profile,_=>"fixture-only");
+            using var dry=JsonDocument.Parse(await plan.Dispatch(catalog,policy,0,client,ct));
+            Assert.IsFalse(listener.Pending() || File.Exists(journal));
+            var dispatch=plan with {Send=true,Review=dry.RootElement.GetProperty("review").GetString()};
+            var first=Serve(listener,ct,valid,prompt,status);
+            var outcome=dispatch.Dispatch(catalog,policy,0,client,ct);
+            await first;
+            // A closed HTTP connection forces any retry to open a new socket. Count it even if the CLI hangs.
+            using var watch=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var second=listener.AcceptTcpClientAsync(watch.Token).AsTask();
+            if (await Task.WhenAny(second,outcome)==second && second.IsCompletedSuccessfully)
+            {
+                using var unexpected=await second;
+                limit.Cancel();
+                try { await outcome; } catch (Exception) when (ct.IsCancellationRequested) { }
+                Assert.Fail("Unexpected second connection after failed response");
+            }
+            watch.Cancel();
+            try { using var extra=await second; Assert.Fail("Unexpected second connection at exit"); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+            var error=await Assert.ThrowsAsync<LabError>(()=>outcome);
+            Console.WriteLine($"Local HTTP {status}: one request; classified {error.Message}; journal bytes={new FileInfo(journal).Length}");
+            Assert.AreEqual(expected,error.Message);
+            Assert.AreEqual(0L,new FileInfo(journal).Length);
+            await Assert.ThrowsAsync<IOException>(()=>dispatch.Dispatch(catalog,policy,0,client,ct));
+            Assert.IsFalse(listener.Pending());
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static async Task Serve(TcpListener listener, CancellationToken ct, string? answer=null, string? prompt=null,int? fault=null)
     {
         using var peer = await listener.AcceptTcpClientAsync(ct);
         Console.WriteLine("Loopback accepted");
@@ -117,6 +173,18 @@ public partial class CodexLoopback
             + Event(new {type="response.completed",response=new {id="resp_lab",status="completed",output=new[]{item}}});
         string headers = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: "
             + Encoding.UTF8.GetByteCount(events) + "\r\n\r\n";
+        if (fault==200)
+        {
+            // Keep the full Content-Length: transport must not accept the incomplete stream.
+            events=events[..events.LastIndexOf("data: ",StringComparison.Ordinal)];
+        }
+        else if (fault is 403 or 429)
+        {
+            events=Wire.Json(new {error=new {message="fixture-only sensitive failure body",type="test"}});
+            string status=fault==403 ? "403 Forbidden" : "429 Too Many Requests";
+            headers=$"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                + Encoding.UTF8.GetByteCount(events) + "\r\n\r\n";
+        }
         await stream.WriteAsync(Encoding.UTF8.GetBytes(headers+events),ct);
         Console.WriteLine("Loopback response sent");
         Assert.AreEqual("POST /v1/responses HTTP/1.1",request);

@@ -61,6 +61,23 @@ public class ShootProviderTests
     }
 
     [TestMethod]
+    public async Task ValidDecisionArrivingAfterCancellationIsNotCommittedOrRetried()
+    {
+        await Dry();
+        using var stop = new CancellationTokenSource();
+        await Assert.ThrowsAsync<OperationCanceledException>(()=>Cli.Run([..options,"--send-features","--review",review],
+            TextReader.Null,null,_=>"fixture-only",stop.Token,(_,_,_)=>{
+                calls++;
+                stop.Cancel();
+                return Task.FromResult(Answer()); // A client that ignores cancellation and supplies valid JSON.
+            }));
+        Assert.AreEqual(0L,new FileInfo(journal).Length);
+        var rejected = await Assert.ThrowsAsync<LabError>(()=>Send(_=>Answer()));
+        Assert.AreEqual("journal-exists",rejected.Message);
+        Assert.AreEqual(1,calls);
+    }
+
+    [TestMethod]
     public async Task UnknownDeliveryBlocksReplayEvenOnTimeout()
     {
         await Dry();

@@ -217,7 +217,7 @@ internal sealed class CodexClient(CodexProfile profile, Func<string,string?> rea
             if (!AssignProcessToJobObject(job,child.SafeHandle)) throw new LabError("codex-isolation");
             trace?.Invoke("started");
             var stdout = Drain(child.StandardOutput, ct);
-            var stderr = Drain(child.StandardError, ct);
+            var stderr = Drain(child.StandardError, ct, tail:true);
             await child.StandardInput.WriteAsync(prompt.AsMemory(), ct);
             child.StandardInput.Close();
             trace?.Invoke("input closed");
@@ -265,19 +265,28 @@ internal sealed class CodexClient(CodexProfile profile, Func<string,string?> rea
         if (exitCode != 0)
         {
             var status = Regex.Match(streams[1], @"unexpected status (401|403|429|5[0-9]{2})\b");
-            throw new LabError(status.Success ? "http-"+status.Groups[1].Value : "codex-failed");
+            if (status.Success) throw new LabError("http-"+status.Groups[1].Value);
+            // Never infer status from unqualified numbers in echoed image statistics.
+            if (Regex.IsMatch(streams[1], @"\b429 Too Many Requests\b")) throw new LabError("http-429");
+            throw new LabError("codex-failed");
         }
         if (streams[0].Length > 16384) throw new LabError("response");
         return streams[0];
     }
 
-    private static async Task<string> Drain(StreamReader reader, CancellationToken ct)
+    private static async Task<string> Drain(StreamReader reader, CancellationToken ct, bool tail=false)
     {
         var result = new StringBuilder();
         var buffer = new char[4096];
         int size;
         while ((size = await reader.ReadAsync(buffer,ct)) > 0)
-            result.Append(buffer,0,Math.Min(size,16385-result.Length));
+        {
+            // A hundred-row prompt echoed by the CLI can exhaust the prefix before a terminal error.
+            // Retain a bounded suffix for diagnostics only; oversized stdout must still be rejected.
+            const int limit=16385;
+            if (tail && result.Length+size>limit) result.Remove(0,result.Length+size-limit);
+            result.Append(buffer,0,Math.Min(size,limit-result.Length));
+        }
         return result.ToString();
     }
 }

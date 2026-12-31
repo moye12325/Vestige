@@ -242,4 +242,20 @@ public class CodexTests
             Assert.AreEqual("codex",Wire.Read<Plan>(plan).Source);
         }
     }
+
+    [TestMethod]
+    public async Task BoundStatusToExplicitMarkersWithoutEchoingTextOrGuessingFromStatistics()
+    {
+        foreach(var (diagnostic,result) in new[]{("{\"mean\":1.429,\"edge\":3.403} rate limit","codex-failed"),
+            ("unexpected status 403 Forbidden: 429 Too Many Requests","http-403"),
+            ("429 Too Many Requests","http-429"),("1429 Too Many Requests","codex-failed")})
+        {
+            var error=await Assert.ThrowsAsync<LabError>(()=>CodexClient.Collect(Task.FromResult("ignored"),
+                Task.FromResult(diagnostic+" sensitive fixture"),1,default));
+            Assert.AreEqual(result,error.Message);
+        }
+        var oversized=await Assert.ThrowsAsync<LabError>(()=>CodexClient.Collect(Task.FromResult(new string('x',16385)),
+            Task.FromResult(""),0,default));
+        Assert.AreEqual("response",oversized.Message);
+    }
 }

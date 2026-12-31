@@ -271,3 +271,16 @@ pwsh -NoProfile -File tools/VestigeAiLab/Tests/UxSmoke.ps1 -StrictUX
 3. [#114 CLI 帮助](https://github.com/moye12325/Vestige/issues/114)：降低首次使用成本，2 个探针。
 
 本次只诊断、未修复；按 S6b 命令复测，逐项消除偏差，不能用普通模式退出码替代严格模式。模型访问 403 单独等待授权核对，不归因于产品。
+
+### S6d · Responses 协议与备选模型复测（2026-12-31）
+
+本机 Codex CLI 0.180.0 当前选用的服务配置为 `wire_api = "responses"`。按用户指定顺序，先试 `gpt-6.1-sol`，访问失败才切到 `gpt-6.3-astra`。两次使用同一组 S6b 合成图的分组、统计量与 sunset 选 3 张的约束，不传图片、不改服务配置。独立非输入桌面、互斥串行，`codex exec` 临时只读会话，禁用搜索、记忆和子代理。仅记录脱敏结果，不保存完整错误响应到仓库。
+
+| CLI 指定与回显一致 | 错误记录的请求路径后缀 | HTTP | 退出码 | 单次 CLI 总耗时 |
+| --- | --- | --- | --- | --- |
+| `gpt-6.1-sol` | `/responses` | 403 | 1 | 23.097 s |
+| `gpt-6.3-astra` | `/responses` | 403 | 1 | 21.367 s |
+
+两次均未拿到 choices；未运行**真实决策**的绑定、渲染与配方导出。失败耗时不代表推理速度；不能据此断言模型权限、凭据或服务端策略的具体原因，也不能判定后端实际加载过哪个模型。本轮重跑 S6b 离线脚本的核心断言通过，不改变 #112–#114 的结论；仅追加记录，未重复跑全量。没有直连厂商 API 或改用其他服务。
+
+恢复入口：由用户在平时可用的终端同一配置下先做无图最小请求 `codex exec --model gpt-6.3-astra --ephemeral --sandbox read-only --no-subagents --no-read-memories --web-search disabled "Reply only OK. Do not use tools."`。若仍为 403，先向服务方核实该配置的 Responses 访问；若成功，再对照 CLI 执行环境、重测合成决策，勿提供密钥或原始日志。

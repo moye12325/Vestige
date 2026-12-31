@@ -120,7 +120,7 @@ internal static class Cli
         Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex = null)
     {
         ct.ThrowIfCancellationRequested();
-        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles")) throw new LabError("command");
+        if (args.Length == 0 || args[0] is not ("inspect" or "plan" or "demo" or "validate" or "preview" or "recipe" or "profiles" or "shoot" or "shoot-check")) throw new LabError("command");
         string command = args[0];
         var options = new Dictionary<string,string>();
         for (int i = 1; i < args.Length; i++)
@@ -143,6 +143,8 @@ internal static class Cli
         string? input = Take("input");
         if (demo == (input != null) || input is "") throw new LabError("source");
         string? source = input == null ? null : Inputs.Local(input);
+        if (command is "shoot" or "shoot-check")
+            return await Shoot.Run(command, source, Take, Done, stdin, ct);
         var batch = new Batch(Inputs.Scan(source, ct));
         if (command == "inspect") { Done(); return Wire.Json(batch.Inspect()); }
         if (command is "plan" or "demo")
@@ -216,9 +218,9 @@ internal static class Cli
         return batch.Write(checkedPlan, path ?? throw new LabError("output-required"), source, area, ct);
     }
 
-    private static async Task<string> ReadInput(TextReader stdin, CancellationToken ct)
+    internal static async Task<string> ReadInput(TextReader stdin, CancellationToken ct, int max = 16384)
     {
-        var buffer = new char[16385];
+        var buffer = new char[max + 1];
         int size = await stdin.ReadBlockAsync(buffer.AsMemory(), ct);
         if (size >= buffer.Length) throw new LabError("plan-size");
         return new string(buffer, 0, size);

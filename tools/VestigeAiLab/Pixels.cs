@@ -174,7 +174,7 @@ internal static class Inputs
         return paths;
     }
 
-    private static FileStream Open(string path, CancellationToken ct)
+    internal static FileStream Open(string path, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new LabError("link");
@@ -216,24 +216,29 @@ internal static class Inputs
                 using var stream = Open(path, ct);
                 var id = Convert.ToHexString(SHA256.HashData(stream));
                 if (list.Any(p => p.Id == id)) continue; // byte-identical copies share one preview
-                stream.Position = 0;
-                var magic = new byte[8];
-                stream.ReadExactly(magic);
-                if (!(magic[0] == 255 && magic[1] == 216 && magic[2] == 255) &&
-                    !magic.SequenceEqual(new byte[] {137,80,78,71,13,10,26,10})) throw new LabError("format");
-                stream.Position = 0;
-                using var image = Image.FromStream(stream, false, false);
-                if (image is not Bitmap bitmap || (long)image.Width * image.Height > 50_000_000) throw new LabError("dimensions");
-                if (image.PropertyIdList.Contains(274) && image.GetPropertyItem(274)?.Value is { Length: >= 2 } value)
-                {
-                    int orientation = BitConverter.ToUInt16(value);
-                    if (orientation is >= 2 and <= 8)
-                        image.RotateFlip((RotateFlipType)new[] {0,0,4,2,6,5,1,7,3}[orientation]);
-                }
-                Add(id, Raster.Read(bitmap));
+                Add(id, Decode(stream));
             }
         }
         return list.ToArray();
+    }
+
+    internal static Raster Decode(Stream stream)
+    {
+        stream.Position = 0;
+        var magic = new byte[8];
+        stream.ReadExactly(magic);
+        if (!(magic[0] == 255 && magic[1] == 216 && magic[2] == 255) &&
+            !magic.SequenceEqual(new byte[] {137,80,78,71,13,10,26,10})) throw new LabError("format");
+        stream.Position = 0;
+        using var image = Image.FromStream(stream, false, false);
+        if (image is not Bitmap bitmap || (long)image.Width * image.Height > 50_000_000) throw new LabError("dimensions");
+        if (image.PropertyIdList.Contains(274) && image.GetPropertyItem(274)?.Value is { Length: >= 2 } value)
+        {
+            int orientation = BitConverter.ToUInt16(value);
+            if (orientation is >= 2 and <= 8)
+                image.RotateFlip((RotateFlipType)new[] {0,0,4,2,6,5,1,7,3}[orientation]);
+        }
+        return Raster.Read(bitmap);
     }
 
     // Three scenes plus a soft near-duplicate. No external files or metadata.

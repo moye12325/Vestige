@@ -479,3 +479,19 @@ S11b 后另行手动复测一次，非客户端自动重试。仍是配置 5 的
 ### S13 起点（2026-12-31）
 
 分支与 `1940c3a` 基线、S12C A–H、CLI v1 与非输入桌面互斥入口已核对。先做 B/C 的离线失败测试和 JPEG/PNG 整组入口，再补 A 的混合输入。只验证计划；未运行代码、未发请求。恢复：`git status -sb`，核对 S13a 用例是否已落库。
+
+### S13a · 全局取舍与回放（2026-12-31）
+
+隔离 Release CLI，以下两行无需服务、密钥或个人资料：
+
+```powershell
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$draft = dotnet $dll shoot --demo --json
+$draft | dotnet $dll shoot-check --demo
+```
+
+可将两处 `--demo` 换为 `--input $copies`（本机独立副本目录），同传 `--count 1..10`（上限）与 `--chunk 1..24`（遍历块）。可用 `--snapshot` 加 `--keep` / `--reject` / `--edited` 指定逗号分隔的本地内容 ID，回放需重复相同人工约束，拒绝未知、冲突或过期。`edited` 仅表示后续禁止自动调色的锁，不读取正式手调。`shoot-check` 从 stdin 读 v2（上限 262144 字符），重新分析、比较所有行；不信任计划自报锁。不会落图、改评级或触网。
+
+JPEG/PNG 仅当前层 1–200 文件，单文件沿用 32 MiB、5000 万像素和 1024 预览限制。一次仅解码一张，重复字节保留份数，按内容标识定序；按方向比例、红蓝差和 8×8 亮度差匹配固定代表，技术候选按边缘/噪声/曝光排序。`rules` 仅技术初筛，非视觉理解。块大小不参与名额。四种去向 pick/review/reserve/skip，解码异常另列 unprocessed；安全限制导致的拒绝不静默跳过。
+
+非输入桌面 + `Local\VestigeReleaseTests`。先红 3 项 `command`（旧 25 通过），实现后 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 28 过、0 败、0 跳；`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 过、0 败、1 跳 `ReparseFileAndAncestorAreRejectedWithoutNativeCalls`。100 合成图 98 组、10 入选、90 备选，单次含启动 100 ms，独立进程回放一致；100 个 PNG 的变体覆盖零合格、末张唯一、跨 20/21 和 24/25 的相似图、字节副本及反序重命名后仍取 6。未测实拍新流程、RAW、模型或主观质量。下步按 A 增加混合清点与组图预演。

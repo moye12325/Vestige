@@ -363,3 +363,7 @@ $p | dotnet $dll preview --demo
 **验证**：3 项新增用例先失败（其余 22 通过），实现后实验室 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 25/25。锁定第二行仍可预演；覆盖来源混用、授权变更、非法行、未选中文件独占锁、脱敏和绑定。合成 TXT 交互选择 2、取消发送、旧环境变量预演均符合预期。用户目录中 5 个小 TXT 的首行分别预演 5/5：Sol、两行模式、目标 `/v1/responses`，未读取真实第二行，未打开另一个大文件；不代表密钥有效或服务可用。
 
 原生回环按 S7b 命令 2/2：两种模拟密钥来源、真实 CLI、POST `/v1/responses`、Codex 标识、模拟授权字段与 Sol 模型均匹配；模拟 SSE 后生成对比及装裱图。与真实服务无关。非输入桌面、命名互斥串行，`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280 通过、0 失败、1 跳过（`ReparseFileAndAncestorAreRejectedWithoutNativeCalls`）。本阶段未发起真实推理；S7c 的 403 来自另一配置，不能代替本阶段实测。
+
+### S9a · 真实服务验收准备（2026-12-31）
+
+核对 S8b 已交付的入口与脱敏边界；S9 按用户最新授权执行五项实际应用测试，非 S7c 默认配置、非 S8b 回环。已检查原生进程隔离、无重试设置与合成烟测入口；尚无 S9 推理结果。

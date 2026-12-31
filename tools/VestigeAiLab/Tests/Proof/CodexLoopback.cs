@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using VestigeAiLab;
 
 [TestClass]
-public class CodexLoopback
+public partial class CodexLoopback
 {
     // Opt-in: invoke a trusted, installed CLI, never a user provider or an account.
     [TestMethod]

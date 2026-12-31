@@ -396,3 +396,9 @@ $p | dotnet $dll preview --demo
 ### S11a · 授权范围（2026-12-31）
 
 复核 `CodexClient`、`Service.Prompt`、`Inputs.Scan` 与 S10 记录。只允许本次配置 5 的实拍匿名特征计划，使用原生客户端隔离工作目录，模型请求与后端身份分开记录。尚未调用。
+
+### S11b · 第一次实拍特征请求（2026-12-31）
+
+已核对 S10 两个源摘要，预演请求照片数据逐项匹配 `inspect` 的七项数值、组号和序号。配置 5、Responses、`gpt-6.1-sol`，单次调用 92.375 s 返回 `input-or-io`，无可校验的计划、HTTP 状态或计费信息，未自动重试或切换，未生成预览及配方。输入临时副本已自动移除，客户端隔离目录遗留三个空文件，其中一个只读。
+
+离线最小对照：在独立临时目录构造只读空文件，在 try 中抛出取消异常，finally 使用与适配器相同的 `DirectoryInfo.Delete(true)`，外层捕获 `UnauthorizedAccessException`，即清理可掩盖先前异常。实际首因未明，不能直接判为服务端超时；[已补充 #115](https://github.com/moye12325/Vestige/issues/115#issuecomment-8245958330)。

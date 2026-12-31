@@ -149,7 +149,7 @@ internal static class Cli
         if (demo == (input != null) || input is "") throw new LabError("source");
         string? source = input == null ? null : Inputs.Local(input);
         if (command is "shoot" or "shoot-check" or "shoot-sheet")
-            return await Shoot.Run(command, source, Take, Done, stdin, ct);
+            return await Shoot.Run(command, source, Take, Done, stdin, key, runCodex, ct);
         var batch = new Batch(Inputs.Scan(source, ct));
         if (command == "inspect") { Done(); return Wire.Json(batch.Inspect()); }
         if (command is "plan" or "demo")

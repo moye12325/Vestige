@@ -119,7 +119,9 @@ internal sealed class CodexClient(CodexProfile profile, Func<string,string?> rea
 {
     public static string Prompt(Request request) => "Return only the requested JSON. Do not use tools or access files.\n" + Service.Prompt(request);
 
-    public async Task<Response> Decide(Request request, CancellationToken ct)
+    public Task<Response> Decide(Request request, CancellationToken ct) => Ask<Response>(Prompt(request),ct);
+
+    internal async Task<T> Ask<T>(string prompt, CancellationToken ct) where T : class
     {
         ct.ThrowIfCancellationRequested();
         using var binary = File.OpenRead(profile.Executable);
@@ -174,9 +176,9 @@ internal sealed class CodexClient(CodexProfile profile, Func<string,string?> rea
                 "--disable","shell_tool","--disable","unified_exec","--disable","hooks","--disable","apps",
                 "--disable","computer_use","--disable","image_generation","--color","never","-"})
                 start.ArgumentList.Add(arg);
-            string output = await (run ?? Execute)(start, Prompt(request), timeout.Token);
+            string output = await (run ?? Execute)(start, prompt, timeout.Token);
             timeout.Token.ThrowIfCancellationRequested();
-            return Wire.Read<Response>(output);
+            return Wire.Read<T>(output);
         }
         catch (Exception e)
         {

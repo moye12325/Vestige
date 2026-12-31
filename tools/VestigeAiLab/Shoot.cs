@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text.Json.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -5,7 +7,8 @@ namespace VestigeAiLab;
 
 internal sealed record ShootItem(string Id, int Copies, int Group, string Media, bool Edited, string Status, string Reason);
 internal sealed record ShootDraft(int Version, string Source, string Snapshot, int Files, int Limit,
-    string[] Selected, ShootItem[] Items);
+    string[] Selected, ShootItem[] Items,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShootDecision? Decision = null);
 
 // Local only. Never serialize paths, block signatures or content IDs into provider prompts.
 internal sealed record Observation(string Id, string? Path, int Copies, int Aspect, Metrics? Stats,
@@ -27,11 +30,12 @@ internal sealed record Observation(string Id, string? Path, int Copies, int Aspe
     }
 }
 
-internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Rows, Inventory? Inventory)
+internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Rows, Inventory? Inventory, int DecodeAttempts = 0)
 {
     // Bound the working set: decode one preview at a time; chunk boundaries never reset grouping.
     public static ShootCatalog Scan(string? folder, int chunk, bool pair, CancellationToken ct)
     {
+        int attempts = 0;
         Inventory? inventory = null;
         Dictionary<string, Observation> byId = new(StringComparer.Ordinal);
         if (folder == null)
@@ -58,6 +62,7 @@ internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Ro
                 var observation = new Observation(entry.Id, entry.Path, 1, 0, null, [], Media: entry.Media, Issue: entry.Issue);
                 if (entry.Issue == null)
                 {
+                    attempts++;
                     try { observation = Observation.Analyze(entry.Id, entry.Path, entry.Load(ct)) with { Media = entry.Media }; }
                     catch (LabError e) when (e.Message is "format" or "dimensions") { observation = observation with { Issue = "decode" }; }
                     catch (Exception e) when (e is ArgumentException or EndOfStreamException) { observation = observation with { Issue = "decode" }; }
@@ -79,7 +84,7 @@ internal sealed record ShootCatalog(string Snapshot, int Files, Observation[] Ro
         }
         var manifest = rows.Select(r => new { r.Id, r.Copies, r.Group, r.Stats, r.Media, r.Issue });
         var snapshot = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Wire.Json(manifest))));
-        return new(snapshot, inventory?.Files ?? rows.Length, rows, inventory);
+        return new(snapshot, inventory?.Files ?? rows.Length, rows, inventory, attempts);
     }
 
     public Raster Load(string id, CancellationToken ct)
@@ -135,7 +140,8 @@ internal sealed record ShootPolicy(int Limit, HashSet<string> Keep, HashSet<stri
 internal static class Shoot
 {
     public static async Task<string> Run(string command, string? folder, Func<string,string?> take,
-        Action done, TextReader input, CancellationToken ct)
+        Action done, TextReader input, Func<string,string?> key,
+        Func<ProcessStartInfo,string,CancellationToken,Task<string>>? runCodex, CancellationToken ct)
     {
         if (!int.TryParse(take("count") ?? "10", out int limit) || limit is < 1 or > 10 ||
             !int.TryParse(take("chunk") ?? "20", out int chunk) || chunk is < 1 or > 24) throw new LabError("intent");
@@ -143,20 +149,25 @@ internal static class Shoot
         bool pair = take("pair-by-stem") != null;
         if (pair && folder == null) throw new LabError("source");
         var output = command == "shoot-sheet" ? SheetOutput.Parse(take) : null;
+        var external = command == "shoot" ? ShootDispatch.Parse(take) : null;
         done();
+        var clock = Stopwatch.StartNew();
         var catalog = ShootCatalog.Scan(folder, chunk, pair, ct);
         var policy = ShootPolicy.Read(catalog, limit, snapshot, keep, reject, edited);
-        var draft = Curate(catalog, policy);
-        var json = Wire.Json(draft);
+        if (external != null)
+            return await external.Dispatch(catalog, policy, clock.ElapsedMilliseconds, new(external.Profile,key,runCodex), ct);
+        ShootDraft draft;
         if (command != "shoot")
         {
             var replay = Wire.Read<ShootDraft>(await Cli.ReadInput(input, ct, 262144));
             if (replay.Snapshot != catalog.Snapshot) throw new LabError("stale");
             // Replay all local decisions. A supplied document cannot promote itself to a user lock.
-            if (Wire.Json(replay) != json) throw new LabError("draft");
+            draft = replay.Decision?.Bind(catalog,policy) ?? Curate(catalog,policy);
+            if (Wire.Json(replay) != Wire.Json(draft)) throw new LabError("draft");
         }
+        else draft = Curate(catalog,policy);
         ct.ThrowIfCancellationRequested();
-        return output?.Publish(catalog, draft, ct) ?? json;
+        return output?.Publish(catalog, draft, ct) ?? Wire.Json(draft);
     }
 
     internal static ShootDraft Curate(ShootCatalog catalog, ShootPolicy policy)

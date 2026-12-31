@@ -63,7 +63,33 @@ public class CodexLoopback
         finally { root.Delete(true); }
     }
 
-    private static async Task Serve(TcpListener listener, CancellationToken ct)
+    [TestMethod]
+    public async Task HundredAnonymousFeaturesOneNativeInvocation()
+    {
+        var exe = Environment.GetEnvironmentVariable("LAB_TEST_CODEX_EXE");
+        Assert.IsTrue(Path.IsPathFullyQualified(exe!) && File.Exists(exe) && Path.GetFileName(exe)=="codex.exe");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        using var listener = new TcpListener(IPAddress.Loopback,0);
+        listener.Start();
+        using var binary = File.OpenRead(exe!);
+        var profile = new CodexProfile(1,"fixture",$"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/v1",exe!,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binary)),"gpt-6.1-sol","LAB_MOCK");
+        var catalog = ShootCatalog.Scan(null,20,false,ct);
+        var policy = new ShootPolicy(10,[],[],[]);
+        var prompt = ShootDecision.Prompt(catalog,policy,out int features);
+        Assert.AreEqual(100,features);
+        var response = Wire.Json(new ShootDecision([new(100,15,25,5,0,"white",80,"detail")], [1],[2],Enumerable.Range(3,97).ToArray()));
+        var server = Serve(listener,ct,response,prompt);
+        var client = new CodexClient(profile,_=>"fixture-only");
+        var draft = (await client.Ask<ShootDecision>(prompt,ct)).Bind(catalog,policy);
+        await server;
+        Assert.AreEqual(catalog.Rows[99].Id,draft.Selected.Single());
+        Assert.AreEqual(97,draft.Items.Count(x=>x.Status=="skip"));
+        Assert.IsFalse(listener.Pending());
+    }
+
+    private static async Task Serve(TcpListener listener, CancellationToken ct, string? answer=null, string? prompt=null)
     {
         using var peer = await listener.AcceptTcpClientAsync(ct);
         Console.WriteLine("Loopback accepted");
@@ -82,7 +108,7 @@ public class CodexLoopback
         char[] buf = new char[bytes];
         Assert.AreEqual(bytes,await input.ReadBlockAsync(buf,ct));
         string body = new(buf);
-        var text = Wire.Json(new Response([new Choice(1,12,35,4,0,"white",71,"detail")]));
+        var text = answer ?? Wire.Json(new Response([new Choice(1,12,35,4,0,"white",71,"detail")]));
         var item = new { type="message",id="msg_lab",role="assistant",status="completed",
             content=new[]{new {type="output_text",text}} };
         string Event(object data) => "data: "+Wire.Json(data)+"\n\n";
@@ -98,6 +124,12 @@ public class CodexLoopback
         Assert.IsTrue(authorized);
         using var doc = JsonDocument.Parse(body);
         Assert.AreEqual("gpt-6.1-sol",doc.RootElement.GetProperty("model").GetString());
+        if (prompt!=null)
+        {
+            Assert.IsTrue(doc.RootElement.GetProperty("input").EnumerateArray().Any(item =>
+                item.TryGetProperty("content",out var content) && content.ValueKind==JsonValueKind.Array &&
+                content.EnumerateArray().Any(part=>part.TryGetProperty("text",out var value) && value.GetString()==prompt)));
+        }
         Assert.IsTrue(body.Contains("Curate photographs") && !body.Contains("fixture-only"));
     }
 }

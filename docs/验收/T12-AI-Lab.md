@@ -520,3 +520,21 @@ $draft | dotnet $dll @sheet --confirm-write --review $dry.review
 - 真实客户端 + 本地合成 Responses：两次各 1/2 超时（两种取值方式交替，服务器已写出回包）。插入固定阶段计时后 2/2 但总耗时 47.31 s；子进程约 1.3、1.5 s 就退出，两管道仍在等。给单次调用分配私有 Windows Job，投递前加入，主进程退出后结束本 Job 中的辅助进程再取完整输出，取消时管道等待有界。Job 不可用则失败，不降级启动第二次。未证明历史真实超时均由该问题引起。
 - 不放宽原 30 s 限制，改后两次各 2/2，总计时分别 4.81、4.29 s。只到 127.0.0.1 的假 SSE，验证原生请求、认证占位符和回包→预览，未验证真实外部推理。实验 35/35。恢复：在非输入桌面持有 `Local\VestigeReleaseTests`，指定测试夹具的 `LAB_TEST_CODEX_EXE` 为可信原生客户端绝对路径，再运行 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release -p:NativeCodexTest=true --filter FullyQualifiedName~CodexLoopback`，无需服务凭证。
 - 同一非输入桌面策略串行全量 Release 1280 过、0 败、1 跳（ReparseFileAndAncestorAreRejectedWithoutNativeCalls）。
+
+### S14b · 一组只授权一次的数值决策（2026-12-31）
+
+**恢复入口**：非输入桌面及 `Local\VestigeReleaseTests` 下执行 `dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release --filter FullyQualifiedName~ShootProviderTests`。原生本机回环沿用 S14a 命令。以下操作示例不是今晚外发许可；命令中 `$profiles` 为隔离服务文本目录，`$exe` 是已核验的原生 codex.exe 绝对路径，`$journal` 为现有本地父目录下未使用的 `session.json` 绝对路径，非输入目录内文件。服务按文件名序号选取；示例用两行文本（服务地址、仅该项的 Key），也可用 `--key-env LAB_SOL` 代替 `--two-line`，只列变量名。
+
+```powershell
+$dll = 'tools/VestigeAiLab/bin/Release/net10.0-windows/VestigeAiLab.dll'
+$sourceArgs = @('--demo')  # 若另有授权，可改为 @('--input',$copyDir)，journal 必须是 copyDir 的同级文件
+$jobArgs = @('shoot') + $sourceArgs + @('--provider','codex','--config-dir',$profiles,'--profile','1','--codex-exe',$exe,'--model','gpt-6.1-sol','--two-line','--journal',$journal)
+$dry = dotnet $dll @jobArgs | ConvertFrom-Json
+$dry | Format-List *  # 人工核对 endpoint、模型、输入、prompt、权限及本次写入路径；到这里不发出
+```
+
+仅在核对服务可用、费用与隐私并另行批准本次外发及创建日志后，单独执行 `dotnet $dll @jobArgs --send-features --review $dry.review`。不是自动重试命令。**目标已存在就停**。成功的日志本身是可重开的本地草稿：`Get-Content -Raw $journal | dotnet $dll shoot-check @sourceArgs`。使用配对或锁时须带相同选项。空、截断、无效日志表示结果未知，先对账，不删除重试，不自动换配置。校验保证结构/输入/约束一致，不是服务签名或真实性认证。
+
+- S13 本地分块提取和跨块分组后，单次整组决策替代逐块配额 + 第二次投票。上限 200 文件、最多十张、允许零张；只发临时编号、组号、技术数值及必留/手调布尔，不发拒绝项或 RAW-only。未经挑选的每张也必须归类。模型不能提供命令、路径或选区。已有手调禁止任何调色变更。用户授权绑定本次日志、源、锁、提示、端点、档位和客户端。调用前独占创建记录，重复执行拒绝；成功前再核对源。一次授权限制为一次客户端启动，不代表服务端费用或 token 硬上限；原生客户端仍有协议元数据，不能等同于仅发送 prompt 字节。
+- 先红 3 项（尚无入口），增加用户锁、组冲突、零片及调用中源变化后实验 40/40。真实原生客户端 → 本机模拟 HTTP 3/3，含单次百张完整提示、固定选择第 100 张，未透传路径或凭据到提示。原生客户端不是模型替身的真实推理证明。模型结果不合法、超时、不确定送达或工作区清理异常均不降级伪造选择。`scanMs`、`decodeAttempts` 只度量本次扫描（合成内存输入没有文件解码）；#116 跨次缓存、实拍端到端延迟仍未验。外部 403、真实模型可用性、视觉能力及费用未重新测试。
+- 全量 Release 1280 过、0 败、1 跳（同 S14a）。

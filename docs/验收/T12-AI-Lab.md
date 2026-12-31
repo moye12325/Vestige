@@ -261,3 +261,13 @@ pwsh -NoProfile -File tools/VestigeAiLab/Tests/UxSmoke.ps1 -StrictUX
 ### 回归记录
 
 在隔离非输入桌面校验通过后持 `Local\VestigeReleaseTests` 串行执行，使用独立 TEMP/TMP。Release：`dotnet test tools/VestigeAiLab/Tests/Lab.Tests.csproj -c Release` 18/0/0（通过/失败/跳过，含两家模拟 HTTP）；S5 外置夹具 1/0/0，真实 Decode 和 DevelopRenderer 另用夹具合成 JPEG，35/−47/−13 与手调 23,040 字节一致，非中性结果。`dotnet test tests/Vestige.Tests/Vestige.Tests.csproj -c Release` 1280/0/1，69 秒，跳过 `ReparseFileAndAncestorAreRejectedWithoutNativeCalls`。以上不包含单独执行的严格 UX 探针（退出 1）。
+
+### S6c · 体验反馈已提交（2026-12-31）
+
+查重后在原仓库新建并回读下列 3 单，均为 OPEN，附实验分支及复现提交 `93a8d7a2ccfb0fdd1d3ec15aba5fc8f14ec32962`。建议顺序：
+
+1. [#112 合法局部选区误拒](https://github.com/moye12325/Vestige/issues/112)：功能缺陷，2 个探针。
+2. [#113 输出预检](https://github.com/moye12325/Vestige/issues/113)：减少确认后返工，3 个探针。
+3. [#114 CLI 帮助](https://github.com/moye12325/Vestige/issues/114)：降低首次使用成本，2 个探针。
+
+本次只诊断、未修复；按 S6b 命令复测，逐项消除偏差，不能用普通模式退出码替代严格模式。模型访问 403 单独等待授权核对，不归因于产品。
